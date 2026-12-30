@@ -6,51 +6,56 @@
 /* spec: bif.chars.transient, bif.lines.transient, bif.linein.transient, bif.charin.transient */
 use arg name
 pipe = .stream~new(name)
-if pipe~open('both') \== 'READY:' then exit 1
 clock = .ticker~new~~run
+if pipe~open('both') \== 'READY:' then call fail 1
 call ask 'send ab'
-if pipe~chars \== 1 then exit 2
-if \waited() then exit 3
-if pipe~charin(, 2) \== 'ab' then exit 4
+if pipe~chars \== 1 then call fail 2
+if \waited() then call fail 3
+if pipe~charin(, 2) \== 'ab' then call fail 4
 call ask 'send c/d'
-if pipe~lines \== 1 then exit 5
-if \waited() then exit 6
-if pipe~lines('n') \== 1 | pipe~chars \== 1 then exit 7
-if pipe~linein \== 'c' then exit 8
+if pipe~lines \== 1 then call fail 5
+if \waited() then call fail 6
+if pipe~lines('n') \== 1 | pipe~chars \== 1 then call fail 7
+if pipe~linein \== 'c' then call fail 8
 /* The line whose start has come is read whole. */
 call ask 'send e/'
-if pipe~linein \== 'de' then exit 9
-if \waited() then exit 10
+if pipe~linein \== 'de' then call fail 9
+if \waited() then call fail 10
 call ask 'send fg'
-if pipe~charin(, 2) \== 'fg' then exit 11
-if \waited() then exit 12
+if pipe~charin(, 2) \== 'fg' then call fail 11
+if \waited() then call fail 12
 /* A halt ends each wait. CHARS and LINES then answer 0 at once until the next read. */
-if halted('CHARS') \== 0 then exit 13
-if pipe~chars \== 0 | pipe~lines \== 0 then exit 14
+if halted('CHARS') \== 0 then call fail 13
+if pipe~chars \== 0 | pipe~lines \== 0 then call fail 14
 call ask 'send hij/'
-if pipe~linein \== 'hij' then exit 15
-if halted('LINES') \== 0 then exit 16
+if pipe~linein \== 'hij' then call fail 15
+if halted('LINES') \== 0 then call fail 16
 call ask 'send k/'
-if pipe~linein \== 'k' then exit 17
-if halted('LINEIN') \== '' | pipe~state \== 'ERROR' then exit 18
-if halted('CHARIN') \== '' | pipe~description \== 'ERROR:4' then exit 19
+if pipe~linein \== 'k' then call fail 17
+if halted('LINEIN') \== '' | pipe~state \== 'ERROR' then call fail 18
+if halted('CHARIN') \== '' | pipe~description \== 'ERROR:4' then call fail 19
 /* What came before the halt stays for the next read. */
 call ask 'send lm'
 call SysSleep 1
-if halted('LINEIN') \== '' then exit 20
+if halted('LINEIN') \== '' then call fail 20
 call ask 'send n/'
-if pipe~linein \== 'lmn' then exit 21
+if pipe~linein \== 'lmn' then call fail 21
 /* The end of the input ends the wait. */
 call ask 'close'
-if pipe~chars \== 0 then exit 22
-if \waited() then exit 23
-if pipe~linein \== '' | pipe~state \== 'NOTREADY' then exit 24
+if pipe~chars \== 0 then call fail 22
+if \waited() then call fail 23
+if pipe~linein \== '' | pipe~state \== 'NOTREADY' then call fail 24
 clock~stop
 exit 0
 
+/* Ends the other activity too, which the program would wait for. */
+fail:
+  clock~stop
+  exit arg(1)
+
 /* Sends the server a request. */
 ask:
-  if pipe~lineout(arg(1)) \== 0 then exit 30
+  if pipe~lineout(arg(1)) \== 0 then call fail 30
   clock~ticks = 0
   return
 
@@ -61,11 +66,11 @@ waited: return clock~ticks > 2
 halted:
   reading = .reader~new~start('read', pipe, arg(1))
   call SysSleep 0.2
-  if reading~completed then exit 31
-  if \reading~halt then exit 32
+  if reading~completed then call fail 31
+  if \reading~halt then call fail 32
   call time 'r'
   answer = reading~result
-  if time('e') > 5 then exit 33
+  if time('e') > 5 then call fail 33
   return answer
 
 ::class reader
