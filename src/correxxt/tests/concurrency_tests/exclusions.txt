@@ -11,6 +11,7 @@ extensions/rxftp/rxftp.testGroup TEST_GET_REFUSED_KEEPS_FILE -- native extension
 extensions/rxftp/rxftp.testGroup TEST_GET_REFUSED_MAKES_NO_FILE -- native extension
 extensions/rxftp/rxftp.testGroup TEST_GET_REPLACES_FILE -- native extension
 extensions/rxftp/rxftp.testGroup TEST_TRACE_LOG_HIDES_SECRETS -- native extension
+extensions/rxftp/rxftp.testGroup TEST_TRACE_LOG_HIDES_SITE_PSWD -- native extension
 extensions/rxftp/rxftp.testGroup TEST_PASV_ADDRESS_NOT_USED -- native extension
 extensions/rxftp/rxftp.testGroup TEST_ACTIVE -- native extension
 extensions/rxftp/rxftp.testGroup TEST_ACTIVE_OTHER_HOST -- native extension
@@ -26,6 +27,7 @@ extensions/rxsock/smtpClass.testGroup TEST_PERIOD_LINE -- native extension
 extensions/rxsock/smtpClass.testGroup TEST_LEADING_PERIODS -- native extension
 extensions/rxsock/smtpClass.testGroup TEST_MIMEPART_PERIOD -- native extension
 extensions/rxsock/smtpClass.testGroup TEST_LINE_BREAKS -- native extension
+extensions/rxsock/smtpClass.testGroup TEST_FOLDED_SUBJECT -- native extension
 extensions/rxsock/socketClass.testGroup TEST_005 -- native extension
 extensions/rxsock/socketClass.testGroup TEST_006 -- native extension
 extensions/rxsock/socketClass.testGroup TEST_007 -- native extension

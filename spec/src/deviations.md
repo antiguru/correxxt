@@ -3152,23 +3152,18 @@ commands that the program runs, as in ooRexx r14451
 ([rule](r:rxsock.sockets.inherit)). Withdrawn on 2026-12-30, when ooRexx had
 fixed its bug 2350 (r14447).
 
-## 314. Line ends in the headers of a mail's part
+## 314. Withdrawn
 
-`mime.cls` writes each run of line ends in a header's value as one blank
-([rule](r:rxsock.mime.headers.deviation.314)). ooRexx writes them as they are: a
-line end in a part's description then starts a header of its own, which the SMTP
-client sends with the message's headers. Ruled by the owner on 2026-12-29.
-Narrowed for what `smtp.cls` sends and what a part stores on 2026-12-30, which
-are as in ooRexx r14451 (upstream bug 2350).
+A line end in the value of a part's header no longer becomes a blank: `mime.cls`
+raises `SYNTAX 88.940` when the value is set, and takes a folded value, as in
+ooRexx r14476 ([rule](r:rxsock.mime.headers)). Withdrawn on 2026-12-30, when
+ooRexx had fixed its bug 2351 (r14476).
 
-## 315. No password of SITE PSWD in an FTP trace
+## 315. Withdrawn
 
-`rxftp.cls` shows `XXXX` in place of the passwords of a `SITE PSWD` command, in
-its display and its log, whatever the case of the verb
-([rule](r:pkg.rxftp.trace.deviation.315)). ooRexx shows both passwords. A log or
-a display that others can read then gives away what the program logs in with.
-Ruled by the owner on 2026-12-29. Narrowed for `PASS` and `ACCT` on 2026-12-30,
-which are as in ooRexx r14451 (upstream bug 2350).
+`rxftp.cls` shows `XXXX` in place of the passwords of a `SITE PSWD` command, as
+in ooRexx r14476 ([rule](r:pkg.rxftp.trace.pswd)). Withdrawn on 2026-12-30, when
+ooRexx had fixed its bug 2352 (r14476).
 
 ## 316. A HALT that breaks off a SAY's write
 
