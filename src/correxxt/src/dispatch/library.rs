@@ -26,7 +26,7 @@ use crate::error::Raised;
 use crate::guards::{CallGuard, GuardKey};
 use crate::island::{InterpBaton, Islanded, Lent};
 use crate::run::Started;
-use crate::scheduler::{ActivityId, Posted, Recall, Recaller, Scheduler};
+use crate::scheduler::{ActivityId, Posted, Recall, RecallStack, Recaller, Scheduler, StackBounds};
 use crate::sync::Arc;
 use crate::timer::Inbox;
 use crate::{Failure, Interp, LibraryBinding, Loud, NativeFrame, PendingTrap};
@@ -765,7 +765,7 @@ impl Interp {
             inbox: self.timer.inbox(),
             activity: self.running_activity(),
             frame,
-            stack: (self.stack_base, self.stack_room),
+            stack: self.stack,
             vacancy: std::cell::Cell::new(None),
             own: crate::island::Island::of(self),
             #[cfg(debug_assertions)]
@@ -2121,8 +2121,7 @@ impl<'p> Recalling<'p> {
                 frame: self.frame,
             },
             thread: crate::baton::this_thread(),
-            base: Some(self.base),
-            room: None,
+            stack: RecallStack::Pool(self.base),
             ends,
         }));
         crate::island::wait_served(self.baton, false).expect("a wait that is never closed")
@@ -2144,9 +2143,9 @@ pub(crate) struct Vacated {
     inbox: Arc<Inbox<Posted>>,
     activity: ActivityId,
     frame: u64,
-    /// The calling thread's stack base and room, for Rexx code a callback
-    /// runs under the serving thread's lend.
-    stack: (usize, usize),
+    /// The calling thread's stack bounds, for Rexx code a callback runs
+    /// under the serving thread's lend.
+    stack: StackBounds,
     /// The vacancy's number while the stub runs, and `None` outside
     /// [`Vacated::around`], where the calling thread holds the baton: it held
     /// it to make this, and `around` takes it back before it returns.
@@ -2239,8 +2238,7 @@ impl correxxt_api::values::Baton for Vacated {
                 frame: self.frame,
             },
             thread: crate::baton::this_thread(),
-            base: Some(self.stack.0),
-            room: Some(self.stack.1),
+            stack: RecallStack::Measured(self.stack),
             ends: false,
         };
         if let Some(vacancy) = self.vacancy.get() {
@@ -2425,8 +2423,9 @@ impl Requester {
         Posted::Recall(Recall {
             by: Recaller::Context(context),
             thread: crate::baton::this_thread(),
-            base: stack.map(|(top, _)| top),
-            room: stack.map(|(_, size)| size - size / 4),
+            stack: stack.map_or(RecallStack::Unknown, |(top, size)| {
+                RecallStack::Measured(StackBounds::host(top, size))
+            }),
             ends: false,
         })
     }
@@ -2442,8 +2441,7 @@ impl Requester {
         let posted = self.inbox.post_unless_closed(Posted::Recall(Recall {
             by: Recaller::Context(0),
             thread: crate::baton::this_thread(),
-            base: None,
-            room: None,
+            stack: RecallStack::Unknown,
             ends: false,
         }));
         if !posted {

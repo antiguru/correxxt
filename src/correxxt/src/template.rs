@@ -202,9 +202,7 @@ pub(crate) fn offer(interp: &Interp) {
         clause_countdown: _,
         #[cfg(test)]
             failure_level_roots: _,
-        stack_base: _,
-        stack_room: _,
-        widened_stack: _,
+        stack: _,
         timer: _,
         baton,
         _closing: _,

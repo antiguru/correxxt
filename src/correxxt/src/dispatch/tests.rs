@@ -196,9 +196,9 @@ fn a_class_identity_used_as_a_receiver_answers_from_the_class_side() {
 fn a_primitive_runs_where_the_stack_is_not_known() {
     let mut interp = Interp::new();
     let text = interp.text(b"abc");
-    let room = std::mem::replace(&mut interp.stack_room, 0);
+    let stack = std::mem::take(&mut interp.stack);
     let length = interp.send_message(text, b"LENGTH", None, &[], no_caller());
-    interp.stack_room = room;
+    interp.stack = stack;
     let length = length.expect("a primitive runs where the stack is not known");
     assert_eq!(
         length.map(|value| interp.to_text(value).to_vec()),
@@ -2677,19 +2677,19 @@ fn the_stack_margin_is_admitted_once() {
     let mut interp = Interp::new();
     let probe = 0_u8;
     interp.measure_stack((&raw const probe).addr(), 64 << 20);
-    let room = interp.stack_room;
+    let room = interp.stack.room();
     for _ in 0..2 {
         let widened = interp.within_stack_margin(|interp| {
-            let widened = interp.stack_room;
+            let widened = interp.stack.room();
             assert_eq!(
-                interp.within_stack_margin(|interp| interp.stack_room),
+                interp.within_stack_margin(|interp| interp.stack.room()),
                 widened
             );
-            assert_eq!(interp.stack_room, widened);
+            assert_eq!(interp.stack.room(), widened);
             widened
         });
         assert_eq!(widened, room + (16 << 20));
-        assert_eq!(interp.stack_room, room);
+        assert_eq!(interp.stack.room(), room);
     }
 }
 
@@ -2703,7 +2703,7 @@ fn an_uninit_readied_within_the_stack_margin_runs_after_it() {
     let class = interp.classes().take_owed_uninits()[0];
     let probe = 0_u8;
     interp.measure_stack((&raw const probe).addr(), 64 << 20);
-    let room = interp.stack_room;
+    let room = interp.stack.room();
     interp.uninit_ready.push(class);
     let native_return = |interp: &mut Interp| {
         interp
@@ -2716,7 +2716,7 @@ fn an_uninit_readied_within_the_stack_margin_runs_after_it() {
         interp.within_stack_margin(|_| panic!("inside the margin"));
     }));
     assert!(panicked.is_err());
-    assert_eq!(interp.stack_room, room);
+    assert_eq!(interp.stack.room(), room);
     assert_eq!(native_return(&mut interp), 0);
 }
 

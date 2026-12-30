@@ -1733,15 +1733,8 @@ struct Interp {
     /// See [`Outcome::failure_level_roots`].
     #[cfg(test)]
     failure_level_roots: usize,
-    /// The address of a local at the base of the thread running this
-    /// interpreter, and how far below it the stack may reach before
-    /// [`Interp::stack_exhausted`]; `usize::MAX` where the thread's stack is
-    /// not known.
-    stack_base: usize,
-    stack_room: usize,
-    /// The [`Interp::stack_base`] of the stack that
-    /// [`Interp::within_stack_margin`] has widened the room of, if any.
-    widened_stack: Option<usize>,
+    /// The bounds of the stack of the thread currently running this interpreter.
+    stack: scheduler::StackBounds,
     /// This interpreter's entry in the live-interpreter registry, with the
     /// inbox and the request word the timer sets.
     timer: crate::timer::Registration,
@@ -3007,9 +3000,7 @@ impl Interp {
             clause_countdown: crate::clause::Deadline::CLAUSES_PER_CHECK,
             #[cfg(test)]
             failure_level_roots: 0,
-            stack_base: 0,
-            stack_room: usize::MAX,
-            widened_stack: None,
+            stack: scheduler::StackBounds::UNBOUNDED,
             timer,
             _taken_in_turns: std::marker::PhantomPinned,
             _closing: crate::island::Closing(crate::sync::Arc::clone(&baton)),
@@ -4206,9 +4197,7 @@ impl Interp {
             clause_countdown: _,
             #[cfg(test)]
                 failure_level_roots: _,
-            stack_base: _,
-            stack_room: _,
-            widened_stack: _,
+            stack: _,
             timer: _,
             baton: _,
             // The baton again, which it closes when dropped.

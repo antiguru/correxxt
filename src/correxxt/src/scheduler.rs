@@ -429,15 +429,21 @@ pub(crate) struct Completed {
 pub(crate) struct Recall {
     pub(crate) by: Recaller,
     pub(crate) thread: std::thread::ThreadId,
-    /// The address of a local near the base of that thread's stack, where
-    /// Rexx code may run under the lend.
-    pub(crate) base: Option<usize>,
-    /// How deep Rexx code may run from `base`, where it is not a pool
-    /// thread's: a thread attached to an embedding instance.
-    pub(crate) room: Option<usize>,
+    /// The stack that the callback may run on under the lend.
+    pub(crate) stack: RecallStack,
     /// Whether the call's native code has returned, so that the lend only ends
     /// the call and runs no Rexx code.
     pub(crate) ends: bool,
+}
+
+/// The stack a recall identifies, with its reserve tied to that stack.
+pub(crate) enum RecallStack {
+    /// A pool thread, by the address of a local near the base of its stack.
+    Pool(usize),
+    /// A thread whose bounds have already been measured.
+    Measured(StackBounds),
+    /// No stack is known for Rexx code; only primitives may run.
+    Unknown,
 }
 
 /// What serving a recall changed for its lend, which its end restores
@@ -456,8 +462,8 @@ pub(crate) struct RecallServed {
     counted: usize,
     /// Whether the lend is a callback through a thread context.
     callback: bool,
-    /// The stack base and room before the lend.
-    stack: (usize, usize),
+    /// The stack bounds before the lend.
+    stack: StackBounds,
 }
 
 /// Which activity runs while a recalled baton is lent.
@@ -716,9 +722,8 @@ pub(crate) struct Strand {
     /// activity's halt request ends that wait ([`Interp::halt_ends_pinned_wait`]),
     /// and taken by the wait.
     halt_ended_wait: bool,
-    /// The stack base and room measured for its thread, while it is set
-    /// aside.
-    stack: (usize, usize),
+    /// The stack bounds measured for its thread, while it is set aside.
+    stack: StackBounds,
     /// The vacated call whose vacancy it began with
     /// ([`Interp::serve_vacancy`]), by its activity and native frame.
     serves: Option<(ActivityId, u64)>,
@@ -800,6 +805,65 @@ const STACK_MARGIN: usize = if cfg!(target_family = "wasm") {
 } else {
     32 * 1024 * 1024
 };
+
+/// The measured bounds of one thread's stack. Its recovery ceiling is saved
+/// with its current admission limit, including when a callback lends the
+/// baton or a strand is set aside. Recovery never admits more than half
+/// that stack's own reserve.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct StackBounds {
+    base: usize,
+    room: usize,
+    recovery_room: usize,
+}
+
+impl StackBounds {
+    /// The initial, unmeasured stack for runs without a stack limit.
+    pub(crate) const UNBOUNDED: Self = Self {
+        base: 0,
+        room: usize::MAX,
+        recovery_room: usize::MAX,
+    };
+
+    fn measured(base: usize, bytes: usize, reserve: usize) -> Self {
+        let room = bytes.saturating_sub(reserve);
+        Self {
+            base,
+            room,
+            recovery_room: if room == 0 { 0 } else { room + reserve / 2 },
+        }
+    }
+
+    /// An interpreter or pool thread made with a known stack size.
+    fn owned(base: usize, bytes: usize) -> Self {
+        Self::measured(base, bytes, STACK_MARGIN)
+    }
+
+    /// A thread of the host's, which keeps a quarter of its own stack free.
+    pub(crate) fn host(top: usize, bytes: usize) -> Self {
+        Self::measured(top, bytes, bytes / 4)
+    }
+
+    /// A callback without a known stack admits no Rexx code.
+    fn unknown(base: usize) -> Self {
+        Self {
+            base,
+            ..Self::default()
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn room(self) -> usize {
+        self.room
+    }
+
+    /// Admit half the reserve at most, even if already widened by a caller.
+    fn admit_recovery(&mut self) {
+        if self.room != 0 {
+            self.room = self.recovery_room;
+        }
+    }
+}
 
 /// How long a call's callback waits for another to return where as many are
 /// under way as strands may be set aside ([`Interp::holds_back`]).
@@ -2677,8 +2741,7 @@ impl Interp {
             bytes > STACK_MARGIN,
             "a thread stack of {bytes} bytes leaves nothing beyond the {STACK_MARGIN}-byte margin"
         );
-        self.stack_base = base;
-        self.stack_room = bytes - STACK_MARGIN;
+        self.stack = StackBounds::owned(base, bytes);
     }
 
     /// Whether `here`, an address on this thread's stack, lies deeper than
@@ -2686,10 +2749,10 @@ impl Interp {
     /// expression level raises 11.1 rather than risk the thread's end.
     #[inline(always)]
     pub(crate) fn stack_exhausted<T>(&self, here: *const T) -> bool {
-        self.stack_base.abs_diff(here.addr()) > self.stack_room
+        self.stack.base.abs_diff(here.addr()) > self.stack.room
     }
 
-    /// What `run` answers, run with half of [`STACK_MARGIN`] admitted by
+    /// What `run` answers, run with half of this stack's reserve admitted by
     /// [`Interp::stack_exhausted`]: the work of raising a condition, 11.1
     /// itself among them, that sends messages to the interpreter's own
     /// objects. `run` runs no code of the program, whose recursion could
@@ -2700,28 +2763,21 @@ impl Interp {
         /// Puts back what it changed also where `run` panics.
         struct Widened<'a> {
             interp: &'a mut Interp,
-            room: usize,
-            widened_stack: Option<usize>,
+            stack: StackBounds,
             processing_uninits: bool,
         }
         impl Drop for Widened<'_> {
             fn drop(&mut self) {
-                self.interp.stack_room = self.room;
-                self.interp.widened_stack = self.widened_stack;
+                self.interp.stack = self.stack;
                 self.interp.processing_uninits = self.processing_uninits;
             }
         }
-        let room = self.stack_room;
+        let stack = self.stack;
         let processing_uninits = std::mem::replace(&mut self.processing_uninits, true);
-        let widened_stack = self.widened_stack.replace(self.stack_base);
-        // No room is a stack that is not known.
-        if room != 0 && widened_stack != Some(self.stack_base) {
-            self.stack_room = room.saturating_add(STACK_MARGIN / 2);
-        }
+        self.stack.admit_recovery();
         let widened = Widened {
             interp: self,
-            room,
-            widened_stack,
+            stack,
             processing_uninits,
         };
         run(widened.interp)
@@ -2734,7 +2790,7 @@ impl Interp {
     /// on Windows do.
     #[inline(always)]
     pub(crate) fn primitive_stack_exhausted<T>(&self, here: *const T) -> bool {
-        self.stack_room != 0 && self.stack_exhausted(here)
+        self.stack.room != 0 && self.stack_exhausted(here)
     }
 
     /// A new timer, not posted, which ends with a wait on it where
@@ -3600,7 +3656,7 @@ impl Interp {
         let baton = crate::sync::Arc::clone(&self.baton);
         let island = crate::island::Island::of(self);
         match served.as_ref().map(|served| served.stack) {
-            Some(stack) if measured && stack.1 != 0 => {
+            Some(stack) if measured && stack.room != 0 => {
                 // A vacancy the callback's thread makes above this lend may
                 // be handed to this thread ([`Interp::start_vacancy_server`]),
                 // which serves it on its own stack, measured as before the
@@ -3627,8 +3683,7 @@ impl Interp {
         let Recall {
             by,
             thread: _,
-            base,
-            room,
+            stack: recalled,
             ends: _,
         } = recall;
         // Once the interpreter has terminated, a callback is refused
@@ -3723,12 +3778,11 @@ impl Interp {
             }
         }
         self.activities.callbacks_lent += usize::from(callback);
-        let stack = (self.stack_base, self.stack_room);
-        self.stack_base = base.unwrap_or(self.stack_base);
-        self.stack_room = match (base, room) {
-            (Some(_), Some(room)) => room,
-            (Some(_), None) => self.pool.stack().saturating_sub(STACK_MARGIN),
-            (None, _) => 0,
+        let stack = self.stack;
+        self.stack = match recalled {
+            RecallStack::Pool(base) => StackBounds::owned(base, self.pool.stack()),
+            RecallStack::Measured(bounds) => bounds,
+            RecallStack::Unknown => StackBounds::unknown(stack.base),
         };
         Some(RecallServed {
             outgoing,
@@ -3773,7 +3827,7 @@ impl Interp {
             return;
         };
         self.activities.room_by = None;
-        (self.stack_base, self.stack_room) = stack;
+        self.stack = stack;
         self.activities.strand.runs_below.truncate(counted);
         self.activities.callbacks_lent -= usize::from(callback);
         pin_leave!(self);
@@ -3999,8 +4053,8 @@ impl Interp {
                 let probe = 0u8;
                 let mut lent = crate::island::Lent::wait(&baton);
                 let interp = lent.interp();
-                let room = interp.pool.stack().saturating_sub(STACK_MARGIN);
-                if interp.serve_vacancy((&raw const probe).addr(), room) {
+                let stack = StackBounds::owned((&raw const probe).addr(), interp.pool.stack());
+                if interp.serve_vacancy(stack) {
                     // The baton went on to another thread as the strand ended.
                     std::mem::forget(lent);
                 }
@@ -4009,9 +4063,8 @@ impl Interp {
         Some(server)
     }
 
-    /// On the thread the innermost vacancy was handed to, `base` the address
-    /// of a local near its stack's base and `room` the stack it may use from
-    /// there: runs the other activities on a strand of its own, with the
+    /// On the thread the innermost vacancy was handed to, with its stack's
+    /// bounds: runs the other activities on a strand of its own, with the
     /// vacating thread's set aside, and serves what is posted. The call counts
     /// in flight until it has returned, so a loop idles for its return rather
     /// than refusing a wait. A failure the other activities answer that is not
@@ -4025,7 +4078,7 @@ impl Interp {
     /// baton. Answers whether it ended so; not where no vacancy was recorded,
     /// which the caller gives back as it was handed. Either way the
     /// interpreter is not this thread's to touch afterwards.
-    pub(crate) fn serve_vacancy(&mut self, base: usize, room: usize) -> bool {
+    pub(crate) fn serve_vacancy(&mut self, stack: StackBounds) -> bool {
         let Some(vacancy) = self.activities.strand.vacancies.last() else {
             return false;
         };
@@ -4036,7 +4089,7 @@ impl Interp {
         );
         let (frame, thread) = (vacancy.frame, vacancy.thread);
         self.begin_strand_above(caller, frame, thread);
-        self.run_unowned(base, room);
+        self.run_unowned(stack);
         true
     }
 
@@ -4075,13 +4128,11 @@ impl Interp {
         self.switch_to(NOBODY, ended);
     }
 
-    /// On a thread whose strand has just begun, with [`NOBODY`] running, `base`
-    /// the address of a local near its stack's base and `room` the stack it
-    /// may use from there: runs the ready activities and serves what is
-    /// posted until its strand ends, as [`Interp::serve_vacancy`] says.
-    fn run_unowned(&mut self, base: usize, room: usize) {
-        self.stack_base = base;
-        self.stack_room = room;
+    /// On a thread whose strand has just begun, with [`NOBODY`] running and
+    /// its stack bounds: runs the ready activities and serves what is posted
+    /// until its strand ends, as [`Interp::serve_vacancy`] says.
+    fn run_unowned(&mut self, stack: StackBounds) {
+        self.stack = stack;
         let mut failed = false;
         loop {
             if !failed {
@@ -4219,7 +4270,7 @@ impl Interp {
                 && served.vacancies.is_empty(),
             "a served strand ended with frames on it"
         );
-        (self.stack_base, self.stack_room) = self.activities.strand.stack;
+        self.stack = self.activities.strand.stack;
         self.activities.resumed_woken = woken;
         let baton = crate::sync::Arc::clone(&self.baton);
         baton.end_strand(target.thread, crate::island::Island::of(self));
@@ -4329,7 +4380,7 @@ impl Interp {
         self.activities.put_back(0);
         let here = std::mem::replace(&mut self.activities.strand, target.strand);
         let id = self.park_strand(here, std::thread::current().id(), me, None);
-        (self.stack_base, self.stack_room) = self.activities.strand.stack;
+        self.stack = self.activities.strand.stack;
         self.activities.resumed_woken = true;
         let baton = crate::sync::Arc::clone(&self.baton);
         let _ = baton.hand_turn(target.thread, crate::island::Island::of(self));
@@ -4360,8 +4411,8 @@ impl Interp {
                 let probe = 0u8;
                 let mut lent = crate::island::Lent::wait(&baton);
                 let interp = lent.interp();
-                let room = interp.pool.stack().saturating_sub(STACK_MARGIN);
-                interp.run_unowned((&raw const probe).addr(), room);
+                let stack = StackBounds::owned((&raw const probe).addr(), interp.pool.stack());
+                interp.run_unowned(stack);
                 // The baton went on to another thread as the strand ended.
                 std::mem::forget(lent);
             });
@@ -4386,7 +4437,7 @@ impl Interp {
         // its own and picks again, which drains the panic and goes on with it.
         if let Some(at) = (self.activities.parked.iter()).position(|parked| parked.id == id) {
             self.activities.strand = self.activities.parked.remove(at).strand;
-            (self.stack_base, self.stack_room) = self.activities.strand.stack;
+            self.stack = self.activities.strand.stack;
             if self.activities.running != me {
                 self.switch_to(me, false);
             }
@@ -4415,7 +4466,7 @@ impl Interp {
             strand.set_aside.is_empty(),
             "a ready activity left where no loop picks"
         );
-        strand.stack = (self.stack_base, self.stack_room);
+        strand.stack = self.stack;
         let pinned = returning.is_some()
             || (strand.owners.last())
                 .is_none_or(|&(owner, below)| owner != resume || below != Below::Free);
@@ -5799,7 +5850,7 @@ impl Interp {
     fn yield_after_notifier_failure(&mut self) -> Result<(), Failure> {
         let probe = 0u8;
         if !self.any_ready()
-            || self.stack_base.abs_diff((&raw const probe).addr()) > self.stack_room / 2
+            || self.stack.base.abs_diff((&raw const probe).addr()) > self.stack.room / 2
         {
             return Ok(());
         }
