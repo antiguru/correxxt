@@ -3018,7 +3018,7 @@
 <a href=#3018 id=3018 data-nosnippet>3018</a>    <span class="doccomment">/// Serves what the calls still in flight post once the run has ended --
 <a href=#3019 id=3019 data-nosnippet>3019</a>    /// a pool thread's recall to end its call, a completion, a command's
 <a href=#3020 id=3020 data-nosnippet>3020</a>    /// end -- until none is in flight, then drops the interpreter.
-<a href=#3021 id=3021 data-nosnippet>3021</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>wind_down(<span class="kw-2">mut </span><span class="self">self</span>) {
+<a href=#3021 id=3021 data-nosnippet>3021</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>wind_down(<span class="kw-2">mut </span><span class="self">self</span>: Box&lt;<span class="self">Self</span>&gt;) {
 <a href=#3022 id=3022 data-nosnippet>3022</a>        <span class="comment">// A socket wait's thread ends only when told to or when its sockets
 <a href=#3023 id=3023 data-nosnippet>3023</a>        // are ready; nothing will take up its answer now.
 <a href=#3024 id=3024 data-nosnippet>3024</a>        </span><span class="attr">#[cfg(any(unix, windows))]

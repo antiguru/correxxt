@@ -496,7 +496,7 @@
 <a href=#496 id=496 data-nosnippet>496</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
 <a href=#497 id=497 data-nosnippet>497</a>
 <a href=#498 id=498 data-nosnippet>498</a>    <span class="doccomment">/// A new interpreter with its library, and whether it started from the copy.
-<a href=#499 id=499 data-nosnippet>499</a>    </span><span class="kw">fn </span>started() -&gt; (Interp, bool) {
+<a href=#499 id=499 data-nosnippet>499</a>    </span><span class="kw">fn </span>started() -&gt; (Box&lt;Interp&gt;, bool) {
 <a href=#500 id=500 data-nosnippet>500</a>        <span class="kw">let </span>before = ADOPTED.get();
 <a href=#501 id=501 data-nosnippet>501</a>        <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
 <a href=#502 id=502 data-nosnippet>502</a>        <span class="macro">assert!</span>(interp.bootstrap_library().is_ok(), <span class="string">"the library installs"</span>);
