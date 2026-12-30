@@ -1,8 +1,8 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `834457025fe0e1ac8977609bcc4de9556c658a29`
-- ooRexx pin `be9dd44c7a6d1a24d4749173f22e182aa24e41c0` from `third_party/ooRexx`
-- ooTest pin r14453
+- Correxxt inventory commit `adb83dc61be3140e83f8a2b058be765a054ca544`
+- ooRexx pin `b35c76f5364047a076bf109240a374ab2a56b8b1` from `third_party/ooRexx`
+- ooTest pin r14477
 
 ## Tracked inventories
 
@@ -10,7 +10,7 @@ These counts describe recorded coverage and exclusions.
 
 - 1627 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 231 active and 85 withdrawn Deviations.
+- `deviations.tsv` lists 230 active and 87 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ the gate excludes on correxxt, each with its reason.
 | Other extensions | 0 | 17 | 0 | 0 |
 | Platform extensions | 7 | 0 | 166 | 0 |
 | Regressions | 0 | 0 | 2 | 0 |
-| RexxUtil | 2 | 0 | 180 | 0 |
+| RexxUtil | 0 | 0 | 180 | 0 |
 | Runtime and source | 4 | 5 | 0 | 0 |
 | Samples | 0 | 0 | 16 | 0 |
 | Streams | 2 | 0 | 0 | 0 |
@@ -52,7 +52,7 @@ Counts describe those shards only. Programs that did not finish are among the no
 
 ### ooTest suite
 
-ooTest r14453, all groups, the run complete over 447 groups. These are per-test outcomes as recorded by the suite gate.
+ooTest r14477, all groups, the run complete over 447 groups. These are per-test outcomes as recorded by the suite gate.
 A test blocked at load never started. A started test can lack a final verdict.
 An excluded test is outside the gate on that engine, for the reason its group's row records.
 
@@ -76,18 +76,18 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Native API | ooRexx | 906 | 906 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | correxxt | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | ooRexx | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | correxxt | 1717 | 1717 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | ooRexx | 1717 | 1717 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | correxxt | 1718 | 1718 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | ooRexx | 1718 | 1718 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Platform extensions | correxxt | 32 | 25 | 7 | 0 | 0 | 0 | 166 | 0 |
 | Platform extensions | ooRexx | 32 | 32 | 0 | 0 | 0 | 0 | 166 | 0 |
 | Regressions | correxxt | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Regressions | ooRexx | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
-| RexxUtil | correxxt | 266 | 264 | 2 | 0 | 0 | 0 | 180 | 0 |
+| RexxUtil | correxxt | 266 | 266 | 0 | 0 | 0 | 0 | 180 | 0 |
 | RexxUtil | ooRexx | 266 | 266 | 0 | 0 | 0 | 0 | 180 | 0 |
 | Runtime and source | correxxt | 84 | 80 | 4 | 0 | 0 | 0 | 0 | 0 |
 | Runtime and source | ooRexx | 84 | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
-| RxSock | correxxt | 54 | 54 | 0 | 0 | 0 | 0 | 0 | 0 |
-| RxSock | ooRexx | 54 | 54 | 0 | 0 | 0 | 0 | 0 | 0 |
+| RxSock | correxxt | 58 | 58 | 0 | 0 | 0 | 0 | 0 | 0 |
+| RxSock | ooRexx | 58 | 58 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Samples | correxxt | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
 | Samples | ooRexx | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
 | Streams | correxxt | 284 | 284 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -192,8 +192,6 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Platform extensions | Environment | the test stats the C++ rxapi's socket file $XDG_RUNTIME_DIR/.ooRexx-VERSION-ARCH-USER.service, which this crate's service (own name and protocol, D7) does not create; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt | 6 |
 | Platform extensions | NotRun | platform windows | 166 |
 | Regressions | NotRun | restrictOS line 41 | 2 |
-| RexxUtil | Deviation 42 | the program the test runs calls SysFork three times before it waits, which correxxt refuses | 1 |
-| RexxUtil | Deviation 42 | the program the test runs calls SysFork, which correxxt refuses | 1 |
 | RexxUtil | NotRun | restrictOS line 42 | 93 |
 | RexxUtil | NotRun | restrictOS line 43 | 72 |
 | RexxUtil | NotRun | restrictOS line 44 | 15 |
