@@ -928,6 +928,84 @@ fn read_once_done(dir: &Path) -> (Option<i32>, String, String) {
     (status.code(), log, written)
 }
 
+/// **A process forks while another activity's SAY waits for room**: what the program said before
+/// the call is written once, behind that SAY and ahead of what the child says. The child of a
+/// program that had said nothing lacks the thread that writes the SAY, and writes for itself,
+/// which can come between two parts of the SAY.
+// spec: conc.activities.deviation.16 util.sysfork.answer
+#[test]
+fn a_program_forks_while_another_activity_s_say_waits() {
+    let said = format!("{}\n", "x".repeat(200_000));
+    for (name, before) in [("behind", "say 'before'"), ("nothing", "nop")] {
+        let dir = fixture(
+            &format!("say-forks-{name}"),
+            &format!(
+                "says = .worker~new~start('says')\n\
+                 call SysSleep 0.3\n\
+                 {before}\n\
+                 alarm = .Alarm~new(0.4, .message~new(.worker~new, 'reads'))\n\
+                 if SysFork() = 0 then do\n\
+                 \x20 say copies('c', 100000)\n\
+                 \x20 exit 3\n\
+                 end\n\
+                 ended = SysWait() / 256\n\
+                 call lineout 'log', ended says~result; call lineout 'log'\n\
+                 ::class worker\n\
+                 ::method says\n\
+                 \x20 say copies('x', 200000)\n\
+                 \x20 return 'said'\n\
+                 ::method reads\n\
+                 \x20 call lineout 'done', ''; call lineout 'done'\n"
+            ),
+        );
+        let (code, log, written) = read_once_done(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((code, log.as_str()), (Some(0), "3 said\n"), "{name}");
+        if name == "behind" {
+            let child = "c".repeat(100_000);
+            assert!(written == format!("{said}before\n{child}\n"), "{name}");
+        } else {
+            let (says, forked): (String, String) =
+                written.chars().partition(|&letter| letter == 'x');
+            assert_eq!((says.len(), forked.len()), (200_000, 100_002), "{name}");
+        }
+    }
+}
+
+/// **A halt that ends SysFork's wait for another activity's SAY makes no child**: the call answers
+/// -1, the HALT is raised once, after it as after SysWait, and what the program said before is
+/// written.
+// spec: util.sysfork.answer
+#[test]
+fn a_signal_ends_a_fork_that_waits_for_another_activity_s_say() {
+    let dir = fixture(
+        "say-fork-halted",
+        "call on halt name h\n\
+         says = .worker~new~start('says')\n\
+         call SysSleep 0.3\n\
+         say 'before'\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         pid = SysFork()\n\
+         call lineout 'log', pid\n\
+         exit\n\
+         h: call lineout 'log', 'halt at' sigl; return\n\
+         ::class worker\n\
+         ::method says\n\
+         \x20 signal on halt name ended\n\
+         \x20 say copies('x', 200000)\n\
+         ended: return\n",
+    );
+    let ended = run(&dir, Some("halt"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (ended.code, ended.log.as_str()),
+        (Some(0), "-1\nhalt at 7\n"),
+        "{}",
+        ended.stderr
+    );
+    assert_eq!(ended.stdout.matches("before").count(), 1);
+}
+
 /// **A halt of a SAY that waits for another activity's SAY drops its own line alone**: one
 /// activity's SAY waits for room, the main activity leaves a line in the buffer of standard
 /// output, and a second activity's long SAY waits for the first. The halt of the second leaves the
@@ -965,4 +1043,108 @@ fn the_halt_of_a_say_behind_another_keeps_the_other_activities_lines() {
     assert_eq!((code, log.as_str()), (Some(0), "b halted\na halted\n"));
     assert!(written.ends_with("small\n"));
     assert!(!written.contains('b'));
+}
+
+/// A program that calls itself 2,000 deep and then runs `last`, so that a report of what ends it
+/// there is longer than a pipe takes.
+fn deep(first: &str, last: &str) -> String {
+    format!(
+        "{first}\n\
+         call f 2000\n\
+         exit 0\n\
+         f: procedure; arg n\n\
+         \x20 if n = 0 then do; {last}; end\n\
+         \x20 call f n - 1\n\
+         \x20 return\n\
+         h: trapped = 1; return\n"
+    )
+}
+
+/// **The long report of a halt that nobody reads does not wait line by line**: the first line that
+/// waits for room ends the report.
+// spec: bif.charout.std.halt
+#[test]
+fn the_long_report_of_a_halt_that_nobody_reads_does_not_wait() {
+    let dir = fixture(
+        "deep-halt-report",
+        &deep(
+            "",
+            "call lineout 'begun', 'x'; call lineout 'begun'; do forever; call syssleep 1; end",
+        ),
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+    assert!(!ended.stderr.contains("Error 4.1"));
+}
+
+/// **An error report after a halt that the program took is written whole**, though standard error
+/// is read only a second after the report has filled the pipe: the signal is over by then.
+// spec: bif.charout.std.halt
+#[test]
+fn an_error_report_after_a_trapped_signal_is_whole() {
+    let dir = fixture(
+        "report-after-trap",
+        &deep(
+            "call on halt name h; trapped = 0\n\
+             call lineout 'begun', 'x'; call lineout 'begun'\n\
+             do until trapped; call syssleep 0.05; end\n\
+             call lineout 'log', 'trapped'; call lineout 'log'",
+            "x = 1 / 0",
+        ),
+    );
+    let mut command = host_process::with_default_halting_signals();
+    let mut owned = Owned::new(
+        command
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let pid = rustix::process::Pid::from_raw(owned.child().id().try_into().expect("a pid"))
+        .expect("a positive pid");
+    let there = |name: &str| {
+        let deadline = Instant::now() + BOUND;
+        while !dir.join(name).exists() {
+            assert!(Instant::now() < deadline, "no file {name}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    there("begun");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+    there("log");
+    std::thread::sleep(Duration::from_millis(1500));
+    let mut report = String::new();
+    let mut stderr = owned.child().stderr.take().expect("the error pipe");
+    stderr.read_to_string(&mut report).expect("the report read");
+    let status = owned.child().wait().expect("the program waited for");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(status.code(), Some(214));
+    assert_eq!(report.matches("call f n - 1").count(), 2000);
+    assert!(report.contains("Error 42.3"));
+}
+
+/// **A halt that no trap takes ends the traced routines it leaves, though nobody reads the
+/// trace**: their `<I<` lines do not wait for room, each in turn or at all.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_traced_routines_that_nobody_reads() {
+    let dir = fixture(
+        "trace-routines",
+        "call r 100\n\
+         exit 0\n\
+         ::routine r\n\
+         \x20 use arg n\n\
+         \x20 if n > 0 then call r n - 1\n\
+         \x20 call lineout 'begun', 'x'; call lineout 'begun'\n\
+         \x20 do forever; n = n + 1; end\n\
+         ::options trace r\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
 }

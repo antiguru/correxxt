@@ -22,7 +22,7 @@ y = left(x, 10)
 0.00
 
 copies fill=a
-y = left(x, 64000000)
+y = left(x, length(x))
 ----
 1.00
 
@@ -192,12 +192,12 @@ y = words(x) wordpos('b', x)
 0.00
 
 copies fill=a
-y = center(x, 64000000)
+y = center(x, length(x))
 ----
 0.00
 
 copies fill=a
-y = right(x, 64000000)
+y = right(x, length(x))
 ----
 0.00
 

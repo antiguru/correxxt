@@ -40,7 +40,7 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         let mut opened = self.open_constant_level(id, program, run, directive, level)?;
         let result = self.run_on_constant_level(id, program, &mut opened, directive, expression);
-        self.close_constant_level(opened, result.as_ref().ok().copied());
+        self.close_constant_level(opened, result.as_ref().copied());
         result
     }
 
@@ -233,9 +233,12 @@ impl Interp {
     }
 
     /// Pops `opened` and what [`Interp::open_constant_level`] pushed below it,
-    /// after its `<I<` line, which `value`, the last expression's, decides:
-    /// `None` where that expression failed.
-    pub(super) fn close_constant_level(&mut self, opened: ConstantLevel, value: Option<ObjRef>) {
+    /// after its `<I<` line, which `value`, the last expression's, decides.
+    pub(super) fn close_constant_level(
+        &mut self,
+        opened: ConstantLevel,
+        value: Result<ObjRef, &Failure>,
+    ) {
         let ConstantLevel {
             frame,
             installing,
@@ -244,7 +247,7 @@ impl Interp {
             refused: _,
             made_for: _,
         } = opened;
-        self.trace_invocation_exit(|| value, value.is_some());
+        self.trace_invocation_exit(|| value.ok(), value.err());
         self.guard_off_at_end();
         self.activity.call_context = saved_context;
         self.pop_activation();

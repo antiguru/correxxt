@@ -103,9 +103,10 @@ does a LINEIN that it ends waiting for the standard input, where ooRexx loses
 the rest of that line too, since its next LINEIN fails; a CHARIN that it ends
 keeps the characters it had taken for the next read too, where ooRexx loses
 them; a wait for the result or the end of a message, or for a lock, is not
-woken. ooRexx ends only the SysSleep, the SysGetKey, the SysWaitEventSem or
-SysRequestMutexSem with no time limit and the wait for a command of the activity
-that the program began on, and can leave the other waits waiting for ever; its
+woken. ooRexx ends only the SysSleep, the SysGetKey, the SysWait, the SysFileCopy
+of a named pipe, the SysWaitEventSem or SysRequestMutexSem with no time limit and
+the wait for a command of the activity that the program began on, and can leave
+the other waits waiting for ever; its
 LINEIN on a named pipe goes on waiting until a line end or the end of the input
 comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
 unpredictable. When native code asks for a halt of every activity, or with
@@ -139,7 +140,13 @@ are interrupted with SIGINT, so that one that ignores SIGINT, or that a shell
 started with `&`, runs on. On Windows they are terminated, those started with
 `start /b` too, except for those not on the interpreter's console. A signal's
 halt leaves the command alone, as ooRexx does, since Ctrl-C reaches it by
-itself. The LINEIN wait was added by the owner on
+itself. A halt, by a signal, by a message's `halt` or by native code, ends a wait
+in SysWait, SysGetKey and a SysFileCopy from or to a named pipe or a device such
+as a terminal too, in every activity: they then answer `-1`, the null string and
+`4`. In ooRexx only a signal does, and only in the activity that the program
+began on; the others wait on to the end. The child stays, so that a later SysWait
+still gets it, and the target of the copy can be left partly written. This was
+ruled by the owner on 2026-12-30. The LINEIN wait was added by the owner on
 2026-12-21 (#1960), and the `halt` of a waiting read, by a message's `halt` or
 by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's `halt` ends the other waits, on
@@ -148,11 +155,10 @@ the standard input (#2358), on 2026-12-27.
 A halting signal ends a write to the standard error that waits for room, as it
 ends one to the standard output, where ooRexx r14451 goes on waiting: CHAROUT
 and LINEOUT to `STDERR`, the methods of `.ERROR`, trace lines and error reports
-([the rule](r:bif.charout.std.halt)). A write to the standard error that begins
-before the program has taken the HALT of such a signal, such as the trace line
-of the clause that takes it, and the report of the error that a halt raised,
-break off where the standard error takes nothing for half a second, so a
-program whose standard error nobody reads ends on Ctrl-C. A `halt` sent to the
+([the rule](r:bif.charout.std.halt)). What the program still writes there
+before it has taken the HALT, or as a HALT that no trap takes ends it, breaks off
+where the standard error takes nothing for half a second, so a program whose
+standard error nobody reads ends on Ctrl-C. A `halt` sent to the
 message an activity runs, or one that native code asks for, ends that
 activity's SAY, CHAROUT, LINEOUT or method of `.OUTPUT` or `.ERROR` that waits
 for room in the standard output or standard error, as a halting signal does,
@@ -240,14 +246,21 @@ and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
 records ([rule](r:bif.linein.transient)), nor CHAROUT and LINEOUT of a
 megabyte or more or to a pipe or FIFO that has no room
 ([rule](r:bif.charout.apart)), nor SysFileCopy and SysFileMove of a file that
-holds a megabyte or more ([rule](r:util.sysfilecopy.apart)), nor SAY, CHAROUT,
-LINEOUT and the methods of `.OUTPUT` and `.ERROR` that wait for room in the
-program's own standard output or standard error, once they have waited 10 to
-20 ms ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)); a trace line
-or an error report that waits still holds them. Narrowed by the
+holds a megabyte or more ([rule](r:util.sysfilecopy.apart)), nor SysWait,
+SysGetKey waiting for a key, and SysFileCopy from or to a named pipe or a device
+such as a terminal ([SysWait](r:util.syswait.waiting),
+[SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)),
+nor SAY, CHAROUT, LINEOUT and the methods of `.OUTPUT` and `.ERROR` that wait for
+room in the program's own standard output or standard error, once they have waited
+10 to 20 ms ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)); a trace
+line or an error report that waits still holds them.
+SysFileSearch, SysDumpVariables, SysAddRexxMacro and SysLoadRexxMacroSpace on a
+named pipe, and SysFileMove of one to another file system, still hold the others
+up. Narrowed by the
 owner on 2026-12-25, for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for
 streams of records; narrowed on 2026-12-28 for long writes and copies, and on
-2026-12-30 for writes to the standard streams.
+2026-12-30 for SysWait, SysGetKey and the copy of a named pipe, and for writes to
+the standard streams.
 
 ## 17. Withdrawn
 
@@ -3139,23 +3152,18 @@ commands that the program runs, as in ooRexx r14451
 ([rule](r:rxsock.sockets.inherit)). Withdrawn on 2026-12-30, when ooRexx had
 fixed its bug 2350 (r14447).
 
-## 314. Line ends in the headers of a mail's part
+## 314. Withdrawn
 
-`mime.cls` writes each run of line ends in a header's value as one blank
-([rule](r:rxsock.mime.headers.deviation.314)). ooRexx writes them as they are: a
-line end in a part's description then starts a header of its own, which the SMTP
-client sends with the message's headers. Ruled by the owner on 2026-12-29.
-Narrowed for what `smtp.cls` sends and what a part stores on 2026-12-30, which
-are as in ooRexx r14451 (upstream bug 2350).
+A line end in the value of a part's header no longer becomes a blank: `mime.cls`
+raises `SYNTAX 88.940` when the value is set, and takes a folded value, as in
+ooRexx r14476 ([rule](r:rxsock.mime.headers)). Withdrawn on 2026-12-30, when
+ooRexx had fixed its bug 2351 (r14476).
 
-## 315. No password of SITE PSWD in an FTP trace
+## 315. Withdrawn
 
-`rxftp.cls` shows `XXXX` in place of the passwords of a `SITE PSWD` command, in
-its display and its log, whatever the case of the verb
-([rule](r:pkg.rxftp.trace.deviation.315)). ooRexx shows both passwords. A log or
-a display that others can read then gives away what the program logs in with.
-Ruled by the owner on 2026-12-29. Narrowed for `PASS` and `ACCT` on 2026-12-30,
-which are as in ooRexx r14451 (upstream bug 2350).
+`rxftp.cls` shows `XXXX` in place of the passwords of a `SITE PSWD` command, as
+in ooRexx r14476 ([rule](r:pkg.rxftp.trace.pswd)). Withdrawn on 2026-12-30, when
+ooRexx had fixed its bug 2352 (r14476).
 
 ## 316. A HALT that breaks off a SAY's write
 

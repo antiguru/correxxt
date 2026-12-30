@@ -50,7 +50,7 @@ jobs:
           key: ${{ steps.key.outputs.key }}
       - name: Install oracle build dependencies
         if: steps.cache.outputs.cache-hit != 'true'
-        run: scripts/apt-install.sh cmake subversion libxml2-dev libncurses-dev
+        run: scripts/apt-install.sh cmake libxml2-dev libncurses-dev
       - name: Build third-party trees
         if: steps.cache.outputs.cache-hit != 'true'
         run: scripts/setup-third-party.sh
@@ -191,9 +191,6 @@ jobs:
         uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
-      - name: Install svn
-        # The extractor tests ask the oodocs working copy for its revision.
-        run: scripts/apt-install.sh subversion
       - name: Allow unprivileged network namespaces
         # tests/udp_send_timeout.rs needs one, and fails where it is refused.
         run: scripts/allow-network-namespaces.sh
@@ -208,7 +205,7 @@ jobs:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo env TMPDIR=/var/tmp
         run: >
           cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
-          --profile standalone --run-ignored only -E 'package(correxxt) & test(/^needs_root::/)'
+          --profile standalone --run-ignored only -E 'package(correxxt) & test(/(^|::)needs_root::/)'
 
   # The specification's examples on the oracle, from the same archive.
   spec-oracle:
@@ -507,8 +504,6 @@ jobs:
         uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
-      - name: Install svn
-        run: scripts/apt-install.sh subversion
       - name: Cargo clippy with pinning
         run: cargo clippy --locked -p correxxt --all-targets --features pinning,ir-view -- -D warnings
       - name: Pinning tests
@@ -589,9 +584,6 @@ jobs:
         uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
-      - name: Install svn
-        # The extractor tests ask the oodocs working copy for its revision.
-        run: scripts/apt-install.sh subversion
       - name: Cargo nextest
         run: >
           cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
@@ -660,9 +652,6 @@ jobs:
         uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
-      - name: Install svn
-        # The extractor tests ask the oodocs working copy for its revision.
-        run: scripts/apt-install.sh subversion
       - name: Cargo build
         run: cargo build --locked --workspace --all-targets
       - name: Cargo nextest
@@ -749,7 +738,7 @@ jobs:
         # libcrypt is what `SysCrypt` loads.
         run: |
           sudo dpkg --add-architecture i386
-          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386 libcrypt1:i386 subversion time
+          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386 libcrypt1:i386 time
       - name: Install the i686 toolchain
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host

@@ -18,8 +18,9 @@ under the [memory cap](developing.md#memory-cap).
 
 * Check open PRs and active worktrees for an existing bump. Use one owning branch.
 * Record the starting pins.
-* Verify the runtime mirror commit and its SVN revision. Then verify the ooTest and oodocs revisions
-  independently.
+* The GitHub repositories `ooRexx/ooRexx`, `ooRexx/test` and `ooRexx/docs` mirror ooRexx's SVN. The
+  last line of a commit's message names its SVN revision. Check for each of the three that this is
+  the revision you mean to pin.
 * Explain why the selected revisions belong together.
 
 ## 2. Move the pins
@@ -27,7 +28,8 @@ under the [memory cap](developing.md#memory-cap).
 The pins live in several places, and a bump moves all of them in one commit:
 
 * The `third_party/ooRexx` gitlink, and the revision that `README.md` names.
-* `OOTEST_REVISION` and `OODOCS_REVISION` in `scripts/setup-third-party.sh`.
+* `OOTEST_REVISION`, `OODOCS_REVISION` and the commit beside each in
+  `scripts/setup-third-party.sh`.
 * `corpus/suite-revision.txt`.
 * The `OOTEST_REVISION` constant in `bif_assertions.rs` and `keyword_assertions.rs` in
   `src/correxxt/tests/`, and in `extract_bif.rs` and `extract_keyword.rs` in `src/extract/tests/`.
@@ -37,8 +39,9 @@ The pins live in several places, and a bump moves all of them in one commit:
 * `corpus/suite-groups.txt`, the list of all groups with its stamp, regenerated as below.
 
 `corpus/suite-groups.txt` is what checks that an ooTest checkout is complete, so do not generate it
-from your checkout. Regenerate it from the **remote pinned ooTest revision**. It holds the canonical
-paths beneath `test/branches/5.3.0/trunk/ooRexx`, without the `.testGroup` suffix:
+from your checkout. Regenerate it from SVN at the pinned ooTest revision, which checks the mirror
+too. It holds the canonical paths beneath `test/branches/5.3.0/trunk/ooRexx`, without the
+`.testGroup` suffix:
 
 ```sh
 revision=$(cat corpus/suite-revision.txt)
@@ -65,8 +68,7 @@ as a full run.
    once the build ends.
 4. Link that `third_party/oracle`, `ootest` and `oodocs` into every follow-up worktree.
 
-After the bump merges, run setup again in each checkout that kept the old pins. Setup reuses the
-existing `ootest` and `oodocs`, so move them aside first.
+After the bump merges, run setup again in each checkout that kept the old pins.
 
 ## 4. Regenerate the derived files
 

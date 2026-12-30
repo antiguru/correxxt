@@ -311,8 +311,9 @@ the guarded method took HALT then stop
 r[conc.halt.pending.deviation.10]
 A HALT that `halt` sends to the message an activity runs ends that activity's
 wait for a `GUARD ... WHEN` condition, for the post of an `EventSemaphore`, for
-a `MutexSemaphore`, in `SysWaitEventSem`, `SysRequestMutexSem` or `SysSleep`,
-or for a command, as a HALT that a signal asks for does ([the
+a `MutexSemaphore`, in `SysWaitEventSem`, `SysRequestMutexSem`, `SysSleep`,
+`SysWait`, `SysGetKey` or a `SysFileCopy` from or to a named pipe, or for a
+command, as a HALT that a signal asks for does ([the
 rule](r:conc.halt.deviation.10)): the clause that waited finishes with the
 answers that rule gives, RC is `-4` after the command, and the activity takes
 the HALT at once. It ends a LINEIN, CHARIN, CHARS or LINES waiting for input of
@@ -1558,7 +1559,11 @@ answering 0, `SysWaitEventSem` and `SysRequestMutexSem` answering `0` with no
 limit and `121` with one ([the event rule](r:util.syseventsem.wait), [the
 mutex rule](r:util.sysmutexsem.request)), and `SysSleep` answering `4` ([the
 rule](r:util.syssleep.answer)), and the activity takes the HALT at once
-(Deviation 10). It ends the wait of LINEIN for a line of a named pipe or
+(Deviation 10). It ends a wait in `SysWait`, in `SysGetKey` and in a
+`SysFileCopy` from or to a named pipe or a device such as a terminal too, which
+then answer `-1`, the null string and `4` ([SysWait](r:util.syswait.deviation.10),
+[SysGetKey](r:util.sysgetkey.halt), [SysFileCopy](r:util.sysfilecopy.deviation.10)).
+It ends the wait of LINEIN for a line of a named pipe or
 another transient stream too: LINEIN fails as an interrupted read and keeps
 the part of the line that had come for the next read ([the
 rule](r:bif.linein.transient)). The first such
@@ -1578,7 +1583,8 @@ example tests that. A wait for the result or the end of a message, or for the lo
 not ended. A `halt` sent to a message ends the same waits of the
 activity that runs it ([the rule](r:conc.halt.pending.deviation.10)). ooRexx ends some of these waits for a
 signal, and only on the activity that the `rexx` command began the program on:
-there the wait in `SysSleep`, the wait with no limit in `SysWaitEventSem` or
+there the wait in `SysSleep`, in `SysWait`, in `SysGetKey` and in such a
+`SysFileCopy`, the wait with no limit in `SysWaitEventSem` or
 `SysRequestMutexSem`, and the wait for a command end at once; its LINEIN on a
 named pipe goes on waiting until a line end or the end of the input comes. It
 ends no wait

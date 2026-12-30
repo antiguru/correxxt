@@ -288,13 +288,16 @@ it waits, as in ooRexx (Deviation 16), and a `halt` of the activity's message,
 or one that native code asks for, then ends it as a signal does, where ooRexx
 goes on waiting (Deviation 10); a later write of the program to the same stream
 waits for it to end. A trace line or an error report that waits for room still
-holds the other activities, and only a signal ends it. A write to
-the standard error that begins before the program has taken the HALT of such a
-signal, such as the trace line of the clause that takes it, and the report of
-the error that a halt raised, break off where the standard error takes nothing
-for half a second, so a program whose standard error nobody reads ends on
-Ctrl-C, with the HALT's code. Tests show this, since the write needs a reader
-outside the program.
+holds the other activities, and only a signal ends it. Three kinds
+of write to the standard error break off where it takes nothing for half a
+second, so a program whose standard error nobody reads ends on Ctrl-C, with the
+HALT's code: a write that begins before the activity has taken the HALT of such
+a signal, such as the trace line of the clause that takes it; the `<I<` lines of
+the routines and methods that a HALT leaves which no trap takes; and the error
+report of such a HALT that a signal asked for. The rest of such a report is not
+written. A signal whose HALT the activity has taken, or that another interpreter
+instance of the process took, breaks off no later write. Tests show this, since
+the write needs a reader outside the program.
 
 ## Deviations
 

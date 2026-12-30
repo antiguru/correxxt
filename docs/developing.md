@@ -31,7 +31,7 @@ ooRexx when you compare the two interpreters.
 
 The regular tests are those of the `standalone` profile. They run under
 [nextest](https://nexte.st), which you install as a prebuilt binary or with
-`cargo install cargo-nextest --locked`. They also need `svn`, `cc`, `c++` and `g++` on `PATH`, and
+`cargo install cargo-nextest --locked`. They also need `git`, `cc`, `c++` and `g++` on `PATH`, and
 they call `cc` by name even when a Cargo build uses `CC`. A few need more of the machine, which
 [What some tests need](#what-some-tests-need) lists.
 
@@ -71,10 +71,10 @@ python3 scripts/test_preflight.py
 
 The setup script checks out the `third_party/ooRexx` submodule, builds it as `third_party/oracle`
 (CMake `Release`) and links `build` to that. It also checks out ooTest and the documentation at a
-fixed revision. It reuses existing checkouts at their current revisions, so move one aside and run
-setup again when the preflight calls it out of date. The preflight checks the tools, the checkouts
-and the oracle libraries in `build/lib/`. After that, the `ci` profile runs
-[every test](#run-all-tests).
+fixed revision, from ooRexx's GitHub mirrors. When the pins have moved, run setup again: it moves
+these two checkouts to the new revisions. It leaves a linked one alone, and stops at one with local
+changes. The preflight checks the tools, the checkouts and the oracle libraries in `build/lib/`.
+After that, the `ci` profile runs [every test](#run-all-tests).
 
 ## Running ooRexx and correxxt
 
@@ -334,8 +334,12 @@ tree, a host's limits or a pointer width from hiding a failure:
 * A test that cannot run on a CI host fails naming the reason, as `tests/udp_send_timeout.rs` does,
   or is marked ignored with the reason. A test that skips where its host lacks something adds no
   coverage there.
-* A test that needs root goes into a module named `needs_root`, is marked ignored and asserts that it
-  has root. CI runs that module with `sudo` ([CI](ci.md#tests-that-need-root)).
+* An ignored test runs only where somebody asks for it, so its reason says who does, or why nothing
+  has to. `src/core/tests/ignored_tests.rs` lists how the reasons start and fails for any other. A
+  new kind takes a line there.
+* A test that needs root goes into a module named `needs_root` of the package `correxxt`, is marked
+  ignored and asserts that it has root. CI runs those modules with `sudo`
+  ([CI](ci.md#tests-that-need-root)).
 * A size pin (`assert!(size_of::<T>() == N)`) holds for 64-bit targets only, under
   `#[cfg(target_pointer_width = "64")]`.
 * A test whose outcome depends on how many bytes objects take, such as one that crosses
@@ -439,7 +443,8 @@ A host may fork while its other threads run programs, and the child has only the
 So a lock or a once-made value in a `static` is of a type of `correxxt-forks`, which a fork leaves
 usable. `clippy.toml` refuses `Mutex::new`, `RwLock::new`, `OnceLock::new`, `LazyLock::new` and
 `Once::new` of `std`'s, the ways to make one in a `static`. A `static` condition variable is `std`'s
-`Condvar`, which needs no care. Everywhere else use `std`'s types, made with `from` or `default`.
+`Condvar`: in repeated forks on Linux and on macOS, while threads waited on one, no thread that the
+child started missed a wake-up. Everywhere else use `std`'s types, made with `from` or `default`.
 Start a thread of the interpreter's with `correxxt_forks::thread`, which clippy doesn't check.
 
 ### Macros, comments and representation

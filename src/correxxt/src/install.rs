@@ -1364,14 +1364,14 @@ impl Interp {
                 }
                 Err(failure) => {
                     if let Some(on_level) = opened.take() {
-                        self.close_constant_level(on_level, None);
+                        self.close_constant_level(on_level, Err(&failure));
                     }
                     return Err(self.constant_failed(failure, id, program, index, last_class));
                 }
             }
         }
         if let Some(on_level) = opened {
-            self.close_constant_level(on_level, Some(last));
+            self.close_constant_level(on_level, Ok(last));
         }
         Ok(())
     }

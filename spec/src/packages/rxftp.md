@@ -2,7 +2,7 @@
 element: "rxftp"
 kind: class
 rexxref: "RxFtp Class Library Reference > RxFtp Method Reference"
-deviations: [263, 315]
+deviations: [263]
 ---
 
 # rxftp
@@ -1318,10 +1318,9 @@ log|200 ok
 server|QUIT
 ```
 
-r[pkg.rxftp.trace.deviation.315]
+r[pkg.rxftp.trace.pswd]
 The display and the log hide the passwords of a `SITE PSWD` command too, in any
-case, and show it as `SITE PSWD XXXX`. ooRexx shows the command as it is
-(Deviation 315).
+case, and show it as `SITE PSWD XXXX`.
 
 ```rexx
 name = 'ftp.log'

@@ -3,12 +3,9 @@
 //! this crate in-process and uncapped, so it cannot see a run whose bytes the
 //! collector is never told about.
 
-#![expect(clippy::disallowed_methods, reason = "this harness bounds a real run")]
-
 mod support;
 
 use std::fs;
-use std::path::Path;
 use support::memory_cap::run_under_memory_cap;
 use support::oracle::ORACLE_MEMORY_LIMIT_KIB;
 
@@ -22,13 +19,7 @@ const PEAK_RSS_KIB: u64 = 524_288;
 /// while a copy's text was charged nowhere, was OOM-killed under `memcap 2G`.
 #[test]
 fn copies_of_a_large_string_subclass_instance_run_under_the_oracles_memory_cap() {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("instance-copies-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a probe directory of this run's own");
+    let dir = support::run_dir::fresh("instance-copies");
     fs::write(
         dir.join("main.rex"),
         "big = .k~new(copies('x', 1000000))\n\
