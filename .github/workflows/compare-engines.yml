@@ -13,21 +13,5 @@ jobs:
         with:
           cache: false
       - run: cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - name: Processor time of an idle wait
-        shell: pwsh
-        run: |
-          Set-Content idle.rex -Value 'use arg name', 'p = .stream~new(name)', 'if p~open("both") \== "READY:" then exit 1', 'x = p~linein'
-          Set-Content sleep.rex -Value 'call SysSleep 30'
-          foreach ($round in 1..2) {
-            $name = "idle$round"
-            $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, 'Byte', 'Asynchronous', 4096, 4096)
-            $wait = Start-Process ./target/release/rexx.exe -ArgumentList 'idle.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
-            $sleep = Start-Process ./target/release/rexx.exe -ArgumentList 'sleep.rex' -NoNewWindow -PassThru
-            if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'no connection' }
-            Start-Sleep 2
-            $a = $wait.TotalProcessorTime.TotalMilliseconds; $b = $sleep.TotalProcessorTime.TotalMilliseconds
-            Start-Sleep 20
-            $wait.Refresh(); $sleep.Refresh()
-            "in 20 s: pipe $($wait.TotalProcessorTime.TotalMilliseconds - $a) ms, sleep $($sleep.TotalProcessorTime.TotalMilliseconds - $b) ms, ended $($wait.HasExited)"
-            $server.Dispose(); $null = $wait.WaitForExit(5000); $null = $sleep.WaitForExit(15000)
-          }
+      - run: python -u scripts/trial_wait.py target/release/rexx.exe
+        timeout-minutes: 8
