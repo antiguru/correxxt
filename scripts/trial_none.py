@@ -57,24 +57,20 @@ def timed(f):
     return (r[0], round(now() - t0, 3)) if r else "blocked for 1 s"
 def take(h, n=20):
     b = ctypes.create_string_buffer(n); m = w.DWORD(); ok = k.ReadFile(h, b, n, ctypes.byref(m), None); return b.raw[:m.value] if ok else ctypes.get_last_error()
-for kind in ("remote byte", "remote message"):
-    c, s = pipes(kind); r = Reader(c); time.sleep(0.5); put(s, b"abc"); print(kind, "data after 0.5 s:", r.end(), "then held", peek(c), "taken", take(c), flush=True)
-    put(s, b"ab"); r = Reader(c); print(kind, "data already there:", r.end(), "held", peek(c), take(c))
-    r = Reader(c); time.sleep(0.3); ok = put(s, b""); print(kind, "a write of no bytes:", bool(ok), r.end(), "held", timed(lambda: peek(c)))
-    if r.done is None: put(s, b"q"); print(kind, "then a write of one:", r.end())
-    time.sleep(0.2)
-    print(kind, "clear", peek(c)); 
-    if peek(c) > 0: take(c)
-    r = Reader(c); time.sleep(0.2); print(kind, "peek while it waits:", timed(lambda: peek(c)))
-    d = _winapi.DuplicateHandle(_winapi.GetCurrentProcess(), c, _winapi.GetCurrentProcess(), 0, False, 2)
-    print(kind, "peek of a duplicate:", timed(lambda: peek(d)))
-    if kind != "anonymous":
-        print(kind, "write on it:", timed(lambda: put(c, b"w")), "on a duplicate:", timed(lambda: put(d, b"w")))
-    print(kind, "another process peeks:", other(c, "r=k.PeekNamedPipe(h,None,0,None,ctypes.byref(n),None)"), "writes:" , other(c, "r=k.WriteFile(h,b'w',1,ctypes.byref(n),None)") if kind != "anonymous" else "-", flush=True)
-    print(kind, "file type:", timed(lambda: k.GetFileType(w.HANDLE(c))))
-    print(kind, "cancel:", r.cancel(), r.end(), flush=True); time.sleep(0.2)
-    put(s, b"xyz"); time.sleep(0.1); print(kind, "after the cancel:", peek(c), take(c))
-    r = Reader(c, 0.5); print(kind, "cancel before the read:", r.cancel(), "then", r.end(1.2), "again", r.cancel(), r.end())
-    r = Reader(c); time.sleep(0.3); k.CloseHandle(s); print(kind, "the other side closes:", r.end(), "peek", peek(c), flush=True)
 
+def raw(h, n):
+    b = ctypes.create_string_buffer(max(n, 1)); m = w.DWORD(); ok = k.ReadFile(h, b, n, ctypes.byref(m), None)
+    return (b.raw[:m.value], 0 if ok else ctypes.get_last_error())
+for kind in ("remote message", "remote byte", "message"):
+    for zero in (False, True):
+        for size in (1, 20, 4096):
+            c, s = pipes(kind); out = []
+            for text in (b"ab", b"c\r\nd", b"e\r\n"):
+                put(c, b"ask\r\n"); raw(s, 20)
+                if zero and "remote" in kind: out.append(("zero", raw(c, 0)))
+                time.sleep(0.05); put(s, text); time.sleep(0.05)
+                while (n := peek(c)) > 0:
+                    r = raw(c, size); out.append((n, r))
+                    if r[1] not in (0, 234): break
+            print(kind, "with a read of no bytes" if zero else "peeks alone", size, out, flush=True)
 os._exit(0)
