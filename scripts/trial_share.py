@@ -50,17 +50,10 @@ def rest(p, seconds=15):
 
 # Each case: the messages the server writes, what the program does, and what it says.
 SHOW = "say {0} '|' p~state p~description~word(1)\n"
-cases = {
-  "whole line": ([b"abc\r\n"], "v = p~linein; say '[' || v || ']'\n"),
-  "two lines in one message": ([b"c\r\nd\r\n"], "v = p~linein; say '[' || v || ']'\nx = p~linein; say '[' || v || ']'\n"),
-  "a line in two messages": ([b"c", b"d\r\n"], "v = p~linein; say '[' || v || ']'\n"),
-  "charin 2 of 2": ([b"ab"], "v = p~charin(, 2); say '[' || v || ']'\n"),
-  "charin 1 of 3, then 2": ([b"abc"], "v = p~charin; say '[' || v || ']' p~state\nx = p~charin(, 2); say '[' || v || ']'\n"),
-  "chars, then charin 3": ([b"abc"], "v = p~chars; say v p~state\nx = p~charin(, 3); say '[' || v || ']'\n"),
-  "lines, then linein": ([b"abc\r\n"], "v = p~lines; say v p~state\nx = p~linein; say '[' || v || ']'\n"),
-  "line of 9000": ([b"x" * 9000 + b"\r\n"], "v = p~linein; say length(v)\n"),
-  "charin 100 of 9000": ([b"y" * 9000], "v = p~charin(, 100); say length(v) p~state\nx = p~charin(, 8900); say length(v)\n"),
-}
+cases = {f"line of {n}": ([b"x" * n + b"\r\n"], "v = p~linein; say length(v)\nw = p~linein; say length(w)\n") for n in (100, 510, 512, 1022, 1024, 2046, 2048, 4000, 4093, 4094, 4095, 4096, 4097, 8190, 8192)}
+cases["charin 1 then 3 of 4"] = ([b"abcd"], "v = p~charin; w = p~charin(, 3); say v w\n")
+cases["charin 100 then 400 of 500"] = ([b"z" * 500], "v = p~charin(, 100); w = p~charin(, 400); say length(v) length(w)\n")
+cases["chars then charin 4 of 4"] = ([b"abcd"], "v = p~chars; w = p~charin(, 4); say v w\n")
 def run(exe, messages, act, machine, mode):
     global count
     count += 1
@@ -73,9 +66,9 @@ def run(exe, messages, act, machine, mode):
     t = threading.Thread(target=lambda: _winapi.ConnectNamedPipe(h, 0), daemon=True); t.start(); t.join(5)
     if t.is_alive(): p.kill(); return "never opened it: " + rest(p, 3)
     w_ = threading.Thread(target=lambda: [put(h, m) for m in messages], daemon=True); w_.start(); w_.join(2)
-    out = ("(write blocked) " if w_.is_alive() else "") + rest(p, 3); threading.Thread(target=lambda: k.CloseHandle(h), daemon=True).start(); return out
+    threading.Timer(1.5, lambda: k.DisconnectNamedPipe(h)).start(); out = ("(write blocked) " if w_.is_alive() else "") + rest(p, 3); return out
 print("start", engines, flush=True)
-for mode, machine in ((4, "."), (4, "localhost"), (0, "localhost")):
+for mode, machine in ((4, "localhost"),):
     for case, (messages, act) in cases.items():
         for which, exe in engines:
             try: print({4: "message", 0: "byte"}[mode], machine, "/", case, "/", which + ":", run(str(Path(exe).resolve()), messages, act, machine, mode), flush=True)
