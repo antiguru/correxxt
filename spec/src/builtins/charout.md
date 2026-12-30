@@ -4,7 +4,7 @@ kind: builtin
 syntax: "CHAROUT([name] [, [string] [, start]])"
 ansi: "9.7.2"
 rexxref: "Functions > Built-in Functions > CHAROUT (Character Output)"
-deviations: [60]
+deviations: [40, 60]
 ---
 
 # CHAROUT
@@ -260,7 +260,34 @@ abc0
 0
 ```
 
+r[bif.charout.std.halt]
+A halt that a signal asks for while CHAROUT or LINEOUT waits for room in a
+standard output that is a pipe, as one whose reader reads nothing, ends the
+write as one that fails, as in ooRexx: CHAROUT answers the count of all its
+characters and LINEOUT 1, the state is `ERROR` with the system's reason for the
+interrupted write, and the HALT is the condition of the clause that wrote, as
+in ooRexx. A `CALL ON HALT` handler runs as that clause ends, ahead of a `CALL
+ON NOTREADY` handler, and a `SIGNAL ON HALT` trap, or none, ends the clause
+once the NOTREADY is raised. Where a `SIGNAL ON NOTREADY` trap takes the
+NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
+for the methods of `.OUTPUT` too. A write to a stream object named `STDOUT`,
+such as `.STDOUT`'s, takes the halt as any other that a clause's wait asks for
+([the rule](r:conc.halt.pending.handlers)), as in ooRexx. How many of the characters reached the pipe is
+not specified, and the next write tries the standard output again. A `halt` of
+the activity's message leaves the write waiting, and so does a halt of any kind
+for a write to the standard error, as in ooRexx. A test shows this, since the
+write needs a reader outside the program.
+
 ## Deviations
+
+r[bif.charout.deviation.40]
+CHAROUT to the standard output writes to the stream that SAY writes to. When that is a
+pipe or a file, it is buffered and handed over at the points that Deviation 40
+names, unless [`rexx -u`](r:env.invocation.unbuffered) or `REXX_UNBUFFERED`
+makes it unbuffered, and a write error is reported by the writes after the
+hand-over that met it. ooRexx writes each string at once. A stream that a program
+makes with `.stream~new('STDOUT')` writes each string at once here too, as
+[its rule](r:class.stream.standard.unbuffered) says.
 
 r[bif.charout.deviation.60]
 A `'1a'x` at the end of a stream is data like any other character: a write

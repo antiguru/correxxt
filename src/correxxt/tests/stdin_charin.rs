@@ -188,6 +188,54 @@ fn a_halt_ends_the_wait_as_a_failed_read() {
     );
 }
 
+/// A `SIGNAL ON NOTREADY` takes the NOTREADY of a LINEIN that a halt ended,
+/// through `.INPUT` too, and the HALT comes in the first clause it reaches:
+/// with no HALT trap the program ends there with `Error 4.1`, before the
+/// handler says its line, as in ooRexx.
+// spec: bif.linein.stdin.halt
+#[test]
+fn a_signal_on_notready_comes_before_the_halt_of_a_linein() {
+    for (name, read) in [
+        ("function", "r = linein()"),
+        ("method", "r = .input~linein"),
+    ] {
+        let source = format!(
+            "signal on notready name nr\n\
+             call lineout 'reading', 'x'; call lineout 'reading'\n\
+             {read}\n\
+             say 'no halt'\n\
+             exit\n\
+             nr: say 'notready'\n\
+             exit\n"
+        );
+        let dir = fixture(&format!("stdin-linein-halt-signal-{name}"), &source);
+        let mut child = started(&dir);
+        let stdin = child.child().stdin.take().expect("a piped stdin");
+        reached(&dir, "reading");
+        let pid = i32::try_from(child.child().id())
+            .ok()
+            .and_then(rustix::process::Pid::from_raw)
+            .expect("the child's pid");
+        rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+        let output = child.output_within(BOUND, "rexx");
+        drop(stdin);
+        let _ = std::fs::remove_dir_all(&dir);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            (
+                output.status.code(),
+                String::from_utf8_lossy(&output.stdout).as_ref()
+            ),
+            (Some(252), ""),
+            "{name}: {stderr}"
+        );
+        assert!(
+            stderr.contains("line 6:") && stderr.contains("Error 4.1:"),
+            "{name}: {stderr}"
+        );
+    }
+}
+
 /// Waits until the program has written `name` in `dir`, which it does just
 /// before a read that is to wait.
 fn reached(dir: &Path, name: &str) {

@@ -3808,3 +3808,26 @@ fn catch_takes_a_native_condition_ahead_of_options_syntax() {
          internal call: caught\n"
     );
 }
+
+/// A host's attached threads that detach in a destructor that runs as each thread ends, of a
+/// POSIX key made before or after the instance or of a `thread_local` object made before or after
+/// the thread attaches, are detached, also after a call through the context there: the call is
+/// made, as on ooRexx r14385, in all eight.
+// spec: native.threads.attach
+#[test]
+fn a_thread_detaches_in_a_destructor_that_runs_as_it_ends() {
+    for how in ["key", "local"] {
+        for order in ["early", "late"] {
+            for (what, call) in [("detach", ""), ("call", "call made\n")] {
+                let output = run_driver("hostexit", &[], &[how, order, what]);
+                assert_eq!(
+                    String::from_utf8_lossy(&output.stdout),
+                    format!("{call}detached\n{call}detached\n{call}detached\njoined\nterminated\n"),
+                    "{how} {order} {what}: {output:?}"
+                );
+                assert!(output.status.success(), "{how} {order} {what}: {output:?}");
+                assert!(output.stderr.is_empty(), "{how} {order} {what}: {output:?}");
+            }
+        }
+    }
+}
