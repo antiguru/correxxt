@@ -31,8 +31,8 @@ fn which_writes_run_apart() {
 
 /// **A halted write to a pipe is signalled until it has ended**, more slowly once
 /// [`super::super::FIFO_HALT_TRIES`] signals have not ended it, and stays told to stop, so that a
-/// write that a reader lets go on for a while after the halt stops at its next piece. No signal
-/// goes out before a halt.
+/// write that a reader lets go on for a while after the halt stops once the pipe takes nothing
+/// more. No signal goes out before a halt.
 #[test]
 #[cfg(unix)]
 fn a_halted_write_is_signalled_until_it_ends() {

@@ -154,7 +154,10 @@ fn run_apart(
         if let Some((stop, writer)) = &signalled {
             *writer.lock().unwrap_or_else(PoisonError::into_inner) =
                 Some(crate::signal::Interrupter::here());
-            open.stop_writes_on(Some(Arc::clone(stop)));
+            let stop = Arc::clone(stop);
+            open.stop_writes_on(Some(correxxt_core::WriteStop(Arc::new(move |file| {
+                stop.load(Ordering::SeqCst) && !takes_soon(file)
+            }))));
         }
         let result = write_open(&mut open, at, &bytes);
         // Once the writer is taken back under its lock no signal reaches this thread, which
@@ -259,8 +262,8 @@ fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Fail
 /// The signals go on until the write has ended: every [`super::FIFO_HALT_PAUSE`] at first, and
 /// every [`SLOW_HALT_PAUSE`] once [`super::FIFO_HALT_TRIES`] have not ended it, as where the
 /// process restarts the write after the signal or blocks it. The write stays told to stop, so
-/// that it stops at the first piece the system takes, also where a reader drains the pipe for a
-/// while after the halt and then stops.
+/// that it stops where the pipe then takes nothing for [`ROOM_AFTER_A_HALT`], also where a reader
+/// drains the pipe for a while after the halt and then stops.
 #[cfg(unix)]
 fn signal_writer(halting: &mut Halting, halted: bool) -> Option<std::time::Duration> {
     if halted {
@@ -293,6 +296,41 @@ fn signal_writer(halting: &mut Halting, halted: bool) -> Option<std::time::Durat
 /// not ended.
 #[cfg(unix)]
 const SLOW_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// How long a halted write to a pipe or FIFO goes on waiting for room: a reader that reads makes
+/// room within it, and one that reads nothing leaves the write to stop, as a halted write to the
+/// standard output does.
+#[cfg(unix)]
+const ROOM_AFTER_A_HALT: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// Whether `file` takes more within [`ROOM_AFTER_A_HALT`]: `poll` reports it ready for output, or
+/// reports an error or a hang-up, which the write then answers. The halt's signals, which go on
+/// while the write does, do not shorten the wait.
+#[cfg(unix)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a host thread's wait for room in a pipe after a halt, not a wait of the program"
+)]
+fn takes_soon(file: &std::fs::File) -> bool {
+    use std::os::fd::AsFd as _;
+    let deadline = std::time::Instant::now() + ROOM_AFTER_A_HALT;
+    loop {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        let Ok(timeout) = rustix::time::Timespec::try_from(left) else {
+            return false;
+        };
+        let fd = file.as_fd();
+        let mut ready = [rustix::event::PollFd::new(
+            &fd,
+            rustix::event::PollFlags::OUT,
+        )];
+        match rustix::event::poll(&mut ready, Some(&timeout)) {
+            Ok(found) => return found > 0,
+            Err(rustix::io::Errno::INTR) if !left.is_zero() => {}
+            Err(_) => return false,
+        }
+    }
+}
 
 /// The state a write's wait held, back from the wait.
 #[cfg(any(unix, windows))]

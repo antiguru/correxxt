@@ -118,9 +118,10 @@ the standard input, in the same way, with the state `ERROR:4` for LINEIN and
 CHARIN, each keeping
 what it had taken for the next read, as on a signal; ooRexx goes on waiting.
 A halt, by a signal, by a message's `halt` or by native code, ends a CHAROUT or
-LINEOUT that waits for room in a pipe or FIFO as a write that fails, with the
-state `ERROR:4`, where ooRexx goes on waiting
-([the CHAROUT rule](r:bif.charout.apart)). Such
+LINEOUT that waits for room in a pipe or FIFO whose reader reads nothing as a
+write that fails, with the state `ERROR:4`, where ooRexx goes on waiting
+([the CHAROUT rule](r:bif.charout.apart)); a write to a file is not ended. This
+was ruled by the owner on 2026-12-30. Such
 a `halt` ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
 semaphore or for a command too, as a signal's halt does, and ooRexx takes it
 only once the wait has ended. A `halt` sent to a message, or one that native

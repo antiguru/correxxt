@@ -38,7 +38,18 @@ struct Rare {
     /// ([`OpenFile::leave_at`]).
     pending_offset: Option<u64>,
     /// See [`OpenFile::stop_writes_on`].
-    stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    stop: Option<WriteStop>,
+}
+
+/// Whether a write that the system breaks off, or ends short, is to stop there
+/// ([`OpenFile::stop_writes_on`]), asked of the file it writes each time.
+#[derive(Clone)]
+pub struct WriteStop(pub std::sync::Arc<dyn Fn(&std::fs::File) -> bool + Send + Sync>);
+
+impl std::fmt::Debug for WriteStop {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("WriteStop")
+    }
 }
 
 /// The descriptor an open stream holds, with the logical positions one
@@ -425,11 +436,12 @@ impl OpenFile {
         Ok(())
     }
 
-    /// Has a write that the system breaks off, or ends short, stop once `stop` is set, failing
-    /// with [`std::io::ErrorKind::Interrupted`], where it would otherwise go on with the rest;
-    /// `None` takes that back. A writer on another thread sets `stop` and then signals the thread
-    /// that writes, so that a write that waits for room in a pipe ends.
-    pub fn stop_writes_on(&mut self, stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) {
+    /// Has a write that the system breaks off, or ends short, stop where `stop` answers true for
+    /// the file, failing with [`std::io::ErrorKind::Interrupted`], where it would otherwise go on
+    /// with the rest; `None` takes that back. A halt on another thread has `stop` answer true
+    /// where the file takes nothing more, and then signals the thread that writes, so that a
+    /// write that waits for room in a pipe ends.
+    pub fn stop_writes_on(&mut self, stop: Option<WriteStop>) {
         if stop.is_some() || self.rare.is_some() {
             self.rare.get_or_insert_default().stop = stop;
         }
@@ -440,7 +452,7 @@ impl OpenFile {
         self.rare
             .as_ref()
             .and_then(|rare| rare.stop.as_ref())
-            .is_some_and(|stop| stop.load(std::sync::atomic::Ordering::SeqCst))
+            .is_some_and(|stop| (stop.0)(&self.file))
     }
 
     /// Writes `bytes` to the file, and answers how many of them it took.

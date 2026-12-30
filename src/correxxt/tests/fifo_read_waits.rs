@@ -320,3 +320,88 @@ fn a_halt_of_the_message_ends_a_write_that_waits_for_room() {
         );
     }
 }
+
+/// **A halted write to a FIFO whose reader reads is written whole** (Deviation 10): after the
+/// `halt` of the message, the write goes on while the reader makes room, and the HALT's trap runs
+/// once it has ended. The reader takes 4 KiB at a time, with a short pause between, so the pipe
+/// is full when the halt comes.
+// spec: bif.charout.apart
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the reader's pauses are real ones, so that the pipe is full when the halt comes"
+)]
+fn a_halted_write_to_a_fifo_whose_reader_reads_is_written_whole() {
+    use std::io::Read as _;
+    let dir = fixture(
+        "fifo-write-halt-read",
+        "s = .stream~new('f')\n\
+         s~open('write')\n\
+         q = .queue~new\n\
+         m = .message~new(.wr~new, 'go', 'i', s, q)\n\
+         m~start\n\
+         do while q~items = 0; call syssleep 0.01; end\n\
+         call syssleep 0.3\n\
+         m~halt\n\
+         say 'result:' m~result\n\
+         s~close\n\
+         ::class wr\n\
+         ::method go\n\
+         \x20 use arg s, q\n\
+         \x20 signal on notready\n\
+         \x20 call on halt name h\n\
+         \x20 q~queue('begun')\n\
+         \x20 r = s~charout(copies('x', 1000000))\n\
+         \x20 return 'wrote' r\n\
+         notready: return s~description\n\
+         h: say 'halted'; return\n",
+    );
+    let fifo = dir.join("f");
+    let reader = std::thread::spawn(move || {
+        let mut file = std::fs::File::open(fifo).expect("the FIFO opened for reading");
+        let mut piece = [0; 4096];
+        let mut taken = 0;
+        loop {
+            match file.read(&mut piece) {
+                Ok(0) => break taken,
+                Ok(count) => taken += count,
+                Err(error) => panic!("the read failed: {error}"),
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
+    assert_eq!(output(&dir), "halted\nresult: wrote 0\n");
+    assert_eq!(reader.join().expect("the reader"), 1_000_000);
+}
+
+/// **A halt leaves an append to a file whole**: a file takes a write without waiting for a
+/// reader, so the `halt` of the message ends nothing, and the HALT's trap runs once the write has
+/// ended. The system does not break off a write to a file for a signal, so this test only pins
+/// that a file's write is not broken off; no change of the pipe's halt makes it fail.
+// spec: bif.charout.apart
+#[test]
+fn a_halt_leaves_an_append_to_a_file_whole() {
+    let dir = fixture(
+        "file-append-halt",
+        "s = .stream~new('g')\n\
+         s~open('write append')\n\
+         r = s~charout('start')\n\
+         q = .queue~new\n\
+         m = .message~new(.wr~new, 'go', 'i', s, q)\n\
+         m~start\n\
+         do while q~items = 0; end\n\
+         m~halt\n\
+         say 'result:' m~result\n\
+         s~close\n\
+         say stream('g', 'c', 'query size')\n\
+         ::class wr\n\
+         ::method go\n\
+         \x20 use arg s, q\n\
+         \x20 call on halt name h\n\
+         \x20 q~queue('begun')\n\
+         \x20 r = s~charout(copies('x', 50000000))\n\
+         \x20 return 'wrote' r\n\
+         h: say 'halted'; return\n",
+    );
+    assert_eq!(output(&dir), "halted\nresult: wrote 0\n50000005\n");
+}

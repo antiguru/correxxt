@@ -30,7 +30,8 @@ pub use body::{
     ExtensionState, LineOuts, Lookahead, MethodId, NativeObject, NativeState, NotNumeric, Object,
     ObjectMethod, ObjectMethods, OpenFile, OpenMode, PackageFields, PackageState, PoolEntry,
     PoolHint, SLOT_BYTES, STREAM_BUFFER, ScopePools, SomePackageFields, StandardStream,
-    StreamState, StreamStatus, UNCOUNTED_RENDERING, VarRef, VarRefHome, pointer_to_string,
+    StreamState, StreamStatus, UNCOUNTED_RENDERING, VarRef, VarRefHome, WriteStop,
+    pointer_to_string,
 };
 pub use bytes::{Bytes, INLINE_BYTES};
 pub use frame::{FrameArena, FrameBlock, ParkedFrame, RegFrame};

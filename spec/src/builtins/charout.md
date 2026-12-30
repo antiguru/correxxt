@@ -220,9 +220,12 @@ halt that a signal asks for as well as a `halt` of the activity's message or one
 that native code asks for, as a write that fails: CHAROUT answers the count of
 all its characters and LINEOUT 1, the state is `ERROR` with the system's reason
 for the interrupted write, NOTREADY is raised, and the HALT is taken at the end
-of the clause that waited (Deviation 10). How many of the characters reached the
-pipe is not specified, and those that did stay there for its reader. ooRexx goes
-on waiting. A test shows this, since the wait needs a reader outside the
+of the clause that waited (Deviation 10). Once the halt has come, the write goes
+on as long as the pipe takes more within a tenth of a second, so a write to a
+pipe whose reader reads is written whole, and the HALT is taken once it has
+ended. How many of the characters reached a pipe whose reader reads nothing is
+not specified, and those that did stay there for its reader. ooRexx goes on
+waiting. A test shows this, since the wait needs a reader outside the
 program.
 
 ## The standard streams
