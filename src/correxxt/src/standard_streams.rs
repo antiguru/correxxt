@@ -145,13 +145,6 @@ mod own {
         answer
     }
 
-    pub(super) fn outside_counts<R>(wait: impl FnOnce() -> R) -> R {
-        let since = COUNTED_FROM.with(std::cell::Cell::take);
-        let answer = wait();
-        COUNTED_FROM.with(|cell| cell.set(since));
-        answer
-    }
-
     pub(super) fn error_has_room() -> bool {
         const NOW: rustix::time::Timespec = rustix::time::Timespec {
             tv_sec: 0,
@@ -650,13 +643,6 @@ pub(crate) fn write_error_until_halted(bytes: &[u8]) -> io::Result<()> {
 /// outer count holds. Off Unix this runs `write`.
 pub(crate) fn counting_from<R>(since: u32, write: impl FnOnce() -> R) -> R {
     own::counting_from(since, write)
-}
-
-/// Runs `wait`, in which this thread may run other activities, outside the [`counting_from`] scope
-/// it is in: what they write to standard error has waits of its own.
-#[cfg(unix)]
-pub(crate) fn outside_counts<R>(wait: impl FnOnce() -> R) -> R {
-    own::outside_counts(wait)
 }
 
 /// [`counting_from`] with a count that says that a halting signal has come: a write to standard
