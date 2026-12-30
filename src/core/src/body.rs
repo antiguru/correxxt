@@ -707,7 +707,7 @@ pub struct OpenMode {
 }
 
 mod open_file;
-pub use open_file::{Lookahead, OpenFile, STREAM_BUFFER};
+pub use open_file::{Lookahead, OpenFile, STREAM_BUFFER, WriteStop};
 
 /// A `Stream`'s own state. The name is kept as the program wrote it, because
 /// `~string` answers it verbatim; the qualified path is what anything touching

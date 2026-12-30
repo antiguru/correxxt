@@ -260,3 +260,233 @@ fn a_halt_of_the_message_ends_the_read() {
         );
     }
 }
+
+/// **A `halt` of the message ends a CHAROUT or LINEOUT that waits for room in a FIFO as a write
+/// that fails** (Deviation 10): NOTREADY with the state `ERROR:4`, after the HALT's own trap,
+/// as a halted read does. The FIFO is opened for reading and writing by the program, which reads
+/// nothing, or for writing alone, with a reader that reads nothing; either way the write fills
+/// it and waits. ooRexx goes on waiting.
+// spec: bif.charout.apart
+#[test]
+fn a_halt_of_the_message_ends_a_write_that_waits_for_room() {
+    for (name, open, write, state) in [
+        (
+            "charout-both",
+            "s~open('both')",
+            "s~charout(copies('x', 300000))",
+            "s~description",
+        ),
+        (
+            "lineout-both",
+            "s~open('both')",
+            "s~lineout(copies('x', 300000))",
+            "s~description",
+        ),
+        (
+            "charout-function",
+            "address system 'sleep 3 < f &'; call stream 'f', 'c', 'open write'",
+            "charout('f', copies('x', 300000))",
+            "stream('f', 'd')",
+        ),
+    ] {
+        let dir = fixture(
+            &format!("fifo-write-halt-{name}"),
+            &format!(
+                "s = .stream~new('f')\n\
+                 {open}\n\
+                 q = .queue~new\n\
+                 m = .message~new(.wr~new, 'go', 'i', s, q)\n\
+                 m~start\n\
+                 do while q~items = 0; call syssleep 0.01; end\n\
+                 call syssleep 0.3\n\
+                 m~halt\n\
+                 say 'result:' m~result\n\
+                 ::class wr\n\
+                 ::method go\n\
+                 \x20 use arg s, q\n\
+                 \x20 signal on notready\n\
+                 \x20 call on halt name h\n\
+                 \x20 q~queue('begun')\n\
+                 \x20 r = {write}\n\
+                 \x20 return 'wrote' r\n\
+                 notready: return {state}\n\
+                 h: say 'halted'; return\n"
+            ),
+        );
+        assert_eq!(
+            output(&dir),
+            "halted\nresult: ERROR:4 Interrupted system call\n",
+            "{name}"
+        );
+    }
+}
+
+/// **A halted write to a FIFO whose reader reads is written whole** (Deviation 10): after the
+/// `halt` of the message, the write goes on while the reader makes room, and the HALT's trap runs
+/// once it has ended. The reader takes 4 KiB at a time, with a short pause between, so the pipe
+/// is full when the halt comes.
+// spec: bif.charout.apart
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the reader's pauses are real ones, so that the pipe is full when the halt comes"
+)]
+fn a_halted_write_to_a_fifo_whose_reader_reads_is_written_whole() {
+    use std::io::Read as _;
+    let dir = fixture(
+        "fifo-write-halt-read",
+        "s = .stream~new('f')\n\
+         s~open('write')\n\
+         q = .queue~new\n\
+         m = .message~new(.wr~new, 'go', 'i', s, q)\n\
+         m~start\n\
+         do while q~items = 0; call syssleep 0.01; end\n\
+         call syssleep 0.3\n\
+         m~halt\n\
+         say 'result:' m~result\n\
+         s~close\n\
+         ::class wr\n\
+         ::method go\n\
+         \x20 use arg s, q\n\
+         \x20 signal on notready\n\
+         \x20 call on halt name h\n\
+         \x20 q~queue('begun')\n\
+         \x20 r = s~charout(copies('x', 1000000))\n\
+         \x20 return 'wrote' r\n\
+         notready: return s~description\n\
+         h: say 'halted'; return\n",
+    );
+    let fifo = dir.join("f");
+    let reader = std::thread::spawn(move || {
+        let mut file = std::fs::File::open(fifo).expect("the FIFO opened for reading");
+        let mut piece = [0; 4096];
+        let mut taken = 0;
+        loop {
+            match file.read(&mut piece) {
+                Ok(0) => break taken,
+                Ok(count) => taken += count,
+                Err(error) => panic!("the read failed: {error}"),
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
+    assert_eq!(output(&dir), "halted\nresult: wrote 0\n");
+    assert_eq!(reader.join().expect("the reader"), 1_000_000);
+}
+
+/// **The writing clause takes the HALT of a write that a `halt` of the message ends**: under
+/// `CALL ON HALT` and `CALL ON NOTREADY` both handlers run as the CHAROUT's clause ends, the
+/// HALT's first, with `SIGL` that clause's line, as for a halted write to the standard output.
+// spec: bif.charout.apart
+#[test]
+fn the_halt_of_a_write_to_a_fifo_is_its_clause_s() {
+    let dir = fixture(
+        "fifo-write-halt-clause",
+        "s = .stream~new('f')\n\
+         s~open('both')\n\
+         q = .queue~new\n\
+         m = .message~new(.wr~new, 'go', 'i', s, q)\n\
+         m~start\n\
+         do while q~items = 0; call syssleep 0.01; end\n\
+         call syssleep 0.3\n\
+         m~halt\n\
+         say 'result:' m~result\n\
+         ::class wr\n\
+         ::method go\n\
+         \x20 use arg s, q\n\
+         \x20 call on notready name n\n\
+         \x20 call on halt name h\n\
+         \x20 q~queue('begun')\n\
+         \x20 r = s~charout(copies('x', 300000))\n\
+         \x20 nop\n\
+         \x20 return r\n\
+         n: say 'notready at' sigl; return\n\
+         h: say 'halt at' sigl; return\n",
+    );
+    assert_eq!(output(&dir), "halt at 16\nnotready at 16\nresult: 300000\n");
+}
+
+/// **A halted write to a FIFO goes on while a slow reader makes room**: the reader takes 1 KiB
+/// every 40 ms, and Linux reports room in a pipe once a whole page of it is free, so room comes
+/// about every 160 ms, longer than a tenth of a second and well within the half second that a
+/// halted write waits for room. The write ends whole, and the HALT's trap runs then.
+// spec: bif.charout.apart
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the reader's pauses are real ones, so that room comes seldom after the halt"
+)]
+fn a_halted_write_to_a_fifo_goes_on_while_a_slow_reader_makes_room() {
+    use std::io::Read as _;
+    let dir = fixture(
+        "fifo-write-halt-slow",
+        "s = .stream~new('f')\n\
+         s~open('write')\n\
+         q = .queue~new\n\
+         m = .message~new(.wr~new, 'go', 'i', s, q)\n\
+         m~start\n\
+         do while q~items = 0; call syssleep 0.01; end\n\
+         call syssleep 0.3\n\
+         m~halt\n\
+         say 'result:' m~result\n\
+         s~close\n\
+         ::class wr\n\
+         ::method go\n\
+         \x20 use arg s, q\n\
+         \x20 signal on notready\n\
+         \x20 call on halt name h\n\
+         \x20 q~queue('begun')\n\
+         \x20 r = s~charout(copies('x', 120000))\n\
+         \x20 return 'wrote' r\n\
+         notready: return s~description\n\
+         h: say 'halted'; return\n",
+    );
+    let fifo = dir.join("f");
+    let reader = std::thread::spawn(move || {
+        let mut file = std::fs::File::open(fifo).expect("the FIFO opened for reading");
+        let mut piece = [0; 1024];
+        let mut taken = 0;
+        loop {
+            match file.read(&mut piece) {
+                Ok(0) => break taken,
+                Ok(count) => taken += count,
+                Err(error) => panic!("the read failed: {error}"),
+            }
+            std::thread::sleep(Duration::from_millis(40));
+        }
+    });
+    assert_eq!(output(&dir), "halted\nresult: wrote 0\n");
+    assert_eq!(reader.join().expect("the reader"), 120_000);
+}
+
+/// **A halt leaves an append to a file whole**: a file takes a write without waiting for a
+/// reader, so the `halt` of the message ends nothing, and the HALT's trap runs once the write has
+/// ended. The system does not break off a write to a file for a signal, so this test only pins
+/// that a file's write is not broken off; no change of the pipe's halt makes it fail.
+// spec: bif.charout.apart
+#[test]
+fn a_halt_leaves_an_append_to_a_file_whole() {
+    let dir = fixture(
+        "file-append-halt",
+        "s = .stream~new('g')\n\
+         s~open('write append')\n\
+         r = s~charout('start')\n\
+         q = .queue~new\n\
+         m = .message~new(.wr~new, 'go', 'i', s, q)\n\
+         m~start\n\
+         do while q~items = 0; end\n\
+         m~halt\n\
+         say 'result:' m~result\n\
+         s~close\n\
+         say stream('g', 'c', 'query size')\n\
+         ::class wr\n\
+         ::method go\n\
+         \x20 use arg s, q\n\
+         \x20 call on halt name h\n\
+         \x20 q~queue('begun')\n\
+         \x20 r = s~charout(copies('x', 50000000))\n\
+         \x20 return 'wrote' r\n\
+         h: say 'halted'; return\n",
+    );
+    assert_eq!(output(&dir), "halted\nresult: wrote 0\n50000005\n");
+}
