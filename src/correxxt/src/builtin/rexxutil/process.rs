@@ -393,8 +393,9 @@ pub(crate) fn fork(
     check_arity(args, 0)?;
     // What the program wrote before comes before what the child writes, so it waits behind a write
     // of another activity that waits for room, as a SAY would. Where a halt ends that wait, no
-    // child is made, which would take the HALT too.
-    interp.moving_output(0, Interp::hand_over_output);
+    // child is made, which would take the HALT too, and the buffers keep what they hold, as none of
+    // it is a write of this call.
+    interp.moving_output(usize::MAX, Interp::hand_over_output);
     interp.take_output_failure()?;
     if interp.output_waits_behind_a_moved_write() {
         return Ok(answer(interp, NO_CHILD));

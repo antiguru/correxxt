@@ -973,7 +973,8 @@ fn a_program_forks_while_another_activity_s_say_waits() {
 }
 
 /// **A halt that ends SysFork's wait for another activity's SAY makes no child**: the call answers
-/// -1, and the HALT is raised once, in the one process.
+/// -1, the HALT is raised once, after it as after SysWait, and what the program said before is
+/// written.
 // spec: util.sysfork.answer
 #[test]
 fn a_signal_ends_a_fork_that_waits_for_another_activity_s_say() {
@@ -994,13 +995,15 @@ fn a_signal_ends_a_fork_that_waits_for_another_activity_s_say() {
          \x20 say copies('x', 200000)\n\
          ended: return\n",
     );
-    let ended = run(&dir, None);
+    let ended = run(&dir, Some("halt"));
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
-        ended.log, "halt at 6\n-1\n",
-        "{:?} {}",
-        ended.code, ended.stderr
+        (ended.code, ended.log.as_str()),
+        (Some(0), "-1\nhalt at 7\n"),
+        "{}",
+        ended.stderr
     );
+    assert_eq!(ended.stdout.matches("before").count(), 1);
 }
 
 /// **A halt of a SAY that waits for another activity's SAY drops its own line alone**: one
