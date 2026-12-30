@@ -12,7 +12,7 @@ use rustc_hash::FxHashMap;
 
 use super::{
     Block, Child, CommandOutcome, Handler, HandlerCondition, ReturnStatus, Supplied, handler_for,
-    run_internally, start, whole_value,
+    start, whole_value,
 };
 use crate::activation::ActivationId;
 use crate::dispatch::{new_identity, subclass_text};
@@ -961,8 +961,16 @@ impl Interp {
         command: &[u8],
         io: Option<Rc<IoContext>>,
     ) -> Result<CommandOutcome, Failure> {
+        #[cfg(windows)]
+        if let Some(act) = super::internal_windows::act_of(self, handler, command) {
+            if let Some(io) = &io {
+                io.hand_on_input();
+            }
+            return Ok(CommandOutcome::of(super::internal_windows::run(self, act)));
+        }
+        #[cfg(not(windows))]
         if io.is_none()
-            && let Some(outcome) = run_internally(self, command)
+            && let Some(outcome) = super::run_internally(self, command)
         {
             return Ok(outcome);
         }
