@@ -3121,3 +3121,16 @@ others can read then gives away what the program logs in with. ooRexx r14451
 hides `PASS` and `ACCT` as correxxt does (upstream bug #2350), so that part is
 withdrawn when the pinned revision reaches it; it shows both passwords of
 `SITE PSWD`. Ruled by the owner on 2026-12-29.
+
+## 317. The macrospace with no service
+
+Where no service can be reached, the functions of the macrospace answer as for
+a macrospace that holds no macro: SysDropRexxMacro and SysReorderRexxMacro
+answer `2`, SysSaveRexxMacroSpace and SysLoadRexxMacroSpace answer `5`,
+SysClearRexxMacroSpace answers `0`, SysQueryRexxMacro answers the null string,
+and SysAddRexxMacro answers `1004`, the code for no service
+([rule](r:util.macrospace.service.none.deviation.317)). ooRexx r14436 answers
+`1`, the code for no storage, for SysDropRexxMacro, SysReorderRexxMacro,
+SysSaveRexxMacroSpace and SysClearRexxMacroSpace, where with a service it
+answers `2`, `2`, `5` and `0` for the same calls. Ruled by the owner on
+2026-12-30.
