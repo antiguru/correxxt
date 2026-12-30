@@ -314,8 +314,10 @@ string value of the receiver, then (for the blank method) one blank, then the
 string value of the argument. The string value of the receiver is found as [the
 string rule](r:class.index.string) says, and the same goes for
 the argument; `.nil` has the string value `The NIL object`. The three methods
-take one argument: none raises `SYNTAX 93.903` and two raise `93.902`. They
-are the messages that the concatenation operators send ([the operator
+take one argument: none raises `SYNTAX 93.903` and two raise `93.902`. The
+receiver is read before a missing argument is found, so a receiver that is no
+string offers [NOSTRING](r:cond.nostring.raise) first. They are the messages
+that the concatenation operators send ([the operator
 rule](r:expr.messages.operator)), and a class that declares one of them
 changes only that operator.
 
@@ -363,6 +365,43 @@ a~"||" => 93.903
 a~" " => 93.903
 a~"" => 93.903
 a~"||"(1, 2) => 93.902
+```
+
+```rexx
+a = .object~new
+call try a, .array~new
+call try a, .array~of('b')
+call try a, .array~of('b', 'c')
+call try 'x', .array~new
+exit
+try: procedure
+  use arg receiver, args
+  do name over .array~of('||', ' ', '')
+    say attempt(receiver, name, args)
+  end
+  return
+attempt: procedure
+  use arg receiver, name, args
+  signal on syntax name bad
+  signal on nostring name ns
+  return receiver~sendWith(name, args)
+bad: return condition('o')~code
+ns: return 'NOSTRING' condition('d')
+```
+
+```output
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+93.902
+93.902
+93.902
+93.903
+93.903
+93.903
 ```
 
 ### Class, names and strings
@@ -2487,8 +2526,7 @@ ooRexx raises `SYNTAX 93.966` for the queue. `Object`'s `||` raises `NOSTRING`
 for a `Stem`, as [any other use of a stem as a string](r:cond.nostring.stem)
 does, where ooRexx raises no condition. `Supplier`'s `allItems` and `allIndexes`
 raise `SYNTAX 97.1` on a `StringTable` or a `Directory`, as on a `Table`; ooRexx
-answers `.nil`, because these classes take a message that they lack for the name
-of an entry.
+answers the strings `ITEMS` and `INDEXES`.
 
 ```rexx
 call try 'queue delete', .queue, .array~method('DELETE'), 1

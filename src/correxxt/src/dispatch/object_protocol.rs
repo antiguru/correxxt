@@ -266,20 +266,20 @@ pub(super) fn native_object_concat_blank(
 /// The shared body of the two above: the receiver's string value, then
 /// [`Interp::apply_binary`] on it, which concatenates the receiver's string
 /// with the other operand and converts the other operand exactly as every
-/// other concatenation does.
+/// other concatenation does. The receiver is asked for its string before a
+/// missing operand is refused.
 fn concat_through_string_value(
     interp: &mut Interp,
     op: Operator,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let other = operator_argument(args)?;
     let frame = interp.roots.activity_mut().push_frame();
     let joined = interp
         .required_string_value(receiver)
         .and_then(|alias| {
             interp.roots.activity_mut().push_temp(alias);
-            interp.apply_binary(op, alias, other)
+            interp.apply_binary(op, alias, operator_argument(args)?)
         })
         .map(Some);
     interp.roots.activity_mut().pop_frame(frame);

@@ -1840,6 +1840,42 @@ abc ab c abc
 '2'~'&'('1') => 34.901
 ```
 
+r[class.string.operators.order]
+An operator method checks its receiver before it reads the argument. A receiver
+that is not a number raises `SYNTAX 41.1` from an arithmetic operator, and one
+that is not a truth value raises `34.901` from `&`, `|` or `&&`, with no
+[NOSTRING](r:cond.nostring.raise) for an argument that is no string and no
+`MAKESTRING` sent to it.
+
+```rexx
+k = .loud~new
+do operand over .array~of(.object~new, k)
+  say attempt('abc', '&', operand) attempt('abc', '|', operand),
+    attempt('abc', '&&', operand) attempt('abc', '+', operand)
+  say attempt(1, '&', operand)
+end
+exit
+attempt: procedure
+  use arg receiver, name, operand
+  signal on syntax name bad
+  signal on nostring name ns
+  return receiver~sendWith(name, .array~of(operand))
+bad: return condition('o')~code
+ns: return 'NOSTRING' condition('d')
+::class loud
+::method makestring
+  say 'asked'
+  return 1
+```
+
+```output
+34.901 34.901 34.901 41.1
+NOSTRING an Object
+34.901 34.901 34.901 41.1
+asked
+1
+```
+
 r[class.string.operators.receiver]
 When the receiver or the argument of an operator method is an instance of a
 subclass of `String`, the method uses the characters of the instance itself,
