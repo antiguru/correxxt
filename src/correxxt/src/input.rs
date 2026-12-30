@@ -1045,11 +1045,7 @@ impl Interp {
         written: std::io::Result<()>,
     ) -> std::io::Result<()> {
         let may_move = self.output_may_move();
-        let buffer = if which == 0 {
-            &mut self.out
-        } else {
-            &mut self.trace
-        };
+        let buffer = self.output_buffer(which);
         let Some(moved) = written
             .as_ref()
             .err()
@@ -1067,15 +1063,30 @@ impl Interp {
         }
     }
 
+    /// What the interpreter holds for `which` (0 standard output, 1 standard error).
+    #[cfg(unix)]
+    fn output_buffer(&mut self, which: usize) -> &mut Vec<u8> {
+        if which == 0 {
+            &mut self.out
+        } else {
+            &mut self.trace
+        }
+    }
+
     /// Runs `write`: off Unix no write to the standard streams is moved.
     #[cfg(not(unix))]
-    pub(crate) fn moving_output<R>(&mut self, write: impl FnOnce(&mut Interp) -> R) -> R {
+    pub(crate) fn moving_output<R>(
+        &mut self,
+        _start: usize,
+        write: impl FnOnce(&mut Interp) -> R,
+    ) -> R {
         write(self)
     }
 
     /// Off Unix no wait of a moved write fails.
     #[cfg(not(unix))]
     #[expect(
+        clippy::needless_pass_by_ref_mut,
         clippy::unused_self,
         clippy::unnecessary_wraps,
         reason = "the Unix version answers the failure it kept"
@@ -1086,23 +1097,22 @@ impl Interp {
 
     /// Waits for the moved write to `which` to end where the program writes, which lets the others
     /// run: false where the wait did not end with it, or where nothing may wait here, so that the
-    /// bytes stay in the buffer.
+    /// bytes stay in the buffer. The program's own bytes leave the buffer while it waits, so a halt
+    /// that ends the wait drops them alone, and not what others left there.
     #[cfg(unix)]
     fn wait_for_moved_output_here(&mut self, which: usize) -> bool {
         if !self.output_may_move() {
             return false;
         }
+        let start = self.output_writing_from();
+        let buffer = self.output_buffer(which);
+        let own = buffer.split_off(start.min(buffer.len()));
         if self.wait_for_moved_output(which) {
+            self.output_buffer(which).extend_from_slice(&own);
             return true;
         }
         // A halt ended the wait: the write it waited to make failed as one a halt breaks off.
         self.sink_errors[which] = Some(libc::EINTR);
-        let buffer = if which == 0 {
-            &mut self.out
-        } else {
-            &mut self.trace
-        };
-        buffer.clear();
         false
     }
 

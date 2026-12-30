@@ -70,8 +70,9 @@ impl Moved {
 /// The interpreter's moved writes, one for each of standard output and standard error at most.
 #[derive(Default)]
 pub(crate) struct Moves {
-    /// Whether a write of the program now may be moved ([`Interp::moving_output`]).
-    pub(crate) allowed: bool,
+    /// Where in its stream's buffer the program's write that may be moved now begins, or `None`
+    /// where no write may be moved ([`Interp::moving_output`]).
+    writing: Option<usize>,
     lasting: [Option<Arc<Moved>>; 2],
     /// What the wait of a moved write ended in, such as the HALT that a `CALL ON HALT` trap raises
     /// in a wait, for the write's caller to answer ([`Interp::take_output_failure`]).
@@ -80,12 +81,17 @@ pub(crate) struct Moves {
 
 impl Interp {
     /// Runs `write`, in which a write to the program's own standard output or standard error that
-    /// waits for room is moved to a thread of the pool. What its wait ended in is answered after.
+    /// waits for room is moved to a thread of the pool. The write's bytes begin at `start` in its
+    /// stream's buffer. What its wait ended in is answered after.
     #[inline(always)]
-    pub(crate) fn moving_output<R>(&mut self, write: impl FnOnce(&mut Interp) -> R) -> R {
-        let outer = std::mem::replace(&mut self.output_moves.allowed, true);
+    pub(crate) fn moving_output<R>(
+        &mut self,
+        start: usize,
+        write: impl FnOnce(&mut Interp) -> R,
+    ) -> R {
+        let outer = self.output_moves.writing.replace(start);
         let answer = write(self);
-        self.output_moves.allowed = outer;
+        self.output_moves.writing = outer;
         answer
     }
 
@@ -109,7 +115,12 @@ impl Interp {
     /// Whether a write to the stream `which` (0 standard output, 1 standard error) that the
     /// program makes now may be moved.
     pub(crate) fn output_may_move(&self) -> bool {
-        self.output_moves.allowed && self.output_moves.failure.is_none()
+        self.output_moves.writing.is_some() && self.output_moves.failure.is_none()
+    }
+
+    /// Where the write that may be moved now begins in its stream's buffer.
+    pub(crate) fn output_writing_from(&self) -> usize {
+        self.output_moves.writing.unwrap_or(0)
     }
 
     /// Whether a moved write to `which` still lasts.
@@ -129,7 +140,7 @@ impl Interp {
         deadline: Option<std::time::Instant>,
         mark: Arc<EndMark>,
     ) -> Result<bool, Failure> {
-        let allowed = std::mem::replace(&mut self.output_moves.allowed, false);
+        let writing = self.output_moves.writing.take();
         let waited = wait_external_pinned(
             self,
             Vec::new(),
@@ -138,7 +149,7 @@ impl Interp {
             Box::new(()),
             correxxt_core::ObjRef::NIL,
         );
-        self.output_moves.allowed = allowed;
+        self.output_moves.writing = writing;
         waited.map(|(ended, _)| ended.halted)
     }
 

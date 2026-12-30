@@ -1507,6 +1507,7 @@ impl Interp {
                     && self.output_route()?.is_none()
                 {
                     let rendered = self.render(value);
+                    let start = self.out.len();
                     let mut out = std::mem::take(&mut self.out);
                     let text = rendered.text(self);
                     // Room for the newline too: growing a buffer the line
@@ -1516,7 +1517,7 @@ impl Interp {
                     out.extend_from_slice(text);
                     self.out = out;
                     let before = crate::standard_streams::halts();
-                    self.moving_output(|interp| interp.write_out_line(b""));
+                    self.moving_output(start, |interp| interp.write_out_line(b""));
                     self.take_output_failure()?;
                     return self.say_written(before);
                 }
@@ -1561,7 +1562,8 @@ impl Interp {
             }
             _ => {
                 let before = crate::standard_streams::halts();
-                self.moving_output(|interp| interp.write_out_line(&line));
+                let start = self.out.len();
+                self.moving_output(start, |interp| interp.write_out_line(&line));
                 self.take_output_failure()?;
                 return self.say_written(before);
             }

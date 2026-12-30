@@ -892,10 +892,23 @@ fn a_command_runs_while_another_activity_s_say_waits() {
          \x20 return 'ended'\n\
          h: return 'halted' (i > 1)\n",
     );
+    let (code, log, written) = read_once_done(&dir);
+    let command = std::fs::read_to_string(dir.join("command")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (code, log.as_str(), command.as_str()),
+        (Some(0), "result halted 1\n", "ran\n")
+    );
+    assert!(written.ends_with("small\n"));
+}
+
+/// Runs the program in `dir`, whose standard output nobody reads until it has made the file `done`,
+/// and answers its exit code, its log and what it wrote.
+fn read_once_done(dir: &Path) -> (Option<i32>, String, String) {
     let mut owned = Owned::new(
         std::process::Command::new(env!("CARGO_BIN_EXE_rexx"))
             .arg("p.rex")
-            .current_dir(&dir)
+            .current_dir(dir)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -905,22 +918,51 @@ fn a_command_runs_while_another_activity_s_say_waits() {
     let mut output = owned.child().stdout.take().expect("the piped output");
     let deadline = Instant::now() + BOUND;
     while !dir.join("done").exists() {
-        assert!(
-            Instant::now() < deadline,
-            "the main activity did not go on: command ran {}",
-            dir.join("command").exists()
-        );
+        assert!(Instant::now() < deadline, "the main activity did not go on");
         std::thread::sleep(Duration::from_millis(10));
     }
     let mut written = String::new();
     std::io::Read::read_to_string(&mut output, &mut written).expect("the output read");
     let status = owned.child().wait().expect("the program waited for");
     let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
-    let command = std::fs::read_to_string(dir.join("command")).unwrap_or_default();
-    let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(
-        (status.code(), log.as_str(), command.as_str()),
-        (Some(0), "result halted 1\n", "ran\n")
+    (status.code(), log, written)
+}
+
+/// **A halt of a SAY that waits for another activity's SAY drops its own line alone**: one
+/// activity's SAY waits for room, the main activity leaves a line in the buffer of standard
+/// output, and a second activity's long SAY waits for the first. The halt of the second leaves the
+/// main activity's line, which is written as the program ends.
+// spec: instr.say.halt
+#[test]
+fn the_halt_of_a_say_behind_another_keeps_the_other_activities_lines() {
+    let dir = fixture(
+        "halt-behind",
+        "a = .message~new(.w~new, 'go', 'i', 'a', 1000, 2000)\n\
+         b = .message~new(.w~new, 'go', 'i', 'b', 100000, 1)\n\
+         a~start\n\
+         call syssleep 0.5\n\
+         say 'small'\n\
+         b~start\n\
+         call syssleep 0.2\n\
+         b~halt\n\
+         call lineout 'log', 'b' b~result\n\
+         a~halt\n\
+         call lineout 'log', 'a' a~result; call lineout 'log'\n\
+         call lineout 'done', ''; call lineout 'done'\n\
+         exit\n\
+         ::class w\n\
+         ::method go\n\
+         \x20 use arg letter, length, times\n\
+         \x20 signal on halt name h\n\
+         \x20 do times\n\
+         \x20   say copies(letter, length)\n\
+         \x20 end\n\
+         \x20 return 'ended'\n\
+         h: return 'halted'\n",
     );
+    let (code, log, written) = read_once_done(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((code, log.as_str()), (Some(0), "b halted\na halted\n"));
     assert!(written.ends_with("small\n"));
+    assert!(!written.contains('b'));
 }

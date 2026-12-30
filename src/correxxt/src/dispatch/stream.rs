@@ -1091,7 +1091,11 @@ fn standard_write(
     let before = crate::standard_streams::halts();
     if interp.sink_errors[sink].is_none() {
         // A write that waits for room lets the other activities run, and any halt ends it.
-        interp.moving_output(|interp| {
+        let start = match which {
+            StandardStream::Err => interp.trace.len(),
+            StandardStream::Out | StandardStream::In => interp.out.len(),
+        };
+        interp.moving_output(start, |interp| {
             if by_handle && which == StandardStream::Out {
                 interp.write_out_by_handle(bytes);
             } else {
