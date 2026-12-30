@@ -135,6 +135,15 @@ fn restaging_keeps_every_library_name_in_place() {
         .expect("the slow ln is executable");
     let out = dir.join("staged");
     run_build_testbinaries(&out, &["--stage-only"]);
+    // The script leaves an unchanged library alone, so each is one byte longer than its source.
+    for library in ["librexx", "librexxapi"] {
+        let name = format!("{library}{}", std::env::consts::DLL_SUFFIX);
+        let mut staged = std::fs::OpenOptions::new()
+            .append(true)
+            .open(out.join(name))
+            .expect("the staged library opens");
+        std::io::Write::write_all(&mut staged, b"x").expect("the staged library takes a byte");
+    }
 
     let path = std::env::var_os("PATH").unwrap_or_default();
     let mut search = OsString::from(&tools);
@@ -191,6 +200,28 @@ fn restaging_keeps_every_library_name_in_place() {
         );
     }
     std::fs::remove_dir_all(dir).expect("the fixture directory is removable");
+}
+
+/// Staging libraries that are in the directory already replaces neither, so a driver that links
+/// there while another test process stages the same ones reads files that nothing renames.
+#[test]
+fn staging_the_same_libraries_again_replaces_neither() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = scratch().join(format!("stage-again-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a directory for the libraries");
+    let inodes = || {
+        run_build_testbinaries(&dir, &["--stage-only"]);
+        ["librexx", "librexxapi"].map(|library| {
+            let name = format!("{library}{}", std::env::consts::DLL_SUFFIX);
+            let link = std::fs::symlink_metadata(dir.join(&name)).expect("the link is there");
+            let file = std::fs::metadata(dir.join(&name)).expect("the library is there");
+            (link.ino(), file.ino())
+        })
+    };
+    let first = inodes();
+    assert_eq!(inodes(), first);
+    std::fs::remove_dir_all(&dir).expect("the libraries' directory is removable");
 }
 
 /// A directory holding only this workspace's `librexx.so.4` and `librexxapi.so.4`, staged once
@@ -2604,6 +2635,31 @@ fn a_halt_from_rexx_set_halt_ends_a_character_wait_on_a_pipe() {
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
         "halt from another thread=0\nrc=0 result=halted [] ERROR [ab]\n"
+    );
+}
+
+/// The same halt while the program waits in SysFileCopy for a writer of a named pipe: the copy
+/// answers 4. The oracle goes on waiting (Deviation 10).
+// spec: util.sysfilecopy.deviation.10
+#[test]
+fn a_halt_from_rexx_set_halt_ends_a_copy_of_a_pipe() {
+    // A directory of its own, so that it runs beside the other three.
+    let output = run_binary(
+        &driver("latehalt"),
+        "latehalt-copy",
+        &[(
+            "late.rex",
+            "address system 'rm -f f; mkfifo f; (sleep 1.5; printf x) > f &'\n\
+             signal on halt\nc = 'unset'\nc = SysFileCopy('f', 't')\n\
+             say 'after' c\nreturn 'not halted'\n\
+             halt: return 'halted' c charin('f')\n",
+        )],
+        &["late.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt from another thread=0\nrc=0 result=halted 4 x\n"
     );
 }
 

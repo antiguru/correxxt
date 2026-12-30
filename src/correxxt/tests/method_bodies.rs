@@ -1,11 +1,6 @@
 //! The method-body table: whether each documented method **works**,
 //! where gate table C only asks whether `hasMethod` answers for it.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod gate_tables;
 mod support;
 mod watchdog;
@@ -650,14 +645,7 @@ struct Measured {
 /// Where the derived probes are written, one directory per row so that an
 /// oracle run's own working directory holds exactly the program it runs.
 fn staging_root(shard: Option<usize>) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "method-bodies-{}-{shard:?}-{nanos}",
-        std::process::id()
-    ))
+    support::run_dir::fresh(&format!("method-bodies-{shard:?}"))
 }
 
 /// Every `class-set.txt` name a [`RECEIVER_OVERRIDES`] entry claims exists.

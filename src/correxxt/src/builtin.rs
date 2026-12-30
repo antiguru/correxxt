@@ -30,7 +30,7 @@ pub(crate) mod numeric;
 pub(crate) mod queues;
 pub(crate) mod registrations;
 
-/// The copies and moves of files, the only routines that run their work apart, are Unix's.
+/// The routines that run their work apart with this module are Unix's.
 #[cfg(unix)]
 pub(crate) mod apart;
 /// The native of the shipped `checksum.cls`, run in Rust.
@@ -43,6 +43,8 @@ mod native_args;
 /// The `oosockets` library's natives, run in Rust.
 #[cfg(any(unix, windows))]
 pub(crate) mod oosockets;
+#[cfg(windows)]
+mod pipe_wait;
 /// The builtins that read or move the interpreter's own platform state, and
 /// the bodies of the `REXX` package's three internal routines, which are the
 /// same kind of code reached through a different table.

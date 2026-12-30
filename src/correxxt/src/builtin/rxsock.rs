@@ -38,6 +38,8 @@ use correxxt_num::{DIGITS64, Number};
 use rustix::net::{RecvFlags, SendFlags};
 
 use super::native_args::{c_string, failed, int, number};
+#[cfg(windows)]
+use super::pipe_wait;
 use super::rxmath::{check_arity, double_argument, required};
 use super::rxsock_sys::{self, Os, PollFlags, PollRequest, SocketId, with_socket};
 use crate::forks::PerProcess;
@@ -668,6 +670,9 @@ enum Stop {
     Reactor(rxsock_wait::Wait),
     /// A pool thread of its own, polling the canceller's descriptor.
     Thread(Arc<rxsock_wait::Canceller>),
+    /// A pool thread of its own that waits in a read of a pipe.
+    #[cfg(windows)]
+    Pipe(Arc<pipe_wait::Reader>),
 }
 
 impl Stop {
@@ -675,7 +680,21 @@ impl Stop {
         match self {
             Stop::Reactor(wait) => wait.cancel(),
             Stop::Thread(canceller) => canceller.signal(),
+            #[cfg(windows)]
+            Stop::Pipe(reader) => reader.stop(),
         }
+    }
+}
+
+impl Helper {
+    /// Whether another helper would end as soon as this one did, and the wait still go on: a read
+    /// of a pipe that has no data returns at once where the pipe's mode is not to wait.
+    fn idled(&self) -> bool {
+        #[cfg(windows)]
+        if let Stop::Pipe(reader) = &*self.stop {
+            return reader.returned_within(WAIT_POLL);
+        }
+        false
     }
 }
 
@@ -724,7 +743,28 @@ enum Pending {
     /// is its own: over once its mark is set, its deadline has passed, or
     /// any of its sockets answers. It holds what the continuation reads.
     External(Box<dyn std::any::Any + Send>),
+    /// An external wait for the data of a pipe, or its end.
+    #[cfg(windows)]
+    Pipe(DataSource, Box<dyn std::any::Any + Send>),
 }
+
+impl Pending {
+    /// Whether the wait is one that [`park_external`] or [`park_data`] began.
+    fn is_external(&self) -> bool {
+        #[cfg(windows)]
+        if matches!(self, Pending::Pipe(..)) {
+            return true;
+        }
+        matches!(self, Pending::External(_))
+    }
+}
+
+/// What a read that waits for a stream's data watches: a descriptor, or on Windows a pipe, which
+/// no poll there takes, by a handle of the wait's own.
+#[cfg(unix)]
+pub(crate) type DataSource = SocketId;
+#[cfg(windows)]
+pub(crate) type DataSource = Arc<std::fs::File>;
 
 /// The readiness of `polls` now, each entry's received events; `None` where
 /// any descriptor is invalid.
@@ -770,6 +810,10 @@ fn wait_over(interp: &mut Interp) -> bool {
     // ends without looking at it.
     if wait.closed() || wait.deadline.is_some_and(|deadline| now >= deadline) {
         return true;
+    }
+    #[cfg(windows)]
+    if let Pending::Pipe(pipe, _) = &wait.op {
+        return !crate::host::pipe_is_empty(pipe);
     }
     if !any_ready(&wait.polls) {
         return false;
@@ -839,10 +883,9 @@ pub(crate) fn block_again(interp: &mut Interp) -> Option<ParkReason> {
     // The helper whose end woke the wait is over: where none starts in its
     // place, the wait polls, and is watched as one that does
     // ([`polls`]).
-    if let Some(wait) = interp.activity.socket_wait.as_mut() {
-        wait.helper.take_if(|helper| helper.ended);
-    }
-    if start_helper(interp) {
+    let ended = (interp.activity.socket_wait.as_mut())
+        .and_then(|wait| wait.helper.take_if(|helper| helper.ended));
+    if !ended.is_some_and(|helper| helper.idled()) && start_helper(interp) {
         return Some(ParkReason::Socket);
     }
     wait_again(interp).map(|deadline| ParkReason::Sleep { deadline })
@@ -891,6 +934,28 @@ pub(crate) fn cancel_helper(activity: &crate::activity::Activity) {
     }
 }
 
+/// Drops what `activity`'s wait holds, as nothing takes the wait's end up any more
+/// ([`Interp::drop_external_waits`]).
+pub(crate) fn drop_external(activity: &mut crate::activity::Activity) {
+    if let Some(wait) = &mut activity.socket_wait
+        && wait.op.is_external()
+    {
+        wait.op = Pending::External(Box::new(()));
+    }
+}
+
+/// Leaves what `activity`'s wait holds undropped for good, in a forked process that leaves the
+/// activity: the process may not have its descriptors, as a `kqueue` is not inherited, and their
+/// numbers may name others by the time of the drop.
+#[cfg(unix)]
+pub(crate) fn leave_external(activity: &mut crate::activity::Activity) {
+    if let Some(wait) = &mut activity.socket_wait
+        && let Pending::External(held) = &mut wait.op
+    {
+        std::mem::forget(std::mem::replace(held, Box::new(())));
+    }
+}
+
 /// Starts waiting off the baton for the running activity's socket wait,
 /// and answers whether that was done: with the process's reactor where it
 /// has one, and on a pool thread of its own where not. Neither in the
@@ -921,6 +986,11 @@ fn start_helper(interp: &mut Interp) -> bool {
     let reactor = rxsock_wait::reactor_available() && !interp.refuse_socket_reactor;
     #[cfg(not(test))]
     let reactor = rxsock_wait::reactor_available();
+    #[cfg(windows)]
+    let pipe = match &wait.op {
+        Pending::Pipe(pipe, _) => Some(Arc::clone(pipe)),
+        _ => None,
+    };
     let registered = if reactor {
         interp.register_socket_wait(&polls, deadline)
     } else {
@@ -928,6 +998,8 @@ fn start_helper(interp: &mut Interp) -> bool {
     };
     let stop = match registered {
         Some((token, registered)) => Some((token, Stop::Reactor(registered))),
+        #[cfg(windows)]
+        None if pipe.is_some() => pipe.and_then(|pipe| start_pipe_reader(interp, pipe)),
         None => start_thread(interp, polls, deadline),
     };
     let Some((token, stop)) = stop else {
@@ -971,6 +1043,19 @@ fn start_thread(
         Box::new(move || wait_off_baton(&polls, deadline, &polled)),
     );
     Some((token, Stop::Thread(canceller)))
+}
+
+/// A pool thread that waits in a read of `pipe` for its data or its end: the token its return is
+/// posted under and how it is stopped.
+#[cfg(windows)]
+fn start_pipe_reader(interp: &mut Interp, pipe: DataSource) -> Option<(u64, Stop)> {
+    let Ok(Some(worker)) = interp.pool.reserve() else {
+        return None;
+    };
+    let reader = Arc::new(pipe_wait::Reader::new());
+    let reading = Arc::clone(&reader);
+    let token = interp.exit_for_socket_wait(worker, Box::new(move || reading.wait_for_data(&pipe)));
+    Some((token, Stop::Pipe(reader)))
 }
 
 /// A pool thread's wait for `polls`: until any is ready or invalid, until
@@ -1095,10 +1180,24 @@ pub(crate) fn park_external(
     receiver: ObjRef,
     resume: crate::dispatch::NativeResume,
 ) -> Result<Option<ObjRef>> {
+    let op = Pending::External(held);
+    park_op(interp, polls, deadline, mark, op, receiver, resume)
+}
+
+/// [`park_external`] for `op`, an external wait.
+fn park_op(
+    interp: &mut Interp,
+    polls: Vec<PollRequest>,
+    deadline: Option<Instant>,
+    mark: Arc<EndMark>,
+    op: Pending,
+    receiver: ObjRef,
+    resume: crate::dispatch::NativeResume,
+) -> Result<Option<ObjRef>> {
     let wait = SocketWait {
         polls,
         deadline,
-        op: Pending::External(held),
+        op,
         helper: None,
         close: Some(mark),
     };
@@ -1165,10 +1264,23 @@ pub(crate) fn wait_external_pinned(
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
 ) -> Result<(Ended, Box<dyn std::any::Any + Send>)> {
+    let op = Pending::External(held);
+    wait_op_pinned(interp, polls, deadline, mark, op, receiver)
+}
+
+/// [`wait_external_pinned`] for `op`, an external wait.
+fn wait_op_pinned(
+    interp: &mut Interp,
+    polls: Vec<PollRequest>,
+    deadline: Option<Instant>,
+    mark: Arc<EndMark>,
+    op: Pending,
+    receiver: ObjRef,
+) -> Result<(Ended, Box<dyn std::any::Any + Send>)> {
     let wait = SocketWait {
         polls,
         deadline,
-        op: Pending::External(held),
+        op,
         helper: None,
         close: Some(mark),
     };
@@ -1210,6 +1322,8 @@ pub(crate) fn take_external(interp: &mut Interp) -> Option<(Ended, Box<dyn std::
     };
     match wait.op {
         Pending::External(held) => Some((ended, held)),
+        #[cfg(windows)]
+        Pending::Pipe(_, held) => Some((ended, held)),
         _ => None,
     }
 }
@@ -1330,6 +1444,8 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
         }
         // Never parked with this continuation; answered as a failed call.
         Pending::External(_) => answer(interp, Err(EINTR)),
+        #[cfg(windows)]
+        Pending::Pipe(..) => answer(interp, Err(EINTR)),
         Pending::Select { sets } => {
             let mut sets = sets;
             for (index, set) in sets.iter_mut().enumerate() {
@@ -2598,24 +2714,37 @@ fn renumber(interp: &mut Interp, sets: &[Option<Set>; 3]) {
     }
 }
 
+/// The descriptors that a wait for the data of `source` polls, and the wait, which holds `held`.
+#[cfg(any(unix, windows))]
+fn data_wait(
+    source: DataSource,
+    held: Box<dyn std::any::Any + Send>,
+) -> (Vec<PollRequest>, Pending) {
+    #[cfg(unix)]
+    return (vec![(source, PollFlags::IN)], Pending::External(held));
+    #[cfg(windows)]
+    (Vec::new(), Pending::Pipe(source, held))
+}
+
 /// Parks the running primitive method (`crate::dispatch::native`), one that answers
-/// [`crate::dispatch::NativeStarted`], until `descriptor` is ready for reading, at its end of
+/// [`crate::dispatch::NativeStarted`], until `source` is ready for reading, at its end of
 /// input or in error, or a halt comes; then the method answers what `resume` answers for
-/// `receiver`, which stays rooted meanwhile, as [`park_external`] says. The descriptor need not
+/// `receiver`, which stays rooted meanwhile, as [`park_external`] says. A descriptor need not
 /// be a socket: a pipe or a FIFO waits the same way. Where the activity is pinned, the wait runs
 /// the other activities here and `resume` has run before this returns.
-#[cfg(unix)]
-pub(crate) fn park_descriptor_native(
+#[cfg(any(unix, windows))]
+pub(crate) fn park_data_native(
     interp: &mut Interp,
-    descriptor: SocketId,
+    source: DataSource,
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
     resume: crate::dispatch::NativeResume,
 ) -> Result<crate::dispatch::NativeStarted> {
+    let (polls, op) = data_wait(source, held);
     let wait = SocketWait {
-        polls: vec![(descriptor, PollFlags::IN)],
+        polls,
         deadline: None,
-        op: Pending::External(held),
+        op,
         helper: None,
         close: Some(EndMark::unregistered()),
     };
@@ -2634,42 +2763,31 @@ pub(crate) fn park_descriptor_native(
     parked
 }
 
-/// [`wait_external_pinned`] for the data of `descriptor`.
-#[cfg(unix)]
-pub(crate) fn wait_descriptor_pinned(
+/// [`wait_external_pinned`] for the data of `source`.
+#[cfg(any(unix, windows))]
+pub(crate) fn wait_data_pinned(
     interp: &mut Interp,
-    descriptor: SocketId,
+    source: DataSource,
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
 ) -> Result<(Ended, Box<dyn std::any::Any + Send>)> {
-    wait_external_pinned(
-        interp,
-        vec![(descriptor, PollFlags::IN)],
-        None,
-        EndMark::unregistered(),
-        held,
-        receiver,
-    )
+    let (polls, op) = data_wait(source, held);
+    let mark = EndMark::unregistered();
+    wait_op_pinned(interp, polls, None, mark, op, receiver)
 }
 
-/// [`park_descriptor_native`] from a continuation, which answers as [`park_external`] does.
-#[cfg(unix)]
-pub(crate) fn park_descriptor(
+/// [`park_data_native`] from a continuation, which answers as [`park_external`] does.
+#[cfg(any(unix, windows))]
+pub(crate) fn park_data(
     interp: &mut Interp,
-    descriptor: SocketId,
+    source: DataSource,
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
     resume: crate::dispatch::NativeResume,
 ) -> Result<Option<ObjRef>> {
-    park_external(
-        interp,
-        vec![(descriptor, PollFlags::IN)],
-        None,
-        EndMark::unregistered(),
-        held,
-        receiver,
-        resume,
-    )
+    let (polls, op) = data_wait(source, held);
+    let mark = EndMark::unregistered();
+    park_op(interp, polls, None, mark, op, receiver, resume)
 }
 
 #[cfg(all(test, unix))]

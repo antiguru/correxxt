@@ -4,10 +4,9 @@
 //! `include/` into a directory of this run's own.
 
 #![cfg(target_os = "linux")]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness builds and runs a real extension"
-)]
+
+#[path = "support/run_dir.rs"]
+mod run_dir;
 
 mod watchdog;
 
@@ -41,14 +40,7 @@ fn build_library(dir: &Path) {
 
 /// A fresh directory of this run's own, named for `name`.
 fn fresh_dir(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("{name}-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a directory of this run's own");
-    dir
+    run_dir::fresh(name)
 }
 
 /// **A thrown condition the handler leaves in place goes on from the

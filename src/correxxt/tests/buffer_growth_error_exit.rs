@@ -9,10 +9,11 @@
 //! be made there.
 
 #![cfg(target_os = "linux")]
-#![expect(clippy::disallowed_methods, reason = "this harness bounds a real run")]
+
+#[path = "support/run_dir.rs"]
+mod run_dir;
 
 use std::fs;
-use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The position `INSERT` is asked to put its one byte at, so the size the
@@ -49,13 +50,7 @@ const CAP_KIB: u32 = 1_200_000;
 /// of 11060.
 #[test]
 fn a_buffer_grown_before_a_failed_insert_is_counted() {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("buffer-growth-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a probe directory of this run's own");
+    let dir = run_dir::fresh("buffer-growth");
     fs::write(
         dir.join("main.rex"),
         format!(
