@@ -1384,6 +1384,51 @@ fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
     halts("exposed_by_method", "o~m", "nop", "    15 *-* expose c s.c");
 }
 
+/// SIGINT while the program's `::CONSTANT` expressions are evaluated ends it at the directive's
+/// line, before its first clause, so that no HALT trap of its own takes the HALT.
+// spec: dir.constant.expression.halt
+#[test]
+fn sigint_during_a_constants_expression_ends_the_program() {
+    halts(
+        "constant",
+        "signal on halt name h\nsay 'main'\nexit\nh: say 'trapped'\nexit\n::class c\n\
+         ::constant a (.output~~say('ready')~class)\n::constant b (syssleep(5))\n",
+        "ready\n",
+        "INT",
+        Launch::Plain,
+        &Ended {
+            code: Some(252),
+            stdout: "ready\n".to_string(),
+            stderr: expand(
+                "     8 *-* ::constant b (syssleep(5))\n\
+                 \x20    6 *-* ::class c\n\
+                 Error 4 running PROGRAM line 8:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n",
+            )
+            .to_string(),
+        },
+    );
+}
+
+/// SIGINT during a `::CONSTANT` expression that calculates for some milliseconds and waits for
+/// nothing: the HALT is raised as that expression ends, not at the clause that made the package.
+/// Only the halt ends the loop, however long the signal takes to come.
+// spec: dir.constant.expression.halt
+#[test]
+fn sigint_during_a_long_constant_expression_halts_as_it_ends() {
+    let source = "say 'a'; call SysSleep 0.01\ndo forever\n  \
+                  p = .package~new('q', .array~of('::class d', -\n    \
+                  '::constant k (length(changestr(\"a\", copies(\"a\", 30000000), \"bc\")))'))\nend\n";
+    let steps = [Step::Pause(Duration::from_millis(200)), Step::Signal("INT")];
+    // A signal can come in the moment between two evaluations.
+    let ended = (0..3).any(|_| {
+        let (ended, _) = run_steps("long_constant", source, "a\n", &steps, Launch::Plain);
+        eprintln!("{ended:?}");
+        ended.code == Some(252) && ended.stderr.starts_with("     2 *-* ::constant k (")
+    });
+    assert!(ended, "the HALT was not the expression's, three times");
+}
+
 /// SIGINT while a clause frees the long strings or numbers it worked through,
 /// after it looked for a halt for the last time in its work: the halt is
 /// taken at the end of that clause, and not at the call after it, which looks
