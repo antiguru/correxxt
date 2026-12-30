@@ -327,28 +327,42 @@ jobs:
         shell: pwsh
         timeout-minutes: 3
         run: |
-          $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
-          $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, 'Byte', 'Asynchronous', 4096, 4096)
-          $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
-          $null = $program.Handle
-          try {
-            if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'The program never opened the pipe' }
-            $requests = [IO.StreamReader]::new($server)
-            while ($true) {
-              $request = $requests.ReadLineAsync()
-              if (-not $request.Wait(20000)) { throw 'The program sent no request' }
-              if ($null -eq $request.Result) { break }
-              Start-Sleep -Milliseconds 500
-              if ($request.Result -eq 'close') { break }
-              $bytes = [Text.Encoding]::ASCII.GetBytes($request.Result.Substring(5).Replace('/', "`r`n"))
-              # The program has ended at a check that failed.
-              try { $server.Write($bytes, 0, $bytes.Length) } catch { break }
+          function Test-Reads([string] $mode, [string] $machine) {
+            $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
+            $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, $mode, 'Asynchronous', 4096, 4096)
+            $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\$machine\pipe\$name" -NoNewWindow -PassThru
+            $null = $program.Handle
+            try {
+              if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'The program never opened the pipe' }
+              $requests = [IO.StreamReader]::new($server)
+              while ($true) {
+                $request = $requests.ReadLineAsync()
+                if (-not $request.Wait(20000)) { throw 'The program sent no request' }
+                if ($null -eq $request.Result) { break }
+                Start-Sleep -Milliseconds 500
+                if ($request.Result -eq 'close') { break }
+                if ($request.Result -eq 'count') { $writes = 1..200 | ForEach-Object { "$_/" } }
+                else { $writes = $request.Result.Substring(5).Split('~') }
+                # The program has ended at a check that failed.
+                try {
+                  foreach ($text in $writes) {
+                    $bytes = [Text.Encoding]::ASCII.GetBytes($text.Replace('/', "`r`n"))
+                    $server.Write($bytes, 0, $bytes.Length)
+                    if ($text -eq '') { Start-Sleep -Milliseconds 500 }
+                    if ($request.Result -eq 'count') { Start-Sleep -Milliseconds 3 }
+                  }
+                } catch { break }
+              }
+            } finally {
+              $server.Dispose()
+              if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
             }
-          } finally {
-            $server.Dispose()
-            if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
+            if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the reads of a pipe ($mode, $machine) failed" }
           }
-          if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the pipe reads failed" }
+          Test-Reads 'Byte' '.'
+          Test-Reads 'Message' '.'
+          # Through the file server, as a pipe of another machine.
+          Test-Reads 'Byte' 'localhost'
 
       - name: Check the counts of a piped standard input
         shell: pwsh
