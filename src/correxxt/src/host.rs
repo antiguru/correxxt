@@ -66,6 +66,55 @@ pub(crate) fn prepare_socket(socket: BorrowedFd<'_>) -> rustix::io::Result<()> {
     rustix::net::sockopt::set_socket_nosigpipe(socket, true)
 }
 
+/// A new socket of `family`, `kind` and `protocol`, made close-on-exec so that
+/// no command the program runs inherits it (`r[rxsock.sockets.inherit.deviation.313]`).
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub(crate) fn socket(
+    family: rustix::net::AddressFamily,
+    kind: rustix::net::SocketType,
+    protocol: Option<rustix::net::Protocol>,
+) -> rustix::io::Result<rustix::fd::OwnedFd> {
+    rustix::net::socket_with(family, kind, rustix::net::SocketFlags::CLOEXEC, protocol)
+}
+
+/// A new socket of `family`, `kind` and `protocol`, made close-on-exec so that
+/// no command the program runs inherits it (`r[rxsock.sockets.inherit.deviation.313]`).
+/// The host sets the flag in a call of its own, so under [`creating`].
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+pub(crate) fn socket(
+    family: rustix::net::AddressFamily,
+    kind: rustix::net::SocketType,
+    protocol: Option<rustix::net::Protocol>,
+) -> rustix::io::Result<rustix::fd::OwnedFd> {
+    creating(|| {
+        let socket = rustix::net::socket(family, kind, protocol)?;
+        rustix::io::fcntl_setfd(&socket, rustix::io::FdFlags::CLOEXEC)?;
+        Ok(socket)
+    })
+}
+
+/// A connection accepted on `listener`, made close-on-exec as [`socket`] makes
+/// a socket, and the peer's address.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub(crate) fn accept(
+    listener: BorrowedFd<'_>,
+) -> rustix::io::Result<(rustix::fd::OwnedFd, Option<rustix::net::SocketAddrAny>)> {
+    rustix::net::acceptfrom_with(listener, rustix::net::SocketFlags::CLOEXEC)
+}
+
+/// A connection accepted on `listener`, made close-on-exec as [`socket`] makes
+/// a socket, and the peer's address.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+pub(crate) fn accept(
+    listener: BorrowedFd<'_>,
+) -> rustix::io::Result<(rustix::fd::OwnedFd, Option<rustix::net::SocketAddrAny>)> {
+    creating(|| {
+        let (socket, address) = rustix::net::acceptfrom(listener)?;
+        rustix::io::fcntl_setfd(&socket, rustix::io::FdFlags::CLOEXEC)?;
+        Ok((socket, address))
+    })
+}
+
 /// Whether `socket` is listening for connections; `false` where that cannot be
 /// read.
 #[cfg(any(target_os = "linux", target_os = "android"))]
