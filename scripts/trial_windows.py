@@ -133,8 +133,9 @@ say chars(n) 'waited' (time('e') > 1) 'ticks' (.local~ticks > 3)
 """
 pipe_case("others", others, [(2, b"abc\r\n"), (1, None)])
 haltp = """n = value('PIPE', , 'ENVIRONMENT')
-say stream(n, 'c', 'open read')
-m = .message~new(.x~new, 'read', 'i', n)
+s = .stream~new(n)
+say s~open('read')
+m = .message~new(.x~new, 'read', 'i', s)
 m~start
 call syssleep 1
 m~halt
@@ -145,7 +146,9 @@ say m~completed m~haserror
 ::method read
   use arg n
   signal on halt
-  r = chars(n)
+  call time 'r'
+  r = n~chars
+  say 'waited' (time('e') > 2)
   say 'chars' r
   return r
 halt: say 'halted'

@@ -20,18 +20,18 @@ s = .array~of('set X=1', 'SET X=1', 'Set X=1', 'set  X=1', 'set X=', 'set X', 's
  'export X=1', 'unset X', 'EXPORT X=1', 'export', 'unset', 'setlocal', 'set X=1 & set Z=2', 'set X="a b', 'set X=;1', 'set ;X=1', 'set X=a;b')
 do env over .array~of('system', 'cmd', 'path', '')
   say '--- env ['env']'
-  do x over c; call one env, x, 0; end
+  do item over c; call one env, item, 0; end
   if env == 'path' | env == '' then iterate
 end
 say '--- set'
 do env over .array~of('system', 'path')
-  do x over s; call one env, x, 1; end
+  do item over s; call one env, item, 1; end
 end
 say '--- with'
-do x over .array~of('cd sub', 'set X=1', 'cd', 'D:')
+do item over .array~of('cd sub', 'set X=1', 'cd', 'D:')
   call directory base; call value 'X', 'old', e
-  address system x with output stem o. error stem r.
-  say '['x'] rc' rc 'dir' at() 'X ['value('X', , e)'] o' o.0 'r' r.0
+  address system item with output stem o. error stem r.
+  say '['item'] rc' rc 'dir' at() 'X ['value('X', , e)'] o' o.0 'r' r.0
 end
 address system 'echo x' with output stem o.
 call directory base
@@ -40,20 +40,20 @@ say 'after with' rc at()
 exit
 at: d = directory(); if d == base then return '.'; if abbrev(d, base) then return substr(d, length(base) + 1); return d
 one:
-  parse arg env, x, vars
+  parse arg env, item, vars
   call directory base
   call value 'X', 'old', e; call value 'Z', '', e
   hit = ''
   signal on error name bad; signal on failure name bad
   address value env
-  x
+  item
   hit = 'ok'
   signal shown
 bad: hit = condition('c')
 shown: signal off error; signal off failure
   xrc = rc
   address
-  line = '[' || translate(x, 'T', '09'x) || ']' hit xrc 'dir' at()
+  line = '[' || translate(item, 'T', '09'x) || ']' hit xrc 'dir' at()
   if vars then line = line 'X ['translate(value('X', , e), 'T', '09'x)'] Z ['value('Z', , e)']'
   say line
   return
