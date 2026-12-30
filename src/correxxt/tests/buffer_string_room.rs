@@ -3,12 +3,10 @@
 //! of this run's own.
 
 #![cfg(target_os = "linux")]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness builds and runs a real extension"
-)]
 
-use std::fs;
+#[path = "support/run_dir.rs"]
+mod run_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -33,14 +31,7 @@ fn build_library(dir: &Path) {
 
 /// A fresh directory of this run's own, named for `name`.
 fn fresh_dir(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("{name}-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a directory of this run's own");
-    dir
+    run_dir::fresh(name)
 }
 
 /// Calls `RoomFor(power)` under `invocation`, traps the condition it leaves and answers stdout,

@@ -1,6 +1,9 @@
 //! The report of an `INTERPRET` string that does not translate, which is
 //! written to stderr and so is out of reach of a specification example.
 
+#[path = "support/run_dir.rs"]
+mod run_dir;
+
 use correxxt::{Invocation, run_program};
 
 /// spec: instr.interpret.error
@@ -39,15 +42,8 @@ fn an_interpret_translation_error_in_a_method_names_the_method() {
 /// The same in a routine of a package that `::REQUIRES` loaded: the major
 /// line names that package, not the program that required it.
 #[test]
-#[expect(clippy::disallowed_methods, reason = "the run needs a package on disk")]
 fn an_interpret_translation_error_in_a_required_package_names_the_package() {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("interpret-report-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a probe directory of this run's own");
+    let dir = run_dir::fresh("interpret-report");
     std::fs::write(dir.join("main.rex"), "call r\n::requires 'pkg.rex'\n")
         .expect("the program is writable");
     std::fs::write(

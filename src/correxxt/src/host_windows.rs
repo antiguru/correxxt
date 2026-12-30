@@ -917,19 +917,34 @@ pub(crate) fn set_default_printer(name: &str) -> u32 {
     0
 }
 
-/// A byte returned by SysGetKey and the character to echo, if any.
-pub(crate) type ConsoleKey = (Option<u8>, Vec<u8>);
-
 #[path = "host_windows/console_input.rs"]
 mod console_input;
 #[path = "host_windows/processes.rs"]
 mod processes;
 
+pub(crate) use console_input::{ConsoleKey, Handover};
 pub(crate) use processes::interrupt_command;
 
-pub(crate) fn console_key(stopped: &std::sync::atomic::AtomicBool) -> ConsoleKey {
-    use console_input::ConsoleInput;
-    use std::sync::{LazyLock, Mutex, TryLockError, atomic::Ordering};
+// Greenthread waits can use different workers. Keep incomplete UTF-16
+// characters and unread bytes with the serialized console input.
+#[expect(clippy::disallowed_methods, reason = "Windows forks no process")]
+static CONSOLE_INPUT: std::sync::LazyLock<std::sync::Mutex<console_input::ConsoleInput>> =
+    std::sync::LazyLock::new(std::sync::Mutex::default);
+
+/// Keeps a key that no call took for the next call of [`console_key`].
+pub(crate) fn keep_console_key(key: ConsoleKey) {
+    if key.0.is_some() {
+        CONSOLE_INPUT.lock().expect("console input lock").keep(key);
+    }
+}
+
+/// Waits for a key and gives it to `offer`, or gives no key once `stopped` is set or without a
+/// console. A key that `offer` answers stays for the next call, before any that comes later.
+pub(crate) fn console_key(
+    stopped: &std::sync::atomic::AtomicBool,
+    offer: impl Fn(ConsoleKey) -> Option<ConsoleKey>,
+) {
+    use std::sync::{Mutex, TryLockError, atomic::Ordering};
     use windows_sys::Win32::{
         Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT},
         System::{
@@ -941,10 +956,13 @@ pub(crate) fn console_key(stopped: &std::sync::atomic::AtomicBool) -> ConsoleKey
         },
     };
 
-    // Greenthread waits can use different workers. Keep incomplete UTF-16
-    // characters and unread bytes with the serialized console input.
-    #[expect(clippy::disallowed_methods, reason = "Windows forks no process")]
-    static INPUT: LazyLock<Mutex<ConsoleInput>> = LazyLock::new(Mutex::default);
+    // Taken before the reader's lock is given up, so that the next reader finds a key that was
+    // given back.
+    let give = |key| {
+        if let Some(key) = offer(key) {
+            keep_console_key(key);
+        }
+    };
     #[expect(clippy::disallowed_methods, reason = "Windows forks no process")]
     static READER: Mutex<()> = Mutex::new(());
     let mut mode = 0;
@@ -952,20 +970,12 @@ pub(crate) fn console_key(stopped: &std::sync::atomic::AtomicBool) -> ConsoleKey
     // by GetConsoleMode and the pointer to mode is live and writable.
     let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
     if unsafe { GetConsoleMode(handle, &mut mode) } == 0 {
-        return (None, Vec::new());
+        return give((None, Vec::new()));
     }
     while !stopped.load(Ordering::Relaxed) {
-        if let Some(byte) = INPUT.lock().expect("console input lock").bytes.pop_front() {
-            return (Some(byte), Vec::new());
-        }
-        // SAFETY: the console handle was validated above and is not owned here.
-        match unsafe { WaitForSingleObject(handle, 30) } {
-            WAIT_TIMEOUT => continue,
-            WAIT_OBJECT_0 => {}
-            _ => break,
-        }
-        // Console I/O never holds the shared state lock. Other workers can
-        // cancel even if an independent console reader drains the input.
+        // One worker reads at a time, so that keys are taken in order. Console I/O never holds the
+        // shared state lock. Other workers can cancel even if an independent console reader drains
+        // the input.
         let _reader = match READER.try_lock() {
             Ok(reader) => reader,
             Err(TryLockError::WouldBlock) => {
@@ -975,11 +985,22 @@ pub(crate) fn console_key(stopped: &std::sync::atomic::AtomicBool) -> ConsoleKey
             }
             Err(TryLockError::Poisoned(_)) => break,
         };
+        let unread = CONSOLE_INPUT.lock().expect("console input lock").unread();
+        if let Some(key) = unread {
+            if let Some(key) = offer(key) {
+                let mut input = CONSOLE_INPUT.lock().expect("console input lock");
+                input.put_back(key);
+            }
+            return;
+        }
+        // SAFETY: the console handle was validated above and is not owned here.
+        match unsafe { WaitForSingleObject(handle, 30) } {
+            WAIT_TIMEOUT => continue,
+            WAIT_OBJECT_0 => {}
+            _ => break,
+        }
         if stopped.load(Ordering::Relaxed) {
             break;
-        }
-        if let Some(byte) = INPUT.lock().expect("console input lock").bytes.pop_front() {
-            return (Some(byte), Vec::new());
         }
         let mut event = INPUT_RECORD::default();
         let mut count = 0;
@@ -1004,12 +1025,13 @@ pub(crate) fn console_key(stopped: &std::sync::atomic::AtomicBool) -> ConsoleKey
         }
         // SAFETY: this event was read using ReadConsoleInputW.
         let unit = unsafe { key.uChar.UnicodeChar };
-        let mut input = INPUT.lock().expect("console input lock");
+        let mut input = CONSOLE_INPUT.lock().expect("console input lock");
         if unit == 0 {
             if let Some([prefix, scan]) = extended_console_key(&key) {
                 input.high_surrogate = None;
                 input.bytes.push_back(scan);
-                return (Some(prefix), Vec::new());
+                drop(input);
+                return give((Some(prefix), Vec::new()));
             }
             continue;
         }
@@ -1023,10 +1045,11 @@ pub(crate) fn console_key(stopped: &std::sync::atomic::AtomicBool) -> ConsoleKey
             let mut bytes = bytes.into_iter();
             let head = bytes.next();
             input.bytes.extend(bytes);
-            return (head, String::from_utf16_lossy(units).into_bytes());
+            drop(input);
+            return give((head, String::from_utf16_lossy(units).into_bytes()));
         }
     }
-    (None, Vec::new())
+    give((None, Vec::new()));
 }
 
 fn extended_console_key(

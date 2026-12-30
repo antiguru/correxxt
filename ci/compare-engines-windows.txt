@@ -8,7 +8,7 @@ lang/environment_directory_surface.rex	classes and routines that one of the two 
 lang/environment_symbol_after_store_changes.rex	classes and routines that one of the two has on Windows alone
 lang/event_semaphore_post_reset_wait.rex	an EventSemaphore after the program's own UNINIT, which the specification leaves open
 lang/external_call_dynamic_search_start.rex	a slash before the file name of a caller (Deviation 303)
-lang/file_queries.rex	open: whether file names are case-sensitive
+lang/file_queries.rex	open: whether file names are case-sensitive (#2340)
 lang/library_callback_numbers.rex	the text of a pointer
 lang/method_source_conversions.rex	classes and routines that one of the two has on Windows alone
 lang/object_new_own_kind.rex	classes and routines that one of the two has on Windows alone

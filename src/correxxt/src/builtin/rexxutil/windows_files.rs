@@ -309,6 +309,17 @@ fn volume_identifier(drive: &[u8]) -> Option<String> {
     }
 }
 
+/// The modes of SysDriveMap.
+const DRIVE_MODES: [&[u8]; 7] = [
+    b"FREE",
+    b"USED",
+    b"LOCAL",
+    b"REMOTE",
+    b"REMOVABLE",
+    b"CDROM",
+    b"RAMDISK",
+];
+
 pub(crate) fn drive_map(
     interp: &mut Interp,
     _: &'static [u8],
@@ -324,14 +335,23 @@ pub(crate) fn drive_map(
     let start: &[u8] = start.as_deref().map_or(b"C:", c_string);
     let filter: &[u8] = filter.as_deref().map_or(b"USED", c_string);
     let first = match start {
-        [letter] | [letter, b':'] | [letter, b':', b'\\' | b'/']
-            if letter.is_ascii_alphabetic() =>
-        {
-            letter.to_ascii_uppercase()
+        [letter] | [letter, b':'] if letter.is_ascii_alphabetic() => letter.to_ascii_uppercase(),
+        _ => {
+            let items = [b"SysDriveMap".as_slice(), b"1", start];
+            return Err(Raised::syntax(40, 930, items.map(<[u8]>::to_vec).to_vec()).into());
         }
-        _ => return Ok(interp.text(b"")),
     };
+    let given = filter;
     let filter = filter.to_ascii_uppercase();
+    if !DRIVE_MODES.contains(&filter.as_slice()) {
+        return Err(Raised::invalid_routine_option(
+            "SysDriveMap",
+            "mode",
+            "'FREE', 'USED', 'LOCAL', 'REMOTE', 'REMOVABLE', 'CDROM' or 'RAMDISK'",
+            given,
+        )
+        .into());
+    }
     let matches = |letter| match filter.as_slice() {
         b"LOCAL" => matches!(
             crate::host::drive_type(letter),
