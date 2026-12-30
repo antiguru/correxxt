@@ -3188,3 +3188,21 @@ both programs, and where the buffer is empty, one program writes over the lines
 of the other. Whether a line is in the file twice, once or not at all then
 follows from how much was in the buffer at the call. Ruled by the owner on
 2026-12-30.
+
+## 319. A borrowed method's error is the error of its own class
+
+A method that `define` or a message with a scope runs on an object of another
+class raises the error, or answers the missing value, that its own class gives.
+A receiver that lacks a message which a set operation of `Set` or `Bag` sends it
+raises `SYNTAX 97.1` ([rule](r:class.object.borrowed-set-operations.deviation.319)),
+where ooRexx raises `SYNTAX 93.948` for an argument that is a collection. The
+`new` of `Object` raises `SYNTAX 93.967` for every built-in class with instances
+of a kind of their own ([rule](r:class.object.new.own-kind.deviation.319)), where
+ooRexx raises `SYNTAX 97.1` for four of them. `Array`'s `delete`, `Object`'s `||`
+and `Supplier`'s `allItems` and `allIndexes` answer alike for each receiver that
+lacks the entry, the string value or the message
+([rule](r:class.object.borrowed-native.deviation.319)), where ooRexx's answer
+depends on the class. The `allItems` of a `Directory` holds `.nil` for a method
+that returns nothing ([rule](r:class.directory.makearray.deviation.319)), as `at`
+answers, where ooRexx leaves a gap that `items` counts. Ruled by the owner on
+2026-12-30 (#2311).
