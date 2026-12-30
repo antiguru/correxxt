@@ -17,7 +17,7 @@ The pinned ooRexx interpreter is evidence when checking it.
 ## Run the checks
 
 For a first change to the numeric crate, this works from a fresh clone
-without the SVN checkouts.
+without the ooTest and documentation checkouts.
 
 ```sh
 cargo test -p correxxt-num --lib

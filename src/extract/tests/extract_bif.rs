@@ -8,17 +8,17 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The ooTest revision every absolute literal below was measured at. Named in
-/// each failure message so a red count is diagnosable as `svn up` rather than
+/// each failure message so a red count is diagnosable as a moved checkout rather than
 /// as a regression in this repository.
-const OOTEST_REVISION: &str = "r14453";
+const OOTEST_REVISION: &str = "r14477";
 
 /// What a red absolute-literal test most likely means, appended to every such
 /// failure.
 fn provenance() -> String {
     format!(
-        "\n\nThese literals were measured against ooTest {OOTEST_REVISION}. `ootest/` is an SVN \
-         working copy, not checked-in test data, so the first thing to check is `svn info \
-         ootest`: if it no longer reads {OOTEST_REVISION}, the corpus moved underneath this test \
+        "\n\nThese literals were measured against ooTest {OOTEST_REVISION}. `ootest/` is a \
+         git-ignored checkout, not checked-in test data, so the first thing to check is \
+         `python3 scripts/test_preflight.py --standalone`: if `ootest` is not at {OOTEST_REVISION}, the corpus moved underneath this test \
          and the fix is to re-measure and re-commit these numbers, not to relax them. If the \
          revision still matches, this is a real change in what the extractor accepts."
     )

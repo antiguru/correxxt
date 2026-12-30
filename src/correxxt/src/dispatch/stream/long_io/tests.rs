@@ -36,25 +36,19 @@ fn which_writes_run_apart() {
 #[test]
 #[cfg(unix)]
 fn a_halted_write_is_signalled_until_it_ends() {
-    let mut halting = Halting {
-        stop: Arc::new(AtomicBool::new(false)),
-        writer: Arc::new(Mutex::from(None)),
-        tries: 0,
-    };
-    assert_eq!(signal_writer(&mut halting, false), None);
-    assert!(!halting.stop.load(Ordering::SeqCst));
-    assert_eq!(
-        signal_writer(&mut halting, true),
-        Some(super::super::FIFO_HALT_PAUSE)
-    );
+    let mut halting = Halting::default();
+    let worker = halting.worker();
+    assert_eq!(halting.signal(false), None);
+    assert!(!worker.told());
+    assert_eq!(halting.signal(true), Some(super::super::FIFO_HALT_PAUSE));
     for _ in 1..super::super::FIFO_HALT_TRIES {
-        assert_eq!(
-            signal_writer(&mut halting, false),
-            Some(super::super::FIFO_HALT_PAUSE)
-        );
+        assert_eq!(halting.signal(false), Some(super::super::FIFO_HALT_PAUSE));
     }
     for _ in 0..1000 {
-        assert_eq!(signal_writer(&mut halting, false), Some(SLOW_HALT_PAUSE));
-        assert!(halting.stop.load(Ordering::SeqCst));
+        assert_eq!(
+            halting.signal(false),
+            Some(crate::builtin::apart::SLOW_PAUSE)
+        );
+        assert!(worker.told());
     }
 }

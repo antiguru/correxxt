@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use rustix::termios::LocalModes;
 
-use super::{Key, key_text, read_key};
+use super::{Key, Terminal, key_text, read_key};
 
 /// A pseudo-terminal: its controlling side and the terminal a program reads.
 fn pseudo_terminal() -> (OwnedFd, OwnedFd) {
@@ -40,6 +40,11 @@ fn echoed(controller: &OwnedFd) -> Vec<u8> {
     buffer[..read].to_vec()
 }
 
+/// What the waits for a key on one test's terminal share.
+fn terminal_of_its_own() -> &'static Terminal {
+    Box::leak(Box::new(Terminal::new(correxxt_forks::Order::Leaf, None)))
+}
+
 /// Reads a key from the terminal's side with `echo`, after `typed` was typed
 /// with no line end, answering the key, the echo and the terminal's local
 /// modes after the read. A read still waiting after five seconds fails the
@@ -52,7 +57,13 @@ fn key_typed(typed: &[u8], echo: bool) -> (Key, Vec<u8>, LocalModes, LocalModes)
     let (sender, receiver) = std::sync::mpsc::channel();
     let reader = terminal.try_clone().expect("a second handle");
     std::thread::spawn(move || {
-        let key = read_key(Some(reader.as_fd()), reader.as_fd(), echo, || false);
+        let key = read_key(
+            terminal_of_its_own(),
+            Some(reader.as_fd()),
+            reader.as_fd(),
+            echo,
+            || false,
+        );
         let _ = sender.send(key);
     });
     // Typed once the reader has left canonical mode, so the echo is the one
@@ -132,7 +143,13 @@ fn the_end_of_the_input_ends_the_wait_and_restores_the_settings() {
     let (reader, writer) = std::io::pipe().expect("a pipe");
     drop(writer);
     assert_eq!(
-        read_key(Some(terminal.as_fd()), reader.as_fd(), false, || false),
+        read_key(
+            terminal_of_its_own(),
+            Some(terminal.as_fd()),
+            reader.as_fd(),
+            false,
+            || false
+        ),
         Key::Ended
     );
     let after = rustix::termios::tcgetattr(&terminal)
@@ -156,14 +173,20 @@ fn a_halt_ends_the_wait_and_restores_the_settings() {
         .local_modes;
     let mut asked = 0;
     let mut raw_while_waiting = false;
-    let key = read_key(Some(terminal.as_fd()), terminal.as_fd(), false, || {
-        asked += 1;
-        let modes = rustix::termios::tcgetattr(&terminal)
-            .expect("terminal settings")
-            .local_modes;
-        raw_while_waiting |= !modes.contains(LocalModes::ICANON | LocalModes::ECHO);
-        asked > 3
-    });
+    let key = read_key(
+        terminal_of_its_own(),
+        Some(terminal.as_fd()),
+        terminal.as_fd(),
+        false,
+        || {
+            asked += 1;
+            let modes = rustix::termios::tcgetattr(&terminal)
+                .expect("terminal settings")
+                .local_modes;
+            raw_while_waiting |= !modes.contains(LocalModes::ICANON | LocalModes::ECHO);
+            asked > 3
+        },
+    );
     assert_eq!(key, Key::Halted);
     assert!(raw_while_waiting, "the terminal was out of canonical mode");
     let after = rustix::termios::tcgetattr(&terminal)
@@ -253,4 +276,24 @@ fn set_process_nice_reaches_every_thread() {
     assert_eq!(later.join().expect("the thread").expect("priority"), 19);
     drop(idle_tx);
     sleeper.join().expect("the sleeper");
+}
+
+/// Where two waits on one terminal overlap, the first to end leaves it as the other needs it, and
+/// the last gives it back its settings, not those that it found.
+#[test]
+fn the_last_of_two_waits_restores_the_settings() {
+    let (_controller, tty) = pseudo_terminal();
+    let modes = || {
+        let settings = rustix::termios::tcgetattr(&tty).expect("terminal settings");
+        set_by_the_program(settings.local_modes)
+    };
+    let terminal = terminal_of_its_own();
+    let before = modes();
+    assert!(super::prepare(terminal, tty.as_fd(), false));
+    assert!(super::prepare(terminal, tty.as_fd(), false));
+    super::restore(terminal, tty.as_fd());
+    assert!(!modes().intersects(LocalModes::ICANON | LocalModes::ECHO));
+    super::restore(terminal, tty.as_fd());
+    assert_eq!(modes(), before);
+    assert!(terminal.lock().is_none());
 }

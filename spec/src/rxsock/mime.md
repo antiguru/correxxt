@@ -1,7 +1,6 @@
 ---
 element: "mimepart"
 kind: class
-deviations: [314]
 ---
 
 # mimepart and mimemultipart
@@ -69,8 +68,7 @@ The `string` of a part is its text. It is the line `MIME-Version: 1.0`, then
 in that order, as `Content-Transfer-Encoding:`, `Content-ID:`,
 `Content-Description:` and `Content-Disposition:` followed by a blank and the
 value. An empty line follows, then the content, then one more empty line. Where
-the type is the null string, the `Content-Type` line is left out. What a part
-writes for an attribute whose value is not a string is unspecified.
+the type is the null string, the `Content-Type` line is left out.
 
 ```rexx
 p = .mimepart~new
@@ -120,31 +118,60 @@ show: procedure
 >
 ```
 
-r[rxsock.mime.headers.deviation.314]
-Each run of carriage returns and line feeds in the type, `encoding`, `id`,
-`description` or `disposition` of a part, or in the type of a multipart, is
-written as one blank, so that the whole value stays on the line of its header
-and starts no header of its own. ooRexx writes such values as they are
-(Deviation 314).
+r[rxsock.mime.headers]
+The type, `encoding`, `id`, `description` and `disposition` of a part or of a
+multipart are the values of headers. Setting one, or giving a type to `new`,
+stores the string that the value's `string` method answers. A header may be
+folded: a carriage return and a line feed before a blank or a tab continue it
+on the next line, and such a value is stored and written as it is. Any other
+carriage return or line feed in the value would start a header of its own, so
+it raises `SYNTAX 88.940`, which names the attribute, and the attribute keeps
+its value. `string` writes the stored values, also where a subclass has a method
+of its own with the name of an attribute.
 
 ```rexx
-p = .mimepart~new
+p = .ownid~new('text/plain;' || '0d0a'x || ' charset=utf-8')
 p~addContent('hello')
-p~description = 'one' || '0d0a0d0a'x || 'Bcc: x@example.com'
-p~id = 'a' || '0a'x || 'b'
+p~description = .mutablebuffer~new('greeting')
+p~id = '<a@example.com>'
+do value over .array~of('a' || '0a'x || ' b', 'a' || '0d0a'x || 'Bcc: x@example.com', -
+    'a' || '0d0a'x, 'a' || '0d0a'x || ' ' || '0d0a'x || 'b', 'a' || '0d0d0a200a09'x)
+  call set p, value
+end
+call set .mimemultipart~new, 'a' || '0d'x || 'b'
 text = p~string
 do while text \== ''
   parse var text line '0d0a'x text
   say '>'line
 end
+exit
+set: procedure
+  use arg part, value
+  signal on syntax
+  part~id = value
+  say 'set'
+  return
+syntax:
+  say condition('o')~code condition('a')[1] condition('a')[3]
+  return
 ::requires "mime.cls"
+::class ownid subclass mimepart
+::method id
+  return 'another'
 ```
 
 ```output
+88.940 id '0A'X
+88.940 id '0D'X
+88.940 id '0D'X
+88.940 id '0D'X
+88.940 id '0D'X
+88.940 id '0D'X
 >MIME-Version: 1.0
->Content-Type: text/plain
->Content-ID: a b
->Content-Description: one Bcc: x@example.com
+>Content-Type: text/plain;
+> charset=utf-8
+>Content-ID: <a@example.com>
+>Content-Description: greeting
 >
 >hello
 >

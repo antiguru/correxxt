@@ -132,3 +132,5 @@ class.array.deviation.282
 util.sysfilecopy.attributes.deviation.312
 rxsock.sockets.inherit.deviation.313
 rxsock.smtp.lines.deviation.314
+rxsock.mime.headers.deviation.314
+pkg.rxftp.trace.deviation.315
