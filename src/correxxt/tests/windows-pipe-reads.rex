@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* CHARS, LINES, CHARIN and LINEIN on a named pipe wait for its data while the other activities run,
    and a halt ends the wait. The server answers each line that it reads half a second later: with the
-   rest of a line `send ...`, a `/` standing for the line end, and by closing after `close`. Each
-   failed check ends the program with its number. */
+   rest of a line `send ...`, a `/` standing for the line end, and by closing after `close`. A `~`
+   parts two writes, of which the first can be of no bytes, and `count` asks for the lines 1 to 200,
+   each a write of its own a few milliseconds after the last. Each failed check ends the program with
+   its number. */
 /* spec: bif.chars.transient, bif.lines.transient, bif.linein.transient, bif.charin.transient */
 use arg name
 pipe = .stream~new(name)
@@ -40,11 +42,33 @@ call SysSleep 1
 if halted('LINEIN') \== '' then call fail 20
 call ask 'send n/'
 if pipe~linein \== 'lmn' then call fail 21
+/* A write of no bytes ends no wait. */
+call ask 'send ~op/'
+if pipe~chars \== 1 then call fail 22
+if \waited() then call fail 23
+if pipe~linein \== 'op' then call fail 24
+/* A command runs to its end while another activity waits. */
+reading = .reader~new~start('read', pipe, 'LINEIN')
+call SysSleep 0.2
+call time 'r'
+'cmd /c exit 0'
+if rc \== 0 | time('e') > 5 | reading~completed then call fail 25
+if \reading~halt then call fail 26
+if reading~result \== '' then call fail 27
+/* Halts that come as a wait starts, goes on or ends lose none of the lines. */
+call ask 'count'
+counting = .reader~new~start('count', pipe, 200)
+do halts = 1 until counting~completed
+  counting~halt
+  call SysSleep 0.001
+end
+if counting~result \== 200 then call fail 28
+if halts < 10 then call fail 29
 /* The end of the input ends the wait. */
 call ask 'close'
-if pipe~chars \== 0 then call fail 22
-if \waited() then call fail 23
-if pipe~linein \== '' | pipe~state \== 'NOTREADY' then call fail 24
+if pipe~chars \== 0 then call fail 34
+if \waited() then call fail 35
+if pipe~linein \== '' | pipe~state \== 'NOTREADY' then call fail 36
 clock~stop
 exit 0
 
@@ -81,6 +105,17 @@ halted:
   answer = stream~send(name)
 halt:
   return answer
+/* Reads lines, over all halts, until the last is `last`, and answers how many came in order. */
+::method count
+  use arg stream, last
+  call on halt name go_on
+  right = 0
+  do until line == last | stream~state == 'NOTREADY'
+    line = stream~linein
+    if line == right + 1 then right += 1
+  end
+  return right
+go_on: return
 
 ::class ticker
 ::attribute ticks unguarded
