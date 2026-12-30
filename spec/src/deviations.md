@@ -604,10 +604,11 @@ standard output by the owner on 2026-12-25.
 ## 57. QUERY POSITION by line
 
 `QUERY POSITION ... LINE` answers the line the position is in, and 0 for a
-READ stream's write position. ooRexx answers its tracked line number. On a
-standard output or error that the system appends to a file, that number leaves
-out the lines that the file already had, which ooRexx counts for a file that the
-program opens itself. Ruled for appended output by the owner on 2026-12-25.
+READ stream's write position. ooRexx answers its tracked line number, which
+counts a line more after a write that ended without a line end. On a standard
+output or error that the system appends to a file, that number leaves out the
+lines that the file already had, which ooRexx counts for a file that the program
+opens itself. Ruled for appended output by the owner on 2026-12-25.
 
 ## 58. LINES Count
 
@@ -3183,3 +3184,11 @@ both programs, and where the buffer is empty, one program writes over the lines
 of the other. Whether a line is in the file twice, once or not at all then
 follows from how much was in the buffer at the call. Ruled by the owner on
 2026-12-30.
+
+## 320. A character found before a write fails
+
+A stream that cannot write what it holds reads nothing, whether or not `chars`
+found a character to read before
+([rule](r:class.stream.chars.deviation.320)). ooRexx answers the character that
+`chars` found to the next `charIn`, so that `arrayIn('C')` answers one item, and
+fails after it. Ruled by the owner on 2026-12-30 (#2319).

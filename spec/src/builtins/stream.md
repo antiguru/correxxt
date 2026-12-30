@@ -1878,9 +1878,10 @@ LAST
 r[bif.stream.deviation.57]
 `QUERY POSITION ... LINE` answers the line that the position is in, and 0 for
 the write position of a stream open for reading only. ooRexx answers a line
-number it tracks. So the lines that a file had before count on a standard output
-or error that is appended to it too, as on a stream that the program opens, where
-ooRexx counts them for the latter only.
+number it tracks, which is one more after a write that ended without a line end.
+The lines that a file had before count on a standard output or error that is
+appended to it too, as on a stream that the program opens, where ooRexx counts
+them for the latter only.
 
 ```rexx
 f = 'spec-stream-dev57.tmp'
@@ -1894,6 +1895,10 @@ say stream(f, 'c', 'open read')
 say stream(f, 'c', 'query position write line') stream(f, 'c', 'query position read line')
 call stream f, 'c', 'close'
 call sysfiledelete f
+call charout f, 'ab'
+say stream(f, 'c', 'query position write line')
+call stream f, 'c', 'close'
+call sysfiledelete f
 ```
 
 ```output
@@ -1902,6 +1907,7 @@ READY:
 READY:
 READY:
 0 1
+1
 ```
 
 ```rexx
