@@ -1,0 +1,98 @@
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* CHARS, LINES, CHARIN and LINEIN on a named pipe wait for its data while the other activities run,
+   and a halt ends the wait. The server answers each line that it reads half a second later: with the
+   rest of a line `send ...`, a `/` standing for the line end, and by closing after `close`. Each
+   failed check ends the program with its number. */
+/* spec: bif.chars.transient, bif.lines.transient, bif.linein.transient, bif.charin.transient */
+use arg name
+pipe = .stream~new(name)
+clock = .ticker~new~~run
+if pipe~open('both') \== 'READY:' then call fail 1
+call ask 'send ab'
+if pipe~chars \== 1 then call fail 2
+if \waited() then call fail 3
+if pipe~charin(, 2) \== 'ab' then call fail 4
+call ask 'send c/d'
+if pipe~lines \== 1 then call fail 5
+if \waited() then call fail 6
+if pipe~lines('n') \== 1 | pipe~chars \== 1 then call fail 7
+if pipe~linein \== 'c' then call fail 8
+/* The line whose start has come is read whole. */
+call ask 'send e/'
+if pipe~linein \== 'de' then call fail 9
+if \waited() then call fail 10
+call ask 'send fg'
+if pipe~charin(, 2) \== 'fg' then call fail 11
+if \waited() then call fail 12
+/* A halt ends each wait. CHARS and LINES then answer 0 at once until the next read. */
+if halted('CHARS') \== 0 then call fail 13
+if pipe~chars \== 0 | pipe~lines \== 0 then call fail 14
+call ask 'send hij/'
+if pipe~linein \== 'hij' then call fail 15
+if halted('LINES') \== 0 then call fail 16
+call ask 'send k/'
+if pipe~linein \== 'k' then call fail 17
+if halted('LINEIN') \== '' | pipe~state \== 'ERROR' then call fail 18
+if halted('CHARIN') \== '' | pipe~description~word(1) \== 'ERROR:4' then call fail 19
+/* What came before the halt stays for the next read. */
+call ask 'send lm'
+call SysSleep 1
+if halted('LINEIN') \== '' then call fail 20
+call ask 'send n/'
+if pipe~linein \== 'lmn' then call fail 21
+/* The end of the input ends the wait. */
+call ask 'close'
+if pipe~chars \== 0 then call fail 22
+if \waited() then call fail 23
+if pipe~linein \== '' | pipe~state \== 'NOTREADY' then call fail 24
+clock~stop
+exit 0
+
+/* Ends the other activity too, which the program would wait for. */
+fail:
+  clock~stop
+  exit arg(1)
+
+/* Sends the server a request. */
+ask:
+  if pipe~lineout(arg(1)) \== 0 then call fail 30
+  clock~ticks = 0
+  return
+
+/* Whether the other activity ran while this one waited for the answer. */
+waited: return clock~ticks > 2
+
+/* The answer of the method of the stream that is halted while it waits. */
+halted:
+  reading = .reader~new~start('read', pipe, arg(1))
+  call SysSleep 0.2
+  if reading~completed then call fail 31
+  if \reading~halt then call fail 32
+  call time 'r'
+  answer = reading~result
+  if time('e') > 5 then call fail 33
+  return answer
+
+::class reader
+::method read
+  use arg stream, name
+  answer = 'none'
+  signal on halt
+  answer = stream~send(name)
+halt:
+  return answer
+
+::class ticker
+::attribute ticks unguarded
+::method stop unguarded
+  expose stopped
+  stopped = 1
+::method run unguarded
+  expose ticks stopped
+  ticks = 0
+  stopped = 0
+  reply
+  do until stopped
+    call SysSleep 0.05
+    ticks += 1
+  end
