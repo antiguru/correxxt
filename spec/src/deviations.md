@@ -3051,7 +3051,9 @@ service in a fixed directory of its user's, `/tmp/correxxt-` and the user's
 number, started only from the `rxapi` of its installation, with
 `REXX_API_DIR`, `XDG_RUNTIME_DIR`, `TMPDIR` and `PATH` passed over and none of
 its environment handed to the service. That directory is taken only where it
-belongs to the user, is no link and gives no access to anyone else. Such a
+belongs to the user, is no link and gives no access to anyone else, so another
+user who makes it first keeps the service from that program, whose calls then
+answer `1004`, but cannot serve it. Such a
 program shares no queues, macros or registrations with programs of the same
 user that find their service through those variables. A set-user-id program
 that drops to its caller's user this way talks to a service that the caller

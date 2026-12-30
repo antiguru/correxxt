@@ -130,7 +130,8 @@ On macOS a program that the system marks as started set-user-id or
 set-group-id, but whose real and effective ids are the same, uses a service in
 the fixed directory `/tmp/correxxt-` and its user's number, which it takes only
 where that directory belongs to the user, is no link and gives no access to
-anyone else, and it starts only the `rxapi` beside its installation's library
+anyone else, so that one another user made first leaves it with no service,
+and it starts only the `rxapi` beside its installation's library
 directory, with none of its environment: `REXX_API_DIR`, `XDG_RUNTIME_DIR`,
 `TMPDIR` and `PATH` are passed over for it.
 
