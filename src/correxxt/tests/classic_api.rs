@@ -2607,6 +2607,31 @@ fn a_halt_from_rexx_set_halt_ends_a_character_wait_on_a_pipe() {
     );
 }
 
+/// The same halt while the program waits in SysFileCopy for a writer of a named pipe: the copy
+/// answers 4. The oracle goes on waiting (Deviation 10).
+// spec: util.sysfilecopy.waiting
+#[test]
+fn a_halt_from_rexx_set_halt_ends_a_copy_of_a_pipe() {
+    // A directory of its own, so that it runs beside the other three.
+    let output = run_binary(
+        &driver("latehalt"),
+        "latehalt-copy",
+        &[(
+            "late.rex",
+            "address system 'rm -f f; mkfifo f; (sleep 1.5; printf x) > f &'\n\
+             signal on halt\nc = 'unset'\nc = SysFileCopy('f', 't')\n\
+             say 'after' c\nreturn 'not halted'\n\
+             halt: return 'halted' c charin('f')\n",
+        )],
+        &["late.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt from another thread=0\nrc=0 result=halted 4 x\n"
+    );
+}
+
 /// The `haltclear` driver, built as `out` (a name no other test builds, so that one test does
 /// not write it while another runs it), run once for each of `files`: what a program says can
 /// reach standard output after the driver's line for the next program. The runs' standard

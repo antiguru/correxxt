@@ -62,3 +62,58 @@ end
 -1
 -1
 ```
+
+## While it waits
+
+r[util.syswait.waiting]
+The other activities run while SysWait waits. A HALT, whether a signal, a
+message's `halt` or native code asks for it, ends the wait at once, as [the rule
+for the waits a HALT ends](r:conc.halt.deviation.10) says: SysWait answers `-1`,
+and the clause that called it finishes before the HALT is taken. The child is
+still there, and a later SysWait answers for it. In the example an activity
+waits for the child that a command of another activity started, and is halted
+while it waits. The program that it starts prints what the child's own end
+leaves unchanged.
+
+```rexx
+f = SysTempFileName('c1zqsw????.rex')
+do line over .resources~halted
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource halted
+command = .waits~new
+sleeps = command~start('sleeps')
+call SysSleep 0.3
+waits = command~start('waits')
+call SysSleep 0.3
+say 'this activity runs, and the wait has ended:' waits~completed
+say 'halted:' waits~halt('enough')
+say waits~result
+say 'the command has ended:' sleeps~completed
+exit
+::class waits
+::method sleeps unguarded
+  address system 'sleep 2'
+  return 0
+::method waits unguarded
+  signal on halt
+  answer = 'none'
+  answer = SysWait()
+  return 'not halted' answer
+halt:
+  return 'answered' answer
+::END
+```
+
+```output
+this activity runs, and the wait has ended: 0
+halted: 1
+answered -1
+the command has ended: 0
+```

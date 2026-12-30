@@ -277,3 +277,23 @@ fn set_process_nice_reaches_every_thread() {
     drop(idle_tx);
     sleeper.join().expect("the sleeper");
 }
+
+/// Where two waits on one terminal overlap, the first to end leaves it as the other needs it, and
+/// the last gives it back its settings, not those that it found.
+#[test]
+fn the_last_of_two_waits_restores_the_settings() {
+    let (_controller, tty) = pseudo_terminal();
+    let modes = || {
+        let settings = rustix::termios::tcgetattr(&tty).expect("terminal settings");
+        set_by_the_program(settings.local_modes)
+    };
+    let terminal = terminal_of_its_own();
+    let before = modes();
+    assert!(super::prepare(terminal, tty.as_fd(), false));
+    assert!(super::prepare(terminal, tty.as_fd(), false));
+    super::restore(terminal, tty.as_fd());
+    assert!(!modes().intersects(LocalModes::ICANON | LocalModes::ECHO));
+    super::restore(terminal, tty.as_fd());
+    assert_eq!(modes(), before);
+    assert!(terminal.lock().is_none());
+}

@@ -261,6 +261,90 @@ fn a_halt_of_the_message_ends_the_read() {
     }
 }
 
+/// **A `halt` of the message ends a SysFileCopy from or to a FIFO** (Deviation 10): it answers 4,
+/// also where the FIFO's writer never pauses, so that no read of the copy waits. The target keeps
+/// what the copy had written, and is not made where nothing had come. ooRexx goes on waiting.
+// spec: util.sysfilecopy.waiting
+#[test]
+fn a_halt_of_the_message_ends_a_copy() {
+    for (name, other_end, from, to, target) in [
+        (
+            "part",
+            "(printf part; exec sleep 3) > f 2>&1 &",
+            "f",
+            "t",
+            "1 4",
+        ),
+        ("opening", ":", "f", "t", "0"),
+        (
+            "fast",
+            "(exec timeout 9 yes) > f 2>&1 &",
+            "f",
+            "/dev/null",
+            "0",
+        ),
+        ("to-opening", "echo x > t", "t", "f", "1 2"),
+        (
+            "to-full",
+            "(exec 3< f; exec sleep 3 >/dev/null 2>&1) & head -c 300000 /dev/zero > t",
+            "t",
+            "f",
+            "1 300000",
+        ),
+    ] {
+        let dir = fixture(
+            &format!("fifo-copy-halt-{name}"),
+            &format!(
+                "address system '{other_end}'\n\
+                 m = .message~new(.rd~new, 'go')\n\
+                 m~start\n\
+                 call SysSleep 0.6\n\
+                 say 'halt:' m~completed m~halt\n\
+                 say 'result:' m~result\n\
+                 say 'target:' SysFileExists('t') stream('t', 'c', 'query size')\n\
+                 ::class rd\n\
+                 ::method go\n\
+                 \x20 signal on halt\n\
+                 \x20 r = 'none'\n\
+                 \x20 r = SysFileCopy('{from}', '{to}')\n\
+                 \x20 return 'copied' r\n\
+                 halt: return 'halted' r\n"
+            ),
+        );
+        assert_eq!(
+            output(&dir).trim_end(),
+            format!("halt: 0 1\nresult: halted 4\ntarget: {target}"),
+            "{name}"
+        );
+    }
+}
+
+/// **A child is still there for a SysWait after one that a `halt` ended** (Deviation 10): the first
+/// answers -1, and the second the status of the child, which ends a second later.
+// spec: util.syswait.waiting
+#[test]
+fn a_syswait_after_a_halted_one_gets_the_child() {
+    let dir = fixture(
+        "syswait-halt",
+        ".w~new~start('command')\n\
+         call SysSleep 0.3\n\
+         m = .w~new~start('waits')\n\
+         call SysSleep 0.3\n\
+         say 'halt:' m~completed m~halt\n\
+         say 'result:' m~result\n\
+         ::class w\n\
+         ::method command\n\
+         \x20 address system 'sleep 1.6; exit 3'\n\
+         ::method waits\n\
+         \x20 signal on halt\n\
+         \x20 r = 'none'\n\
+         \x20 r = SysWait()\n\
+         \x20 return 'waited' r\n\
+         halt: return 'halted' r SysWait()\n",
+    );
+    assert_eq!(output(&dir), "halt: 0 1\nresult: halted -1 768\n");
+}
+
 /// **A `halt` of the message ends a CHAROUT or LINEOUT that waits for room in a FIFO as a write
 /// that fails** (Deviation 10): NOTREADY with the state `ERROR:4`, after the HALT's own trap,
 /// as a halted read does. The FIFO is opened for reading and writing by the program, which reads

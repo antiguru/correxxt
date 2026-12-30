@@ -31,9 +31,10 @@ struct Apart {
 /// waits, as when another activity ends the program with an error that nothing traps: what the work
 /// has changed outside the program, such as a terminal's settings, is put right before.
 #[cfg(unix)]
-#[derive(Default)]
 pub(crate) struct Halting {
     worker: Arc<Halted>,
+    /// The [`crate::forks::forks`] of the process whose thread works: a forked child has none.
+    process: u32,
     /// How often a halt has signalled the thread without the work's having ended; 0 where no
     /// halt is being served.
     tries: u32,
@@ -93,6 +94,17 @@ impl Halted {
 }
 
 #[cfg(unix)]
+impl Default for Halting {
+    fn default() -> Halting {
+        Halting {
+            worker: Arc::default(),
+            process: crate::forks::forks(),
+            tries: 0,
+        }
+    }
+}
+
+#[cfg(unix)]
 impl Halting {
     /// What the thread that works gets.
     pub(crate) fn worker(&self) -> Arc<Halted> {
@@ -125,6 +137,9 @@ impl Halting {
 #[cfg(unix)]
 impl Drop for Halting {
     fn drop(&mut self) {
+        if self.process != crate::forks::forks() {
+            return;
+        }
         for _ in 0..TRIES {
             if matches!(*self.worker.work(), Work::Ended) {
                 return;

@@ -127,6 +127,41 @@ A copy of a file that holds a megabyte or more lets the other activities run
 until it has ended, and so does SysFileMove of such a file. A halt that comes
 during it is raised once the call has answered.
 
+r[util.sysfilecopy.waiting]
+A copy from or to a named pipe, or a device such as a terminal, waits for the
+program at the pipe's other end, or for what is typed. The other activities run
+meanwhile. A HALT, whether a signal, a message's `halt` or native code asks for
+it, ends the copy at once, as [the rule for the waits a HALT
+ends](r:conc.halt.deviation.10) says: SysFileCopy answers `4`, the system's number
+of an interrupted call, and the clause that called it finishes before the HALT is
+taken. A `target` that the copy had begun to write keeps what it has.
+
+```rexx
+address system 'mkfifo c1zqcwp'
+copies = .copies~new~start('copy')
+call SysSleep 0.3
+say 'this activity runs, and the copy has ended:' copies~completed
+say 'halted:' copies~halt('enough')
+say copies~result
+say 'the target is there:' SysFileExists('c1zqcwt')
+call SysFileDelete 'c1zqcwp'
+::class copies
+::method copy
+  signal on halt
+  answer = 'none'
+  answer = SysFileCopy('c1zqcwp', 'c1zqcwt')
+  return 'not halted' answer
+halt:
+  return 'answered' answer
+```
+
+```output
+this activity runs, and the copy has ended: 0
+halted: 1
+answered 4
+the target is there: 0
+```
+
 r[util.sysfilecopy.attributes.set-id]
 A `target` that the call makes has neither the set-user-id nor the
 set-group-id bit, whatever its source has; nor has a file that SysFileMove
