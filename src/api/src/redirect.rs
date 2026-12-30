@@ -1,8 +1,6 @@
 //! What a redirecting command handler reads and writes through its
 //! `RexxIORedirectorContext`: the command's input, gathered before the call,
-//! and the lines it writes, which reach their targets after it. Whether
-//! ooRexx delivers them during the call instead is not yet checked or
-//! recorded as a divergence.
+//! and the lines it writes, each handed to its target at the write.
 
 use std::cell::{Cell, OnceCell, RefCell};
 
@@ -23,7 +21,27 @@ pub struct Redirector {
     /// Output and error resolved to one target, so an error write lands in
     /// the output's lines, in the order the handler wrote them.
     shared: bool,
+    /// Whether a write was [`Written::Trapped`].
+    trapped: Cell<bool>,
 }
+
+/// What became of a line that a handler wrote.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written {
+    /// The target has it.
+    Taken,
+    /// The target takes its lines once the command has ended.
+    Kept,
+    /// The target raised a condition, which the host holds for the call.
+    Raised,
+    /// The target raised a condition that a trap of the code that sent the
+    /// command takes, so the target gets nothing more of what the handler
+    /// writes.
+    Trapped,
+}
+
+/// Writes one line to the output, or to the error where it is told so.
+type Give<'a> = &'a mut dyn FnMut(bool, &[u8]) -> Written;
 
 /// The input's lines, each NUL-terminated, and how far the handler has read.
 struct Input {
@@ -33,69 +51,60 @@ struct Input {
     buffer: OnceCell<Box<[u8]>>,
 }
 
-/// One output stream's lines, and the tail of a buffer that ended before its
-/// line did.
+/// The lines of one output stream that the command's end writes to the target,
+/// and the tail of a buffer that ended before its line did.
 #[derive(Default)]
 struct Sink {
     lines: Vec<Vec<u8>>,
     pending: Option<Vec<u8>>,
 }
 
-impl Sink {
-    /// Writes a line: the pending tail is a line of its own.
-    fn write(&mut self, line: &[u8]) {
-        self.flush();
-        self.lines.push(line.to_vec());
+/// The line the pending tail `pending` is once it ends, which drops one
+/// trailing `\r`.
+fn ended(mut pending: Vec<u8>) -> Vec<u8> {
+    if pending.ends_with(b"\r") {
+        pending.pop();
     }
+    pending
+}
 
-    /// Ends the pending tail as a line, which drops one trailing `\r`.
-    fn flush(&mut self) {
-        if let Some(pending) = self.pending.take() {
-            let line = pending.strip_suffix(b"\r").unwrap_or(&pending);
-            self.lines.push(line.to_vec());
-        }
+/// The lines that end in `data`, written after the tail `pending`, and the tail
+/// that waits for the next buffer or the end: `\n` and `\r\n` end a line, a
+/// `\r\n` split across two buffers included.
+fn split_buffer(pending: Option<Vec<u8>>, mut data: &[u8]) -> (Vec<Vec<u8>>, Option<Vec<u8>>) {
+    let mut lines = Vec::new();
+    if data.is_empty() {
+        return (lines, pending);
     }
-
-    /// Writes a buffer: `\n` and `\r\n` end a line, a `\r\n`
-    /// split across two buffers included, and the tail waits for the next
-    /// buffer or the end.
-    fn write_buffer(&mut self, mut data: &[u8]) {
-        if data.is_empty() {
-            return;
-        }
-        if let Some(mut pending) = self.pending.take() {
-            if pending.ends_with(b"\r") && data[0] == b'\n' {
-                pending.pop();
-                self.lines.push(pending);
-                data = &data[1..];
-            } else {
-                match scan_line(data) {
-                    None => {
-                        pending.extend_from_slice(data);
-                        self.pending = Some(pending);
-                        return;
-                    }
-                    Some((end, next)) => {
-                        pending.extend_from_slice(&data[..end]);
-                        self.lines.push(pending);
-                        data = &data[next..];
-                    }
-                }
-            }
-        }
-        while !data.is_empty() {
+    if let Some(mut pending) = pending {
+        if pending.ends_with(b"\r") && data[0] == b'\n' {
+            pending.pop();
+            lines.push(pending);
+            data = &data[1..];
+        } else {
             match scan_line(data) {
                 None => {
-                    self.pending = Some(data.to_vec());
-                    return;
+                    pending.extend_from_slice(data);
+                    return (lines, Some(pending));
                 }
                 Some((end, next)) => {
-                    self.lines.push(data[..end].to_vec());
+                    pending.extend_from_slice(&data[..end]);
+                    lines.push(pending);
                     data = &data[next..];
                 }
             }
         }
     }
+    while !data.is_empty() {
+        match scan_line(data) {
+            None => return (lines, Some(data.to_vec())),
+            Some((end, next)) => {
+                lines.push(data[..end].to_vec());
+                data = &data[next..];
+            }
+        }
+    }
+    (lines, None)
 }
 
 /// Where the first line of `data` ends and the
@@ -123,6 +132,7 @@ impl Redirector {
             output: None,
             error: None,
             shared: false,
+            trapped: Cell::new(false),
         }
     }
 
@@ -145,6 +155,7 @@ impl Redirector {
             output: output.then(RefCell::default),
             error: (error && !shared).then(RefCell::default),
             shared: output && error && shared,
+            trapped: Cell::new(false),
         }
     }
 
@@ -201,38 +212,76 @@ impl Redirector {
     }
 
     /// The sink an output (`error` false) or error write goes to, `None`
-    /// where that stream is not redirected.
+    /// where that stream is not redirected or takes nothing more.
     fn sink(&self, error: bool) -> Option<&RefCell<Sink>> {
-        if error && !self.shared {
+        if self.trapped.get() {
+            None
+        } else if error && !self.shared {
             self.error.as_ref()
         } else {
             self.output.as_ref()
         }
     }
 
-    /// `WriteOutput` and `WriteError`: `line` is one line, whatever it holds.
-    pub(crate) fn write(&self, error: bool, line: &[u8]) {
+    /// `WriteOutput` and `WriteError`: `line` is one line, whatever it holds,
+    /// and the pending tail is a line of its own before it. `give` as
+    /// [`Redirector::give`]'s.
+    pub(crate) fn write(&self, error: bool, line: &[u8], give: Give<'_>) {
         if let Some(sink) = self.sink(error) {
-            sink.borrow_mut().write(line);
+            let pending = sink.borrow().pending.clone();
+            let mut lines: Vec<_> = pending.map(ended).into_iter().collect();
+            lines.push(line.to_vec());
+            self.give(sink, error, lines, None, give);
         }
     }
 
-    /// `WriteOutputBuffer` and `WriteErrorBuffer`.
-    pub(crate) fn write_buffer(&self, error: bool, data: &[u8]) {
+    /// `WriteOutputBuffer` and `WriteErrorBuffer`. `give` as
+    /// [`Redirector::give`]'s.
+    pub(crate) fn write_buffer(&self, error: bool, data: &[u8], give: Give<'_>) {
         if let Some(sink) = self.sink(error) {
-            sink.borrow_mut().write_buffer(data);
+            let (lines, tail) = split_buffer(sink.borrow().pending.clone(), data);
+            self.give(sink, error, lines, tail, give);
         }
     }
 
-    /// The output lines and the error lines, each stream's pending tail a
-    /// line of its own. Under
+    /// Hands `lines` to the target, one at a time, and leaves `tail` pending.
+    ///
+    /// A condition that the target raises ends the write: the lines behind it
+    /// are dropped with the tail, and where the first line raised it, the tail
+    /// that was pending before stays so. `sink` is not borrowed while `give`
+    /// runs the target's code.
+    fn give(
+        &self,
+        sink: &RefCell<Sink>,
+        error: bool,
+        lines: Vec<Vec<u8>>,
+        tail: Option<Vec<u8>>,
+        give: Give<'_>,
+    ) {
+        for line in lines {
+            match give(error && !self.shared, &line) {
+                Written::Taken => {}
+                Written::Kept => sink.borrow_mut().lines.push(line),
+                Written::Raised => return,
+                Written::Trapped => {
+                    self.trapped.set(true);
+                    return;
+                }
+            }
+            sink.borrow_mut().pending = None;
+        }
+        sink.borrow_mut().pending = tail;
+    }
+
+    /// The output lines and the error lines that no target has yet, each
+    /// stream's pending tail a line of its own. Under
     /// [`Redirector::same_target`] every line is output.
     #[must_use]
     pub fn finish(self) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
         let lines = |sink: Option<RefCell<Sink>>| {
             sink.map_or_else(Vec::new, |sink| {
                 let mut sink = sink.into_inner();
-                sink.flush();
+                sink.lines.extend(sink.pending.map(ended));
                 sink.lines
             })
         };
@@ -244,10 +293,15 @@ impl Redirector {
 mod tests {
     use super::*;
 
+    /// The target of a redirection that takes its lines at the command's end.
+    fn kept(_error: bool, _line: &[u8]) -> Written {
+        Written::Kept
+    }
+
     fn written(buffers: &[&[u8]]) -> Vec<Vec<u8>> {
         let redirector = Redirector::new(None, true, false, false);
         for buffer in buffers {
-            redirector.write_buffer(false, buffer);
+            redirector.write_buffer(false, buffer, &mut kept);
         }
         redirector.finish().0
     }
@@ -286,10 +340,10 @@ mod tests {
     #[test]
     fn a_line_write_flushes_the_tail_and_one_target_interleaves() {
         let redirector = Redirector::new(None, true, true, true);
-        redirector.write_buffer(true, b"a\r");
-        redirector.write(true, b"b");
-        redirector.write_buffer(false, b"c\nd");
-        redirector.write(false, b"z\nw");
+        redirector.write_buffer(true, b"a\r", &mut kept);
+        redirector.write(true, b"b", &mut kept);
+        redirector.write_buffer(false, b"c\nd", &mut kept);
+        redirector.write(false, b"z\nw", &mut kept);
         let (output, error) = redirector.finish();
         assert_eq!(
             output,
@@ -322,5 +376,45 @@ mod tests {
         assert!(redirector.read_line().is_none());
         assert_eq!(redirector.read_buffer(), Some((buffer, 3)));
         assert!(Redirector::unrequested().read_buffer().is_none());
+    }
+
+    /// A target gets each whole line at the write. Where it raises for the line that ends the
+    /// pending tail, the tail stays and the rest of the buffer is dropped, and after a write that
+    /// was trapped it gets nothing more, but the tails that were pending are lines still.
+    #[test]
+    fn lines_go_to_their_target_until_a_write_is_trapped() {
+        let given = RefCell::new(Vec::new());
+        let mut give = |error: bool, line: &[u8]| {
+            given.borrow_mut().push((error, line.to_vec()));
+            match line {
+                b"bad" => Written::Raised,
+                b"user" => Written::Trapped,
+                b"late" => Written::Kept,
+                _ => Written::Taken,
+            }
+        };
+        let redirector = Redirector::new(None, true, true, false);
+        redirector.write_buffer(false, b"a\nba", &mut give);
+        redirector.write_buffer(false, b"d\nb\nc", &mut give);
+        redirector.write_buffer(true, b"tail", &mut give);
+        redirector.write(false, b"late", &mut give);
+        redirector.write(false, b"user", &mut give);
+        redirector.write(false, b"never", &mut give);
+        redirector.write_buffer(true, b"never\nnever", &mut give);
+        let line = |error, text: &[u8]| (error, text.to_vec());
+        assert_eq!(
+            given.into_inner(),
+            [
+                line(false, b"a"),
+                line(false, b"bad"),
+                line(false, b"ba"),
+                line(false, b"late"),
+                line(false, b"user"),
+            ]
+        );
+        assert_eq!(
+            redirector.finish(),
+            (vec![b"late".to_vec()], vec![b"tail".to_vec()])
+        );
     }
 }

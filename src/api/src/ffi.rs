@@ -552,24 +552,33 @@ impl ExitContext<'_> {
     }
 }
 
+/// What the I/O-redirector context of a command handler's call reaches.
+pub(crate) struct Redirection<'a> {
+    /// The command's streams.
+    pub(crate) redirector: &'a Redirector,
+    /// The exit context of the same call, through which a write reaches the
+    /// call to hand its line to the target.
+    pub(crate) exit: &'a ExitContext<'a>,
+}
+
 /// The I/O-redirector context a redirecting command handler is handed, over
 /// the command's [`Redirector`], which it borrows for its lifetime.
 pub struct RedirectorContext<'a> {
-    owned: Owned<RexxIORedirectorContext_, Redirector>,
-    redirector: PhantomData<&'a Redirector>,
+    owned: Owned<RexxIORedirectorContext_, Redirection<'a>>,
+    redirection: PhantomData<&'a Redirection<'a>>,
 }
 
 impl<'a> RedirectorContext<'a> {
-    /// The context over `redirector`.
-    pub(crate) fn new(redirector: &'a Redirector) -> RedirectorContext<'a> {
+    /// The context over `redirection`.
+    pub(crate) fn new(redirection: &'a Redirection<'a>) -> RedirectorContext<'a> {
         RedirectorContext {
             owned: Owned {
                 context: RexxIORedirectorContext_ {
                     functions: std::ptr::from_ref(&IO_REDIRECTOR).cast_mut(),
                 },
-                owner: std::ptr::from_ref(redirector).cast_mut(),
+                owner: std::ptr::from_ref(redirection).cast_mut(),
             },
-            redirector: PhantomData,
+            redirection: PhantomData,
         }
     }
 
@@ -6377,19 +6386,29 @@ unsafe fn requester_of(instance: *mut RexxInstance_) -> Option<Requester> {
 /// The members a redirecting command handler reads and writes its streams
 /// through.
 mod redirector {
-    use super::{Redirector, bytes_of, owner_of};
+    use super::{Addressed, Need, Redirection, Redirector, addressed, bytes_of, owner_of};
     use crate::layout::{CSTRING, RexxIORedirectorContext_, logical_t};
+    use crate::redirect::Written;
 
-    /// The redirector `context` is over.
+    /// The redirection `context` is over.
     ///
     /// # Safety
     /// `context` is a redirector context a [`super::RedirectorContext`]
     /// handed out, used during the call it was handed to.
-    unsafe fn redirector_of<'a>(context: *mut RexxIORedirectorContext_) -> &'a Redirector {
+    unsafe fn redirection_of<'a>(context: *mut RexxIORedirectorContext_) -> &'a Redirection<'a> {
         // SAFETY: the caller guarantees the wrapper, whose `owner` is the
-        // `&Redirector` it borrows for its lifetime; the reference is shared,
+        // `&Redirection` it borrows for its lifetime; the reference is shared,
         // and every write goes through the redirector's own cells.
-        unsafe { &*owner_of::<RexxIORedirectorContext_, Redirector>(context) }
+        unsafe { &*owner_of::<RexxIORedirectorContext_, Redirection<'a>>(context) }
+    }
+
+    /// The redirector `context` is over.
+    ///
+    /// # Safety
+    /// As [`redirection_of`].
+    unsafe fn redirector_of<'a>(context: *mut RexxIORedirectorContext_) -> &'a Redirector {
+        // SAFETY: as the caller guarantees.
+        unsafe { redirection_of(context) }.redirector
     }
 
     /// Writes an answer through the two out-parameters, each where it is not
@@ -6437,7 +6456,10 @@ mod redirector {
         unsafe { answer(data, length, redirector_of(context).read_buffer()) };
     }
 
-    /// One of the write members.
+    /// One of the write members. Each line goes to its target before the member
+    /// returns, and a condition that the target raises is held for the call as
+    /// one that a message it sends raises is. A line written where the call is
+    /// out of reach, as from another thread, waits for the command's end.
     ///
     /// # Safety
     /// As [`redirector_of`], and a non-null `data` is valid for reads of
@@ -6450,15 +6472,24 @@ mod redirector {
         length: usize,
     ) {
         // SAFETY: the caller guarantees the context and the range.
-        let (redirector, Some(bytes)) = (unsafe { redirector_of(context) }, unsafe {
+        let (redirection, Some(bytes)) = (unsafe { redirection_of(context) }, unsafe {
             bytes_of(data, length)
         }) else {
             return;
         };
+        let mut give = |error, line: &[u8]| {
+            // SAFETY: the exit context is the one that the running call was
+            // handed with this redirector context.
+            match unsafe { addressed(redirection.exit.as_ptr(), Need::Run) } {
+                Addressed::Here(activation, _) => activation.write_redirected(error, line),
+                Addressed::Elsewhere(..) | Addressed::Refused => Written::Kept,
+            }
+        };
+        let redirector = redirection.redirector;
         if buffered {
-            redirector.write_buffer(error, bytes);
+            redirector.write_buffer(error, bytes, &mut give);
         } else {
-            redirector.write(error, bytes);
+            redirector.write(error, bytes, &mut give);
         }
     }
 

@@ -625,6 +625,61 @@ RexxRoutine1(RexxObjectPtr, FxAddHandler, CSTRING, name)
     return NULLOBJECT;
 }
 
+// Writes to the output and the error of the command that it runs, one word of the command after the
+// other, and answers 5.
+static RexxObjectPtr RexxEntry fixtureWriter(RexxExitContext *context, RexxStringObject,
+                                             RexxStringObject command,
+                                             RexxIORedirectorContext *redirector)
+{
+    char words[256];
+    snprintf(words, sizeof words, "%s", context->StringData(command));
+    char *rest = NULL;
+    for (char *word = strtok_r(words, " ", &rest); word != NULL; word = strtok_r(NULL, " ", &rest))
+    {
+        char *text = strchr(word, '=');
+        text = text == NULL ? word + strlen(word) : text + 1;
+        size_t length = strlen(text);
+        if (strncmp(word, "out=", 4) == 0)
+        {
+            redirector->WriteOutput(text, length);
+        }
+        else if (strncmp(word, "err=", 4) == 0)
+        {
+            redirector->WriteError(text, length);
+        }
+        else if (strncmp(word, "buffer=", 7) == 0)
+        {
+            for (char *slash = strchr(text, '/'); slash != NULL; slash = strchr(slash, '/'))
+            {
+                *slash = '\n';
+            }
+            redirector->WriteOutputBuffer(text, length);
+        }
+        else if (strncmp(word, "raise=", 6) == 0)
+        {
+            context->RaiseCondition(text, NULLOBJECT, NULLOBJECT, NULLOBJECT);
+        }
+        else if (strcmp(word, "clear") == 0)
+        {
+            context->ClearCondition();
+        }
+        else if (strcmp(word, "see") == 0)
+        {
+            RexxObjectPtr target = context->DirectoryAt(context->GetLocalEnvironment(), "TARGET");
+            context->SendMessage0(target, "SEE");
+        }
+    }
+    return context->WholeNumber(5);
+}
+
+// Serves r[native.handlers.redirected].
+// Adds the command handler above as the environment `name`.
+RexxRoutine1(RexxObjectPtr, FxAddWriter, CSTRING, name)
+{
+    context->AddCommandEnvironment(name, (REXXPFN)fixtureWriter, REDIRECTING_COMMAND_ENVIRONMENT);
+    return NULLOBJECT;
+}
+
 // Raises the condition `name` with the description `described` and the result `res`, or SYNTAX
 // 40.1 where `name` is SYNTAX, asks for its condition object, and puts `value` into that object's
 // entry `entry`, or removes the entry where there is no value.
@@ -852,6 +907,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxOnThreadJoin, FxOnThreadJoin),
     REXX_TYPED_ROUTINE(FxInstance, FxInstance),
     REXX_TYPED_ROUTINE(FxAddHandler, FxAddHandler),
+    REXX_TYPED_ROUTINE(FxAddWriter, FxAddWriter),
     REXX_TYPED_ROUTINE(FxHaltAll, FxHaltAll),
     REXX_TYPED_ROUTINE(FxHaltThis, FxHaltThis),
     REXX_TYPED_ROUTINE(FxInterrupt, FxInterrupt),

@@ -114,3 +114,110 @@ N4ZQ
 n4zq
 0 hello
 ```
+
+r[native.handlers.redirected]
+A handler that takes redirections writes lines to the output and the error of
+[ADDRESS ... WITH](r:instr.address.with.using), one at a time or as a buffer that
+is split into lines. The target of a stream has each line when the handler's write
+returns, so that code which the handler runs can see it, and lines for two targets
+arrive in the order in which the handler wrote them. A part line at the end of a
+buffer waits for the next write or for the end of the command, and a target that is
+also the input has its lines [at the end](r:instr.address.with.same).
+
+```rexx
+call fxaddwriter 'N4ZQW'
+.local~target = .keeper~new
+address n4zqw 'out=one see buffer=two/thr see buffer=ee/four see out=five see',
+  with output using (.local~target)
+say rc .local~target~lines
+::class keeper inherit OutputStream
+::attribute lines
+::method init
+  self~lines = ''
+::method lineOut
+  use arg line
+  self~lines = self~lines line
+::method see
+  say 'seen' self~lines
+::requires 'specfixture' LIBRARY
+```
+
+```output
+seen  one
+seen  one two
+seen  one two three
+seen  one two three four five
+5  one two three four five
+```
+
+```rexx
+call fxaddwriter 'N8ZQW'
+.local~seen = .array~new
+address n8zqw 'out=1 err=2 buffer=3/4/ err=5 out=6',
+  with output using (.named~new('out')) error using (.named~new('err'))
+say .seen~makestring('l', ' ')
+::class named inherit OutputStream
+::method init
+  expose name
+  use arg name
+::method lineOut
+  expose name
+  .seen~append(name':'arg(1))
+  return 0
+::requires 'specfixture' LIBRARY
+```
+
+```output
+out:1 err:2 out:3 out:4 err:5 out:6
+```
+
+r[native.handlers.redirected.condition]
+A SYNTAX that a target raises for a line is held for the handler like one that
+[a message it sends](r:native.calls.send) raises. The handler can clear it, a
+condition that comes later replaces it, and the lines that the handler writes after
+it still reach their targets, but those behind it in the same buffer do not. Any
+other condition that a trap of the code which sent the command takes is raised there
+once the handler has returned, whatever the handler raises or answers, and no line
+that it writes later reaches a target.
+
+```rexx
+call fxaddwriter 'N4ZQW'
+do command over 'out=bad', 'out=bad out=x err=y', 'out=bad raise=HALT',,
+    'out=bad clear out=x', 'buffer=bad/x out=y', 'out=user', 'out=user out=x raise=HALT'
+  call one command
+end
+exit
+one:
+  signal on any
+  lines = .array~new
+  target = .target~new(lines)
+  rc = 'none'
+  address n4zqw arg(1) with output using (target) error using (lines)
+  say arg(1) '=>' rc lines~makestring('l', ' ')
+  return
+any: say arg(1) '=>' condition('c') rc lines~makestring('l', ' ')
+  return
+::class target inherit OutputStream
+::method init
+  expose lines
+  use arg lines
+::method lineOut
+  expose lines
+  use arg line
+  lines~append(line)
+  if line = 'bad' then raise syntax 93.900 array('bad line')
+  if line = 'user' then raise user full return 1
+  return 0
+::requires 'specfixture' LIBRARY
+```
+
+```output
+out=bad => SYNTAX 93 bad
+out=bad out=x err=y => SYNTAX 93 bad x y
+out=bad raise=HALT => HALT 5 bad
+out=bad clear out=x => 5 bad x
+buffer=bad/x out=y => SYNTAX 93 bad y
+out=user => USER FULL none user
+out=user out=x raise=HALT => USER FULL none user
+```
+

@@ -889,7 +889,7 @@ impl Interp {
             }
             environments::Resolved::Native(NativeKind::Registered(handler)) => {
                 return self
-                    .run_registered_command(&handler, environment, command, io)
+                    .run_registered_command(&handler, environment, command, shared)
                     .map(Commanded::Done);
             }
             environments::Resolved::Native(NativeKind::Classic(entry)) => {
@@ -1208,8 +1208,8 @@ impl Interp {
 
     /// The call of a handler an extension registered: a direct one refuses
     /// any redirection with 98.921, and a redirecting one reads and writes
-    /// through `io`, whose lines reach their targets once it returns, also
-    /// when a condition that it raised ended it
+    /// through `io`, whose lines reach their targets as it writes them, and a
+    /// part line once it returns, also when a condition that it raised ended it
     /// (`r[instr.address.with.ended]`).
     ///
     /// `RC` is the object the handler returned, or `.false` for none, and
@@ -1219,7 +1219,7 @@ impl Interp {
         handler: &CommandHandler,
         environment: &[u8],
         command: &[u8],
-        io: Option<&IoContext>,
+        io: Option<&Rc<IoContext>>,
     ) -> Result<CommandOutcome, Failure> {
         if io.is_some() && !handler.redirects() {
             return Err(Raised::redirection_not_supported(environment).into());
@@ -1227,8 +1227,9 @@ impl Interp {
         if let Some(context) = io {
             context.begin(self)?;
         }
-        let redirector = io.map_or_else(Redirector::unrequested, IoContext::redirector);
-        let handled = self.run_command_handler(handler, environment, command, &redirector);
+        let redirector = io.map_or_else(Redirector::unrequested, |context| context.redirector());
+        let handled =
+            self.run_command_handler(handler, environment, command, &redirector, io.cloned());
         if let Some(context) = io {
             let (out, err) = redirector.finish();
             let ends = match &handled {

@@ -165,6 +165,8 @@ fn a_stale_native_frame_token_is_refused() {
             lends: 0,
             base: false,
             handler: false,
+            redirection: None,
+            trapped: None,
             temps_floor: 0,
         })
     };

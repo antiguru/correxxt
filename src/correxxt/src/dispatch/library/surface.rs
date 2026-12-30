@@ -5,6 +5,7 @@ use std::borrow::Cow;
 
 use correxxt_api::callbacks::{BufferKind, Surface};
 use correxxt_api::layout::{POINTER, RexxObjectPtr};
+use correxxt_api::redirect::Written;
 use correxxt_api::values::Numeric;
 use correxxt_core::{
     BehaviourId, Body, BufferState, Bytes, Decoded, HeldBytes, NativeState, ObjRef, ScopePools,
@@ -18,7 +19,7 @@ use crate::builtin::datatype::{SymbolKind, classify};
 
 use crate::error::{Raised, displayable};
 use crate::plan::Package;
-use crate::{Failure, Interp};
+use crate::{Failure, Interp, TrappedWrite};
 
 impl Surface for Interp {
     fn clear_condition(&mut self) {
@@ -381,6 +382,35 @@ impl Surface for Interp {
             Err(refused) => Err(refused),
         };
         self.sent(answered)
+    }
+
+    fn write_redirected(&mut self, error: bool, line: &[u8]) -> Written {
+        let Some(io) = self.native_frame().redirection.clone() else {
+            return Written::Kept;
+        };
+        let failure = match io.write_now(self, error, vec![line.to_vec()]) {
+            Ok(kept) if kept.is_empty() => return Written::Taken,
+            Ok(_) => return Written::Kept,
+            Err(failure) => failure,
+        };
+        let trapped = matches!(&failure, Failure::Raised(raised) if !raised.travels());
+        self.hold_native_condition(failure);
+        if !trapped {
+            return Written::Raised;
+        }
+        // The handler can't be left from here, so it runs on, sees the
+        // condition as one it holds, and can clear it or raise another. The
+        // trap takes this one all the same.
+        let frame = self.native_frame_mut();
+        frame.trapped = match (&frame.raised, &frame.levels) {
+            (Some(Failure::Raised(raised)), Some(levels)) => Some(Box::new(TrappedWrite {
+                raised: raised.clone(),
+                entries: frame.entries,
+                levels: levels.clone(),
+            })),
+            _ => None,
+        };
+        Written::Trapped
     }
 
     fn send_own(

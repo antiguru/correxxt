@@ -6,7 +6,7 @@
 
 use correxxt_core::ObjRef;
 
-use crate::ffi::{CallContext, Contexts, MethodContext, RedirectorContext};
+use crate::ffi::{CallContext, Contexts, MethodContext, Redirection, RedirectorContext};
 use crate::layout::{ValueDescriptor, ValueUnion};
 use crate::load::{
     CommandHandler, ExitHandler, ExitOutcome, ExitRequest, HeldMethod, HeldRoutine, Hook, Library,
@@ -186,7 +186,11 @@ pub fn command(
         (host.register_local(address), host.register_local(command))
     };
     let exit = contexts.exit();
-    let mut io = RedirectorContext::new(redirector);
+    let redirection = Redirection {
+        redirector,
+        exit: &exit,
+    };
+    let mut io = RedirectorContext::new(&redirection);
     let (answered, refused) = crate::layout::recording_refusals(|| {
         handler.call(&exit, address.cast(), command.cast(), &mut io)
     });

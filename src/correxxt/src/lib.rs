@@ -2781,9 +2781,24 @@ struct NativeFrame {
     /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
     /// the CATCH clauses (`r[instr.catch.options]`).
     handler: bool,
+    /// The redirection of the command that a registered handler's frame runs,
+    /// whose targets get the handler's lines as it writes them.
+    redirection: Option<Rc<crate::redirect::IoContext>>,
+    /// The condition that ended the handler's redirection.
+    trapped: Option<Box<TrappedWrite>>,
     /// The temporaries' length when the call began, below which
     /// `register_local` pops nothing.
     temps_floor: usize,
+}
+
+/// A condition that a target raised at a registered handler's write and that a
+/// trap of the code that sent the command takes once the handler has returned.
+struct TrappedWrite {
+    raised: Box<Raised>,
+    /// [`NativeFrame::entries`] of it.
+    entries: Option<ObjRef>,
+    /// [`NativeFrame::levels`] of it.
+    levels: crate::run::FailureLevels,
 }
 
 /// What a library routine's `StackFrame` answers for `~executable`.
@@ -2838,6 +2853,13 @@ impl NativeFrame {
         );
         if let Some(levels) = &self.levels {
             levels.object_roots(out);
+        }
+        if let Some(redirection) = &self.redirection {
+            redirection.object_roots(out);
+        }
+        if let Some(trapped) = &self.trapped {
+            out.extend(trapped.entries);
+            trapped.levels.object_roots(out);
         }
     }
 }

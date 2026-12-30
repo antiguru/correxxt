@@ -870,7 +870,7 @@ impl Interp {
                 if let Some(io) = &io {
                     io.hand_on_input();
                 }
-                let handled = self.run_command_handler(&handler, name, command, &redirector)?;
+                let handled = self.run_command_handler(&handler, name, command, &redirector, io)?;
                 let (out, err) = redirector.finish();
                 self.forwarded_lines(cself, out, err)?;
                 self.registered_outcome(handled)
