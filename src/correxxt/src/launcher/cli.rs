@@ -110,9 +110,21 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
 
     crate::flush_c_streams();
     // A halting signal ends this write too, as it ends the program's own: a reader that reads
-    // nothing would otherwise keep the process waiting after the program has ended.
-    let _ = crate::standard_streams::write_output_until_halted(&outcome.stdout);
-    let _ = std::io::stderr().write_all(&outcome.stderr);
+    // nothing would otherwise keep the process waiting after the program has ended. This thread
+    // blocks the signals, and the threads that took them have ended.
+    let written = crate::standard_streams::write_last_output(&outcome.stdout);
+    // A signal that broke the write off ends the run as an untrapped HALT does, whatever the
+    // program's own code and traps, since what it wrote is lost (`r[instr.say.halt]`). Standard
+    // error may be the same full pipe, so its report is written only as far as it goes at once.
+    let status = if written.is_err_and(|error| error.kind() == std::io::ErrorKind::Interrupted) {
+        crate::standard_streams::write_error_now(&outcome.stderr);
+        let (report, halted) = super::positionless(crate::error::Raised::halt());
+        crate::standard_streams::write_error_now(&report);
+        halted
+    } else {
+        let _ = std::io::stderr().write_all(&outcome.stderr);
+        status
+    };
     if let Some(sim) = outcome
         .sim
         .filter(|_| std::env::var_os(crate::SIM_CHILD_ENV).is_none())

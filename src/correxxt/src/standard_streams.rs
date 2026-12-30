@@ -58,7 +58,43 @@ mod own {
     }
 
     pub(super) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
+        write_output_since(crate::signal::halts(), bytes)
+    }
+
+    pub(super) fn write_last_output(bytes: &[u8]) -> io::Result<()> {
         let begun = crate::signal::halts();
+        crate::signal::unblocked(|| write_output_since(begun, bytes))
+    }
+
+    pub(super) fn write_error_now(bytes: &[u8]) {
+        let _turn = turn(&ERROR);
+        let stderr = io::stderr();
+        let fd = stderr.as_fd();
+        let zero = rustix::time::Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        let mut rest = bytes;
+        while !rest.is_empty() {
+            let mut ready = [rustix::event::PollFd::new(
+                &fd,
+                rustix::event::PollFlags::OUT,
+            )];
+            if !matches!(rustix::event::poll(&mut ready, Some(&zero)), Ok(1))
+                || !ready[0].revents().contains(rustix::event::PollFlags::OUT)
+            {
+                return;
+            }
+            match rustix::io::write(fd, rest) {
+                Ok(0) | Err(_) => return,
+                Ok(written) => rest = &rest[written..],
+            }
+        }
+    }
+
+    /// [`super::write_output_until_halted`], which stops once the count of halting signals is no
+    /// longer `begun`.
+    fn write_output_since(begun: u32, bytes: &[u8]) -> io::Result<()> {
         let _turn = turn(&OUTPUT);
         let mut rest = bytes;
         while !rest.is_empty() {
@@ -97,6 +133,14 @@ mod own {
     pub(super) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
         write_output(bytes)
     }
+
+    pub(super) fn write_last_output(bytes: &[u8]) -> io::Result<()> {
+        write_output(bytes)
+    }
+
+    pub(super) fn write_error_now(bytes: &[u8]) {
+        let _ = write_error(bytes);
+    }
 }
 
 /// Reads what standard input has into `buffer`, waiting for the first byte: 0 at its end.
@@ -116,6 +160,22 @@ pub(crate) fn write_output(bytes: &[u8]) -> io::Result<()> {
 /// [`write_output`].
 pub(crate) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
     own::write_output_until_halted(bytes)
+}
+
+/// [`write_output_until_halted`] for the write that comes after the program has ended, on a thread
+/// that blocks the halting signals. They are unblocked for the write where the handlers are
+/// installed, so that one sent while it waits breaks it off, and so does one that came since the
+/// threads that took them have ended, which the unblock delivers. Off Unix this is
+/// [`write_output`].
+pub(crate) fn write_last_output(bytes: &[u8]) -> io::Result<()> {
+    own::write_last_output(bytes)
+}
+
+/// Writes `bytes` to standard error as far as it takes them without waiting, for what a run
+/// reports once a signal has broken off its last write: standard error may be the same full pipe.
+/// Off Unix this is [`write_error`], whose failure it drops.
+pub(crate) fn write_error_now(bytes: &[u8]) {
+    own::write_error_now(bytes)
 }
 
 /// Writes all of `bytes` to standard error.

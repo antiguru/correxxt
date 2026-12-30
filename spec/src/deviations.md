@@ -437,7 +437,12 @@ sharing one pipe interleave differently. The environment variable
 both streams unbuffered, which is ooRexx's order, and `.output~flush` hands the
 buffer over from a program, ruled by the owner on 2026-11-15 (#721). A write
 error on a buffered standard output is reported by the writes after the
-hand-over that met it.
+hand-over that met it. A halting signal that breaks off the write of what is
+still buffered once the program has ended ends the run with Error 4.1 and the
+code ooRexx gives, but the rest of the program has run by then, where ooRexx
+stops at the write that waits, so the program's later output, such as a line
+to standard error, appears here and not there. That sentence is proposed, not
+yet ruled by the owner.
 
 ## 41. A damaged compiled image
 
