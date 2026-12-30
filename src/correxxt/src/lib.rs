@@ -5885,6 +5885,8 @@ fn execute_kept(
     if let Some(inspect) = AT_RUN_END.with(|hook| hook.borrow_mut().take()) {
         inspect(&mut interp);
     }
+    #[cfg(any(unix, windows))]
+    interp.drop_external_waits();
     if interp.activities.in_flight() {
         return (outcome, Some(interp));
     }
@@ -6053,6 +6055,8 @@ pub(crate) fn run_instance(
     if interp.activities.any_attached() {
         std::mem::forget(std::mem::take(&mut interp.kept_strings));
     }
+    #[cfg(any(unix, windows))]
+    interp.drop_external_waits();
     let kept = interp.activities.in_flight().then_some(interp);
     (outcome, kept)
 }

@@ -3,11 +3,12 @@
 use std::os::fd::{AsFd, BorrowedFd, IntoRawFd as _};
 
 use correxxt_core::ObjRef;
+use correxxt_forks::{Mutex, Order};
 use nix::sys::resource::{Usage, UsageWho, getrusage};
 use nix::sys::time::{TimeVal, TimeValLike as _};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
-use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex};
+use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex, Termios};
 
 use super::{answer, c_string, check_arity, int_argument, optional_text, required};
 use crate::command::HALT_POLL;
@@ -89,18 +90,28 @@ pub(crate) fn get_key(
     }
     interp.hand_over_output();
     let tty = std::fs::File::open("/dev/tty").ok();
-    // The wait is made here, on the baton, in short polls: a signal's halt
-    // ends it as it ends the wait for a command (`r[util.sysgetkey.halt]`).
-    let key = read_key(tty.as_ref().map(AsFd::as_fd), stdin.as_fd(), echo, || {
-        interp.serve_signal_now();
-        let halted = interp.halt_owes_a_wait();
-        if halted {
-            interp.halt_ended_a_wait();
-        }
-        halted
-    });
-    Ok(interp.text_built(key_text(key)))
+    crate::builtin::apart::run_until_halted(
+        interp,
+        move |halted| {
+            let input = std::io::stdin();
+            read_key(
+                &TERMINAL,
+                tty.as_ref().map(AsFd::as_fd),
+                input.as_fd(),
+                echo,
+                halted,
+            )
+        },
+        |interp, key| Ok(interp.text_built(key_text(key))),
+    )
 }
+
+/// The settings that the terminal had before the first of the activities that wait for a key now
+/// changed them, and how many wait.
+type Terminal = Mutex<Option<(Termios, usize)>>;
+
+/// The terminal of the process. A forked child has none of the waits.
+static TERMINAL: Terminal = Mutex::new(Order::Leaf, None).in_child(|waits| *waits = None);
 
 /// What a wait for a key ended with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,27 +138,19 @@ fn key_text(key: Key) -> Vec<u8> {
 
 /// Reads one byte from `input` with `tty`, where there is one, out of
 /// canonical mode and with echo off unless `echo`, then restores `tty`'s
-/// settings, whichever way the wait ends. The wait polls `input` for at most
+/// settings, whichever way the wait ends. Where several waits on `terminal`
+/// overlap, the last to end restores them. The wait polls `input` for at most
 /// [`HALT_POLL`] at a time and asks `halted` between polls, so a signal that
 /// interrupts a poll, or a halt that `halted` finds, ends it with
 /// [`Key::Halted`] and nothing read. `Ended` at end of input or on an error.
 fn read_key(
+    terminal: &'static Terminal,
     tty: Option<BorrowedFd<'_>>,
     input: BorrowedFd<'_>,
     echo: bool,
     mut halted: impl FnMut() -> bool,
 ) -> Key {
-    let original = tty.and_then(|tty| rustix::termios::tcgetattr(tty).ok());
-    if let (Some(tty), Some(original)) = (tty, &original) {
-        let mut raw = original.clone();
-        raw.local_modes.remove(LocalModes::ICANON);
-        if !echo {
-            raw.local_modes.remove(LocalModes::ECHO);
-        }
-        raw.special_codes[SpecialCodeIndex::VMIN] = 1;
-        raw.special_codes[SpecialCodeIndex::VTIME] = 0;
-        let _ = rustix::termios::tcsetattr(tty, OptionalActions::Now, &raw);
-    }
+    let prepared = tty.filter(|tty| prepare(terminal, *tty, echo));
     let timeout = Timespec::try_from(HALT_POLL).expect("a short wait is a timespec");
     let key = loop {
         if halted() {
@@ -166,10 +169,45 @@ fn read_key(
             _ => break Key::Ended,
         }
     };
-    if let (Some(tty), Some(original)) = (tty, &original) {
-        let _ = rustix::termios::tcsetattr(tty, OptionalActions::Now, original);
+    if let Some(tty) = prepared {
+        restore(terminal, tty);
     }
     key
+}
+
+/// Takes `tty` out of canonical mode for one more wait, with echo off unless `echo`:
+/// false where `tty` has no settings to read, and nothing is changed.
+fn prepare(terminal: &'static Terminal, tty: BorrowedFd<'_>, echo: bool) -> bool {
+    let mut waits = terminal.lock();
+    if waits.is_none() {
+        *waits = rustix::termios::tcgetattr(tty).ok().map(|now| (now, 0));
+    }
+    let Some((original, count)) = &mut *waits else {
+        return false;
+    };
+    *count += 1;
+    let mut raw = original.clone();
+    raw.local_modes.remove(LocalModes::ICANON);
+    if !echo {
+        raw.local_modes.remove(LocalModes::ECHO);
+    }
+    raw.special_codes[SpecialCodeIndex::VMIN] = 1;
+    raw.special_codes[SpecialCodeIndex::VTIME] = 0;
+    let _ = rustix::termios::tcsetattr(tty, OptionalActions::Now, &raw);
+    true
+}
+
+/// Ends one of the waits that [`prepare`] began, and gives `tty` its settings back after the last.
+fn restore(terminal: &'static Terminal, tty: BorrowedFd<'_>) {
+    let mut waits = terminal.lock();
+    let Some((original, count)) = &mut *waits else {
+        return;
+    };
+    *count -= 1;
+    if *count == 0 {
+        let _ = rustix::termios::tcsetattr(tty, OptionalActions::Now, original);
+        *waits = None;
+    }
 }
 
 /// `SysQueryProcess([info])`: a fact about the process (`util.sysqueryprocess.*`). A number that the
@@ -360,7 +398,7 @@ pub(crate) fn fork(
 const NO_CHILD: i64 = -1;
 
 /// `SysWait()`: `wait` for any child of this process, answering its raw status,
-/// or [`NO_CHILD`]. Any child: another activity's command, or one of another
+/// or [`NO_CHILD`], which it also is where a halt ends the wait. Any child: another activity's command, or one of another
 /// interpreter in the process, as `wait` reaps any.
 pub(crate) fn wait(
     interp: &mut Interp,
@@ -368,11 +406,17 @@ pub(crate) fn wait(
     args: &[Option<ObjRef>],
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 0)?;
-    let status = match rustix::process::wait(rustix::process::WaitOptions::empty()) {
-        Ok(Some((_, status))) => i64::from(status.as_raw()),
-        Ok(None) | Err(_) => NO_CHILD,
-    };
-    Ok(answer(interp, status))
+    crate::builtin::apart::run_until_halted(
+        interp,
+        |halted| loop {
+            match rustix::process::wait(rustix::process::WaitOptions::empty()) {
+                Ok(Some((_, status))) => break i64::from(status.as_raw()),
+                Err(Errno::INTR) if !halted() => {}
+                Ok(None) | Err(_) => break NO_CHILD,
+            }
+        },
+        |interp, status| Ok(answer(interp, status)),
+    )
 }
 
 /// `SysCreatePipe([blocking])`: a pipe as `"read write"`, its descriptors
