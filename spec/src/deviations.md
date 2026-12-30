@@ -103,9 +103,10 @@ does a LINEIN that it ends waiting for the standard input, where ooRexx loses
 the rest of that line too, since its next LINEIN fails; a CHARIN that it ends
 keeps the characters it had taken for the next read too, where ooRexx loses
 them; a wait for the result or the end of a message, or for a lock, is not
-woken. ooRexx ends only the SysSleep, the SysGetKey, the SysWaitEventSem or
-SysRequestMutexSem with no time limit and the wait for a command of the activity
-that the program began on, and can leave the other waits waiting for ever; its
+woken. ooRexx ends only the SysSleep, the SysGetKey, the SysWait, the SysFileCopy
+of a named pipe, the SysWaitEventSem or SysRequestMutexSem with no time limit and
+the wait for a command of the activity that the program began on, and can leave
+the other waits waiting for ever; its
 LINEIN on a named pipe goes on waiting until a line end or the end of the input
 comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
 unpredictable. When native code asks for a halt of every activity, or with
@@ -139,7 +140,13 @@ are interrupted with SIGINT, so that one that ignores SIGINT, or that a shell
 started with `&`, runs on. On Windows they are terminated, those started with
 `start /b` too, except for those not on the interpreter's console. A signal's
 halt leaves the command alone, as ooRexx does, since Ctrl-C reaches it by
-itself. The LINEIN wait was added by the owner on
+itself. A halt, by a signal, by a message's `halt` or by native code, ends a wait
+in SysWait, SysGetKey and a SysFileCopy from or to a named pipe or a device such
+as a terminal too, in every activity: they then answer `-1`, the null string and
+`4`. In ooRexx only a signal does, and only in the activity that the program
+began on; the others wait on to the end. The child stays, so that a later SysWait
+still gets it, and the target of the copy can be left partly written. This was
+ruled by the owner on 2026-12-30. The LINEIN wait was added by the owner on
 2026-12-21 (#1960), and the `halt` of a waiting read, by a message's `halt` or
 by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's `halt` ends the other waits, on
@@ -227,9 +234,16 @@ and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
 records ([rule](r:bif.linein.transient)), nor CHAROUT and LINEOUT of a
 megabyte or more or to a pipe or FIFO that has no room
 ([rule](r:bif.charout.apart)), nor SysFileCopy and SysFileMove of a file that
-holds a megabyte or more ([rule](r:util.sysfilecopy.apart)). Narrowed by the
+holds a megabyte or more ([rule](r:util.sysfilecopy.apart)), nor SysWait,
+SysGetKey waiting for a key, and SysFileCopy from or to a named pipe or a device
+such as a terminal ([SysWait](r:util.syswait.waiting),
+[SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)).
+SysFileSearch, SysDumpVariables, SysAddRexxMacro and SysLoadRexxMacroSpace on a
+named pipe, and SysFileMove of one to another file system, still hold the others
+up. Narrowed by the
 owner on 2026-12-25, for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for
-streams of records; narrowed on 2026-12-28 for long writes and copies.
+streams of records; narrowed on 2026-12-28 for long writes and copies, and on
+2026-12-30 for SysWait, SysGetKey and the copy of a named pipe.
 
 ## 17. Withdrawn
 

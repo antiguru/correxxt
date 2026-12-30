@@ -10,6 +10,11 @@ use rustix::fs::{CWD, FileType, Mode, lstat};
 
 use super::super::{copy_file, move_across, move_file};
 
+/// A copy that no halt ends.
+fn copy_unhalted(from: &[u8], to: &[u8]) -> i32 {
+    copy_file(from, to, &mut || false)
+}
+
 /// A directory of the test's own, removed with all in it at the end.
 struct Scratch(PathBuf);
 
@@ -73,7 +78,7 @@ fn a_copy_has_the_attributes_of_its_source() {
         // Each copy reads the source, which changes its access time.
         let file = fs::File::options().write(true).open(&from);
         file.and_then(|file| file.set_times(times)).expect("times");
-        assert_eq!(called(copy_file, &from, to), 0);
+        assert_eq!(called(copy_unhalted, &from, to), 0);
         // Reading the copy changes its access time.
         let metadata = fs::metadata(to).expect("the copy");
         assert_eq!(text(to), b"new");
@@ -92,7 +97,7 @@ fn a_copy_has_the_attributes_of_its_source() {
 fn a_file_that_does_not_say_its_size_is_copied_whole() {
     let scratch = Scratch::new();
     let to = scratch.0.join("version");
-    assert_eq!(called(copy_file, Path::new("/proc/version"), &to), 0);
+    assert_eq!(called(copy_unhalted, Path::new("/proc/version"), &to), 0);
     assert_eq!(text(&to), text(Path::new("/proc/version")));
     assert!(!text(&to).is_empty());
 }
