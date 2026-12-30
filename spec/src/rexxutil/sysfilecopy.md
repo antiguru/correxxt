@@ -144,7 +144,8 @@ signal's HALT ends the copy, and only in the activity that the program began on
 ```rexx
 address system 'mkfifo c1zqcwp'
 copies = .copies~new~start('copy')
-call SysSleep 0.3
+do until .local~copying = 1; call SysSleep 0.01; end
+call SysSleep 0.2
 say 'this activity runs, and the copy has ended:' copies~completed
 say 'halted:' copies~halt('enough')
 say copies~result
@@ -154,6 +155,7 @@ call SysFileDelete 'c1zqcwp'
 ::method copy
   signal on halt
   answer = 'none'
+  .local~copying = 1
   answer = SysFileCopy('c1zqcwp', 'c1zqcwt')
   return 'not halted' answer
 halt:

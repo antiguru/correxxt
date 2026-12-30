@@ -2043,10 +2043,11 @@ fn a_halt_ends_a_sysgetkey_on_a_terminal() {
 fn halts_end_two_sysgetkeys_on_a_terminal() {
     let source = "signal on halt\n\
         before = settings()\n\
+        .local~begun = 0\n\
         k = .keys~new\n\
         a = k~start('wait')\n\
         b = k~start('wait')\n\
-        call SysSleep 0.3\n\
+        do while .local~begun < 2; call SysSleep 0.01; end; call SysSleep 0.2\n\
         say 'waiting' (settings() \\= before) a~completed b~completed\n\
         a~halt\n\
         say 'first' a~result (settings() \\= before) b~completed\n\
@@ -2064,6 +2065,7 @@ fn halts_end_two_sysgetkeys_on_a_terminal() {
         ::class keys\n\
         ::method wait unguarded\n\
         \x20 signal on halt\n\
+        \x20 .local~begun += 1\n\
         \x20 key = 'old'\n\
         \x20 key = SysGetKey('NOECHO')\n\
         \x20 return 'key'\n\
@@ -2091,9 +2093,9 @@ fn a_program_that_ends_in_a_sysgetkey_restores_the_terminal() {
     let rexx = env!("CARGO_BIN_EXE_rexx");
     let source = format!(
         "before = settings()\n\
-        call lineout 'refused.rex', \".k~new~start('wait'); call SysSleep 0.3\"\n\
+        call lineout 'refused.rex', \".k~new~start('wait'); do until .local~begun = 1; call SysSleep 0.01; end; call SysSleep 0.2\"\n\
         call lineout 'refused.rex', \"'a'~objectName = 'x'\"\n\
-        call lineout 'refused.rex', '::class k; ::method wait; return SysGetKey()'\n\
+        call lineout 'refused.rex', '::class k; ::method wait; .local~begun = 1; return SysGetKey()'\n\
         call lineout 'refused.rex'\n\
         address system '{rexx} refused.rex 2>/dev/null'\n\
         say 'ended' rc (settings() = before)\n\
@@ -2134,12 +2136,13 @@ fn a_program_that_ends_in_a_sysgetkey_restores_the_terminal() {
 fn sigint_ends_a_syswait_and_the_copies_of_pipes() {
     let source = "signal on halt\n\
         address system 'mkfifo f g; echo x > t'\n\
+        .local~begun = 0\n\
         .w~new~start('command')\n\
-        call SysSleep 0.3\n\
+        do until SysFileExists('there'); call SysSleep 0.01; end\n\
         waits = .w~new~start('waits')\n\
         from = .w~new~start('copies', 'f', 'u')\n\
         to = .w~new~start('copies', 't', 'g')\n\
-        call SysSleep 0.3\n\
+        do while .local~begun < 3; call SysSleep 0.01; end; call SysSleep 0.2\n\
         say 'ready'\n\
         r = 'none'\n\
         r = SysWait()\n\
@@ -2150,16 +2153,18 @@ fn sigint_ends_a_syswait_and_the_copies_of_pipes() {
         ::class w\n\
         ::method command\n\
         \x20 signal on halt\n\
-        \x20 address system 'exec sleep 4 >/dev/null 2>&1'\n\
+        \x20 address system ': > there; exec sleep 4 >/dev/null 2>&1'\n\
         halt: return\n\
         ::method waits\n\
         \x20 signal on halt\n\
+        \x20 .local~begun += 1\n\
         \x20 r = 'none'\n\
         \x20 r = SysWait()\n\
         halt: return r\n\
         ::method copies\n\
         \x20 use arg from, to\n\
         \x20 signal on halt\n\
+        \x20 .local~begun += 1\n\
         \x20 r = 'none'\n\
         \x20 r = SysFileCopy(from, to)\n\
         halt: return r\n";

@@ -6,11 +6,8 @@
 //! routine has answered; it ends the work of `run_until_halted`, which waits for another process or
 //! for a key.
 
-#[cfg(unix)]
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
-#[cfg(unix)]
-use std::sync::{Condvar, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use correxxt_core::ObjRef;
 
@@ -22,7 +19,6 @@ struct Apart {
     mark: Arc<EndMark>,
     answer: Box<dyn FnOnce(&mut Interp) -> Result<ObjRef, Failure> + Send>,
     /// What a halt ends the work with, where one does.
-    #[cfg(unix)]
     halting: Option<Halting>,
 }
 
@@ -30,7 +26,6 @@ struct Apart {
 /// to stop, and signals the thread until it has. So does the end of an instance whose activity still
 /// waits, as when another activity ends the program with an error that nothing traps: what the work
 /// has changed outside the program, such as a terminal's settings, is put right before.
-#[cfg(unix)]
 pub(crate) struct Halting {
     worker: Arc<Halted>,
     /// The [`crate::forks::forks`] of the process whose thread works: a forked child has none.
@@ -41,7 +36,6 @@ pub(crate) struct Halting {
 }
 
 /// The working thread's side of [`Halting`].
-#[cfg(unix)]
 #[derive(Default)]
 pub(crate) struct Halted {
     stop: AtomicBool,
@@ -50,7 +44,6 @@ pub(crate) struct Halted {
 }
 
 /// How far the work is.
-#[cfg(unix)]
 #[derive(Default)]
 enum Work {
     #[default]
@@ -59,7 +52,6 @@ enum Work {
     Ended,
 }
 
-#[cfg(unix)]
 impl Halted {
     fn work(&self) -> MutexGuard<'_, Work> {
         self.work.lock().unwrap_or_else(PoisonError::into_inner)
@@ -93,7 +85,6 @@ impl Halted {
     }
 }
 
-#[cfg(unix)]
 impl Default for Halting {
     fn default() -> Halting {
         Halting {
@@ -104,7 +95,6 @@ impl Default for Halting {
     }
 }
 
-#[cfg(unix)]
 impl Halting {
     /// What the thread that works gets.
     pub(crate) fn worker(&self) -> Arc<Halted> {
@@ -134,7 +124,6 @@ impl Halting {
     }
 }
 
-#[cfg(unix)]
 impl Drop for Halting {
     fn drop(&mut self) {
         if self.process != crate::forks::forks() {
@@ -156,16 +145,13 @@ impl Drop for Halting {
 
 /// How often a halt signals a thread before it signals it less often: with [`PAUSE`], for about
 /// half a second.
-#[cfg(unix)]
 pub(crate) const TRIES: u32 = 250;
 
 /// The pause between two of a halt's first signals to a thread, which the activity spends off the
 /// baton.
-#[cfg(unix)]
 pub(crate) const PAUSE: std::time::Duration = std::time::Duration::from_millis(2);
 
 /// The pause between two signals once [`TRIES`] have not ended the work.
-#[cfg(unix)]
 pub(crate) const SLOW_PAUSE: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// Runs `work` on a pool thread, and answers what `answer` makes of its result once it has ended;
@@ -178,20 +164,12 @@ pub(crate) fn run<R: Send + 'static>(
     let Ok(Some(worker)) = interp.pool.reserve() else {
         return answer(interp, work());
     };
-    park(
-        interp,
-        worker,
-        work,
-        answer,
-        #[cfg(unix)]
-        None,
-    )
+    park(interp, worker, work, answer, None)
 }
 
 /// [`run`] for `work` that waits for something outside the program. A halt has the function that
 /// `work` is given answer true from then on, and a call of the system in which `work` waits fail
 /// as interrupted.
-#[cfg(unix)]
 pub(crate) fn run_until_halted<R: Send + 'static>(
     interp: &mut Interp,
     work: impl FnOnce(&mut dyn FnMut() -> bool) -> R + Send + 'static,
@@ -225,7 +203,7 @@ fn park<R: Send + 'static>(
     worker: crate::scheduler::Worker,
     work: impl FnOnce() -> R + Send + 'static,
     answer: fn(&mut Interp, R) -> Result<ObjRef, Failure>,
-    #[cfg(unix)] halting: Option<Halting>,
+    halting: Option<Halting>,
 ) -> Result<ObjRef, Failure> {
     let done = Arc::new(Mutex::from(None));
     let mark = EndMark::unregistered();
@@ -247,7 +225,6 @@ fn park<R: Send + 'static>(
                 .into()),
             }
         }),
-        #[cfg(unix)]
         halting,
     };
     let receiver = ObjRef::NIL;
@@ -270,20 +247,14 @@ fn ended(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failur
         return Err(crate::Loud::scheduler_inconsistency("a routine resumed with no wait").into());
     };
     let mut apart = apart(held)?;
-    #[cfg(unix)]
     let mut halted = woken.halted;
-    #[cfg(not(unix))]
-    let _ = woken;
     // A continuation the root driver resumed records its next park; one a pinned wait resumed
     // waits here, in a loop, so that no wait nests in another.
     let pinned = !interp.activity.resuming;
     while !apart.mark.ended() {
-        #[cfg(unix)]
         let pause = (apart.halting.as_mut())
             .and_then(|halting| halting.signal(halted))
             .map(|pause| interp.now() + pause);
-        #[cfg(not(unix))]
-        let pause = None;
         let mark = Arc::clone(&apart.mark);
         if !pinned {
             return park_external(interp, Vec::new(), pause, mark, apart, receiver, ended);
@@ -296,12 +267,7 @@ fn ended(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failur
             apart,
             receiver,
         )?;
-        #[cfg(unix)]
-        {
-            halted = again.halted;
-        }
-        #[cfg(not(unix))]
-        let _ = again;
+        halted = again.halted;
         apart = self::apart(held)?;
     }
     (apart.answer)(interp).map(Some)

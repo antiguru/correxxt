@@ -339,9 +339,9 @@ fn a_copy_from_or_to_a_fifo_lets_the_others_run() {
 #[test]
 fn a_syswait_lets_the_others_run() {
     let source = program(
-        ".sleeper~new~start('go'); call SysSleep 0.2; \
-         line = word('other hello', 1 + (SysWait() = 768))",
-    ) + "::class sleeper\n::method go\n  address system 'sleep 1.5; exit 3'\n";
+        ".sleeper~new~start('go'); do until SysFileExists('there'); call SysSleep 0.01; end; \
+         call SysWait; line = 'hello'",
+    ) + "::class sleeper\n::method go\n  address system ': > there; sleep 1.5'\n";
     let dir = fixture("blocking-syswait", &source);
     let count = counted(started(&dir, Stdio::null(), BOUND));
     let _ = std::fs::remove_dir_all(&dir);

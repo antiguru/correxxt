@@ -295,10 +295,11 @@ fn a_halt_of_the_message_ends_a_copy() {
         let dir = fixture(
             &format!("fifo-copy-halt-{name}"),
             &format!(
-                "address system '{other_end}'\n\
+                ".local~begun = 0\n\
+                 address system '{other_end}'\n\
                  m = .message~new(.rd~new, 'go')\n\
                  m~start\n\
-                 call SysSleep 0.6\n\
+                 do while .local~begun = 0; call SysSleep 0.01; end; call SysSleep 0.5\n\
                  say 'halt:' m~completed m~halt\n\
                  say 'result:' m~result\n\
                  say 'target:' SysFileExists('t') stream('t', 'c', 'query size')\n\
@@ -306,6 +307,7 @@ fn a_halt_of_the_message_ends_a_copy() {
                  ::method go\n\
                  \x20 signal on halt\n\
                  \x20 r = 'none'\n\
+                 \x20 .local~begun = 1\n\
                  \x20 r = SysFileCopy('{from}', '{to}')\n\
                  \x20 return 'copied' r\n\
                  halt: return 'halted' r\n"
@@ -320,29 +322,44 @@ fn a_halt_of_the_message_ends_a_copy() {
 }
 
 /// **A child is still there for a SysWait after one that a `halt` ended** (Deviation 10): the first
-/// answers -1, and the second the status of the child, which ends a second later.
+/// answers -1, and the second the status of the child, which ends a second later. The child is one
+/// that the shell started before it became `rexx`, so that nothing else waits for it.
 // spec: util.syswait.deviation.10
 #[test]
 fn a_syswait_after_a_halted_one_gets_the_child() {
     let dir = fixture(
         "syswait-halt",
-        ".w~new~start('command')\n\
-         call SysSleep 0.3\n\
+        ".local~begun = 0\n\
          m = .w~new~start('waits')\n\
-         call SysSleep 0.3\n\
+         do until .local~begun; call SysSleep 0.01; end; call SysSleep 0.2\n\
          say 'halt:' m~completed m~halt\n\
          say 'result:' m~result\n\
          ::class w\n\
-         ::method command\n\
-         \x20 address system 'sleep 1.6; exit 3'\n\
          ::method waits\n\
          \x20 signal on halt\n\
          \x20 r = 'none'\n\
+         \x20 .local~begun = 1\n\
          \x20 r = SysWait()\n\
          \x20 return 'waited' r\n\
          halt: return 'halted' r SysWait()\n",
     );
-    assert_eq!(output(&dir), "halt: 0 1\nresult: halted -1 768\n");
+    let child = Owned::new(
+        Command::new("sh")
+            .args(["-c", "(sleep 1.6; exit 3) & exec \"$0\" p.rex"])
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("a shell starts"),
+    );
+    let output = child.output_within(BOUND, "rexx");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt: 0 1\nresult: halted -1 768\n",
+        "{output:?}"
+    );
 }
 
 /// **A `halt` of the message ends a CHAROUT or LINEOUT that waits for room in a FIFO as a write
