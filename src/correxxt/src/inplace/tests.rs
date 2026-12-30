@@ -39,7 +39,9 @@ fn complete_array_dropped_on_later_panic() {
     let counters = Arc::clone(&drops);
     let result = std::panic::catch_unwind(|| {
         inplace::boxed(inplace::init!(Example {
-            head: Counted(Arc::clone(&counters)), @inplace array: inplace::array(|_| Counted(Arc::clone(&counters))), tail: fail_tail(),
+            head: Counted(Arc::clone(&counters)),
+            @inplace array: inplace::array(|_| Counted(Arc::clone(&counters))),
+            tail: fail_tail(),
         }))
     });
     assert!(result.is_err());
@@ -50,7 +52,9 @@ fn all_fields_drop_on_success_once() {
     let drops = Arc::new(AtomicUsize::new(0));
     let counters = Arc::clone(&drops);
     let value = inplace::boxed(inplace::init!(Example {
-        head: Counted(Arc::clone(&counters)), @inplace array: inplace::array(|_| Counted(Arc::clone(&counters))), tail: Counted(Arc::clone(&counters)),
+        head: Counted(Arc::clone(&counters)),
+        @inplace array: inplace::array(|_| Counted(Arc::clone(&counters))),
+        tail: Counted(Arc::clone(&counters)),
     }));
     assert_eq!(drops.load(Ordering::SeqCst), 0);
     drop(value);

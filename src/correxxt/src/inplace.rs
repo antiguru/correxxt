@@ -2,7 +2,7 @@
 //!
 //! Initializers may not inspect or borrow uninitialized storage. On success
 //! the entire value is initialized; on unwind, all initialized parts are
-//! destroyed and the allocation remains owned as MaybeUninit<T>.
+//! destroyed and the allocation remains owned as `MaybeUninit<T>`.
 #![allow(unsafe_code)]
 
 use std::marker::PhantomData;
@@ -163,7 +163,11 @@ macro_rules! init {
     (@field [inplace] $slot:expr, $value:expr) => {
         $crate::inplace::field($slot, $value)
     };
-    ($ty:ident { $($(#[cfg($cfg:meta)])* $(@ $kind:ident)? $name:ident : $value:expr),* $(,)? }) => {{
+    (
+        $ty:ident {
+            $($(#[cfg($cfg:meta)])* $(@ $kind:ident)? $name:ident : $value:expr),* $(,)?
+        }
+    ) => {{
         let _complete = || {
             fn uncalled<T>() -> T { unreachable!("type check only") }
             $ty { $($(#[cfg($cfg)])* $name: uncalled(),)* }
