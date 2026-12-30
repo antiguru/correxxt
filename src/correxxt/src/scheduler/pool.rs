@@ -57,6 +57,8 @@ pub(crate) fn posting_panics(
     job: impl FnOnce(),
 ) {
     if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)) {
+        #[cfg(unix)]
+        crate::fork::end_after_panic();
         #[cfg(test)]
         mark_unwinding(payload.as_ref());
         // Widens the window a lend given back while the panic unwinds would
@@ -207,6 +209,21 @@ impl Pool {
         #[cfg(test)]
         LAST_POOL.with_borrow_mut(|last| *last = Some(Arc::downgrade(&pool.shared)));
         pool
+    }
+
+    /// Keeps the pool's threads from returning to it over a fork.
+    #[cfg(unix)]
+    pub(crate) fn hold(&self) -> impl Drop + use<'_> {
+        lock(&self.shared.state)
+    }
+
+    /// Makes the pool anew in a forked process, which has none of its threads.
+    #[cfg(unix)]
+    pub(crate) fn forget_threads(&mut self) {
+        let bound = lock(&self.shared.state).bound;
+        let mut forked = Pool::new(self.stack, bound);
+        forked.strands = self.strands;
+        std::mem::forget(std::mem::replace(self, forked));
     }
 
     /// How many strands may be set aside where one more begins.

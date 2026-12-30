@@ -128,6 +128,12 @@ impl<T> Inbox<T> {
         &self.requests
     }
 
+    /// Keeps other threads out of the inbox over a fork.
+    #[cfg(all(unix, not(all(loom, test))))]
+    pub(crate) fn hold(&self) -> impl Drop + use<'_, T> {
+        lock(&self.queue)
+    }
+
     /// Queues `item` for the holder, and wakes it if it idles.
     pub(crate) fn post(&self, item: T) {
         let mut queue = lock(&self.queue);
@@ -544,6 +550,25 @@ impl Registration {
     /// The inbox, for a thread that posts to it.
     pub(crate) fn inbox(&self) -> Arc<Inbox<Posted>> {
         Arc::clone(&self.inbox)
+    }
+
+    /// Registers this interpreter in a process that the holder's thread was forked to.
+    #[cfg(all(unix, not(all(loom, test))))]
+    pub(crate) fn rejoin(&mut self) {
+        let mut live = live();
+        live.start_timer();
+        live.next_id += 1;
+        self.id = live.next_id;
+        live.live.push(Live {
+            id: self.id,
+            inbox: Arc::clone(&self.inbox),
+            slice_began: self.armed.then(now),
+            idle_until: None,
+            watches: Vec::new(),
+        });
+        drop(live);
+        crate::signal::wake_through(registry().wake.writer());
+        registry().wake.notify();
     }
 
     /// What was posted since the holder last took, in order.

@@ -145,7 +145,7 @@ Loud	expression	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	external_method_not_found	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	external_routine_not_found	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	failure_syntax	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
-Loud	fork_child	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
+Raised	fork_refused	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	format_incompatible_separator	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	format_oversize	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	forward_arguments	body	src/correxxt/src/error.rs	off-send-surface	-	-	-

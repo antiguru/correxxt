@@ -589,6 +589,8 @@ pub(crate) struct Activities {
     next_native: u32,
     /// Failures kept by [`Interp::keep_late_failure`].
     late_failures: Vec<Failure>,
+    /// The activities left for good as the process was forked.
+    gone: rustc_hash::FxHashSet<ActivityId>,
     /// Native calls and blocking operations that have left their driver and
     /// whose completions have not been drained.
     in_flight: usize,
@@ -627,7 +629,7 @@ pub(crate) struct Activities {
     /// guard lock, each with that lock, until the callback's next recall.
     retrying: Vec<(usize, crate::guards::GuardKey)>,
     /// The scheduler's state on the strand of the baton in force.
-    strand: Strand,
+    pub(crate) strand: Strand,
     /// The strands set aside, each to go on once its activity is ready
     /// ([`Interp::take_turn`]).
     parked: Vec<ParkedStrand>,
@@ -727,6 +729,15 @@ pub(crate) struct Strand {
     /// The vacated call whose vacancy it began with
     /// ([`Interp::serve_vacancy`]), by its activity and native frame.
     serves: Option<(ActivityId, u64)>,
+    /// Whether [`Interp::run_unowned`] runs on it: the frames that end the
+    /// program are then on another strand.
+    #[cfg(unix)]
+    pub(crate) unowned: bool,
+    /// Whether the process was forked by the activity it runs, main, while it
+    /// is `unowned`: it then ends the program
+    /// ([`Interp::end_forked_program`]).
+    #[cfg(unix)]
+    pub(crate) ends_program: bool,
 }
 
 /// A strand set aside: its state, the thread that goes on with it, and the
@@ -953,6 +964,7 @@ impl Activities {
             last_number: 0,
             next_native: 0,
             late_failures: Vec::new(),
+            gone: rustc_hash::FxHashSet::default(),
             in_flight: 0,
             abandoned: Vec::new(),
             root_call: None,
@@ -1224,6 +1236,70 @@ impl Activities {
     pub(crate) fn take_abandoned(&mut self, token: u64) -> Option<Box<crate::NativeFrame>> {
         let row = self.abandoned.iter().position(|(held, _)| *held == token)?;
         Some(self.abandoned.swap_remove(row).1)
+    }
+
+    /// What keeps a forked process from going on with the main activity alone, as the end of a
+    /// sentence. `None` where main runs, with none of its frames above another's and none waiting
+    /// on another thread.
+    #[cfg(unix)]
+    pub(crate) fn fork_bar(&self) -> Option<&'static str> {
+        let strand = &self.strand;
+        if self.running != MAIN {
+            Some("in an activity other than the main one")
+        } else if !strand.lends.is_empty()
+            || !strand.vacancies.is_empty()
+            || !strand.runs_below.is_empty()
+            || !self.held.is_empty()
+            || self.callbacks_lent != 0
+        {
+            Some("while native code calls the program")
+        } else if !strand.owners.is_empty() {
+            Some("while another activity waits below it on the same thread")
+        } else {
+            None
+        }
+    }
+
+    /// Leaves every activity but the running one where it is for good, in a forked process: it
+    /// keeps its objects and its locks, and nothing readies it.
+    #[cfg(unix)]
+    pub(crate) fn leave_others(&mut self) {
+        // Frames on the threads that are gone. A native call or a request that another activity
+        // waits for has main run on a thread of the pool meanwhile, and the frames that end the
+        // program are among them.
+        self.parked.clear();
+        self.strand.serves = None;
+        self.strand.ends_program = self.strand.unowned;
+        self.ready.clear();
+        self.sleepers.clear();
+        self.timers.clear();
+        self.waiters.clear();
+        self.prologue_waiters.clear();
+        self.queue_waiters.clear();
+        self.input_waiters.clear();
+        self.input_owner = None;
+        self.service_waiters.clear();
+        self.handoff = None;
+        self.in_flight = 0;
+        for at in 0..self.idle.len() {
+            if self.idle[at].is_some() {
+                let activity = ActivityId(u32::try_from(at).expect("a handle"));
+                self.guards.withdraw(activity);
+                self.gone.insert(activity);
+            }
+        }
+    }
+
+    /// Whether an activity left for good as the process was forked holds a lock of `object`.
+    pub(crate) fn left_in(&self, object: ObjRef) -> bool {
+        !self.gone.is_empty()
+            && (self.guards.holders(object)).any(|holder| self.gone.contains(&holder))
+    }
+
+    /// Ends the next wait with `failure`.
+    #[cfg(unix)]
+    pub(crate) fn end_wait_with(&mut self, failure: Failure) {
+        self.strand_failure = Some(failure);
     }
 
     pub(crate) fn in_flight(&self) -> bool {
@@ -4133,6 +4209,10 @@ impl Interp {
     /// until its strand ends, as [`Interp::serve_vacancy`] says.
     fn run_unowned(&mut self, stack: StackBounds) {
         self.stack = stack;
+        #[cfg(unix)]
+        {
+            self.activities.strand.unowned = true;
+        }
         let mut failed = false;
         loop {
             if !failed {
@@ -4210,6 +4290,10 @@ impl Interp {
                 self.switch_to(ready, ended);
             }
             let parked = self.run_until_park();
+            #[cfg(unix)]
+            if self.activities.strand.ends_program {
+                self.end_forked_program(parked);
+            }
             ended = !matches!(parked, Ok(true));
             if let Err(failure) = parked {
                 break Err(failure);
@@ -4692,7 +4776,9 @@ impl Interp {
             // once the lend has ended, so an attached activity it finds here
             // is between callbacks.
             let others = (table.idle.iter().enumerate()).any(|(index, idle)| {
-                index != me && idle.as_ref().is_some_and(|idle| !idle.activity.attached)
+                index != me
+                    && idle.as_ref().is_some_and(|idle| !idle.activity.attached)
+                    && !(table.gone.iter()).any(|gone| gone.index() == index)
             });
             if !others {
                 return Ok(());
@@ -5467,6 +5553,11 @@ impl Interp {
         let driven = self.drive_from(DriveStart::Level(level), true);
         self.root_driven(driven);
         self.exit_if_awaited();
+        self.await_root_end()
+    }
+
+    /// Runs main and the other activities until main's root driver has ended.
+    pub(crate) fn await_root_end(&mut self) -> Result<Ended, Failure> {
         loop {
             if let Some(end) = self.activity.root_end.take() {
                 return end;

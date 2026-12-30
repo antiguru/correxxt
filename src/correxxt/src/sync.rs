@@ -163,6 +163,12 @@ impl Wake {
         let _ = (&*self.reader).read(&mut [0u8; 64]);
     }
 
+    /// The end that a signal's handler writes to.
+    pub(crate) fn writer(&self) -> std::os::fd::RawFd {
+        use std::os::fd::AsRawFd;
+        self.writer.as_raw_fd()
+    }
+
     /// Installs the signal handlers, writing to this socket.
     pub(crate) fn install_signals(&self) -> crate::signal::Installed {
         use std::os::fd::AsRawFd;

@@ -965,6 +965,17 @@ impl Heap {
             })
     }
 
+    /// Every live object, in slot order, to change.
+    pub fn live_objects_mut(&mut self) -> impl Iterator<Item = &mut Object> {
+        self.slots
+            .iter_mut()
+            .zip(&self.kinds)
+            .filter_map(|(slot, kind)| match slot {
+                Slot::Live { object, .. } if *kind > Kind::Retired => Some(object),
+                _ => None,
+            })
+    }
+
     pub fn live_count(&self) -> usize {
         self.live
     }

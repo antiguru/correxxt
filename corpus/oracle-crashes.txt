@@ -1256,9 +1256,8 @@ forking one and never ends, so the parent's `SysWait` waits for ever. 5 runs und
 wrapper with `timeout -k 5 20` and `memcap 4G`, : each killed at the deadline, rc 124; the child printed `child: alive` in 3 of the 5 and nothing in the
 other 2, and every child was still running after its parent was killed, to be killed by hand.
 `SysFork` with no other activity works: 3 runs of 3 printed the child's line and a wait status of
-`768` for its `exit 3`, rc 0. This crate refuses `SysFork`: every run has a timer thread and a
-joining main thread, which a forked child would not have
-(Deviation 42). No upstream ticket.
+`768` for its `exit 3`, rc 0. In this crate the child goes on with the main activity alone and
+ends, and the parent prints `768` (Deviation 42). No upstream ticket.
 
 ## 47. A stem passed by name whose variable a `STRING` method in the same call drops
 

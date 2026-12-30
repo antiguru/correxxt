@@ -108,23 +108,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
         Err(refused) => return report(refused),
     };
 
-    crate::flush_c_streams();
-    // A halting signal ends this write too, as it ends the program's own: a reader that reads
-    // nothing would otherwise keep the process waiting after the program has ended. This thread
-    // blocks the signals, and the threads that took them have ended.
-    let written = crate::standard_streams::write_last_output(&outcome.stdout);
-    // A signal that broke the write off ends the run as an untrapped HALT does, whatever the
-    // program's own code and traps, since what it wrote is lost (`r[instr.say.halt]`). Standard
-    // error may be the same full pipe, so its report is written only as far as it goes at once.
-    let status = if written.is_err_and(|error| error.kind() == std::io::ErrorKind::Interrupted) {
-        crate::standard_streams::write_error_now(&outcome.stderr);
-        let (report, halted) = super::positionless(crate::error::Raised::halt());
-        crate::standard_streams::write_error_now(&report);
-        halted
-    } else {
-        let _ = std::io::stderr().write_all(&outcome.stderr);
-        status
-    };
+    let status = write_rest(&outcome, status);
     if let Some(sim) = outcome
         .sim
         .filter(|_| std::env::var_os(crate::SIM_CHILD_ENV).is_none())
@@ -157,6 +141,41 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     status
 }
 
+/// Writes what the run left to write, and answers the status of the process: `status`, unless a
+/// signal broke the write off.
+fn write_rest(outcome: &Outcome, status: i32) -> i32 {
+    crate::flush_c_streams();
+    // A halting signal ends this write too, as it ends the program's own: a reader that reads
+    // nothing would otherwise keep the process waiting after the program has ended. This thread
+    // blocks the signals, and the threads that took them have ended.
+    let written = crate::standard_streams::write_last_output(&outcome.stdout);
+    // A signal that broke the write off ends the run as an untrapped HALT does, whatever the
+    // program's own code and traps, since what it wrote is lost (`r[instr.say.halt]`). Standard
+    // error may be the same full pipe, so its report is written only as far as it goes at once.
+    if written.is_err_and(|error| error.kind() == std::io::ErrorKind::Interrupted) {
+        crate::standard_streams::write_error_now(&outcome.stderr);
+        let (report, halted) = super::positionless(crate::error::Raised::halt());
+        crate::standard_streams::write_error_now(&report);
+        halted
+    } else {
+        let _ = std::io::stderr().write_all(&outcome.stderr);
+        status
+    }
+}
+
+/// Ends the process that `SysFork` made of a program file's run, as [`run_cli`] ends its own.
+fn end_forked(outcome: &Outcome) -> i32 {
+    write_rest(outcome, status_of(outcome, outcome.exit_code)) & 0xff
+}
+
+/// [`end_forked`] for a program that the command line gives.
+fn end_forked_text(outcome: &Outcome) -> i32 {
+    write_rest(
+        outcome,
+        status_of(outcome, i32::from(super::short_code(outcome))),
+    ) & 0xff
+}
+
 /// `invocation` with the standard streams of the process.
 fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
     invocation
@@ -184,7 +203,13 @@ fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
 fn start(run: Run, invocation: Invocation) -> Result<(Outcome, i32), (Vec<u8>, i32)> {
     let name = match run.program {
         Program::Text(text) => {
-            let outcome = crate::run_program_named(b"INSTORE", text, invocation.without_syscargs());
+            let outcome = crate::run_program_named(
+                b"INSTORE",
+                text,
+                invocation
+                    .without_syscargs()
+                    .with_forked_end(end_forked_text),
+            );
             let status = status_of(&outcome, i32::from(super::short_code(&outcome)));
             return Ok((outcome, status));
         }
@@ -212,7 +237,7 @@ fn start(run: Run, invocation: Invocation) -> Result<(Outcome, i32), (Vec<u8>, i
         super::load(&name).map_err(|(text, status)| (text, super::error_status(256 - status)));
     let ran = loaded.and_then(|(path, text)| {
         let path = path.as_os_str().as_encoded_bytes();
-        let outcome = crate::run_program_named(path, text, invocation);
+        let outcome = crate::run_program_named(path, text, invocation.with_forked_end(end_forked));
         let status = status_of(&outcome, outcome.exit_code);
         // A text that does not parse and an image that cannot be restored are refused before the
         // interpreter starts, which itself makes calls. Nothing has read the options then.

@@ -469,10 +469,15 @@ An encoded program image whose decoded bytes lack the image tag raises
 `3.903`. ooRexx runs the partly decoded buffer as source, with unpredictable
 results.
 
-## 42. SysFork is refused
+## 42. SysFork keeps the main activity alone
 
-A call to SysFork is refused and forks nothing. In ooRexx both processes
-continue the program.
+SysFork raises `SYNTAX 48.1` in a program that a host runs through the API, in
+an activity other than the main one, in a method or routine that native code
+calls, and in the main activity while another one waits beneath it for want of a
+thread ([rule](r:util.sysfork.deviation.42)). ooRexx makes the child. In a child,
+the other activities are gone, and an object whose lock one of them held gets no
+`UNINIT` ([rule](r:util.sysfork.child.deviation.42)). In ooRexx a child with
+other activities never ends. Ruled by the owner on 2026-12-30.
 
 ## 43. Named RexxUtil semaphores are refused
 
@@ -3155,3 +3160,14 @@ and SysAddRexxMacro answers `1004`, the code for no service
 SysReorderRexxMacro, SysSaveRexxMacroSpace and SysClearRexxMacroSpace, where
 with a service it answers `0`, `2`, `2`, `5` and `0` for the same calls. Ruled
 by the owner on 2026-12-30.
+
+## 318. SysFork: a file that both programs write
+
+A stream that is open for writing when SysFork is called writes each line to its
+file once, and the lines of the two programs follow in the order in which they
+were written ([rule](r:util.sysfork.streams.deviation.318)), as they do in the
+standard output. ooRexx writes a line that the stream's buffer still holds in
+both programs, and where the buffer is empty, one program writes over the lines
+of the other. Whether a line is in the file twice, once or not at all then
+follows from how much was in the buffer at the call. Ruled by the owner on
+2026-12-30.

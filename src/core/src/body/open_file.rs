@@ -37,6 +37,9 @@ struct Rare {
     /// The byte offset where the descriptor belongs and has yet to be put
     /// ([`OpenFile::leave_at`]).
     pending_offset: Option<u64>,
+    /// The write position at a fork, or after the last write since: a write from there lands
+    /// where the descriptor stands, which the processes share ([`OpenFile::before_fork`]).
+    follows: Option<i64>,
     /// See [`OpenFile::stop_writes_on`].
     stop: Option<WriteStop>,
 }
@@ -251,6 +254,45 @@ impl OpenFile {
     /// type, its number and its size where held writes cannot matter.
     pub fn file(&self) -> &std::fs::File {
         &self.file
+    }
+
+    /// Has the file hold all that was written before the process forks, which would otherwise
+    /// write it twice. What both processes write from now on follows on from each other's, as
+    /// where they inherit standard output.
+    pub fn before_fork(&mut self, writes: bool) {
+        use std::io::{Seek, SeekFrom};
+        let _ = self.flush();
+        self.share();
+        if writes && !self.transient {
+            let at = u64::try_from(self.write_position.saturating_sub(1)).unwrap_or(0);
+            let _ = self.file.seek(SeekFrom::Start(at));
+            // So that a read leaves the place alone where the other's writes land.
+            self.shares_offset = false;
+            self.buffering = WriteBuffering::None;
+            self.rare.get_or_insert_default().follows = Some(self.write_position);
+        }
+    }
+
+    /// Where a write from `position` lands: where the descriptor stands, if nothing moved the
+    /// position since the fork ([`OpenFile::before_fork`]).
+    pub fn lands(&self, position: i64) -> i64 {
+        use std::io::Seek;
+        match self.rare.as_ref().and_then(|rare| rare.follows) {
+            Some(follows) if follows == position => (&self.file)
+                .stream_position()
+                .map_or(position, |at| at.cast_signed() + 1),
+            _ => position,
+        }
+    }
+
+    /// Notes that a write left the write position at `position`.
+    pub fn wrote_to(&mut self, position: i64) {
+        self.write_position = position;
+        if let Some(rare) = &mut self.rare
+            && rare.follows.is_some()
+        {
+            rare.follows = Some(position);
+        }
     }
 
     /// The descriptor for someone who then uses its offset too, as another
