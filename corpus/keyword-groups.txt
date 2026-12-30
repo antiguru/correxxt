@@ -4,7 +4,7 @@
 #
 # Pinned because the
 # extractor's absolute row/drop literals are only meaningful against a known
-# input set. Measured at ooTest **r14453**. `ootest/` is
+# input set. Measured at ooTest **r14477**. `ootest/` is
 # NOT checked-in test data -- it is git-ignored (`.gitignore:6`), has zero
 # tracked files, and `scripts/setup-third-party.sh` fetches it. So a red count here is
 # diagnosable: if this list disagrees with the checkout, the checkout moved

@@ -32,7 +32,7 @@ const GATE_ENV: &str = "REXX_KEYWORD_GATE";
 /// `ootest/` is a git-ignored checkout, not checked-in test data, so it can move
 /// with nothing in this repository changing; `scripts/test_preflight.py` checks
 /// its revision.
-const OOTEST_REVISION: &str = "r14453";
+const OOTEST_REVISION: &str = "r14477";
 
 fn gate_mode() -> bool {
     match env::var(GATE_ENV) {

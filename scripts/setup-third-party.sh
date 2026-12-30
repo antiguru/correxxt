@@ -7,8 +7,8 @@ if [ "$#" -ne 0 ] && { [ "$#" -ne 1 ] || [ "$1" != --standalone ]; }; then
 fi
 cd "$(dirname "$0")/.."
 # Commits of the 5.3.0 branches of ooRexx's GitHub mirrors, and the SVN revisions they stand for.
-OOTEST_REVISION=14453
-OOTEST_COMMIT=059705a47e28818ce4f057cc7210bb9447ef6d20
+OOTEST_REVISION=14477
+OOTEST_COMMIT=14a585807bf111dc0dd5da1d6627b94aa12b2c27
 OODOCS_REVISION=14435
 OODOCS_COMMIT=0a9c0257de3eb2846dc41215c27a50065559fc72
 
