@@ -198,9 +198,9 @@ mod own {
             pub(super) fn start(begun: u32) -> Option<Watched> {
                 let mut state = state();
                 if !state.started {
-                    std::thread::Builder::new()
+                    correxxt_forks::thread::Builder::new()
                         .name("correxxt output watch".into())
-                        .spawn(correxxt_rxapi::threads::counted(watch))
+                        .spawn(watch)
                         .ok()?;
                     state.started = true;
                 }
