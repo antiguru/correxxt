@@ -4,7 +4,7 @@ kind: builtin
 syntax: "CHAROUT([name] [, [string] [, start]])"
 ansi: "9.7.2"
 rexxref: "Functions > Built-in Functions > CHAROUT (Character Output)"
-deviations: [60]
+deviations: [40, 60]
 ---
 
 # CHAROUT
@@ -259,6 +259,15 @@ for a write to the standard error, as in ooRexx. A test shows this, since the
 write needs a reader outside the program.
 
 ## Deviations
+
+r[bif.charout.deviation.40]
+CHAROUT to the standard output writes to the stream that SAY writes to. When that is a
+pipe or a file, it is buffered and handed over at the points that Deviation 40
+names, unless [`rexx -u`](r:env.invocation.unbuffered) or `REXX_UNBUFFERED`
+makes it unbuffered, and a write error is reported by the writes after the
+hand-over that met it. ooRexx writes each string at once. A stream that a program
+makes with `.stream~new('STDOUT')` writes each string at once here too, as
+[its rule](r:class.stream.standard.unbuffered) says.
 
 r[bif.charout.deviation.60]
 A `'1a'x` at the end of a stream is data like any other character: a write
