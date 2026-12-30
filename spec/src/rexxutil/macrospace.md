@@ -134,8 +134,9 @@ SysAddRexxMacro, which answers `1004`, the code for no service: SysDropRexxMacro
 and SysReorderRexxMacro answer `2`, as for a name that is not there,
 SysSaveRexxMacroSpace and SysLoadRexxMacroSpace answer `5` and write or add
 nothing, SysClearRexxMacroSpace answers `0`, and SysQueryRexxMacro answers the
-null string. ooRexx answers `1` for SysDropRexxMacro, SysReorderRexxMacro,
-SysSaveRexxMacroSpace and SysClearRexxMacroSpace there (Deviation 317). In the
+null string. ooRexx answers `1` for SysAddRexxMacro, SysDropRexxMacro,
+SysReorderRexxMacro, SysSaveRexxMacroSpace and SysClearRexxMacroSpace there
+(Deviation 317). In the
 example a program runs with a service directory that the group can write to,
 which is refused, and writes what each function answers.
 
