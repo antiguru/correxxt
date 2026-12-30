@@ -177,7 +177,7 @@
 <pre><code>SysFileCopy(source, target)
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFileCopy</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-265">D265</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-312">D312</a></p>
 <p>SysFileCopy copies the bytes of a file to another file. It answers <code>0</code> when
 the copy was made and a number that is not zero when it was not. Both names
 are read as <a href="index.html">the chapter page</a> says for every name.</p>
@@ -278,6 +278,28 @@ address system 'rm -f c1zqcta c1zqctb c1zqctn'
 <p>A copy of a file that holds a megabyte or more lets the other activities run
 until it has ended, and so does SysFileMove of such a file. A halt that comes
 during it is raised once the call has answered.</p>
+<div class="rule" id="r-util.sysfilecopy.attributes.deviation.312"><a href="#r-util.sysfilecopy.attributes.deviation.312">[util.sysfilecopy.attributes.deviation.312]</a> <a class="deviation-link" href="../deviations.html#deviation-312">Deviation 312</a></div>
+<p>A <code>target</code> that the call makes has neither the set-user-id nor the
+set-group-id bit, whatever its source has; nor has a file that SysFileMove
+copies to another file system. The copy belongs to the user who makes it, so
+with either bit it would run with that user's rights, or its group's, which
+the owner of the source chose for their own file. ooRexx r14436 keeps both
+bits (<a href="../deviations.html#deviation-312">Deviation 312</a>).</p>
+<pre><code class="language-rexx">call charout 'c1zqctu', 'x'
+call charout 'c1zqctu'
+call charout 'c1zqctg', 'x'
+call charout 'c1zqctg'
+address system 'chmod 4755 c1zqctu; chmod 2750 c1zqctg'
+say SysFileCopy('c1zqctu', 'c1zqctun') SysFileCopy('c1zqctg', 'c1zqctgn')
+address system 'stat -c %a c1zqctu c1zqctun c1zqctg c1zqctgn'
+address system 'rm -f c1zqctu c1zqctun c1zqctg c1zqctgn'
+</code></pre>
+<pre><code class="language-output">0 0
+4755
+755
+2750
+750
+</code></pre>
 <div class="rule" id="r-util.sysfilecopy.fail"><a href="#r-util.sysfilecopy.fail">[util.sysfilecopy.fail]</a></div>
 <p>SysFileCopy answers a number that is not zero when it cannot copy, and it
 checks in this order. First, when <code>source</code> names an entry and <code>target</code> names

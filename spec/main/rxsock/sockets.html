@@ -177,7 +177,7 @@
 <pre><code>SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()
 </code></pre>
 <p class="references">rexxref: Rexx Socket Functions Library (rxsock) &gt; Functions</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-204">D204</a>, <a href="../deviations.html#deviation-217">D217</a>, <a href="../deviations.html#deviation-258">D258</a>, <a href="../deviations.html#deviation-293">D293</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-204">D204</a>, <a href="../deviations.html#deviation-217">D217</a>, <a href="../deviations.html#deviation-258">D258</a>, <a href="../deviations.html#deviation-293">D293</a>, <a href="../deviations.html#deviation-313">D313</a></p>
 <p>The functions on this page make a socket, give it an address, connect it,
 send and receive, and ask and set its options. What every function of <a href="index.html">the
 rxsock library</a> shares holds here too: <a href="index.html#r-rxsock.index.available">the availability
@@ -227,6 +227,31 @@ SockSocket('AF_INET', 'SOCK_X', 0) -&gt; 40.1
 SockSocket('AF_INET', 'SOCK_STREAM', 'x') -&gt; 40.1
 SockSocket('AF_INET', 'SOCK_STREAM', 6) -&gt; 40.1
 SockSocket('', 'SOCK_STREAM', 0) -&gt; 40.1
+</code></pre>
+<div class="rule" id="r-rxsock.sockets.inherit.deviation.313"><a href="#r-rxsock.sockets.inherit.deviation.313">[rxsock.sockets.inherit.deviation.313]</a> <a class="deviation-link" href="../deviations.html#deviation-313">Deviation 313</a></div>
+<p>On a Unix-like system, a socket that <code>SockSocket</code> makes or <code>SockAccept</code>
+answers is closed in every command that the program runs, so that no command
+can read from it, write to it or accept on it. ooRexx r14436 leaves both open
+in the command (<a href="../deviations.html#deviation-313">Deviation 313</a>).</p>
+<pre><code class="language-rexx">srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind srv, 'a.'
+call SockListen srv, 5
+call SockGetSockName srv, 'name.'
+cli = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect cli, 'name.'
+conn = SockAccept(srv)
+do s over .array~of(srv, cli, conn)
+  address system 'if [ -e /dev/fd/'s' ]; then echo open; else echo closed; fi'
+end
+call SockClose conn
+call SockClose cli
+call SockClose srv
+::requires 'rxsock' library
+</code></pre>
+<pre><code class="language-output">closed
+closed
+closed
 </code></pre>
 <div class="rule" id="r-rxsock.sockets.close"><a href="#r-rxsock.sockets.close">[rxsock.sockets.close]</a></div>
 <p><code>SockClose(socket)</code> and <code>SockSoClose(socket)</code> close the socket and answer <code>0</code>, or

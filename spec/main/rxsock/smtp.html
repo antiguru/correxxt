@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="smtpmsg-and-smtp"><a class="header" href="#smtpmsg-and-smtp">smtpmsg and smtp</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-216">D216</a>, <a href="../deviations.html#deviation-219">D219</a>, <a href="../deviations.html#deviation-220">D220</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-216">D216</a>, <a href="../deviations.html#deviation-219">D219</a>, <a href="../deviations.html#deviation-220">D220</a>, <a href="../deviations.html#deviation-314">D314</a></p>
 <p>The classes of <code>smtp.cls</code> send mail over SMTP: an <code>smtpmsg</code> holds a message,
 and an <code>smtp</code> holds one session with a mail server, over a
 <a href="streamsocket.html"><code>StreamSocket</code></a>. The classes are not preloaded. A program
@@ -432,6 +432,97 @@ server|QUIT
 EHLO name / AUTH LOGIN / bWU= / cHc= / QUIT
 0 0
 EHLO name / QUIT
+0
+</code></pre>
+<div class="rule" id="r-rxsock.smtp.lines.deviation.314"><a href="#r-rxsock.smtp.lines.deviation.314">[rxsock.smtp.lines.deviation.314]</a> <a class="deviation-link" href="../deviations.html#deviation-314">Deviation 314</a></div>
+<p><code>send</code> raises <code>SYNTAX 88.940</code> and sends nothing where the <code>from</code>, a recipient
+or the subject of the message has a carriage return or a line feed in it,
+which would end its command or header line early. It sends the <code>content</code> as
+lines: each carriage return, line feed or pair of them ends one, and a line
+that starts with <code>.</code> is sent with a second <code>.</code> in front, as SMTP's <code>DATA</code>
+needs, so that no line of the content ends the message. ooRexx r14436 sends all three as they
+are, and the content as it is, so that a line end in them ends a command or a
+header, and a line <code>.</code> in the content ends the message, after which the rest
+of it is read as commands (<a href="../deviations.html#deviation-314">Deviation 314</a>).</p>
+<pre><code class="language-rexx">srv = .Socket~new
+say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(2)
+port = srv~getSockName~port
+fake = .fake~new(srv, .array~of('220 ready', '250 hi', '250 ok', '250 ok', -
+  '354 go', '250 queued'))
+fake~serve
+m = .smtp~new
+say m~connect('127.0.0.1:'port)
+msg = .smtpmsg~new
+msg~from = '&lt;me@example.com&gt;'
+msg~subject = 'Hello' || '0d0a'x || 'Bcc: &lt;x@example.com&gt;'
+msg~addRecipient('&lt;a@example.com&gt;')
+signal on syntax name refused
+say m~send(msg)
+refused: say 'refused' condition('o')~code
+msg~subject = 'Hello'
+msg~content = 'one' || '0d0a'x || '.' || '0a'x || '.x' || '0d'x || 'MAIL FROM:&lt;x@example.com&gt;'
+say m~send(msg)
+say m~logoff
+do line over fake~seen
+  say 'server|'line
+end
+say srv~close
+::requires "smtp.cls"
+::class fake
+::method init
+  expose srv replies seen done
+  use arg srv, replies
+  seen = .array~new
+  done = .false
+::method serve
+  expose srv replies seen done
+  reply
+  conn = .StreamSocket~new(srv~accept)
+  call answer conn, replies[1]
+  i = 1
+  indata = .false
+  do while replies~items &gt; 1
+    line = conn~lineIn
+    if line == '' &amp; conn~state \== 'READY' then leave
+    if line~word(1) == 'EHLO' then line = 'EHLO name'
+    seen~append(line)
+    if indata &amp; line \== '.' then iterate
+    if line == 'QUIT' | i = replies~items then leave
+    i = i + 1
+    call answer conn, replies[i]
+    indata = replies[i]~left(3) == '354'
+  end
+  conn~close
+  done = .true
+::method seen
+  expose seen done
+  guard on when done
+  return seen
+::routine answer
+  use arg conn, text
+  do while text \== ''
+    parse var text line '|' text
+    conn~lineOut(line)
+  end
+</code></pre>
+<pre><code class="language-output">0 0
+0
+refused 88.940
+0
+0
+server|EHLO name
+server|MAIL FROM:&lt;me@example.com&gt;
+server|RCPT TO: &lt;a@example.com&gt;
+server|DATA
+server|From: &lt;me@example.com&gt;
+server|To: &lt;a@example.com&gt;
+server|Subject: Hello
+server|one
+server|..
+server|..x
+server|MAIL FROM:&lt;x@example.com&gt;
+server|.
+server|QUIT
 0
 </code></pre>
 <div class="rule" id="r-rxsock.smtp.refused"><a href="#r-rxsock.smtp.refused">[rxsock.smtp.refused]</a></div>

@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="rxftp"><a class="header" href="#rxftp">rxftp</a></h1>
 <p class="references">rexxref: RxFtp Class Library Reference &gt; RxFtp Method Reference</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-263">D263</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-263">D263</a>, <a href="../deviations.html#deviation-315">D315</a></p>
 <p><code>rxftp.cls</code> is a client of an FTP server, as RFC 959 describes it. An instance of
 <code>rxftp</code> holds one session. The class uses <a href="../rxsock/index.html#r-rxsock.index.available">the rxsock library</a>.
 The examples run a server in the same program, as a class of their own that
@@ -1346,6 +1346,81 @@ log|that was the login
 server|QUIT
 0
 93.914
+</code></pre>
+<div class="rule" id="r-pkg.rxftp.trace.deviation.315"><a href="#r-pkg.rxftp.trace.deviation.315">[pkg.rxftp.trace.deviation.315]</a> <a class="deviation-link" href="../deviations.html#deviation-315">Deviation 315</a></div>
+<p>The display and the log show no account either, and they hide the argument of a
+<code>PASS</code> or <code>ACCT</code> command in any case, also one that <code>FtpQuote</code> sends, and the
+passwords of a <code>SITE PSWD</code> command. Each shows the command's verb in capitals,
+and <code>PSWD</code>, with <code>XXXX</code> in place of the rest; the server gets the command as it
+is. ooRexx r14436 hides only a command that starts with <code>PASS </code> in capitals
+(<a href="../deviations.html#deviation-315">Deviation 315</a>).</p>
+<pre><code class="language-rexx">name = 'ftp.log'
+ftp = .rxftp~new
+say ftp~ftpTraceLog(name, 'replace')
+say ftp~ftpSetUser(.server~new~address, 'user', 'secret', 'dept 7')
+say ftp~ftpQuote('pass other') ftp~ftpQuote('Acct dept 8') ftp~ftpQuote('site  Pswd old new')
+ftp~ftpTraceLogoff
+do while lines(name) &gt; 0
+  say 'log|'lineIn(name)
+end
+call stream name, 'c', 'close'
+call SysFileDelete name
+ftp~ftpLogoff
+::requires "rxftp.cls"
+::requires "streamsocket.cls"
+
+/* A server for one session, which shows what it is sent and asks for an account. */
+::class server
+::method init
+  expose door
+  door = .Socket~new
+  door~bind(.InetAddress~new('127.0.0.1', 0))
+  door~listen(1)
+  self~serve
+::method address
+  expose door
+  return '127.0.0.1:'door~getSockName~port
+::method serve unguarded
+  expose door
+  reply
+  client = .StreamSocket~new(door~accept)
+  client~lineOut('220 ready')
+  do until verb == 'QUIT'
+    line = client~lineIn
+    if client~state \== 'READY' then leave
+    parse upper var line verb .
+    say 'server|'line
+    if verb == 'PASS' then client~lineOut('332 account')
+    else client~lineOut('200 ok')
+  end
+  client~close
+</code></pre>
+<pre><code class="language-output">0
+server|USER user
+server|PASS secret
+server|ACCT dept 7
+server|SYST
+0
+server|pass other
+server|Acct dept 8
+server|site  Pswd old new
+0 0 0
+log|220 ready
+log|USER user
+log|200 ok
+log|PASS XXXX
+log|332 account
+log|ACCT XXXX
+log|200 ok
+log|SYST
+log|200 ok
+log|PASS XXXX
+log|332 account
+log|ACCT XXXX
+log|200 ok
+log|SITE PSWD XXXX
+log|200 ok
+server|QUIT
 </code></pre>
 <div class="rule" id="r-pkg.rxftp.argument"><a href="#r-pkg.rxftp.argument">[pkg.rxftp.argument]</a></div>
 <p>An argument that is sent to the server is one line. If it has a carriage return or a
