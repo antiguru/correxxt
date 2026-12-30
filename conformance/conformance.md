@@ -1,8 +1,8 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `da9b547af838cd48aeb4461aaf5eef9fde210017`
-- ooRexx pin `6bdf023aa5bd74a330d0b62a1dc316cf69d2f9d3` from `third_party/ooRexx`
-- ooTest pin r14433
+- Correxxt inventory commit `6af3e53b9a260d0bee3e15e2b25af8e8ffd81ec4`
+- ooRexx pin `be9dd44c7a6d1a24d4749173f22e182aa24e41c0` from `third_party/ooRexx`
+- ooTest pin r14453
 
 ## Tracked inventories
 
@@ -10,7 +10,7 @@ These counts describe recorded coverage and exclusions.
 
 - 1627 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 225 active and 82 withdrawn Deviations.
+- `deviations.tsv` lists 230 active and 85 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ the gate excludes on correxxt, each with its reason.
 | ooTest area | Test licences | Assertion allowances | Framework exclusions | Excluded groups |
 | --- | --- | --- | --- | --- |
 | Built-in functions | 0 | 9 | 0 | 0 |
-| Classes | 37 | 0 | 0 | 0 |
+| Classes | 37 | 1 | 0 | 0 |
 | Concurrency | 2 | 3 | 0 | 0 |
 | Directives | 0 | 3 | 0 | 0 |
 | Documentation examples | 0 | 0 | 1 | 0 |
@@ -52,7 +52,7 @@ Counts describe those shards only. Programs that did not finish are among the no
 
 ### ooTest suite
 
-ooTest r14433, all groups, the run complete over 446 groups. These are per-test outcomes as recorded by the suite gate.
+ooTest r14453, all groups, the run complete over 447 groups. These are per-test outcomes as recorded by the suite gate.
 A test blocked at load never started. A started test can lack a final verdict.
 An excluded test is outside the gate on that engine, for the reason its group's row records.
 
@@ -60,8 +60,8 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Built-in functions | correxxt | 5128 | 5128 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Built-in functions | ooRexx | 5128 | 5128 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Classes | correxxt | 11306 | 11269 | 37 | 0 | 0 | 0 | 0 | 0 |
-| Classes | ooRexx | 11306 | 11306 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Classes | correxxt | 11309 | 11272 | 37 | 0 | 0 | 0 | 0 | 0 |
+| Classes | ooRexx | 11309 | 11309 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Concurrency | correxxt | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Concurrency | ooRexx | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | correxxt | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -76,18 +76,18 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Native API | ooRexx | 906 | 906 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | correxxt | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | ooRexx | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | correxxt | 1716 | 1716 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | ooRexx | 1716 | 1716 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | correxxt | 1717 | 1717 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | ooRexx | 1717 | 1717 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Platform extensions | correxxt | 32 | 25 | 7 | 0 | 0 | 0 | 166 | 0 |
 | Platform extensions | ooRexx | 32 | 32 | 0 | 0 | 0 | 0 | 166 | 0 |
 | Regressions | correxxt | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Regressions | ooRexx | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
-| RexxUtil | correxxt | 265 | 263 | 2 | 0 | 0 | 0 | 180 | 0 |
-| RexxUtil | ooRexx | 265 | 265 | 0 | 0 | 0 | 0 | 180 | 0 |
+| RexxUtil | correxxt | 266 | 264 | 2 | 0 | 0 | 0 | 180 | 0 |
+| RexxUtil | ooRexx | 266 | 266 | 0 | 0 | 0 | 0 | 180 | 0 |
 | Runtime and source | correxxt | 84 | 80 | 4 | 0 | 0 | 0 | 0 | 0 |
 | Runtime and source | ooRexx | 84 | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
-| RxSock | correxxt | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
-| RxSock | ooRexx | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
+| RxSock | correxxt | 54 | 54 | 0 | 0 | 0 | 0 | 0 | 0 |
+| RxSock | ooRexx | 54 | 54 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Samples | correxxt | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
 | Samples | ooRexx | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
 | Streams | correxxt | 284 | 284 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -124,6 +124,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Classes | Deviation 44 | lines 406-409 assert that .true, .false, 1 + 0 and 2 - 2 pass the group's isInteger, which reads the oracle's integer representation through n~min | 1 |
 | Classes | Deviation 44 | the group's isInteger reads the oracle's integer representation through n~min | 19 |
 | Classes | Deviation 45 | the test's one assertion expects the oracle's .nil from hasItem with an index unequal to the item | 1 |
+| Classes | Unspecified | assertions 1851 1854; the comparator raises an error in the comparison whose number is the number of items, and how many comparisons a sort makes is unspecified, r[class.array.sort.sends]: correxxt sorts items in descending order with one fewer, so no error comes and the array is sorted; the example of r[class.array.sort.changed] checks what an error leaves | 1 |
 | Concurrency | Flaky | common.txt: SYSSLEEP.testGroup/TEST_SLEEP_CONCURRENT | 1 |
 | Concurrency | Flaky | common.txt: SYSSLEEP.testGroup/TEST_SLEEP_DURATION | 1 |
 | Concurrency | Unspecified | assertions 1211 1228 1231; each expected line is a method announcement, whose wording is that of message 101.18 or 101.19, r[conv.error.text]: the first call checks that a line of the caller's thread starts with one, and with it the order of the caller's announcements, and the other two check that the other threads' lines start with the expected blocks of them; the programs' results and the count of the caller's lines stay gated | 1 |
