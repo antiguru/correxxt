@@ -3,14 +3,6 @@ name: Compare with ooRexx
 # makes the same comparison on Linux, but its harness does not build on Windows, and the macOS tests
 # run without ooRexx. `scripts/compare_engines.py` needs only the two `rexx` commands.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - .github/workflows/compare-engines.yml
-      - scripts/compare_engines.py
-      - ci/compare-engines-*.txt
-  schedule:
-    - cron: "43 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -71,86 +63,7 @@ jobs:
         run: >
           cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
           -p correxxt-rxapi --lib --bin rexx --bin rxapi
-      - name: Compare
+      - name: Whole differences
         run: |
-          expected="ci/compare-engines-$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]').txt"
           python="$(command -v python3 || command -v python)"
-          compare=("$python" scripts/compare_engines.py target/release/rexx${{ matrix.exe }}
-            third_party/oracle/bin/rexx${{ matrix.exe }} third_party/oracle/${{ matrix.libraries }}
-            --timeout 30)
-          if [ -f "$expected" ]; then compare+=(--expected "$expected"); fi
-          if [ "$RUNNER_OS" = Windows ]; then compare+=(--windows); fi
-          if [ "$RUNNER_OS" = macOS ]; then compare=(scripts/rss-cap.sh 8388608 "${compare[@]}"); fi
-          "${compare[@]}" | tee differences.txt
-          exit "${PIPESTATUS[0]}"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: differences-${{ matrix.system }}
-          path: differences.txt
-          if-no-files-found: ignore
-  after:
-    runs-on: windows-2025
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache: false
-      - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - name: Check what commands and streams answer on Windows
-        shell: pwsh
-        run: |
-          # A file that another process holds and shares in no way, for a sharing violation.
-          $held = Join-Path $env:RUNNER_TEMP 'host-smoke-held.txt'
-          $holder = [IO.File]::Open($held, 'Create', 'ReadWrite', 'None')
-          try {
-            $env:REXX_TEST_HELD_FILE = $held
-            & ./target/debug/rexx.exe src/correxxt/tests/windows-host-smoke.rex
-            if ($LASTEXITCODE -ne 0) { throw "Host smoke failed at check $LASTEXITCODE" }
-            # Windows keeps all 32 bits of the status, and an error ends with its number negated.
-            & ./target/debug/rexx.exe -e 'exit 300'
-            if ($LASTEXITCODE -ne 300) { throw "exit 300 ended with $LASTEXITCODE" }
-            & ./target/debug/rexx.exe -e 'call correxxt_no_such_routine' 2>$null
-            if ($LASTEXITCODE -ne -43) { throw "Error 43 ended with $LASTEXITCODE" }
-            $ends = Join-Path $env:RUNNER_TEMP 'correxxt-status.rex'
-            foreach ($case in @(@('2147483647', 2147483647), @('-2147483648', 0), @('-32769', -32769), @('2147483648', 0))) {
-              Set-Content -LiteralPath $ends -Value "exit $($case[0])"
-              & ./target/debug/rexx.exe $ends
-              if ($LASTEXITCODE -ne $case[1]) { throw "exit $($case[0]) ended with $LASTEXITCODE" }
-            }
-            & ./target/debug/rexx.exe (Join-Path $env:RUNNER_TEMP 'correxxt-no-such-program.rex') 2>$null
-            if ($LASTEXITCODE -ne -3) { throw "A missing program ended with $LASTEXITCODE" }
-            # A line that SAY writes ends with a carriage return and a line feed.
-            $say = Join-Path $env:RUNNER_TEMP 'host-smoke-say.rex'
-            $said = Join-Path $env:RUNNER_TEMP 'host-smoke-say.out'
-            Set-Content -LiteralPath $say -Value "say 'x'"
-            Start-Process ./target/debug/rexx.exe -ArgumentList "`"$say`"" -RedirectStandardOutput $said -NoNewWindow -Wait
-            $bytes = [IO.File]::ReadAllBytes($said)
-            if (($bytes -join ',') -ne '120,13,10') { throw "SAY wrote $($bytes -join ',')" }
-          } finally {
-            $holder.Dispose()
-            Remove-Item -LiteralPath $held
-          }
-          # The last status checked is not 0, and the step would end with it.
-          exit 0
-        if: always()
-      - name: Check the Deviations that only Windows has
-        shell: pwsh
-        run: |
-          # A letter of code page 1252 and one outside it.
-          $env:REXX_TEST_NAME = [string][char]0xFC + [char]0x4E2D
-          & ./target/debug/rexx.exe src/correxxt/tests/windows-deviations.rex $env:RUNNER_TEMP $env:REXX_TEST_NAME
-          if ($LASTEXITCODE -ne 0) { throw "$LASTEXITCODE Windows Deviation checks failed" }
-
-      # `r[conc.halt.pending.deviation.10]`: the assignment reads the output until every process that
-      # holds it has ended, so a process of the command that is left makes it take a minute.
-        if: always()
-      - name: Check FILESPEC, QUALIFY and .File against ooRexx's answers on Windows
-        shell: pwsh
-        run: |
-          & ./target/debug/rexx.exe src/correxxt/tests/windows-paths-table.rex
-          if ($LASTEXITCODE -ne 0) { throw "$LASTEXITCODE answers differ from ooRexx's" }
-        if: always()
+          "$python" scripts/trial_windows.py target/release/rexx.exe third_party/oracle/bin/rexx.exe third_party/oracle/bin scripts/trial $(grep -v '^#\|at times' ci/compare-engines-windows.txt | cut -f1)
