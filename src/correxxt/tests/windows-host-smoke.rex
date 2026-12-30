@@ -114,7 +114,7 @@ do command over .array~of('cd correxxt host dir', '@ CHDIR  "correxxt host dir"'
   if rc \== 0 | directory() \== sub then exit 38
   call directory here
 end
-'cd correxxt host dir' with output stem got.
+address system 'cd correxxt host dir' with output stem got.
 if rc \== 0 | got.0 \== 0 | directory() \== sub then exit 39
 /* The drive keeps the directory of `cd`, not that of DIRECTORY. */
 call directory here
@@ -131,7 +131,7 @@ do pair over .array~of('cd no-such/2', 'cd no-such\x/3', 'cd Cargo.toml/267', 'c
 end
 /* These go to cmd.exe, whose directory ends with it. */
 do command over .array~of('cd..', 'cd correxxt host dir & rem', 'CD')
-  command with output stem got.
+  address system command with output stem got.
   if rc \== 0 | directory() \== here then exit 43
 end
 if got.1 \== here then exit 44
