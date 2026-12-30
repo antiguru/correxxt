@@ -52,3 +52,25 @@ jobs:
           # The last status checked is not 0, and the step would end with it.
           exit 0
         if: always()
+      - name: Check the Deviations that only Windows has
+        shell: pwsh
+        run: |
+          # A letter of code page 1252 and one outside it.
+          $env:REXX_TEST_NAME = [string][char]0xFC + [char]0x4E2D
+          & ./target/debug/rexx.exe src/correxxt/tests/windows-deviations.rex $env:RUNNER_TEMP $env:REXX_TEST_NAME
+          if ($LASTEXITCODE -ne 0) { throw "$LASTEXITCODE Windows Deviation checks failed" }
+
+      # `r[conc.halt.pending.deviation.10]`: the assignment reads the output until every process that
+      # holds it has ended, so a process of the command that is left makes it take a minute.
+        if: always()
+      - name: Device names
+        if: always()
+        shell: pwsh
+        run: |
+          @'
+          import ctypes
+          k = ctypes.windll.kernel32
+          for n in ('COM1', 'COM1:', 'NUL:', 'nul', 'LPT1:', 'COM0', 'COM1 ', 'COM1.', 'NUL .', 'NUL.txt', 'dir\\COM1', 'dir\\COM1:', 'dir\\NUL', 'dir\\NUL:', 'C:\\COM1', 'C:NUL', 'CONIN$', 'conin$', 'CONIN$:', 'dir\\CONIN$', 'C:\\CONIN$', 'CONOUT$', 'COM\u00b9', 'COM1::', '.\\NUL', '..\\COM1'):
+              b = ctypes.create_unicode_buffer(4096)
+              print(repr(n), b[:k.GetFullPathNameW(n, 4096, b, None)].encode('unicode_escape').decode())
+          '@ | python -
