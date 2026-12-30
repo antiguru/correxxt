@@ -775,6 +775,14 @@ impl Clone for StreamState {
 }
 
 impl StreamState {
+    /// The bytes [`Body::held_bytes`] counts for a stream: its state, the box
+    /// around it, and its name as given. The resolved name and an open file's
+    /// buffers are left out, so that the count stays what it was when the
+    /// state was made.
+    pub fn held_bytes(&self) -> usize {
+        size_of::<NativeState>() + size_of::<StreamState>() + self.name.capacity()
+    }
+
     /// The state `~init` leaves behind: named, resolved, and unopened.
     pub fn new(name: Vec<u8>, qualified: Box<[u8]>) -> StreamState {
         StreamState {
@@ -1838,8 +1846,9 @@ impl Body {
     /// parse keeps, a `Num`'s digits and a rendering longer than
     /// [`UNCOUNTED_RENDERING`], a stem's tails, an
     /// `Array`'s slot capacity, a hash store's entries and slots, a
-    /// `MutableBuffer`'s capacity, a native `Buffer`'s bytes and what an
-    /// extension's state reports. Nothing for every other body.
+    /// `MutableBuffer`'s capacity, a native `Buffer`'s bytes, a stream's state
+    /// ([`StreamState::held_bytes`]) and what an extension's state reports.
+    /// Nothing for every other body.
     #[inline]
     pub fn held_bytes(&self) -> usize {
         match self {
@@ -1865,6 +1874,7 @@ impl Body {
                 NativeState::Buffer(state) => state.capacity,
                 NativeState::Data(bytes) => bytes.len(),
                 NativeState::Extension(state) => state.held_bytes(),
+                NativeState::Stream(state) => state.held_bytes(),
                 _ => 0,
             },
             _ => 0,

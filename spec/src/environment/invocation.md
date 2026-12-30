@@ -100,9 +100,10 @@ status 2 without running the program; an embedded run writes the same to its
 standard error and runs unbounded. An embedding can set the bound itself, in
 place of the variable's. The bound counts the bytes of strings, buffers, the
 slots of collections, the digits of numbers too wide to fit an object of their
-own, the tails of stems and the patterns that `RegularExpression` objects have
-compiled; the interpreter's own structures, such as its frames and translated
-programs, are not counted.
+own, the tails of stems, the patterns that `RegularExpression` objects have
+compiled and a stream's state with its name as given; the interpreter's own
+structures, such as its frames and translated programs, and the buffers of an
+open stream, are not counted.
 
 r[env.invocation.heap-limit.raise]
 Under a bound, a single request for more than the bound, for an array, a
