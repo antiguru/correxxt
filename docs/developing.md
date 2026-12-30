@@ -31,7 +31,7 @@ ooRexx when you compare the two interpreters.
 
 The regular tests are those of the `standalone` profile. They run under
 [nextest](https://nexte.st), which you install as a prebuilt binary or with
-`cargo install cargo-nextest --locked`. They also need `svn`, `cc`, `c++` and `g++` on `PATH`, and
+`cargo install cargo-nextest --locked`. They also need `git`, `cc`, `c++` and `g++` on `PATH`, and
 they call `cc` by name even when a Cargo build uses `CC`. A few need more of the machine, which
 [What some tests need](#what-some-tests-need) lists.
 
@@ -71,9 +71,9 @@ python3 scripts/test_preflight.py
 
 The setup script checks out the `third_party/ooRexx` submodule, builds it as `third_party/oracle`
 (CMake `Release`) and links `build` to that. It also checks out ooTest and the documentation at a
-fixed revision. It reuses existing checkouts at their current revisions, so move one aside and run
-setup again when the preflight calls it out of date. The preflight checks the tools, the checkouts
-and the oracle libraries in `build/lib/`. After that, the `ci` profile runs
+fixed revision, from ooRexx's GitHub mirrors. When the pins have moved, run setup again: it moves
+these two checkouts to the new revisions. It leaves a linked one alone. The preflight checks the
+tools, the checkouts and the oracle libraries in `build/lib/`. After that, the `ci` profile runs
 [every test](#run-all-tests).
 
 ## Running ooRexx and correxxt

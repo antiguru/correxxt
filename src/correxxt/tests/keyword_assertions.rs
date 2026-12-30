@@ -29,9 +29,9 @@ const BODY_PATH: &str = "/nonexistent/keyword-body.rex";
 const GATE_ENV: &str = "REXX_KEYWORD_GATE";
 
 /// The ooTest revision this harness's committed exempt set was measured at.
-/// `ootest/` is git-ignored and is an SVN working copy, not checked-in test
-/// data, so it can move with nothing in this repository changing; read it
-/// back with `svn info ootest`.
+/// `ootest/` is a git-ignored checkout, not checked-in test data, so it can move
+/// with nothing in this repository changing; `scripts/test_preflight.py` checks
+/// its revision.
 const OOTEST_REVISION: &str = "r14453";
 
 fn gate_mode() -> bool {
@@ -337,7 +337,7 @@ fn exempt_set_shard(shard: usize) {
     assert!(
         problems.is_empty(),
         "the committed exempt set of shard {shard} ({}) no longer describes reality ({} failing). Measured at \
-         ooTest {OOTEST_REVISION}; check `svn info ootest` first if the corpus may have moved.\n{}",
+         ooTest {OOTEST_REVISION}; run `scripts/test_preflight.py` first if the corpus may have moved.\n{}",
         committed.len(),
         measured.len(),
         problems.join("\n")
