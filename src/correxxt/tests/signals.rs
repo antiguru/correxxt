@@ -1265,12 +1265,13 @@ fn sigint_during_a_long_library_method_halts_at_the_end_of_its_clause() {
 /// SIGINT during a loop over `clause`, which takes some milliseconds, after
 /// the assignments of `setup`: the halt is taken at the clause it finds
 /// running, and not at the call after it, which looks for one.
+/// Only the halt ends the loop, however long the signal takes to come.
 fn halts_a_long_clause(name: &str, setup: &str, clause: &str) {
     halts_after(
         name,
         &format!(
-            "{setup}\nsay 'a'; call SysSleep 0.01\ndo i = 1 to 200\n  {clause}\n  \
-             y = abs(1)\nend\nsay 'b'\n"
+            "{setup}\nsay 'a'; call SysSleep 0.01\ndo forever\n  {clause}\n  \
+             y = abs(1)\nend\n"
         ),
         "a\n",
         &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
@@ -1355,7 +1356,7 @@ fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
             name,
             &format!(
                 "c = copies('a', 30000000); o = .k~new(c)\nsay 'a'; call SysSleep 0.01\n\
-                 do i = 1 to 200\n  {call}\nend\nsay 'b'\nexit\nr:\n  {clause}\n  \
+                 do forever\n  {call}\nend\nr:\n  {clause}\n  \
                  y = abs(1)\n  return\n::class k\n::method init\n  expose c\n  \
                  use arg c\n::method m\n  expose c s.c\n  y = abs(1)\n",
             ),
@@ -1375,12 +1376,12 @@ fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
             },
         );
     };
-    let used = "     9 *-*     use arg s.c";
+    let used = "     7 *-*     use arg s.c";
     halts("use_set", "call r 5", "use arg s.c", used);
     halts("use_drop", "call r", "use arg s.c", used);
-    let procedure = "     9 *-*     procedure expose s.c";
+    let procedure = "     7 *-*     procedure expose s.c";
     halts("exposed", "call r", "procedure expose s.c", procedure);
-    halts("exposed_by_method", "o~m", "nop", "    17 *-* expose c s.c");
+    halts("exposed_by_method", "o~m", "nop", "    15 *-* expose c s.c");
 }
 
 /// SIGINT while a clause frees the long strings or numbers it worked through,
