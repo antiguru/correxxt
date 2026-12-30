@@ -560,22 +560,22 @@ fn a_signal_ends_the_last_write_after_a_halt_handler() {
 /// **A halting signal ends the last write of a process that SysFork made**: the child's program
 /// has ended with its output still to be written to a full pipe, and SIGINT, sent to the child
 /// alone, ends it with the code and report of an untrapped HALT. The second program forks while
-/// another activity waits for a socket, so that its main activity runs on another thread.
+/// another activity's wait for a FIFO keeps its first thread, so that main runs on another one.
 // spec: instr.say.halt util.sysfork.end
 #[test]
 fn a_signal_ends_the_last_write_of_a_forked_child() {
-    let beside = ".worker~new~start('selects')\ncall SysSleep 0.3\n";
-    let worker = "::requires 'rxsock' library\n\
-        ::class worker\n::method selects\n\
-        read.1 = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
-        read.0 = 1\ncall SockListen read.1, 1\n\
-        call SockSelect 'read.', , , 2\n";
+    let beside = "'mkfifo f'\n.worker~new~start('reads')\ncall SysSleep 0.3\n";
+    let worker = "::class worker\n::method reads\ncall linein 'f'\n";
     for (name, before, after) in [("alone", "", ""), ("beside", beside, worker)] {
         let dir = fixture(
             &format!("last-forked-{name}"),
             &format!(
                 "{before}\
-                 if SysFork() > 0 then exit SysWait() / 256\n\
+                 if SysFork() > 0 then do\n\
+                 \x20 ended = SysWait() / 256\n\
+                 \x20 'echo >f'\n\
+                 \x20 exit ended\n\
+                 end\n\
                  do 60\n\
                  \x20 say copies('x', 1000)\n\
                  end\n\

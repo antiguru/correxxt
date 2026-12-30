@@ -94,7 +94,8 @@ r[util.sysfork.child.deviation.42]
 The child has the main activity alone: the other activities of the parent are
 gone from it, with what they had not done yet, and a lock that one of them held
 stays held. A wait for one of them is a wait that nothing can end, as in
-[Deviation 20](r:conc.locks.deviation.20). In ooRexx a child made while other
+[Deviation 20](r:conc.locks.deviation.20). An object whose lock is held in this
+way gets no `UNINIT` as the child ends. In ooRexx a child made while other
 activities run, or after one has run, does not end, and the first answer that a
 queue gives after the fork can be the one meant for the other program.
 
@@ -111,11 +112,14 @@ say m~result SysWait() / 256
 ::method work
   call SysSleep 0.3
   return 'done'
+::method uninit
+  say 'uninit'
 ```
 
 ```output
 child
 done 4
+uninit
 ```
 
 r[util.sysfork.deviation.42]

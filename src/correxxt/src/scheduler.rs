@@ -1282,6 +1282,12 @@ impl Activities {
         }
     }
 
+    /// Whether an activity left for good as the process was forked holds a lock of `object`.
+    pub(crate) fn left_in(&self, object: ObjRef) -> bool {
+        !self.gone.is_empty()
+            && (self.guards.holders(object)).any(|holder| self.gone.contains(&holder))
+    }
+
     /// Ends the next wait with `failure`.
     #[cfg(unix)]
     pub(crate) fn end_wait_with(&mut self, failure: Failure) {
