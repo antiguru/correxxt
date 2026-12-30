@@ -5900,6 +5900,9 @@ fn conclude(interp: &mut Interp, result: Result<Option<ObjRef>, Failure>, path: 
         status_from_error = false;
     }
 
+    #[cfg(any(unix, windows))]
+    interp.drop_external_waits();
+
     // Read after the activities above, so a collection or a refused chunk
     // inside one is counted: `run_program_collect_every_alloc` decides that its
     // mode ran from `collections`.
@@ -6095,6 +6098,8 @@ pub(crate) fn run_instance(
     if interp.activities.any_attached() {
         std::mem::forget(std::mem::take(&mut interp.kept_strings));
     }
+    #[cfg(any(unix, windows))]
+    interp.drop_external_waits();
     let kept = interp.activities.in_flight().then_some(interp);
     (outcome, kept)
 }

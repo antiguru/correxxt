@@ -78,30 +78,29 @@ mod own {
         error: bool,
         begun: u32,
         bytes: &[u8],
-        stop: &std::sync::atomic::AtomicBool,
+        told: &dyn Fn() -> bool,
     ) -> io::Result<()> {
         if error {
             let _turn = turn(&ERROR);
-            write_when_room(io::stderr().as_fd(), begun, bytes, stop)
+            write_when_room(io::stderr().as_fd(), begun, bytes, told)
         } else {
             let _turn = turn(&OUTPUT);
-            write_when_room(io::stdout().as_fd(), begun, bytes, stop)
+            write_when_room(io::stdout().as_fd(), begun, bytes, told)
         }
     }
 
     /// Writes `bytes` to `fd` a part at a time, each once `fd` has room for it, so that the thread
     /// waits for room in `poll`, which a signal breaks off whatever its handler's flags, and never
     /// in a write: a host's own handler of the signal that the watch sends, installed to restart
-    /// calls, would restart a write. Once a halting signal has come since `begun`, or `stop` is
-    /// set, the write breaks off where `fd` takes nothing for half a second.
+    /// calls, would restart a write. Once a halting signal has come since `begun`, or
+    /// `told` answers true, the write breaks off where `fd` takes nothing for half a second.
     fn write_when_room(
         fd: BorrowedFd<'_>,
         begun: u32,
         bytes: &[u8],
-        stop: &std::sync::atomic::AtomicBool,
+        told: &dyn Fn() -> bool,
     ) -> io::Result<()> {
-        let halted =
-            || crate::signal::halts() != begun || stop.load(std::sync::atomic::Ordering::SeqCst);
+        let halted = || crate::signal::halts() != begun || told();
         let mut rest = bytes;
         while !rest.is_empty() {
             if halted() {
@@ -584,16 +583,16 @@ pub(crate) fn write_rest(error: bool, begun: u32, bytes: &[u8]) -> io::Result<()
 
 /// Writes the rest of a write that was moved ([`Moved`]), on a thread of the pool: to standard error
 /// where `error`, else to standard output. It breaks off as the write began would, after a halting
-/// signal since `begun`, and also once `stop` is set, where the stream takes nothing for half a
+/// signal since `begun`, and also once `told` answers true, where the stream takes nothing for half a
 /// second.
 #[cfg(unix)]
 pub(crate) fn write_moved(
     error: bool,
     begun: u32,
     bytes: &[u8],
-    stop: &std::sync::atomic::AtomicBool,
+    told: &dyn Fn() -> bool,
 ) -> io::Result<()> {
-    own::write_moved(error, begun, bytes, stop)
+    own::write_moved(error, begun, bytes, told)
 }
 
 /// Reads what standard input has into `buffer`, waiting for the first byte: 0 at its end.

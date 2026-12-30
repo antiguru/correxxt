@@ -109,15 +109,22 @@ call SysFileDelete 'c6zqkey.rex'
 
 ## With a terminal
 
-r[util.sysgetkey.halt]
+r[util.sysgetkey.terminal]
 Where the standard input is a terminal, SysGetKey waits for a key with the
-terminal out of canonical mode, and with echo off for `NOECHO`. A HALT that a
-signal asks for ends that wait at once, as it ends the waits of [the rule for the waits a HALT
+terminal out of canonical mode, and with echo off for `NOECHO`. The other
+activities run while it waits. After the call the terminal's settings are those
+from before it; where several activities wait for a key at once, the last of
+them to end its wait gives the settings back. An error that ends the program
+while an activity waits gives them back too.
+
+r[util.sysgetkey.halt]
+A HALT, whether a signal, a message's `halt` or native code asks for it, ends
+that wait at once, as it ends the waits of [the rule for the waits a HALT
 ends](r:conc.halt.deviation.10): a HALT asked for before the call ends it too. The call answers the null string and reads no
 key, and the clause that made the call finishes with that answer before the
 HALT is taken, so that `key = SysGetKey()` assigns the null string to `key`,
 which a `SIGNAL ON HALT` or `CALL ON HALT` trap can read. The terminal's
 settings are those from before the call, as they are after a key.
 
-> **Note.** No example shows this rule, because an example has no terminal. A
-> test that runs a program on a pseudo-terminal cites it.
+> **Note.** No example shows these two rules, because an example has no terminal.
+> Tests that run a program on a pseudo-terminal cite them.

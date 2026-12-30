@@ -14,8 +14,8 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::builtin::apart::Halting;
 use crate::builtin::rxsock::{EndMark, wait_external_pinned};
-use crate::dispatch::stream::long_io::{Halting, signal_writer};
 use crate::{Failure, Interp};
 
 /// A write that a thread of the pool makes: how it ended, once it has, and the waits that end with
@@ -123,6 +123,17 @@ impl Interp {
         self.output_moves.writing.unwrap_or(0)
     }
 
+    /// Leaves to the parent, in a forked process, the moved writes that last and what the program
+    /// has written behind them: the parent has the threads that write the one and the buffers that
+    /// hold the other.
+    pub(crate) fn leave_moved_output(&mut self) {
+        for (which, held) in [&mut self.out, &mut self.trace].into_iter().enumerate() {
+            if self.output_moves.lasting[which].take().is_some() {
+                held.clear();
+            }
+        }
+    }
+
     /// Whether a moved write to `which` still lasts.
     #[inline(always)]
     pub(crate) fn output_moved_lasts(&self, which: usize) -> bool {
@@ -195,17 +206,16 @@ impl Interp {
             state: Mutex::default(),
         });
         let mark = EndMark::unregistered();
-        let mut halting = Halting::new();
-        let (stop, writer) = (Arc::clone(&halting.stop), Arc::clone(&halting.writer));
+        let mut halting = Halting::default();
+        let halted = halting.worker();
         let (write, ended) = (Arc::clone(&moved), Arc::clone(&mark));
         worker.run(Box::new(move || {
-            *writer.lock().unwrap_or_else(PoisonError::into_inner) =
-                Some(crate::signal::Interrupter::here());
+            halted.begin();
             let result =
-                crate::standard_streams::write_moved(error, begun, &bytes[written..], &stop);
-            // Once the writer is taken back under its lock no signal reaches this thread, which
-            // goes on to the pool's next work; one sent before is taken before the lock is.
-            *writer.lock().unwrap_or_else(PoisonError::into_inner) = None;
+                crate::standard_streams::write_moved(error, begun, &bytes[written..], &|| {
+                    halted.told()
+                });
+            halted.end();
             write.end(result);
             ended.end();
         }));
@@ -215,7 +225,7 @@ impl Interp {
             if let Some(result) = moved.state().done.take() {
                 break result;
             }
-            let pause = signal_writer(&mut halting, halted).map(|pause| self.now() + pause);
+            let pause = halting.signal(halted).map(|pause| self.now() + pause);
             match self.wait_while_others_run(pause, Arc::clone(&mark)) {
                 Ok(woken) => halted = woken,
                 Err(failure) => {
@@ -245,7 +255,9 @@ fn end_moved_write(moved: &Moved, halting: &mut Halting) -> std::io::Result<()> 
         if let Some(result) = moved.state().done.take() {
             return result;
         }
-        let pause = signal_writer(halting, true).unwrap_or(std::time::Duration::from_millis(10));
+        let pause = halting
+            .signal(true)
+            .unwrap_or(std::time::Duration::from_millis(10));
         std::thread::sleep(pause);
     }
 }

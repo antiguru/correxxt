@@ -261,6 +261,101 @@ fn a_halt_of_the_message_ends_the_read() {
     }
 }
 
+/// **A `halt` of the message ends a SysFileCopy from or to a FIFO** (Deviation 10): it answers 4,
+/// also where the FIFO's writer never pauses, so that no read of the copy waits. The target keeps
+/// what the copy had written, and is not made where nothing had come. ooRexx goes on waiting.
+// spec: util.sysfilecopy.deviation.10
+#[test]
+fn a_halt_of_the_message_ends_a_copy() {
+    for (name, other_end, from, to, target) in [
+        (
+            "part",
+            "(printf part; exec sleep 3) > f 2>&1 &",
+            "f",
+            "t",
+            "1 4",
+        ),
+        ("opening", ":", "f", "t", "0"),
+        ("fast", "(exec yes) > f 2>&1 &", "f", "/dev/null", "0"),
+        ("to-opening", "echo x > t", "t", "f", "1 2"),
+        (
+            "to-full",
+            "(exec 3< f; exec sleep 3 >/dev/null 2>&1) & head -c 300000 /dev/zero > t",
+            "t",
+            "f",
+            "1 300000",
+        ),
+    ] {
+        let dir = fixture(
+            &format!("fifo-copy-halt-{name}"),
+            &format!(
+                ".local~begun = 0\n\
+                 address system '{other_end}'\n\
+                 m = .message~new(.rd~new, 'go')\n\
+                 m~start\n\
+                 do while .local~begun = 0; call SysSleep 0.01; end; call SysSleep 0.5\n\
+                 say 'halt:' m~completed m~halt\n\
+                 say 'result:' m~result\n\
+                 say 'target:' SysFileExists('t') stream('t', 'c', 'query size')\n\
+                 ::class rd\n\
+                 ::method go\n\
+                 \x20 signal on halt\n\
+                 \x20 r = 'none'\n\
+                 \x20 .local~begun = 1\n\
+                 \x20 r = SysFileCopy('{from}', '{to}')\n\
+                 \x20 return 'copied' r\n\
+                 halt: return 'halted' r\n"
+            ),
+        );
+        assert_eq!(
+            output(&dir).trim_end(),
+            format!("halt: 0 1\nresult: halted 4\ntarget: {target}"),
+            "{name}"
+        );
+    }
+}
+
+/// **A child is still there for a SysWait after one that a `halt` ended** (Deviation 10): the first
+/// answers -1, and the second the status of the child, which ends a second later. The child is one
+/// that the shell started before it became `rexx`, so that nothing else waits for it.
+// spec: util.syswait.deviation.10
+#[test]
+fn a_syswait_after_a_halted_one_gets_the_child() {
+    let dir = fixture(
+        "syswait-halt",
+        ".local~begun = 0\n\
+         m = .w~new~start('waits')\n\
+         do until .local~begun; call SysSleep 0.01; end; call SysSleep 0.2\n\
+         say 'halt:' m~completed m~halt\n\
+         say 'result:' m~result\n\
+         ::class w\n\
+         ::method waits\n\
+         \x20 signal on halt\n\
+         \x20 r = 'none'\n\
+         \x20 .local~begun = 1\n\
+         \x20 r = SysWait()\n\
+         \x20 return 'waited' r\n\
+         halt: return 'halted' r SysWait()\n",
+    );
+    let child = Owned::new(
+        Command::new("sh")
+            .args(["-c", "(sleep 1.6; exit 3) & exec \"$0\" p.rex"])
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("a shell starts"),
+    );
+    let output = child.output_within(BOUND, "rexx");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt: 0 1\nresult: halted -1 768\n",
+        "{output:?}"
+    );
+}
+
 /// **A `halt` of the message ends a CHAROUT or LINEOUT that waits for room in a FIFO as a write
 /// that fails** (Deviation 10): NOTREADY with the state `ERROR:4`, after the HALT's own trap,
 /// as a halted read does. The FIFO is opened for reading and writing by the program, which reads

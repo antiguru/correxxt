@@ -928,6 +928,48 @@ fn read_once_done(dir: &Path) -> (Option<i32>, String, String) {
     (status.code(), log, written)
 }
 
+/// **A process forks while another activity's SAY waits for room**: what the program said before
+/// the call is written once, behind that SAY and ahead of what the child says. The child of a
+/// program that had said nothing lacks the thread that writes the SAY, and writes for itself,
+/// which can come between two parts of the SAY.
+// spec: conc.activities.deviation.16 util.sysfork.answer
+#[test]
+fn a_program_forks_while_another_activity_s_say_waits() {
+    let said = format!("{}\n", "x".repeat(200_000));
+    for (name, before) in [("behind", "say 'before'"), ("nothing", "nop")] {
+        let dir = fixture(
+            &format!("say-forks-{name}"),
+            &format!(
+                "says = .worker~new~start('says')\n\
+                 call SysSleep 0.3\n\
+                 {before}\n\
+                 alarm = .Alarm~new(0.4, .message~new(.worker~new, 'reads'))\n\
+                 if SysFork() = 0 then do\n\
+                 \x20 say 'child'\n\
+                 \x20 exit 3\n\
+                 end\n\
+                 ended = SysWait() / 256\n\
+                 call lineout 'log', ended says~result; call lineout 'log'\n\
+                 ::class worker\n\
+                 ::method says\n\
+                 \x20 say copies('x', 200000)\n\
+                 \x20 return 'said'\n\
+                 ::method reads\n\
+                 \x20 call lineout 'done', ''; call lineout 'done'\n"
+            ),
+        );
+        let (code, log, written) = read_once_done(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((code, log.as_str()), (Some(0), "3 said\n"), "{name}");
+        if name == "behind" {
+            assert!(written == format!("{said}before\nchild\n"), "{name}");
+        } else {
+            assert_eq!(written.matches("child\n").count(), 1, "{name}");
+            assert!(written.replacen("child\n", "", 1) == said, "{name}");
+        }
+    }
+}
+
 /// **A halt of a SAY that waits for another activity's SAY drops its own line alone**: one
 /// activity's SAY waits for room, the main activity leaves a line in the buffer of standard
 /// output, and a second activity's long SAY waits for the first. The halt of the second leaves the
