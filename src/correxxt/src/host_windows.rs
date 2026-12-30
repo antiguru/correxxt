@@ -75,6 +75,11 @@ pub(crate) fn pipe_state(pipe: &impl std::os::windows::io::AsRawHandle) -> Optio
     }
 }
 
+/// Whether `pipe` holds no bytes, and a writer could still send some.
+pub(crate) fn pipe_is_empty(pipe: &std::fs::File) -> bool {
+    matches!(pipe_state(pipe), Some(PipeState::Holds(0)))
+}
+
 pub(crate) fn bytes_waiting(pipe: &impl std::os::windows::io::AsRawHandle) -> Option<u32> {
     match pipe_state(pipe)? {
         PipeState::Holds(bytes) => Some(bytes),
