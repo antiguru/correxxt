@@ -186,7 +186,12 @@ impl FileConsole {
 
     #[cfg(not(unix))]
     fn open() -> Option<FileConsole> {
-        Self::over(crate::host::standard_file(0).ok()?)
+        let file = crate::host::standard_file(0).ok()?;
+        // On Windows the metadata of a pipe say that it is a file.
+        if crate::host::transient(&file) {
+            return None;
+        }
+        Self::over(file)
     }
 
     /// `file` as a console, positioned at its descriptor's offset; `None`
