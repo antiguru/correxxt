@@ -168,13 +168,32 @@ impl Interp {
 
     /// [`Interp::route_trace_line`] for a `>I>` (`entry`) or `<I<` line, whose
     /// `TraceObject` names the caller's frame for `>I>`. Standard error is
-    /// handed over after it. Not gated on the source: these are written for a
+    /// handed over after it, and where it has no room the other activities run
+    /// until it has. Not gated on the source: these are written for a
     /// restored program too. Answers whether the destination refused the
     /// line.
     pub(crate) fn route_trace_line_as(&mut self, start: usize, entry: bool) -> bool {
         let refused = self.deliver_trace_line_as(start, entry);
-        self.hand_over_stderr();
+        self.moving_output(start, Interp::hand_over_stderr);
+        if let Err(failure) = self.take_output_failure() {
+            self.keep_trace_wait_failure(failure);
+        }
         refused
+    }
+
+    /// Queues what the wait of a trace line for room ended in, such as the HALT that a pinned wait
+    /// raises past a `CALL ON HALT` trap, for the end of the traced clause. With no activation
+    /// running, as for an error report, a condition has no clause to be raised in, and any other
+    /// failure ends the activity.
+    #[cold]
+    #[inline(never)]
+    fn keep_trace_wait_failure(&mut self, failure: Failure) {
+        let refusal = !matches!(failure, Failure::Raised(_));
+        if self.running_activation().is_some() {
+            self.push_trace_failure(failure);
+        } else if refusal {
+            self.trace_refusal.get_or_insert(failure);
+        }
     }
 
     /// Trace output: every line becomes a `TraceObject`, which is sent to
@@ -383,20 +402,28 @@ impl Interp {
     #[inline(never)]
     fn queue_trace_failure(&mut self, failure: Failure, line: &[u8]) {
         let refusal = !matches!(failure, Failure::Raised(_));
-        let Some(running) = self.running_activation() else {
+        if self.running_activation().is_none() {
             self.write_out_line(line);
             if refusal {
                 self.trace_refusal.get_or_insert(failure);
             }
             return;
+        }
+        if !refusal {
+            self.write_out_line(line);
+        }
+        self.push_trace_failure(failure);
+    }
+
+    /// Queues `failure` for the running activation, whose clause raises it as it ends.
+    fn push_trace_failure(&mut self, failure: Failure) {
+        let Some(activation) = self.running_activation().map(|running| running.id) else {
+            return;
         };
-        let activation = running.id;
-        if refusal {
+        if !matches!(failure, Failure::Raised(_)) {
             // So that its end runs `Interp::end_cold`, which carries the
             // refusal on.
             self.activation_mut().cold_mut();
-        } else {
-            self.write_out_line(line);
         }
         self.activity.pending_traps.push_back(crate::PendingTrap {
             condition: b"SYNTAX".as_slice().into(),

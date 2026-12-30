@@ -146,6 +146,13 @@ mod own {
         answer
     }
 
+    pub(super) fn outside_report<R>(wait: impl FnOnce() -> R) -> R {
+        let since = REPORT_SINCE.with(std::cell::Cell::take);
+        let answer = wait();
+        REPORT_SINCE.with(|cell| cell.set(since));
+        answer
+    }
+
     pub(super) fn write_last_error(begun: u32, bytes: &[u8]) -> io::Result<()> {
         crate::signal::unblocked(|| write_error_since(begun, bytes))
     }
@@ -636,6 +643,13 @@ pub(crate) fn write_error_until_halted(bytes: &[u8]) -> io::Result<()> {
 /// scope the outer count holds. Off Unix this runs `report`.
 pub(crate) fn reporting<R>(since: u32, report: impl FnOnce() -> R) -> R {
     own::reporting(since, report)
+}
+
+/// Runs `wait`, in which this thread may run other activities, outside the [`reporting`] scope it
+/// is in: what they write to standard error is no part of the report.
+#[cfg(unix)]
+pub(crate) fn outside_report<R>(wait: impl FnOnce() -> R) -> R {
+    own::outside_report(wait)
 }
 
 /// [`write_error_until_halted`] for what is written to standard error after the program has

@@ -133,22 +133,24 @@ impl Interp {
 
     /// Waits off the baton until `mark` ends, `deadline` passes or a halt comes, answering whether
     /// a halt ended the wait. The other activities run meanwhile, and what they write is not part
-    /// of the [`Interp::moving_output`] that this activity waits in, so its permission does not
-    /// hold for them.
+    /// of the [`Interp::moving_output`] or the report ([`crate::standard_streams::reporting`]) that
+    /// this activity waits in, so neither holds for them.
     fn wait_while_others_run(
         &mut self,
         deadline: Option<std::time::Instant>,
         mark: Arc<EndMark>,
     ) -> Result<bool, Failure> {
         let writing = self.output_moves.writing.take();
-        let waited = wait_external_pinned(
-            self,
-            Vec::new(),
-            deadline,
-            mark,
-            Box::new(()),
-            correxxt_core::ObjRef::NIL,
-        );
+        let waited = crate::standard_streams::outside_report(|| {
+            wait_external_pinned(
+                self,
+                Vec::new(),
+                deadline,
+                mark,
+                Box::new(()),
+                correxxt_core::ObjRef::NIL,
+            )
+        });
         self.output_moves.writing = writing;
         waited.map(|(ended, _)| ended.halted)
     }
@@ -247,3 +249,6 @@ fn end_moved_write(moved: &Moved, halting: &mut Halting) -> std::io::Result<()> 
         std::thread::sleep(pause);
     }
 }
+
+#[cfg(test)]
+mod tests;
