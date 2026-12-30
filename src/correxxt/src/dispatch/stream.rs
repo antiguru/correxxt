@@ -2185,7 +2185,7 @@ fn charout_now(
     }
     match write_open(open, at, &data) {
         Ok(()) => {
-            open.write_position = position_after(at, data.len());
+            open.wrote_to(position_after(at, data.len()));
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
@@ -2358,7 +2358,7 @@ fn lineout_now(
     }
     match write_open(open, at, &bytes) {
         Ok(()) => {
-            open.write_position = position_after(at, bytes.len());
+            open.wrote_to(position_after(at, bytes.len()));
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
@@ -2642,7 +2642,7 @@ fn landing(open: &correxxt_core::OpenFile, append: bool, position: i64) -> i64 {
     if append && !open.transient {
         as_position(open.size()) + 1
     } else {
-        position
+        open.lands(position)
     }
 }
 

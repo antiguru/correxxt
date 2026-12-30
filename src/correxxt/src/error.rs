@@ -658,6 +658,18 @@ impl Raised {
         Raised::syntax(98, 981, Vec::new())
     }
 
+    /// 48.1: `SysFork`, called as `name`, `place`, where a child could not go on with the program
+    /// (r[util.sysfork.deviation.42]). The number is that of a START that gets no thread.
+    #[cfg(unix)]
+    pub(crate) fn fork_refused(name: &[u8], place: &str) -> Raised {
+        let name = String::from_utf8_lossy(name);
+        Raised::syntax(
+            48,
+            1,
+            vec![format!("{name} cannot make a child process {place}").into_bytes()],
+        )
+    }
+
     /// 98.984: `~addClass` or `~addPublicClass` sent to the package the
     /// primitive classes belong to. No substitutions.
     pub(crate) fn rexx_package_addition() -> Raised {

@@ -422,6 +422,64 @@ fn a_halt_of_the_message_ends_a_write_that_waits_for_room() {
     }
 }
 
+/// **A `halt` of the message ends a write that waits for room in a FIFO in a process that SysFork
+/// made**, also where another activity's wait for a FIFO has the parent's main activity fork on a
+/// thread other than the program's first: the child writes, and signals the write, on threads of
+/// its own.
+// spec: bif.charout.apart util.sysfork.answer
+#[test]
+fn a_halt_ends_a_forked_childs_write_that_waits_for_room() {
+    for (name, before, after) in [
+        ("alone", "", ""),
+        (
+            "beside",
+            "address system 'mkfifo g'\n.reader~new~start('reads')\ncall syssleep 0.3\n",
+            "address system 'echo > g'\n",
+        ),
+    ] {
+        let dir = fixture(
+            &format!("fifo-write-halt-forked-{name}"),
+            &format!(
+                "{before}\
+                 if SysFork() > 0 then do\n\
+                 \x20 ended = SysWait() / 256\n\
+                 \x20 {after}\
+                 \x20 say 'ended' ended\n\
+                 \x20 exit\n\
+                 end\n\
+                 s = .stream~new('f')\n\
+                 s~open('both')\n\
+                 q = .queue~new\n\
+                 m = .message~new(.wr~new, 'go', 'i', s, q)\n\
+                 m~start\n\
+                 do while q~items = 0; call syssleep 0.01; end\n\
+                 call syssleep 0.3\n\
+                 m~halt\n\
+                 say 'result:' m~result\n\
+                 exit 5\n\
+                 ::class reader\n\
+                 ::method reads\n\
+                 \x20 call linein 'g'\n\
+                 ::class wr\n\
+                 ::method go\n\
+                 \x20 use arg s, q\n\
+                 \x20 signal on notready\n\
+                 \x20 call on halt name h\n\
+                 \x20 q~queue('begun')\n\
+                 \x20 r = s~charout(copies('x', 300000))\n\
+                 \x20 return 'wrote' r\n\
+                 notready: return s~description\n\
+                 h: say 'halted'; return\n"
+            ),
+        );
+        assert_eq!(
+            output(&dir),
+            "halted\nresult: ERROR:4 Interrupted system call\nended 5\n",
+            "{name}"
+        );
+    }
+}
+
 /// **A halted write to a FIFO whose reader reads is written whole** (Deviation 10): after the
 /// `halt` of the message, the write goes on while the reader makes room, and the HALT's trap runs
 /// once it has ended. The reader takes 4 KiB at a time, with a short pause between, so the pipe

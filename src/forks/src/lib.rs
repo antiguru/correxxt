@@ -8,6 +8,10 @@
 //! * a [`Mutex`], which the thread that forks holds until the fork is over ([`hold`]);
 //! * a [`OnceLock`], whose value is made under such a lock.
 //!
+//! A condition variable is `std`'s `Condvar` there too. In a child forked while threads waited on
+//! one, or were waking each other through it, the child's own threads still get their wake-ups, as
+//! repeated forks on Linux and on macOS showed.
+//!
 //! `std`'s own types serve everywhere else: what only the threads that the child lacks can reach
 //! needs no care. Those locks are made with `Mutex::from` or `Default`, which a `static` can't
 //! call.

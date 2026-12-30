@@ -4492,6 +4492,10 @@ impl Interp {
         if !self.answers_uninit(object) {
             return None;
         }
+        // It would wait for the lock, which nothing releases (r[util.sysfork.child.deviation.42]).
+        if self.activities.left_in(object) {
+            return None;
+        }
         // A class is on two lists: the heap's flag, which a collection
         // readies, and `correxxt-classes`' pending list, which the termination
         // sweep drains. Dropping it from the second here is what keeps a

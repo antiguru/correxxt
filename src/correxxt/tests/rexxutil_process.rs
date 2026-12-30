@@ -2,6 +2,7 @@
 
 mod support;
 
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 
@@ -241,4 +242,131 @@ fn sys_wait_after_the_api_daemon_started_answers_minus_one() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What a program wrote before `SysFork`, to standard output and to a stream it has open, is
+/// written once, though both processes go on with the same buffers. The child runs commands and
+/// timers of its own, and queues lines for its parent.
+// spec: util.sysfork.answer util.sysfork.streams.deviation.318
+#[test]
+fn a_forked_child_shares_its_parents_streams_and_queue() {
+    let program = "file = .stream~new('lines')\nopened = file~open('write replace')\n\
+        file~lineout('before')\nsay 'before'\n\
+        if SysFork() = 0 then do\n\
+        file~lineout('child')\nfile~close\n\
+        address system 'echo command'\n\
+        alarm = .Alarm~new(0.05, .message~new(.child, 'rings'))\n\
+        call SysSleep 0.2\n\
+        queue 'line'\nexit 1\nend\n\
+        ended = SysWait() / 256\n\
+        file~lineout('parent')\nfile~close\n\
+        say 'ended' ended queued()\nparse pull line\nsay line\n\
+        do while lines('lines') > 0\nsay linein('lines')\nend\n\
+        ::class child\n::method rings class\nsay 'alarm'\n";
+    let (_, dir) = rexx("fork-shares", program);
+    let service = rexx_service::service(false);
+    let output = rexx_service::with_service(
+        rexx_service::bounded(rexx_service::own_rexx()),
+        false,
+        service.dir(),
+    )
+    .arg(dir.join("p.rex"))
+    .current_dir(&dir)
+    .stdin(std::process::Stdio::null())
+    .output()
+    .expect("rexx runs");
+    std::fs::remove_dir_all(&dir).expect("remove the fixture");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "before\ncommand\nalarm\nended 1 1\nline\nbefore\nchild\nparent\n",
+        "{output:?}"
+    );
+    assert!(output.status.success(), "{output:?}");
+}
+
+/// A process forks while the end of another activity's socket wait waits to be taken up: it is
+/// the parent's alone. The end comes while SysFileSearch reads a FIFO, which lets no other activity
+/// run.
+// spec: util.sysfork.child.deviation.42
+#[test]
+fn a_forked_child_leaves_what_another_activity_waits_for_to_its_parent() {
+    let program = "address system 'mkfifo f'\n\
+        if SysFork() = 0 then do\ncall SysSleep 1.4\ncall lineout 'f', 'x'\nexit 1\nend\n\
+        wait = .worker~new~start('selects')\n\
+        call SysSleep 0.05\n\
+        call SysFileSearch 'x', 'f', 'found.'\n\
+        parse value found.0 SysFork() with found pid .\n\
+        if pid = 0 then do\n\
+        say 'child' .worker~new~start('selects')~result\nexit 2\nend\n\
+        say 'parent' found (SysWait() + SysWait()) / 256 wait~result\n\
+        ::requires 'rxsock' library\n\
+        ::class worker\n::method selects\n\
+        read.1 = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
+        read.0 = 1\ncall SockListen read.1, 1\n\
+        return SockSelect('read.', , , 1)\n";
+    let (mut command, dir) = rexx("fork-pending", program);
+    let output = command.output().expect("rexx runs");
+    std::fs::remove_dir_all(&dir).expect("remove the fixture");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "child 0\nparent 1 3 0\n",
+        "{output:?}"
+    );
+    assert!(output.status.success(), "{output:?}");
+}
+
+/// A process forks while another activity copies a FIFO on a thread of the pool: the child, which
+/// lacks that thread, ends with its status, and the parent's copy goes on.
+// spec: util.sysfork.child.deviation.42
+#[test]
+fn a_forked_child_leaves_a_copy_that_waits_to_its_parent() {
+    let program = "address system 'mkfifo f'\n\
+        copy = .worker~new~start('copies')\n\
+        call SysSleep 0.2\n\
+        if SysFork() = 0 then exit 3\n\
+        say SysWait() / 256 copy~completed\n\
+        call lineout 'f', 'text'\ncall lineout 'f'\n\
+        say copy~result linein('t')\n\
+        ::class worker\n::method copies\nreturn SysFileCopy('f', 't')\n";
+    let (mut command, dir) = rexx("fork-copies", program);
+    let output = command.output().expect("rexx runs");
+    std::fs::remove_dir_all(&dir).expect("remove the fixture");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "3 0\n0 text\n",
+        "{output:?}"
+    );
+    assert!(output.status.success(), "{output:?}");
+}
+
+/// A process forks while another activity reads standard input: the child, which lacks the thread
+/// that reads, reads for itself. Either process gets the one line, and the other the end.
+// spec: util.sysfork.child.deviation.42
+#[test]
+fn a_forked_child_reads_the_input_that_another_activity_waits_for() {
+    let program = "reader = .worker~new~start('reads')\n\
+        call SysSleep 0.1\n\
+        if SysFork() = 0 then do\n\
+        say 'forked'\n.output~flush\n\
+        exit length(linein())\nend\n\
+        say SysWait() / 256 + length(reader~result)\n\
+        ::class worker\n::method reads\nreturn linein()\n";
+    let (_, dir) = rexx("fork-reads", program);
+    let mut child = rexx_service::bounded(rexx_service::own_rexx())
+        .arg(dir.join("p.rex"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("rexx runs");
+    let mut answers = BufReader::new(child.stdout.take().expect("its output"));
+    let mut answer = String::new();
+    answers.read_line(&mut answer).expect("the child has begun");
+    let mut input = child.stdin.take().expect("its input");
+    input.write_all(b"line\n").expect("a line for either");
+    drop(input);
+    answers.read_to_string(&mut answer).expect("both end");
+    let status = child.wait().expect("rexx ends");
+    std::fs::remove_dir_all(&dir).expect("remove the fixture");
+    assert_eq!(answer, "forked\n4\n");
+    assert!(status.success(), "{status}");
 }

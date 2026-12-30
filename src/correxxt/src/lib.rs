@@ -258,6 +258,8 @@ pub mod sim;
 mod signal;
 
 // What a forked child has of its own, and the locks held over a fork.
+#[cfg(unix)]
+mod fork;
 mod forks;
 
 // The process's standard streams, each under a lock that a forked child has anew.
@@ -895,22 +897,6 @@ impl Loud {
             message: format!(
                 "routine \"{shown}\" with a named semaphore, a POSIX sem_open semaphore \
                  shared between processes, is not supported (Deviation 43)"
-            ),
-        }
-    }
-
-    /// `SysFork`: a forked child holds the calling thread only, and every run
-    /// has a timer thread and a joining main thread beside it, so the child
-    /// cannot continue the program.
-    /// Not supported (Deviation 42).
-    #[cold]
-    #[cfg(unix)]
-    fn fork_child(name: &[u8]) -> Loud {
-        let shown = String::from_utf8_lossy(name).to_ascii_uppercase();
-        Loud {
-            message: format!(
-                "routine \"{shown}\", whose forked child cannot continue without the timer \
-                 thread and the joining main thread, is not supported (Deviation 42)"
             ),
         }
     }
@@ -1943,6 +1929,10 @@ struct Interp {
     /// A simulated interpreter's handle key, which it holds against every
     /// other running simulated interpreter until it drops ([`sim::LiveKey`]).
     sim_key: Option<sim::LiveKey>,
+    /// How a process that `SysFork` makes ends where the thread that forks is
+    /// not the one that ends the program: `None` where the program may not
+    /// fork.
+    forked_end: Option<invocation::ForkedEnd>,
     /// Non-rooting handles for interpreter-owned directories, and on a 32-bit
     /// target every lent object whose handle is a number, which resolve
     /// across callbacks, each holding its handle in [`Interp::handle_space`]
@@ -3101,6 +3091,7 @@ impl Interp {
             global_references: correxxt_api::handles::Counted::new(&handle_space),
             handle_space,
             sim_key: None,
+            forked_end: None,
             borrowed_native_handles: FxHashMap::default(),
             command_handlers: FxHashMap::default(),
             environments: command::Environments::default(),
@@ -3837,6 +3828,29 @@ impl Interp {
                 matches!(exit, Ok(_) | Err(Failure::Exited(_))),
             );
         }
+        let exit = self.leave_main(exit, nested);
+        self.restore_clause_state(caller_clause);
+        if let Some((base, line)) = caller_levels {
+            self.activity.activation_indent = base;
+            self.activity.replace_clause_line_override(line);
+        }
+        let exit = if !nested && let Some(refusal) = self.trace_refusal.take() {
+            Err(refusal)
+        } else {
+            exit
+        };
+        if own_level && exit.is_err() {
+            self.seal_site_level();
+        }
+        exit
+    }
+
+    /// Takes a main body that ended with `exit` off the activation stack.
+    fn leave_main(
+        &mut self,
+        exit: Result<Option<ObjRef>, Failure>,
+        nested: bool,
+    ) -> Result<Option<ObjRef>, Failure> {
         // Main's untrapped failure gives its failed sends their object while
         // main's level is still live, as it is built at the raise.
         let exit = match exit {
@@ -3851,19 +3865,6 @@ impl Interp {
         // way it was found even on the failure path.
         let activation = self.pop_activation().expect("the frame just pushed");
         self.roots.activity_mut().pop_slots(activation.frame);
-        self.restore_clause_state(caller_clause);
-        if let Some((base, line)) = caller_levels {
-            self.activity.activation_indent = base;
-            self.activity.replace_clause_line_override(line);
-        }
-        let exit = if !nested && let Some(refusal) = self.trace_refusal.take() {
-            Err(refusal)
-        } else {
-            exit
-        };
-        if own_level && exit.is_err() {
-            self.seal_site_level();
-        }
         exit
     }
 
@@ -4350,6 +4351,7 @@ impl Interp {
             // Numbers for handles, which name objects but root none.
             handle_space: _,
             sim_key: _,
+            forked_end: _,
             borrowed_native_handles: _,
             // Entry points, not objects.
             command_handlers: _,
@@ -5088,13 +5090,22 @@ pub fn run_program(path: &str, text: Vec<u8>, invocation: Invocation) -> Outcome
 pub fn run_program_named(path: &[u8], text: Vec<u8>, invocation: Invocation) -> Outcome {
     let path = path.to_vec();
     on_interpreter_thread(move || {
-        execute_kept(
+        let end = invocation.forked_end();
+        let before = forks::forks();
+        let ran = execute_kept(
             &path,
             text,
             Entry::Run,
             invocation,
             Some(INTERPRETER_STACK_BYTES),
-        )
+        );
+        // The thread that waits for the outcome is the parent's.
+        if let Some(end) = end
+            && forks::forks() != before
+        {
+            std::process::exit(end(&ran.0));
+        }
+        ran
     })
 }
 
@@ -5410,6 +5421,8 @@ fn on_thread_of<T: Send + 'static>(
             #[cfg(test)]
             libraries::round_gate::started_by(family);
             signal::receive();
+            #[cfg(unix)]
+            let _status = fork::PanicStatus;
             let (outcome, kept) = body();
             deliver.give(outcome);
             free_ended();
@@ -5584,7 +5597,9 @@ fn execute_kept(
         Err(rejected) => Err(rejected),
     };
 
-    let mut interp = Interp::new();
+    // Not on this thread's stack: a forked process goes on with the interpreter on another thread,
+    // and the C library frees the stacks of those it lacks ([`Interp::end_forked_program`]).
+    let mut interp = Box::new(Interp::new());
     if let Some(stack) = stack {
         interp.measure_stack(base, stack);
     }
@@ -5627,6 +5642,7 @@ fn execute_kept(
     interp.command_words = parts.words;
     interp.command_words_base = parts.words_base;
     let default_options = parts.default_options;
+    interp.forked_end = parts.forked_end;
     if let Some(directory) = parts.directory {
         interp.cwd = directory;
     }
@@ -5725,6 +5741,26 @@ fn execute_kept(
             }
         }
     });
+    let outcome = conclude(&mut interp, result, path);
+    #[cfg(test)]
+    if let Some(inspect) = AT_RUN_END.with(|hook| hook.borrow_mut().take()) {
+        inspect(&mut interp);
+    }
+    if interp.activities.in_flight() {
+        return (outcome, Some(*interp));
+    }
+    let ballast = Ballast {
+        _object_model: interp.object_model.take(),
+        _programs: std::mem::take(&mut interp.programs),
+    };
+    drop(interp);
+    ENDED.with(|ended| *ended.borrow_mut() = Some(ballast));
+    (outcome, None)
+}
+
+/// The end of the program in `path`, whose main body ended with `result`: the
+/// error report, the activities still to run, and the last `UNINIT`s.
+fn conclude(interp: &mut Interp, result: Result<Option<ObjRef>, Failure>, path: &[u8]) -> Outcome {
     // The whole echo stack, innermost first: the levels `seal_site_level`
     // already closed, then the level that was still unwinding when the
     // condition reached the top. See `Activity::failure_sites` for why the two
@@ -5809,7 +5845,7 @@ fn execute_kept(
     } else {
         interp.run_started_to_end()
     };
-    if report_late_failures(&mut interp, started, path, &mut exit_code) {
+    if report_late_failures(interp, started, path, &mut exit_code) {
         status_from_error = false;
     }
 
@@ -5844,6 +5880,9 @@ fn execute_kept(
         status_from_error = false;
     }
 
+    #[cfg(any(unix, windows))]
+    interp.drop_external_waits();
+
     // Read after the activities above, so a collection or a refused chunk
     // inside one is counted: `run_program_collect_every_alloc` decides that its
     // mode ran from `collections`.
@@ -5857,7 +5896,7 @@ fn execute_kept(
     #[cfg(test)]
     crate::scheduler::note_abandoned_held(&interp.activities);
 
-    let outcome = Outcome {
+    Outcome {
         exit_code,
         result: returned,
         number,
@@ -5880,23 +5919,7 @@ fn execute_kept(
             let [bootstrap, program] = interp.heap.sharing_counts();
             SharingReport { bootstrap, program }
         },
-    };
-    #[cfg(test)]
-    if let Some(inspect) = AT_RUN_END.with(|hook| hook.borrow_mut().take()) {
-        inspect(&mut interp);
     }
-    #[cfg(any(unix, windows))]
-    interp.drop_external_waits();
-    if interp.activities.in_flight() {
-        return (outcome, Some(interp));
-    }
-    let ballast = Ballast {
-        _object_model: interp.object_model.take(),
-        _programs: std::mem::take(&mut interp.programs),
-    };
-    drop(interp);
-    ENDED.with(|ended| *ended.borrow_mut() = Some(ballast));
-    (outcome, None)
 }
 
 /// What only takes memory of an interpreter that has ended: its class model

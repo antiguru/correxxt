@@ -104,7 +104,13 @@ pub struct Invocation {
     /// Whether a host outside the interpreter runs the program through the API, which turns off
     /// the refusal of unending waits (Deviation 20).
     hosted: bool,
+    /// Ends a process that `SysFork` made, once its program is over: `None` where the program
+    /// may not fork.
+    forked_end: Option<ForkedEnd>,
 }
+
+/// Writes what is left of an outcome and answers the status of the process.
+pub(crate) type ForkedEnd = fn(&crate::Outcome) -> i32;
 
 /// How an embedding calls a program (`RXCOMMAND`, `RXSUBROUTINE`,
 /// `RXFUNCTION`).
@@ -216,7 +222,20 @@ impl Invocation {
             exits: Vec::new(),
             classic_thread: None,
             hosted: false,
+            forked_end: None,
         }
+    }
+
+    /// The same invocation, for a program whose thread may end the process ([`ForkedEnd`]).
+    pub(crate) fn with_forked_end(self, end: ForkedEnd) -> Invocation {
+        Invocation {
+            forked_end: Some(end),
+            ..self
+        }
+    }
+
+    pub(crate) fn forked_end(&self) -> Option<ForkedEnd> {
+        self.forked_end
     }
 
     /// The same invocation, passing `arguments` (`None` an omitted one), as
@@ -438,6 +457,7 @@ impl Invocation {
             exits: self.exits,
             classic_thread: self.classic_thread,
             hosted: self.hosted,
+            forked_end: self.forked_end,
         }
     }
 }
@@ -445,6 +465,7 @@ impl Invocation {
 /// What [`Invocation::into_parts`] hands `run_program`, as named fields rather
 /// than a tuple whose arity grows with every phase.
 pub(crate) struct InvocationParts {
+    pub(crate) forked_end: Option<ForkedEnd>,
     pub(crate) argument: Option<Vec<u8>>,
     pub(crate) input: ProgramInput,
     pub(crate) deadline: Option<Duration>,

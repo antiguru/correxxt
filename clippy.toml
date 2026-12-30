@@ -18,4 +18,5 @@ disallowed-methods = [
     { path = "std::sync::RwLock::new", reason = "a static takes correxxt_forks::Mutex; else use RwLock::from" },
     { path = "std::sync::OnceLock::new", reason = "a static takes correxxt_forks::OnceLock; else use OnceLock::default" },
     { path = "std::sync::LazyLock::new", reason = "a static takes correxxt_forks::OnceLock" },
+    { path = "std::sync::Once::new", reason = "a static takes correxxt_forks::OnceLock" },
 ]

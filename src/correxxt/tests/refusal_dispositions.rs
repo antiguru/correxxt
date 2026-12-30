@@ -483,7 +483,6 @@ impl Loud {
     let sites = sites(&constructors(&sources()));
     for (name, form) in [
         ("named_semaphore", "a Deviation refusal"),
-        ("fork_child", "a Deviation refusal"),
         ("internal_routine", "a constructor taking a name"),
         ("unresolved_call", "a constructor with a local binding"),
         ("binary_operator", "a message with no owned_message"),

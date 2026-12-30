@@ -278,11 +278,6 @@ fn an_internal_routine_refuses_loudly_where_an_unknown_name_still_raises() {
 
     let cases: &[(&[u8], &str)] = &[
         (
-            b"say SysFork()\n",
-            "routine \"SYSFORK\", whose forked child cannot continue without the timer thread and \
-             the joining main thread, is not supported (Deviation 42)",
-        ),
-        (
             b"say SysOpenEventSem('sem')\n",
             "routine \"SYSOPENEVENTSEM\" with a named semaphore, a POSIX sem_open semaphore \
              shared between processes, is not supported (Deviation 43)",

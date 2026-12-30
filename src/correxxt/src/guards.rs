@@ -276,6 +276,13 @@ impl GuardTable {
         self.locks.get(&key).map(|lock| lock.owner)
     }
 
+    /// The activities that hold a lock of `object`, in any scope. Linear in the locks.
+    pub(crate) fn holders(&self, object: ObjRef) -> impl Iterator<Item = ActivityId> + '_ {
+        (self.locks.iter())
+            .filter(move |(key, _)| key.object == object)
+            .map(|(_, lock)| lock.owner)
+    }
+
     /// `key`'s nesting count, 0 where nobody holds it.
     pub(crate) fn count(&self, key: GuardKey) -> u32 {
         self.locks.get(&key).map_or(0, |lock| lock.count)

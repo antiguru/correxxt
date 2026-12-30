@@ -394,8 +394,9 @@ fn full_pipe() -> (std::os::fd::OwnedFd, std::os::fd::OwnedFd) {
 
 /// Runs `p.rex` in `dir` with its standard output a [`full_pipe`], and sends it `signal` once the
 /// file `begun` is there and has stood for half a second, and again each time the run has not
-/// ended [`AFTER_SIGNAL`] after one, three times at most. A run still going after the third is
-/// killed, and `code` is then `None`. Where `merged`, standard error is the same pipe, and
+/// ended [`AFTER_SIGNAL`] after one, three times at most. The signal goes to the process whose
+/// number `begun` holds, or to the run itself where it holds none. A run still going after the
+/// third is killed, and `code` is then `None`. Where `merged`, standard error is the same pipe, and
 /// `stderr` is empty.
 fn signalled(dir: &Path, signal: rustix::process::Signal, merged: bool) -> Signalled {
     let mut command = host_process::with_default_halting_signals();
@@ -427,11 +428,16 @@ fn signalled(dir: &Path, signal: rustix::process::Signal, merged: bool) -> Signa
         std::thread::sleep(Duration::from_millis(10));
     }
     std::thread::sleep(Duration::from_millis(500));
-    let pid = rustix::process::Pid::from_raw(owned.child().id().try_into().expect("a pid"))
-        .expect("a positive pid");
+    let named = std::fs::read_to_string(dir.join("begun")).expect("the file read");
+    let pid = named
+        .trim()
+        .parse()
+        .unwrap_or_else(|_| owned.child().id().try_into().expect("a pid"));
+    let pid = rustix::process::Pid::from_raw(pid).expect("a positive pid");
     let mut sent = 0;
     let status = 'ended: loop {
         if sent == 3 {
+            let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
             let _ = owned.child().kill();
             break owned.child().wait().expect("the program waited for");
         }
@@ -549,6 +555,47 @@ fn a_signal_ends_the_last_write_after_a_halt_handler() {
             format!("halt\nending\n{HALT_REPORT}").as_str()
         ),
     );
+}
+
+/// **A halting signal ends the last write of a process that SysFork made**: the child's program
+/// has ended with its output still to be written to a full pipe, and SIGINT, sent to the child
+/// alone, ends it with the code and report of an untrapped HALT. The second program forks while
+/// another activity's wait for a FIFO keeps its first thread, so that main runs on another one.
+// spec: instr.say.halt util.sysfork.end
+#[test]
+fn a_signal_ends_the_last_write_of_a_forked_child() {
+    let beside = "'mkfifo f'\n.worker~new~start('reads')\ncall SysSleep 0.3\n";
+    let worker = "::class worker\n::method reads\ncall linein 'f'\n";
+    for (name, before, after) in [("alone", "", ""), ("beside", beside, worker)] {
+        let dir = fixture(
+            &format!("last-forked-{name}"),
+            &format!(
+                "{before}\
+                 if SysFork() > 0 then do\n\
+                 \x20 ended = SysWait() / 256\n\
+                 \x20 'echo >f'\n\
+                 \x20 exit ended\n\
+                 end\n\
+                 do 60\n\
+                 \x20 say copies('x', 1000)\n\
+                 end\n\
+                 call lineout 'begun', SysQueryProcess('PID'); call lineout 'begun'\n\
+                 call lineout 'STDERR', 'ending'\n\
+                 exit 3\n{after}"
+            ),
+        );
+        let ended = signalled(&dir, rustix::process::Signal::INT, false);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (ended.code, ended.sent, ended.stderr.as_str()),
+            (
+                Some(LAST_WRITE_HALTED),
+                1,
+                format!("ending\n{HALT_REPORT}").as_str()
+            ),
+            "{name}"
+        );
+    }
 }
 
 /// **A last write that completes keeps the program's code**: a SIGINT that the program's

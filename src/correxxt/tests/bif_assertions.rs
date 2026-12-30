@@ -255,6 +255,7 @@ fn row_directory(group: &str, method: &str) -> PathBuf {
 /// stops that service and removes its directory once this process has ended:
 /// queues a row leaves behind would keep it running.
 fn private_service() {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static CHOSEN: std::sync::Once = std::sync::Once::new();
     CHOSEN.call_once(|| {
         let dir =
