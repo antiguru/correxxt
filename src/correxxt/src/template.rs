@@ -499,7 +499,7 @@ mod tests {
     use super::*;
 
     /// A new interpreter with its library, and whether it started from the copy.
-    fn started() -> (Interp, bool) {
+    fn started() -> (Box<Interp>, bool) {
         let before = ADOPTED.get();
         let mut interp = Interp::new();
         assert!(interp.bootstrap_library().is_ok(), "the library installs");

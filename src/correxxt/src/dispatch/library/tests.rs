@@ -60,7 +60,7 @@ fn open_rxregexp() -> correxxt_api::load::Library {
 /// An interpreter started with an `LD_LIBRARY_PATH` naming that
 /// directory. The process variable is not touched: this is the
 /// interpreter's copy, which is the one the search reads.
-fn interp_that_can_see_the_build_libraries() -> Interp {
+fn interp_that_can_see_the_build_libraries() -> Box<Interp> {
     let mut interp = Interp::new();
     interp.adopt_environment(vec![(
         b"LD_LIBRARY_PATH".to_vec(),
@@ -958,7 +958,7 @@ fn a_released_local_reference_is_collectable_inside_its_call() {
     let (released_handle, held_handle) =
         (interp.register_local(released), interp.register_local(held));
     interp.release_local(released_handle);
-    assert_eq!(Host::resolve(&mut interp, released_handle), Some(released));
+    assert_eq!(Host::resolve(&mut *interp, released_handle), Some(released));
     interp.collect_now();
     assert!(
         interp.heap.peek(released).is_none(),
@@ -968,8 +968,8 @@ fn a_released_local_reference_is_collectable_inside_its_call() {
         interp.heap.peek(held).is_some(),
         "the held object was collected"
     );
-    assert_eq!(Host::resolve(&mut interp, released_handle), None);
-    assert_eq!(Host::resolve(&mut interp, held_handle), Some(held));
+    assert_eq!(Host::resolve(&mut *interp, released_handle), None);
+    assert_eq!(Host::resolve(&mut *interp, held_handle), Some(held));
     interp.pop_native_frame();
 }
 
@@ -990,9 +990,9 @@ fn a_released_global_reference_is_collectable() {
     let (released, held) = (fresh(&mut interp), fresh(&mut interp));
     let released_handle = interp.global_references.register(released);
     let held_handle = interp.global_references.register(held);
-    Surface::release_global_reference(&mut interp, released_handle);
+    Surface::release_global_reference(&mut *interp, released_handle);
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
-    assert_eq!(Host::resolve(&mut interp, released_handle), Some(released));
+    assert_eq!(Host::resolve(&mut *interp, released_handle), Some(released));
     interp.collect_now();
     assert!(
         interp.heap.peek(released).is_none(),
@@ -1002,8 +1002,8 @@ fn a_released_global_reference_is_collectable() {
         interp.heap.peek(held).is_some(),
         "the held object was collected"
     );
-    assert_eq!(Host::resolve(&mut interp, released_handle), None);
-    assert_eq!(Host::resolve(&mut interp, held_handle), Some(held));
+    assert_eq!(Host::resolve(&mut *interp, released_handle), None);
+    assert_eq!(Host::resolve(&mut *interp, held_handle), Some(held));
     interp.pop_native_frame();
 }
 
@@ -1023,16 +1023,16 @@ fn a_global_reference_requested_twice_is_held_until_released_twice() {
     });
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     let handle = interp.register_local(object);
-    Surface::global_reference(&mut interp, object);
-    Surface::global_reference(&mut interp, object);
+    Surface::global_reference(&mut *interp, object);
+    Surface::global_reference(&mut *interp, object);
     interp.pop_native_frame();
-    Surface::release_global_reference(&mut interp, handle);
+    Surface::release_global_reference(&mut *interp, handle);
     interp.collect_now();
     assert!(
         interp.heap.peek(object).is_some(),
         "one release dropped both requests' holds"
     );
-    Surface::release_global_reference(&mut interp, handle);
+    Surface::release_global_reference(&mut *interp, handle);
     interp.collect_now();
     assert!(
         interp.heap.peek(object).is_none(),
@@ -1520,14 +1520,14 @@ fn interpreter_owned_directory_handles_resolve_after_their_first_callback() {
         .expect("the global directory");
 
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
-    let local_handle = Host::register_local(&mut interp, local);
-    let environment_handle = Host::register_local(&mut interp, environment);
+    let local_handle = Host::register_local(&mut *interp, local);
+    let environment_handle = Host::register_local(&mut *interp, environment);
     interp.pop_native_frame();
 
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
-    assert_eq!(Host::resolve(&mut interp, local_handle), Some(local));
+    assert_eq!(Host::resolve(&mut *interp, local_handle), Some(local));
     assert_eq!(
-        Host::resolve(&mut interp, environment_handle),
+        Host::resolve(&mut *interp, environment_handle),
         Some(environment)
     );
     interp.pop_native_frame();
@@ -1545,15 +1545,15 @@ fn a_native_receiver_handle_resolves_only_while_its_object_lives() {
     });
     interp.roots.add_global("native receiver", receiver);
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, Some(receiver), b"", &[], None);
-    let handle = Host::register_local(&mut interp, receiver);
+    let handle = Host::register_local(&mut *interp, receiver);
     interp.pop_native_frame();
 
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     interp.collect_now();
-    assert_eq!(Host::resolve(&mut interp, handle), Some(receiver));
+    assert_eq!(Host::resolve(&mut *interp, handle), Some(receiver));
     interp.roots.remove_global("native receiver");
     interp.collect_now();
-    assert_eq!(Host::resolve(&mut interp, handle), None);
+    assert_eq!(Host::resolve(&mut *interp, handle), None);
     interp.pop_native_frame();
 }
 
@@ -1578,14 +1578,14 @@ fn a_handle_names_its_object_after_a_call_only_once_the_object_was_lent() {
     );
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     assert_eq!(
-        Host::resolve(&mut interp, handle),
+        Host::resolve(&mut *interp, handle),
         None,
         "a never-lent object resolved"
     );
-    assert_eq!(Host::register_local(&mut interp, object), handle);
+    assert_eq!(Host::register_local(&mut *interp, object), handle);
     interp.pop_native_frame();
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
-    assert_eq!(Host::resolve(&mut interp, handle), Some(object));
+    assert_eq!(Host::resolve(&mut *interp, handle), Some(object));
     interp.pop_native_frame();
 }
 

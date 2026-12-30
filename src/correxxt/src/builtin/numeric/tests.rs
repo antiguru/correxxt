@@ -9,7 +9,7 @@ use std::rc::Rc;
 /// one of these builtins reads `DIGITS`, `FUZZ` and `FORM` from. The
 /// program it activates is a `NOP`: nothing here executes an instruction,
 /// and only the settings on the frame matter.
-fn interp_with(digits: &str, form: &str, fuzz: &str) -> Interp {
+fn interp_with(digits: &str, form: &str, fuzz: &str) -> Box<Interp> {
     let mut interp = Interp::new();
     let program = Rc::new(LoadedProgram::from(
         parse_program(b"nop".to_vec()).expect("a NOP program parses"),
