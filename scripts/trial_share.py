@@ -48,79 +48,34 @@ def rest(p, seconds=15):
     except subprocess.TimeoutExpired: p.kill(); out.append(b"(killed)")
     t.join(3); return b" | ".join(out).decode("latin1").replace("\r\n", " / ")
 
-import msvcrt
-READER = """
-::class r
-::method go unguarded
-use arg s
-reply
-x = s~chars
-say 'read' x 'at' time('e')
-"""
-TIME = "call time 'r'\n{0}\nsay '{1} took' time('e') 'rc' rc\ncall stream 'stdout', 'c', 'flush'\n"
-py = sys.executable
-def attempt(label, f):
-    try: print(label, f(), flush=True)
-    except Exception as e: print(label, "failed:", repr(e), flush=True)
-def two_way(exe, act):
-    p, h = start(exe, "p~open('both')\nt = .r~new~~go(p)\ncall SysSleep 1\n" + TIME.format(act, "act") + READER)
-    got = []
-    def serve():
-        b = ctypes.create_string_buffer(99); n = w.DWORD()
-        if k.ReadFile(h, b, 99, ctypes.byref(n), None): got.append(b.raw[:n.value]); put(h, b"reply\r\n")
-    t = threading.Thread(target=serve, daemon=True)
-    if act.startswith("x = p~lineout"): t.start()
-    time.sleep(6)
-    if not got: put(h, b"late\r\n") if not t.is_alive() else p.kill()
-    return rest(p, 5)
-def shared(exe, act, other="", name="a command"):
+# Each case: the messages the server writes, what the program does, and what it says.
+SHOW = "say {0} '|' p~state p~description~word(1)\n"
+cases = {
+  "whole line": ([b"abc\r\n"], "x = p~linein; say '['x']'\n"),
+  "two lines in one message": ([b"c\r\nd\r\n"], "x = p~linein; say '['x']'\nx = p~linein; say '['x']'\n"),
+  "a line in two messages": ([b"c", b"d\r\n"], "x = p~linein; say '['x']'\n"),
+  "charin 2 of 2": ([b"ab"], "x = p~charin(, 2); say '['x']'\n"),
+  "charin 1 of 3, then 2": ([b"abc"], "x = p~charin; say '['x']' p~state\nx = p~charin(, 2); say '['x']'\n"),
+  "chars, then charin 3": ([b"abc"], "x = p~chars; say x p~state\nx = p~charin(, 3); say '['x']'\n"),
+  "lines, then linein": ([b"abc\r\n"], "x = p~lines; say x p~state\nx = p~linein; say '['x']'\n"),
+  "line of 9000": ([b"x" * 9000 + b"\r\n"], "x = p~linein; say length(x)\n"),
+  "charin 100 of 9000": ([b"y" * 9000], "x = p~charin(, 100); say length(x) p~state\nx = p~charin(, 8900); say length(x)\n"),
+}
+def run(exe, messages, act, machine, mode):
     global count
     count += 1
-    f = work / f"s{count}.rex"
-    f.write_text("rc = '-'\nt = .r~new~~go(.stdin)\ncall SysSleep 1\n" + TIME.format(act, name) + READER)
+    name = rf"pipe\\msg-{os.getpid()}-{count}".replace("\\\\", "\\")
+    h = k.CreateNamedPipeW("\\\\.\\" + name, 3, mode, 1, 65536, 65536, 0, None)
+    f = work / f"m{count}.rex"
+    f.write_text("p = .stream~new(value('PIPE', , 'ENVIRONMENT'))\nsay p~open('read')\ncall SysSleep 0.3\n" + act + "say p~state p~description\n")
     api = work / Path(exe).parent.name; api.mkdir(exist_ok=True)
-    p = subprocess.Popen([exe, str(f)], env=dict(os.environ, REXX_API_DIR=str(api)), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
-    time.sleep(6)
-    try: p.stdin.write(b"line\r\n")
-    except OSError as e: pass
-    return rest(p, 6)
-def one_handle(exe):
-    """Standard input and output are one two-way pipe."""
-    global count
-    count += 1
-    name = rf"\\.\pipe\wait-{os.getpid()}-{count}"
-    h = k.CreateNamedPipeW(name, 3, 0, 1, 4096, 4096, 0, None)
-    c = k.CreateFileW(name, 0xC0000000, 0, None, 3, 0, None)
-    f = work / f"o{count}.rex"
-    f.write_text("t = .r~new~~go(.stdin)\ncall SysSleep 1\nsay 'ask'\n" + READER.replace("say 'read' x", "say 'read' x"))
-    fd = msvcrt.open_osfhandle(c, os.O_BINARY)
-    p = subprocess.Popen([exe, str(f)], stdin=fd, stdout=fd, stderr=subprocess.STDOUT)
-    os.close(fd)
-    t0 = now(); out = []
-    def read():
-        b = ctypes.create_string_buffer(99); n = w.DWORD()
-        while k.ReadFile(h, b, 99, ctypes.byref(n), None): out.append((round(now() - t0, 2), b.raw[:n.value]))
-    # The server's handle is synchronous too, so its write goes first where nothing came.
-    b = threading.Thread(target=read, daemon=True)
-    n = w.DWORD()
-    for _ in range(50):
-        k.PeekNamedPipe(h, None, 0, None, ctypes.byref(n), None)
-        if n.value: break
-        time.sleep(0.1)
-    came = n.value > 0 and round(now() - t0, 2)
-    put(h, b"line\r\n"); b.start()
-    try: p.wait(8)
-    except subprocess.TimeoutExpired: p.kill(); out.append("(killed)")
-    b.join(2)
-    return f"SAY during the wait came {came}: {out}"
-for which, exe in engines:
-    exe = str(Path(exe).resolve())
-    (work / "one.rex").write_text("say 1\n")
-    commands = {"cmd": "'cmd /c ver'", "python": f"'\"{py}\" -c \"print(1)\"'", "git": "'git --version'",
-                "itself": f"'\"{exe}\" \"{work / 'one.rex'}\"'"}
-    for name, act in commands.items():
-        attempt(f"{which} CHARS, shared input, {name}:", lambda: shared(exe, act))
-    attempt(f"{which} CHARS, state:", lambda: shared(exe, "q = .stream~new('stdin'); x = q~state q~query('exists')", name="state"))
-    attempt(f"{which} CHARS, chars:", lambda: shared(exe, "q = .stream~new('stdin'); x = q~chars", name="chars"))
-    attempt(f"{which} CHARS, one handle for input and output:", lambda: one_handle(exe))
+    p = subprocess.Popen([exe, str(f)], env=dict(os.environ, PIPE="\\\\" + machine + "\\" + name, REXX_API_DIR=str(api)), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
+    t = threading.Thread(target=lambda: _winapi.ConnectNamedPipe(h, 0), daemon=True); t.start(); t.join(10)
+    for m in messages: put(h, m)
+    out = rest(p, 5); k.CloseHandle(h); return out
+for mode, machine in ((4, "."), (4, "localhost"), (0, "localhost")):
+    for case, (messages, act) in cases.items():
+        for which, exe in engines:
+            try: print({4: "message", 0: "byte"}[mode], machine, "/", case, "/", which + ":", run(str(Path(exe).resolve()), messages, act, machine, mode), flush=True)
+            except Exception as e: print(mode, machine, case, which, "failed", repr(e), flush=True)
 os._exit(0)
