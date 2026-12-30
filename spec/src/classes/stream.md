@@ -2,7 +2,7 @@
 element: "Stream"
 kind: class
 rexxref: "Builtin Classes > Stream Classes > Stream Class; Builtin Classes > Stream Classes > Stream Class > new (Inherited Class Method); Builtin Classes > Stream Classes > Stream Class > arrayIn; Builtin Classes > Stream Classes > Stream Class > arrayOut; Builtin Classes > Stream Classes > Stream Class > charIn; Builtin Classes > Stream Classes > Stream Class > charOut; Builtin Classes > Stream Classes > Stream Class > chars; Builtin Classes > Stream Classes > Stream Class > close; Builtin Classes > Stream Classes > Stream Class > command; Builtin Classes > Stream Classes > Stream Class > description; Builtin Classes > Stream Classes > Stream Class > flush; Builtin Classes > Stream Classes > Stream Class > init; Builtin Classes > Stream Classes > Stream Class > lineIn; Builtin Classes > Stream Classes > Stream Class > lineOut; Builtin Classes > Stream Classes > Stream Class > lines; Builtin Classes > Stream Classes > Stream Class > makeArray; Builtin Classes > Stream Classes > Stream Class > open; Builtin Classes > Stream Classes > Stream Class > position; Builtin Classes > Stream Classes > Stream Class > qualify; Builtin Classes > Stream Classes > Stream Class > query; Builtin Classes > Stream Classes > Stream Class > say; Builtin Classes > Stream Classes > Stream Class > seek; Builtin Classes > Stream Classes > Stream Class > state; Builtin Classes > Stream Classes > Stream Class > string; Builtin Classes > Stream Classes > Stream Class > supplier; Builtin Classes > Stream Classes > Stream Class > uninit"
-deviations: [55, 58, 59, 109, 135, 139, 140, 142, 183, 206]
+deviations: [40, 55, 58, 59, 109, 135, 139, 140, 142, 183, 206]
 ---
 
 # Stream
@@ -2973,6 +2973,15 @@ spec-stream-uninit2-zq.tmp
 ```
 
 ## Deviations
+
+r[class.stream.deviation.40]
+The writes of `.STDOUT` and `.OUTPUT` go to the stream that SAY writes to. When that is a
+pipe or a file, it is buffered and handed over at the points that Deviation 40
+names, unless [`rexx -u`](r:env.invocation.unbuffered) or `REXX_UNBUFFERED`
+makes it unbuffered, and a write error is reported by the writes after the
+hand-over that met it. ooRexx writes each string at once. A stream that a program
+makes with `.stream~new('STDOUT')` is not buffered, as [its
+rule](r:class.stream.standard.unbuffered) says.
 
 r[class.stream.deviation.55]
 A stream opened `WRITE` reads nothing, as [the

@@ -597,6 +597,44 @@ fn unbuffered_output_lands_in_the_order_it_is_written() {
     remove(&dir);
 }
 
+// spec: bif.charout.deviation.40, bif.lineout.deviation.40, class.stream.deviation.40
+/// CHAROUT, LINEOUT and the methods of `.OUTPUT` and `.STDOUT` write to the buffered standard
+/// output that SAY writes to, with standard output and error sharing one pipe: buffered, the error
+/// line lands first and standard output at the end; with `-u`, each write lands as it is made. A
+/// stream that the program makes with `.stream~new('STDOUT')` writes at once either way.
+#[test]
+fn stream_writes_to_the_standard_output_are_buffered_as_say_is() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "rexx-command-stream-buffered-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&dir).expect("the fixture directory");
+    std::fs::write(
+        dir.join("b.rex"),
+        "call charout , 'a'\ncall lineout , 'b'\n.output~charout('c')\n.stdout~lineout('d')\n\
+         call lineout 'STDERR', 'e'\n.stream~new('STDOUT')~lineout('f')\n",
+    )
+    .expect("the program");
+    let merged = |args: &[&str]| {
+        let output = Command::new("sh")
+            .arg("-c")
+            .arg("exec \"$0\" \"$@\" 2>&1")
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .args(args)
+            .current_dir(&dir)
+            .env_remove("REXX_PATH")
+            .env_remove(correxxt::UNBUFFERED_ENV)
+            .stdin(Stdio::null())
+            .output()
+            .expect("the binary starts");
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).expect("text")
+    };
+    assert_eq!(merged(&["b.rex"]), "e\nab\ncd\nf\n");
+    assert_eq!(merged(&["-u", "b.rex"]), "ab\ncd\ne\nf\n");
+    std::fs::remove_dir_all(&dir).expect("the fixture is removed");
+}
+
 // spec: instr.say.deviation.40, env.invocation.unbuffered
 /// A native routine's `printf` under `rexx`, with standard output a pipe: unbuffered, it lands
 /// between the lines the program writes before and after the call, as the oracle writes it

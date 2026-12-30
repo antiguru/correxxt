@@ -1,0 +1,504 @@
+//! A halting signal ends a write to the standard output that waits for room in a pipe whose
+//! reader reads nothing, as in ooRexx: SAY takes the HALT at the end of its clause, and CHAROUT
+//! and LINEOUT fail as an interrupted write does, with NOTREADY and the state `ERROR:4` after the
+//! HALT's own trap. Each test runs `rexx` with its standard output a pipe that it does not read,
+//! waits until the program has begun to write, sends SIGINT, and reads the pipe only after the
+//! halt. The expected answers are ooRexx r14436's for the same programs.
+
+#![cfg(unix)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the signal is sent once a real write has had time to fill the pipe"
+)]
+
+#[path = "support/bounded.rs"]
+mod bounded;
+#[path = "support/host_process.rs"]
+mod host_process;
+
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
+
+use bounded::Owned;
+
+/// How long the program may take to begin writing, and to end after the signal.
+const BOUND: Duration = Duration::from_secs(30);
+
+/// A fresh directory for the test `name`, holding `p.rex` with `source`.
+fn fixture(name: &str, source: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("stdout-halt-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a scratch directory");
+    std::fs::write(dir.join("p.rex"), source).expect("the program written");
+    dir
+}
+
+/// What a run ended with: its exit code, its standard error, what it wrote to the file `log`,
+/// and what its standard output held.
+struct Ended {
+    code: Option<i32>,
+    stderr: String,
+    log: String,
+    stdout: String,
+}
+
+/// Runs `p.rex` in `dir` with its standard output a pipe that nobody reads, and sends SIGINT once
+/// the file `begun` is there and the writes have had time to fill the pipe. Where `drain_after`
+/// names a line, the pipe is read from the time `log` holds that line on; otherwise only once the
+/// program has ended, which it must do within [`BOUND`] of the signal.
+fn run(dir: &Path, drain_after: Option<&str>) -> Ended {
+    let mut command = host_process::with_default_halting_signals();
+    let mut owned = Owned::new(
+        command
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let deadline = Instant::now() + BOUND;
+    while !dir.join("begun").exists() {
+        assert!(
+            Instant::now() < deadline,
+            "the program never began to write"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let pid = rustix::process::Pid::from_raw(owned.child().id().try_into().expect("a pid"))
+        .expect("a positive pid");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+    let mut stdout = owned.child().stdout.take().expect("the pipe");
+    let log = dir.join("log");
+    // The pipe stays open until the program has ended, unless a reader takes it: a pipe closed
+    // early would end the write with `EPIPE` instead.
+    let (kept, drained) = match drain_after {
+        None => (Some(stdout), None),
+        Some(line) => {
+            let line = line.to_string();
+            let log = log.clone();
+            let drained = std::thread::spawn(move || {
+                let deadline = Instant::now() + BOUND;
+                while !std::fs::read_to_string(&log).is_ok_and(|text| text.contains(&line)) {
+                    assert!(Instant::now() < deadline, "the log never got {line:?}");
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                let mut text = Vec::new();
+                stdout.read_to_end(&mut text).expect("the pipe read");
+                text
+            });
+            (None, Some(drained))
+        }
+    };
+    let deadline = Instant::now() + BOUND;
+    let status = loop {
+        if let Some(status) = owned.child().try_wait().expect("the program waited for") {
+            break status;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the program did not end after SIGINT"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let mut stderr = String::new();
+    let _ = owned
+        .child()
+        .stderr
+        .take()
+        .expect("the error pipe")
+        .read_to_string(&mut stderr);
+    drop(kept);
+    let stdout = drained.map_or_else(Vec::new, |drained| drained.join().expect("drained"));
+    Ended {
+        code: status.code(),
+        stderr,
+        log: std::fs::read_to_string(&log).unwrap_or_default(),
+        stdout: String::from_utf8_lossy(&stdout).into_owned(),
+    }
+}
+
+/// **SIGINT ends a SAY that waits for room**: the program ends with `Error 4.1` raised at the
+/// SAY, as in ooRexx.
+// spec: instr.say.halt
+#[test]
+fn a_signal_ends_a_say_that_waits_for_room() {
+    let dir = fixture(
+        "say",
+        "call lineout 'begun', 'x'; call lineout 'begun'\n\
+         x = copies('x', 1000)\n\
+         do forever\n\
+         \x20 say x\n\
+         end\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252), "{}", ended.stderr);
+    assert!(
+        ended.stderr.contains("Error 4 running")
+            && ended.stderr.contains("line 4:")
+            && ended.stderr.contains("Error 4.1:"),
+        "{}",
+        ended.stderr
+    );
+}
+
+/// **The HALT of a SAY that SIGINT ended is the program's to trap** (Deviation 316): a
+/// `CALL ON HALT` handler runs, the loop stops, and the program ends once the reader reads what
+/// the SAYs before the handler left. ooRexx ends it with `Error 4.1` from the SAY's monitor
+/// instead.
+// spec: instr.say.halt.deviation.316
+#[test]
+fn the_halt_of_a_say_is_trapped() {
+    let dir = fixture(
+        "say-trapped",
+        "call on halt name h\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         x = copies('x', 1000)\n\
+         do until halted = 1\n\
+         \x20 say x\n\
+         end\n\
+         call lineout 'log', 'stopped'\n\
+         exit\n\
+         h: call lineout 'log', 'halt'; halted = 1; return\n",
+    );
+    let ended = run(&dir, Some("stopped"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (ended.code, ended.log.as_str()),
+        (Some(0), "halt\nstopped\n"),
+        "{}",
+        ended.stderr
+    );
+}
+
+/// **SIGINT ends a SAY in a method that has replied** (Deviation 316): the SAY waits on an
+/// activity of its own, which takes the HALT, while the program's main activity takes its own,
+/// and the process ends. In ooRexx the SAY keeps waiting, and the process does not end.
+// spec: instr.say.halt.deviation.316
+#[test]
+fn a_signal_ends_a_say_after_a_reply() {
+    let dir = fixture(
+        "say-replied",
+        "signal on halt name hm\n\
+         .o~new~run\n\
+         do 300\n\
+         \x20 call syssleep 0.1\n\
+         end\n\
+         call lineout 'log', 'main ended'\n\
+         exit\n\
+         hm: call lineout 'log', 'main halt'\n\
+         exit\n\
+         ::class o\n\
+         ::method run\n\
+         \x20 reply\n\
+         \x20 signal on halt name h\n\
+         \x20 call lineout 'begun', 'x'; call lineout 'begun'\n\
+         \x20 x = copies('x', 1000)\n\
+         \x20 do forever\n\
+         \x20   say x\n\
+         \x20 end\n\
+         h: call lineout 'log', 'reply halt'\n\
+         \x20 return\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut lines: Vec<&str> = ended.log.lines().collect();
+    lines.sort_unstable();
+    assert_eq!(
+        (ended.code, lines),
+        (Some(0), vec!["main halt", "reply halt"]),
+        "{}",
+        ended.stderr
+    );
+}
+
+/// **SIGINT ends a CHAROUT or LINEOUT to the standard output that waits for room as a write that
+/// fails**: the HALT's trap runs, then NOTREADY's, the write answers the count of characters not
+/// written, or 1 for LINEOUT, and the stream's state is `ERROR:4`, as in ooRexx.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_charout_or_lineout_that_waits_for_room() {
+    for (name, write, answer) in [
+        ("charout", "r = charout(, x)", "1000"),
+        ("lineout", "r = lineout(, x)", "1"),
+        ("method", "r = .output~lineout(x)", "1"),
+        ("charout-method", "r = .output~charout(x)", "1000"),
+    ] {
+        let dir = fixture(
+            name,
+            &format!(
+                "call on halt name h\n\
+                 call on notready name n\n\
+                 call lineout 'begun', 'x'; call lineout 'begun'\n\
+                 x = copies('x', 1000)\n\
+                 do until halted = 1\n\
+                 \x20 {write}\n\
+                 end\n\
+                 call lineout 'log', 'answer' r 'state' stream('STDOUT', 'd')\n\
+                 exit\n\
+                 h: call lineout 'log', 'halt'; halted = 1; return\n\
+                 n: call lineout 'log', 'notready' condition('D'); return\n"
+            ),
+        );
+        let ended = run(&dir, None);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (ended.code, ended.log.as_str()),
+            (
+                Some(0),
+                format!(
+                    "halt\nnotready STDOUT\nanswer {answer} state ERROR:4 Interrupted system call\n"
+                )
+                .as_str()
+            ),
+            "{name}: {}",
+            ended.stderr
+        );
+    }
+}
+
+/// **A write after a halted one writes again**: once the program has trapped the HALT, the
+/// reader reads, and a SAY and a LINEOUT reach it.
+// spec: instr.say.halt
+#[test]
+fn a_write_after_a_halted_one_writes_again() {
+    let dir = fixture(
+        "again",
+        "call on halt name h\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         x = copies('x', 1000)\n\
+         do until halted = 1\n\
+         \x20 call charout , x\n\
+         end\n\
+         call lineout 'log', 'trapped'; call lineout 'log'\n\
+         say 'said after'\n\
+         call lineout , 'written after'\n\
+         exit\n\
+         h: halted = 1; return\n",
+    );
+    let ended = run(&dir, Some("trapped"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(0), "{}", ended.stderr);
+    assert!(
+        ended.stdout.ends_with("\nsaid after\nwritten after\n")
+            || ended.stdout.ends_with("xsaid after\nwritten after\n"),
+        "{:?}",
+        &ended.stdout[ended.stdout.len().saturating_sub(60)..]
+    );
+}
+
+/// What a run that took halting signals ended with: its exit code, its standard error, and how
+/// many signals it took to end it.
+struct Signalled {
+    code: Option<i32>,
+    stderr: String,
+    sent: usize,
+}
+
+/// The longest a run may wait after a signal before it is sent the next one.
+const AFTER_SIGNAL: Duration = Duration::from_secs(5);
+
+/// A pipe filled before the run starts, so that every byte written to it waits, whatever room a
+/// pipe has on this system: its read end, which is kept open and never read, so that writes wait
+/// for room instead of ending with `EPIPE`, and its write end.
+fn full_pipe() -> (std::os::fd::OwnedFd, std::os::fd::OwnedFd) {
+    let (read, write) = rustix::pipe::pipe().expect("a pipe");
+    let flags = rustix::fs::fcntl_getfl(&write).expect("the pipe's flags");
+    rustix::fs::fcntl_setfl(&write, flags | rustix::fs::OFlags::NONBLOCK).expect("nonblocking");
+    while rustix::io::write(&write, &[0; 512]).is_ok() {}
+    while rustix::io::write(&write, &[0; 1]).is_ok() {}
+    rustix::fs::fcntl_setfl(&write, flags).expect("blocking again");
+    (read, write)
+}
+
+/// Runs `p.rex` in `dir` with its standard output a [`full_pipe`], and sends it `signal` once the
+/// file `begun` is there and has stood for half a second, and again each time the run has not
+/// ended [`AFTER_SIGNAL`] after one, three times at most. A run still going after the third is
+/// killed, and `code` is then `None`. Where `merged`, standard error is the same pipe, and
+/// `stderr` is empty.
+fn signalled(dir: &Path, signal: rustix::process::Signal, merged: bool) -> Signalled {
+    let mut command = host_process::with_default_halting_signals();
+    if merged {
+        command.args(["sh", "-c", "exec \"$0\" p.rex 2>&1"]);
+    }
+    let (kept, full) = full_pipe();
+    let mut owned = Owned::new(
+        command
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .args(if merged { None } else { Some("p.rex") })
+            .current_dir(dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(full))
+            .stderr(if merged {
+                Stdio::null()
+            } else {
+                Stdio::piped()
+            })
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let deadline = Instant::now() + BOUND;
+    while !dir.join("begun").exists() {
+        assert!(
+            Instant::now() < deadline,
+            "the program never got to its signal"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let pid = rustix::process::Pid::from_raw(owned.child().id().try_into().expect("a pid"))
+        .expect("a positive pid");
+    let mut sent = 0;
+    let status = 'ended: loop {
+        if sent == 3 {
+            let _ = owned.child().kill();
+            break owned.child().wait().expect("the program waited for");
+        }
+        rustix::process::kill_process(pid, signal).expect("the signal sent");
+        sent += 1;
+        let deadline = Instant::now() + AFTER_SIGNAL;
+        while Instant::now() < deadline {
+            if let Some(status) = owned.child().try_wait().expect("the program waited for") {
+                break 'ended status;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let mut stderr = String::new();
+    if let Some(mut pipe) = owned.child().stderr.take() {
+        let _ = pipe.read_to_string(&mut stderr);
+    }
+    drop(kept);
+    Signalled {
+        code: status.code(),
+        stderr,
+        sent,
+    }
+}
+
+/// The exit code of a run whose last write, after the program has ended, a signal broke off: that
+/// of an untrapped HALT.
+const LAST_WRITE_HALTED: i32 = 252;
+
+/// What such a run reports after what the program wrote to standard error.
+const HALT_REPORT: &str =
+    "Error 4:  Program interrupted.\nError 4.1:  Program interrupted with HALT condition.\n";
+
+/// A program that leaves 60,000 bytes of SAYs in the buffer (Deviation 40), writes `begun`, and
+/// ends with `ending` on standard error and `exit 3`.
+const LEFT_IN_THE_BUFFER: &str = "do 60\n\
+     \x20 say copies('x', 1000)\n\
+     end\n\
+     call lineout 'begun', 'x'; call lineout 'begun'\n\
+     call lineout 'STDERR', 'ending'\n\
+     exit 3\n";
+
+/// **A halting signal ends the last write, after the program has ended**: SIGINT, SIGTERM and
+/// SIGHUP each end a run whose program has ended with its output still to be written to a pipe
+/// whose reader reads nothing, with the code and report of an untrapped HALT in place of the
+/// program's `exit 3`. The SAYs wait in the buffer until the end (Deviation 40), and the pipe is
+/// full before the run starts.
+// spec: instr.say.halt
+#[test]
+fn a_signal_ends_the_last_write() {
+    for signal in [
+        rustix::process::Signal::INT,
+        rustix::process::Signal::TERM,
+        rustix::process::Signal::HUP,
+    ] {
+        let dir = fixture(&format!("last-{signal:?}"), LEFT_IN_THE_BUFFER);
+        let ended = signalled(&dir, signal, false);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (ended.code, ended.sent, ended.stderr.as_str()),
+            (
+                Some(LAST_WRITE_HALTED),
+                1,
+                format!("ending\n{HALT_REPORT}").as_str()
+            ),
+            "{signal:?}"
+        );
+    }
+}
+
+/// **The report of a broken-off last write does not wait**: with standard error the same full
+/// pipe, the run still ends at the first SIGINT, with an untrapped HALT's code.
+// spec: instr.say.halt
+#[test]
+fn the_report_of_a_halted_last_write_does_not_wait() {
+    let dir = fixture(
+        "last-merged",
+        "do 60\n\
+         \x20 say copies('x', 1000)\n\
+         end\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n",
+    );
+    let ended = signalled(&dir, rustix::process::Signal::INT, true);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((ended.code, ended.sent), (Some(LAST_WRITE_HALTED), 1));
+}
+
+/// **A halting signal ends the last write after a HALT handler has run**: the program's
+/// `CALL ON HALT` handler takes the first SIGINT and the program ends, and the second ends the
+/// write of what the program left in the buffer, with an untrapped HALT's code in place of the
+/// program's `exit 3`.
+// spec: instr.say.halt
+#[test]
+fn a_signal_ends_the_last_write_after_a_halt_handler() {
+    let dir = fixture(
+        "last-handled",
+        "call on halt name h\n\
+         do 60\n\
+         \x20 say copies('x', 1000)\n\
+         end\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         do until halted = 1\n\
+         end\n\
+         call lineout 'STDERR', 'ending'\n\
+         exit 3\n\
+         h: call lineout 'STDERR', 'halt'; halted = 1; return\n",
+    );
+    let ended = signalled(&dir, rustix::process::Signal::INT, false);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (ended.code, ended.sent, ended.stderr.as_str()),
+        (
+            Some(LAST_WRITE_HALTED),
+            2,
+            format!("halt\nending\n{HALT_REPORT}").as_str()
+        ),
+    );
+}
+
+/// **A last write that completes keeps the program's code**: a SIGINT that the program's
+/// `CALL ON HALT` handler took before it ended leaves its `exit 3` standing once the reader reads
+/// what the program left in the buffer.
+// spec: instr.say.halt
+#[test]
+fn a_last_write_that_completes_keeps_the_programs_code() {
+    let dir = fixture(
+        "last-completes",
+        "call on halt name h\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         do until halted = 1\n\
+         end\n\
+         do 60\n\
+         \x20 say copies('x', 1000)\n\
+         end\n\
+         call lineout 'log', 'stopped'; call lineout 'log'\n\
+         exit 3\n\
+         h: halted = 1; return\n",
+    );
+    let ended = run(&dir, Some("stopped"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (ended.code, ended.stdout.len(), ended.stderr.as_str()),
+        (Some(3), 60 * 1001, "")
+    );
+}

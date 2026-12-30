@@ -220,7 +220,7 @@ pub fn rexx_start(start: Start) -> Started {
             // After what the C program wrote through stdio, in that order.
             stdout: Box::new(|bytes| {
                 crate::signal::flush_c_streams();
-                write_output(bytes)
+                crate::standard_streams::write_output_until_halted(bytes)
             }),
             stderr: Box::new(|bytes| {
                 crate::signal::flush_c_streams();

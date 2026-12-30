@@ -1568,6 +1568,13 @@ impl Interp {
     /// What a `SAY` written to the buffer ends with: the write the `Stream`
     /// native method's return would have ended with.
     fn say_written(&mut self) -> Result<(), Failure> {
+        // A halting signal broke the write off (`r[instr.say.halt]`): the SAY's halt is taken at
+        // the end of its clause, before another clause writes, and the next write tries the
+        // descriptor again.
+        #[cfg(unix)]
+        if self.sink_errors[0] == Some(libc::EINTR) {
+            self.serve_signal_now();
+        }
         if !self.uninit_ready.is_empty() {
             self.run_uninits_at_return(None)?;
         }
