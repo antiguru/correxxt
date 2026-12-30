@@ -269,6 +269,9 @@ mod standard_streams;
 mod baton;
 mod sync;
 
+// Owned interpreter initialization, including its unwind guards.
+mod inplace;
+
 // The interpreter's state on another OS thread (D-U2).
 mod island;
 
@@ -2920,7 +2923,7 @@ impl Interp {
     /// that shape: `execute` sets each from what it was handed, and every
     /// other caller -- the unit tests throughout this crate, which is nearly
     /// all of them -- gets the value below.
-    fn new() -> Interp {
+    fn new() -> Box<Interp> {
         let mut env: Vec<(Vec<u8>, Vec<u8>)> = {
             std::env::vars_os()
                 .map(|(name, value)| {
@@ -2951,7 +2954,7 @@ impl Interp {
                 null_string: handle(constants.null_string),
             },
         );
-        Interp {
+        crate::inplace::boxed(crate::inplace::init!(Interp {
             heap: Heap::new(),
             roots: RootSet::new(),
             activity: Activity::new(),
@@ -2962,16 +2965,16 @@ impl Interp {
             long_tail_hash: None,
             novalue_hooked: std::cell::Cell::new(None),
             parse_buffers: Vec::new(),
-            text_scratch: [0; crate::value::TEXT_SCRATCH],
+            @inplace text_scratch: crate::inplace::array(|_| 0u8),
             nil_name: None,
             pinned_copies: FxHashMap::default(),
             installing_managers: Vec::new(),
             site_hold_count: 0,
-            text_numbers: crate::value::TextNumbers::new(),
+            @inplace text_numbers: crate::value::TextNumbers::new(),
             result_buffer: std::cell::Cell::new(Vec::new()),
             library_search: library_search_of(&env),
             external_trace: external_trace_of(&env),
-            env,
+            env: env,
             lookup_timeout: None,
             name_servers: None,
             name_server_timeout: None,
@@ -2991,14 +2994,14 @@ impl Interp {
             #[cfg(test)]
             failure_level_roots: 0,
             stack: scheduler::StackBounds::UNBOUNDED,
-            timer,
+            timer: timer,
             _taken_in_turns: std::marker::PhantomPinned,
             _closing: crate::island::Closing(crate::sync::Arc::clone(&baton)),
-            baton,
+            baton: baton,
             switch: None,
             sim: None,
-            hash_seed,
-            hash_seed_named,
+            hash_seed: hash_seed,
+            hash_seed_named: hash_seed_named,
             slice_deferred: false,
             chunks: NameMap::default(),
             retired_chunks: Vec::new(),
@@ -3008,7 +3011,7 @@ impl Interp {
             routines_tables: false,
             rexx_class_cache: NameMap::default(),
             class_lookup_stamp: 0,
-            init_memos: [None; dispatch::INIT_MEMOS],
+            @inplace init_memos: crate::inplace::array(|_| None),
             init_pending: Vec::new(),
             package_locals: false,
             package_local_view: None,
@@ -3089,7 +3092,7 @@ impl Interp {
             classic_functions: FxHashMap::default(),
             classic_subcoms: FxHashMap::default(),
             global_references: correxxt_api::handles::Counted::new(&handle_space),
-            handle_space,
+            handle_space: handle_space,
             sim_key: None,
             forked_end: None,
             borrowed_native_handles: FxHashMap::default(),
@@ -3171,7 +3174,7 @@ impl Interp {
             translate_only: false,
             instance_installs: None,
             pool: new_pool(),
-        }
+        }))
     }
 
     // ---- loading and the activation stack ----
@@ -5397,7 +5400,7 @@ fn report_late_failures(
 
 /// Runs `body` on a thread with `INTERPRETER_STACK_BYTES` of stack.
 fn on_interpreter_thread<T: Send + 'static>(
-    body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
+    body: impl FnOnce() -> (T, Option<Box<Interp>>) + Send + 'static,
 ) -> T {
     on_thread_of(INTERPRETER_STACK_BYTES, body)
 }
@@ -5409,7 +5412,7 @@ fn on_interpreter_thread<T: Send + 'static>(
 #[cfg(not(target_family = "wasm"))]
 fn on_thread_of<T: Send + 'static>(
     stack: usize,
-    body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
+    body: impl FnOnce() -> (T, Option<Box<Interp>>) + Send + 'static,
 ) -> T {
     let (deliver, delivered) = correxxt_forks::answer::answer();
     #[cfg(test)]
@@ -5446,7 +5449,7 @@ fn on_thread_of<T: Send + 'static>(
 #[cfg(target_family = "wasm")]
 fn on_thread_of<T: Send + 'static>(
     _stack: usize,
-    body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
+    body: impl FnOnce() -> (T, Option<Box<Interp>>) + Send + 'static,
 ) -> T {
     let (outcome, _) = body();
     free_ended();
@@ -5566,7 +5569,7 @@ fn execute_kept(
     entry: Entry<'_>,
     invocation: Invocation,
     stack: Option<usize>,
-) -> (Outcome, Option<Interp>) {
+) -> (Outcome, Option<Box<Interp>>) {
     let probe = 0u8;
     let base = (&raw const probe).addr();
     // `rexxc` translates its input as source, an image included: `rexxc`
@@ -5961,7 +5964,7 @@ const INSTANCE_LIBRARY: &[u8] = b"REXXEMBEDDING";
 pub(crate) fn run_instance(
     options: embedding::InstanceOptions,
     started: Box<dyn FnOnce(usize, usize, crate::sync::Arc<timer::Inbox<timer::Posted>>) + Send>,
-) -> (Outcome, Option<Interp>) {
+) -> (Outcome, Option<Box<Interp>>) {
     use correxxt_api::callbacks::Surface as _;
     let probe = 0u8;
     let base = (&raw const probe).addr();

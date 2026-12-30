@@ -359,7 +359,7 @@ fn every_raw_argument_row_names_a_builtin_and_a_position_it_can_take() {
 /// An interpreter with a live top-level activation over a `NOP`, as the
 /// numeric tests build one: where builtins read the `NUMERIC` settings.
 #[cfg(feature = "jit")]
-fn interp_with_activation() -> Interp {
+fn interp_with_activation() -> Box<Interp> {
     use crate::plan::BodyKey;
     let mut interp = Interp::new();
     let program = std::rc::Rc::new(crate::loaded::LoadedProgram::from(

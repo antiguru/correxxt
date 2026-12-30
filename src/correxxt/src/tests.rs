@@ -535,7 +535,7 @@ fn the_stack_span_comes_from_the_deepest_call_chain() {
 /// Parses `text` and installs its directives against a fresh `Interp`,
 /// under `ProgramId::nth(0)`, handing both back so a test can read the
 /// registry state left behind.
-fn installed(text: &[u8]) -> (Interp, Rc<LoadedProgram>) {
+fn installed(text: &[u8]) -> (Box<Interp>, Rc<LoadedProgram>) {
     let program = Rc::new(LoadedProgram::from(
         parse_program(text.to_vec()).expect("test program parses"),
     ));

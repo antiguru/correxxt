@@ -14,6 +14,8 @@ on:
     paths:
       - src/correxxt/src/baton.rs
       - src/correxxt/src/island.rs
+      - src/correxxt/src/inplace.rs
+      - src/correxxt/src/inplace/**
       - src/correxxt/src/sync.rs
       - src/correxxt/src/timer.rs
       - src/correxxt/tests/loom.rs
@@ -105,4 +107,4 @@ jobs:
           components: miri, rust-src
           cache-key: miri
       - name: Miri models
-        run: cargo +nightly miri test --locked -p correxxt --lib -- baton::tests island::tests
+        run: cargo +nightly miri test --locked -p correxxt --lib -- baton::tests island::tests inplace::tests

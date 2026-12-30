@@ -3018,7 +3018,7 @@ impl Interp {
     /// Serves what the calls still in flight post once the run has ended --
     /// a pool thread's recall to end its call, a completion, a command's
     /// end -- until none is in flight, then drops the interpreter.
-    pub(crate) fn wind_down(mut self) {
+    pub(crate) fn wind_down(mut self: Box<Self>) {
         // A socket wait's thread ends only when told to or when its sockets
         // are ready; nothing will take up its answer now.
         #[cfg(any(unix, windows))]

@@ -3052,6 +3052,80 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
     );
 }
 
+/// A halting signal that a host's own thread takes, or the thread that called `RexxStart`, ends a
+/// SAY that waits for room in a full pipe, as one the interpreter's thread takes does under
+/// `rexx`. A handler of the host's own for the signal that breaks the write off is kept and
+/// called. One installed with `SA_RESTART` breaks off a write that has written some of the line,
+/// which then answers what it wrote, but not one that has written nothing yet, which the system
+/// restarts: that SAY keeps waiting, as in ooRexx, and the driver's alarm ends it. Buffered output
+/// that waits for room once the program has ended is broken off by the signal too, which no
+/// program then takes, so the host's own action for it applies.
+// spec: instr.say.halt
+#[test]
+fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
+    let files = [
+        (
+            "say.rex",
+            "signal on halt name h\nsay copies('x', 300000)\nreturn 'ended'\nh: return 'halted'\n",
+        ),
+        (
+            "buffered.rex",
+            "do 50; say copies('x', 1000); end\nreturn 'ended'\n",
+        ),
+    ];
+    for (arguments, expected) in [
+        (
+            &["say.rex", "host"][..],
+            Some("halted, own handler not set\n"),
+        ),
+        (
+            &["say.rex", "caller"][..],
+            Some("halted, own handler not set\n"),
+        ),
+        (
+            &["say.rex", "host", "own"][..],
+            Some("halted, own handler kept, taken\n"),
+        ),
+        (
+            &["say.rex", "host", "own", "full"][..],
+            Some("halted, own handler kept, taken\n"),
+        ),
+        (
+            &["say.rex", "host", "restart"][..],
+            Some("halted, own handler kept, taken\n"),
+        ),
+        (&["say.rex", "host", "restart", "full"][..], None),
+        (&["buffered.rex", "host", "none", "full"][..], Some("")),
+        (&["buffered.rex", "caller", "none", "full"][..], Some("")),
+    ] {
+        let output = run_driver("sayhalt", &files, arguments);
+        match expected {
+            // The host's last write of the program's output, which nobody reads, ends on the
+            // signal, which no program takes, so the host's own action for it, the default, ends
+            // the host.
+            Some("") => assert_eq!(
+                output.status.code(),
+                Some(128 + 2),
+                "{arguments:?}: {output:?}"
+            ),
+            Some(expected) => {
+                assert!(output.status.success(), "{arguments:?}: {output:?}");
+                assert_eq!(
+                    String::from_utf8_lossy(&output.stdout),
+                    expected,
+                    "{arguments:?}"
+                );
+            }
+            // The runner answers for a driver that SIGALRM ended as a shell does.
+            None => assert_eq!(
+                output.status.code(),
+                Some(128 + 14),
+                "{arguments:?}: {output:?}"
+            ),
+        }
+    }
+}
+
 /// The signals of a host whose programs have ended do what the host has them do: its SIGTERM and
 /// SIGPIPE end it, the SIGINT it ignores stays ignored, a handler of its own is called, and an
 /// action it changed while a program ran stays. A SIGTERM that a program takes as a HALT, trapped

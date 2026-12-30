@@ -62,7 +62,7 @@ fn check_golden(file: &str, table: &str) {
 /// One bootstrapped interpreter and the objects this module holds across its
 /// sends, all rooted for as long as the module runs.
 struct Probe {
-    interp: Interp,
+    interp: Box<Interp>,
 }
 
 impl Probe {
