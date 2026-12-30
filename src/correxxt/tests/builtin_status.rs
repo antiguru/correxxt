@@ -1,11 +1,6 @@
 //! Where the builtin implemented/not-implemented boundary sits, measured
 //! rather than described, and committed as `corpus/builtin-status.txt`.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 mod watchdog;
 
@@ -13,7 +8,6 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::NOT_IMPLEMENTED_EXIT;
 use support::oracle::{Oracle, assert_finished, descriptor_diffs};
@@ -86,25 +80,11 @@ fn read_tab_rows(path: &Path) -> Vec<(String, String)> {
     rows
 }
 
-/// A run directory nothing else has written to, under Cargo's own per-target
-/// temporary directory. Named with the pid and the clock so two concurrent
-/// runs of this binary cannot collide -- `cargo test` runs test binaries in
-/// parallel and a shared fixed path would let one run's probes appear in
-/// another's search path, which is precisely what the module doc says must
+/// A run directory nothing else has written to: a path that two runs share would let one run's
+/// probes appear in another's search path, which is precisely what the module doc says must
 /// not happen.
 fn fresh_run_root() -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("builtin-status-{}-{nanos}", std::process::id()));
-    if root.exists() {
-        fs::remove_dir_all(&root)
-            .unwrap_or_else(|e| panic!("cannot clear {}: {e}", root.display()));
-    }
-    fs::create_dir_all(&root).unwrap_or_else(|e| panic!("cannot create {}: {e}", root.display()));
-    root
+    support::run_dir::fresh("builtin-status")
 }
 
 /// What one probe produced, beyond its status: kept so the assertions below

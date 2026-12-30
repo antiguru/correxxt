@@ -1,17 +1,11 @@
 //! `PARSE VERSION`'s string, checked against the running oracle rather than
 //! against a copy of itself.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 mod watchdog;
 
 use std::fs;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use support::oracle::{assert_finished, descriptor_diffs};
 
@@ -31,14 +25,7 @@ fn gate_mode() -> bool {
 /// own doc comment has the measured consequence of running a synthesised
 /// program from a directory of stale `.rex` files.
 fn fresh_run_dir() -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("parse-version-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
-    dir
+    support::run_dir::fresh("parse-version")
 }
 
 /// `stdout` with the build date, the last three words of the line, replaced by
