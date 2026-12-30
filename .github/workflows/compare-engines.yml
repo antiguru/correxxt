@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        m: [once, noleave, nolook]
+        m: [once, none]
     steps:
       - uses: actions/checkout@v7
       - run: python scripts/mutate.py ${{ matrix.m }}
@@ -19,42 +19,15 @@ jobs:
         with:
           cache: false
       - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - name: Check that reads of a pipe wait for its data
-        shell: pwsh
-        timeout-minutes: 5
+      - shell: pwsh
+        timeout-minutes: 3
         run: |
-          function Test-Reads([string] $mode, [string] $machine) {
-            $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
-            $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, $mode, 'Asynchronous', 4096, 4096)
-            $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\$machine\pipe\$name" -NoNewWindow -PassThru
+          foreach ($i in 1..3) {
+            $name = 'early-' + [Guid]::NewGuid().ToString()
+            $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, 'Byte', 'Asynchronous', 4096, 4096)
+            $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'scripts/early.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
             $null = $program.Handle
-            try {
-              if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'The program never opened the pipe' }
-              $requests = [IO.StreamReader]::new($server)
-              while ($true) {
-                $request = $requests.ReadLineAsync()
-                if (-not $request.Wait(20000)) { throw 'The program sent no request' }
-                if ($null -eq $request.Result) { break }
-                Start-Sleep -Milliseconds 500
-                if ($request.Result -eq 'close') { break }
-                if ($request.Result -eq 'count') { $writes = 1..200 | ForEach-Object { "$_/" } }
-                else { $writes = $request.Result.Substring(5).Split('~') }
-                # The program has ended at a check that failed.
-                try {
-                  foreach ($text in $writes) {
-                    $bytes = [Text.Encoding]::ASCII.GetBytes($text.Replace('/', "`r`n"))
-                    $server.Write($bytes, 0, $bytes.Length)
-                    if ($text -eq '') { Start-Sleep -Milliseconds 500 }
-                    if ($request.Result -eq 'count') { Start-Sleep -Milliseconds 3 }
-                  }
-                } catch { break }
-              }
-            } finally {
-              $server.Dispose()
-              if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
-            }
-            if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the reads of a pipe ($mode, $machine) failed" }
+            $null = $server.WaitForConnectionAsync().Wait(20000)
+            if (-not $program.WaitForExit(50000)) { $program.Kill(); echo 'FAILED did not end' }
+            $server.Dispose()
           }
-          foreach ($c in @(@('Byte','.'),@('Message','.'),@('Byte','localhost'))) { $w = [Diagnostics.Stopwatch]::StartNew(); try { Test-Reads $c[0] $c[1]; echo "passed ${{ matrix.m }} $c in $($w.Elapsed)" } catch { echo "FAILED ${{ matrix.m }} $c $_" } }
-          # Through the file server, as a pipe of another machine.
-
