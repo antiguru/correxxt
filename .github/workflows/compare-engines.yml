@@ -16,14 +16,14 @@ jobs:
       - name: Processor time of an idle wait
         shell: pwsh
         run: |
-          Set-Content idle.rex -Value 'use arg name', 'p = .stream~new(name)', 'call p~open "both"', 'x = p~linein'
+          Set-Content idle.rex -Value 'use arg name', 'p = .stream~new(name)', 'if p~open("both") \== "READY:" then exit 1', 'x = p~linein'
           Set-Content sleep.rex -Value 'call SysSleep 30'
           foreach ($round in 1..2) {
             $name = "idle$round"
             $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, 'Byte', 'Asynchronous', 4096, 4096)
             $wait = Start-Process ./target/release/rexx.exe -ArgumentList 'idle.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
             $sleep = Start-Process ./target/release/rexx.exe -ArgumentList 'sleep.rex' -NoNewWindow -PassThru
-            $server.WaitForConnection()
+            if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'no connection' }
             Start-Sleep 2
             $a = $wait.TotalProcessorTime.TotalMilliseconds; $b = $sleep.TotalProcessorTime.TotalMilliseconds
             Start-Sleep 20
