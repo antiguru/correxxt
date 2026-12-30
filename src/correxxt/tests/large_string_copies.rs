@@ -53,7 +53,7 @@ fn peak_kib(dir: &Path, fill: char, case: &str) -> u64 {
 
 /// The cases under `tests/large_string_copies/`: each `copies` case runs its
 /// input over `x` of `fill`, and answers how many copies of `x` the run held
-/// at its peak beyond `x` itself, to the nearest quarter. A case holds one
+/// at its peak beyond `x` itself, to the nearest eighth. A case holds one
 /// for an answer as long as `x` (and for `SAY`, the output buffer, and for
 /// `compare`, its other operand), none for a short one, and the answer's own
 /// length where that is a multiple of `x`'s. `REWRITE=1` re-records them.
@@ -73,7 +73,7 @@ fn a_large_operand_is_read_where_it_is() {
             let program = case.input.trim_end();
             let extra =
                 f64::cast_lossy(peak_kib(&dir, fill, program).saturating_sub(base)) / copy_kib;
-            format!("{:.2}\n", (extra * 4.0).round() / 4.0)
+            format!("{:.3}\n", (extra * 8.0).round() / 8.0)
         });
     });
     assert!(cases > 0, "no case ran");
