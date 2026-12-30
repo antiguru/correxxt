@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 #[cfg(all(loom, test))]
 use crate::sync::thread;
 use crate::sync::{Arc, AtomicU32, Condvar, Mutex, MutexGuard, Ordering, Wake, lock, now, wait};
-#[cfg(not(all(loom, test)))]
+#[cfg(not(any(target_family = "wasm", all(loom, test))))]
 use correxxt_forks::thread;
 
 /// The running activity's slice is over.
