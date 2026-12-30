@@ -610,7 +610,11 @@ the clause, in the activation that ran it. A `SIGNAL ON HALT` trap sees the
 clause's line in `SIGL`, and with no trap the HALT becomes `SYNTAX 4.1` at
 that clause once the routines have run. A HALT that the host's halt exit asks
 for at the end of the clause is raised as the first such routine starts
-instead, as [the HALT page](r:cond.halt.raise.handlers) says.
+instead, as [the HALT page](r:cond.halt.raise.handlers) says. A halt that a
+signal asks for while CHAROUT, LINEOUT, LINEIN or a method of `.OUTPUT` or
+`.INPUT` waits on the standard output or input is not one of these: its HALT
+comes ahead of the routines, as [CHAROUT](r:bif.charout.std.halt) and
+[LINEIN](r:bif.linein.stdin.halt) say.
 
 ```rexx
 w = .worker~new

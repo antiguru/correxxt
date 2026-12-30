@@ -108,7 +108,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
         Err(refused) => return report(refused),
     };
 
-    write_rest(&outcome);
+    let status = write_rest(&outcome, status);
     if let Some(sim) = outcome
         .sim
         .filter(|_| std::env::var_os(crate::SIM_CHILD_ENV).is_none())
@@ -141,24 +141,39 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     status
 }
 
-/// Writes what the run left to write.
-fn write_rest(outcome: &Outcome) {
+/// Writes what the run left to write, and answers the status of the process: `status`, unless a
+/// signal broke the write off.
+fn write_rest(outcome: &Outcome, status: i32) -> i32 {
     crate::flush_c_streams();
-    let _ = std::io::stdout().write_all(&outcome.stdout);
-    let _ = std::io::stdout().flush();
-    let _ = std::io::stderr().write_all(&outcome.stderr);
+    // A halting signal ends this write too, as it ends the program's own: a reader that reads
+    // nothing would otherwise keep the process waiting after the program has ended. This thread
+    // blocks the signals, and the threads that took them have ended.
+    let written = crate::standard_streams::write_last_output(&outcome.stdout);
+    // A signal that broke the write off ends the run as an untrapped HALT does, whatever the
+    // program's own code and traps, since what it wrote is lost (`r[instr.say.halt]`). Standard
+    // error may be the same full pipe, so its report is written only as far as it goes at once.
+    if written.is_err_and(|error| error.kind() == std::io::ErrorKind::Interrupted) {
+        crate::standard_streams::write_error_now(&outcome.stderr);
+        let (report, halted) = super::positionless(crate::error::Raised::halt());
+        crate::standard_streams::write_error_now(&report);
+        halted
+    } else {
+        let _ = std::io::stderr().write_all(&outcome.stderr);
+        status
+    }
 }
 
 /// Ends the process that `SysFork` made of a program file's run, as [`run_cli`] ends its own.
 fn end_forked(outcome: &Outcome) -> i32 {
-    write_rest(outcome);
-    status_of(outcome, outcome.exit_code) & 0xff
+    write_rest(outcome, status_of(outcome, outcome.exit_code)) & 0xff
 }
 
 /// [`end_forked`] for a program that the command line gives.
 fn end_forked_text(outcome: &Outcome) -> i32 {
-    write_rest(outcome);
-    status_of(outcome, i32::from(super::short_code(outcome))) & 0xff
+    write_rest(
+        outcome,
+        status_of(outcome, i32::from(super::short_code(outcome))),
+    ) & 0xff
 }
 
 /// `invocation` with the standard streams of the process.
@@ -169,7 +184,7 @@ fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
         .with_sinks(crate::Sinks {
             stdout: Box::new(|bytes| {
                 crate::flush_c_streams();
-                crate::standard_streams::write_output(bytes)
+                crate::standard_streams::write_output_until_halted(bytes)
             }),
             stderr: Box::new(|bytes| {
                 crate::flush_c_streams();

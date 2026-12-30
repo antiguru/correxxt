@@ -65,6 +65,8 @@ impl Interp {
         let ended = self.trace_refusal.take().map_or(ended, Err);
         let path = std::mem::take(&mut self.program_path);
         let outcome = crate::conclude(self, ended, &path);
+        // As on the thread that ends the program of a process that no fork made.
+        crate::signal::block();
         let end = self.forked_end.expect("the program could fork");
         std::process::exit(end(&outcome))
     }

@@ -4,7 +4,7 @@ kind: instruction
 syntax: "SAY [expression]"
 ansi: "6.3.2.81, 8.3.23"
 rexxref: "Keyword Instructions > SAY"
-deviations: [40]
+deviations: [40, 316]
 ---
 
 # SAY
@@ -188,6 +188,23 @@ two
 three
 ```
 
+r[instr.say.halt]
+A halt that a signal asks for while SAY waits for room in a standard output
+that is a pipe, as one whose reader reads nothing, ends the write, as in
+ooRexx: the rest of what SAY had to write is not written, and the HALT is the
+condition of the SAY's clause, which the program's traps take (Deviation 316):
+a `CALL ON HALT` handler runs as that clause ends. The next write tries the standard output again. A `halt` of the activity's message leaves the SAY waiting, as in ooRexx.
+Once the signal has come, the write goes on as long as the standard output
+takes more within a tenth of a second, so a write to a file, or to a pipe whose
+reader reads, is written whole, and the HALT is taken as any other that a
+signal asks for.
+A halting signal also ends the write of what is still buffered once the
+program has ended (Deviation 40), by the same rule: where that write is broken
+off, the run ends with Error 4.1 and the code of an untrapped HALT, whatever
+the program's own exit code and traps, and where it completes, also after a
+signal, the program's own code stands. Tests show this, since the write needs a
+reader outside the program.
+
 ## Syntax
 
 r[instr.say.keyword]
@@ -285,3 +302,13 @@ one
 two three
 four
 ```
+
+r[instr.say.halt.deviation.316]
+The HALT of a SAY whose write a halting signal broke off, as [the halt
+rule](r:instr.say.halt) says, is taken by the program's `CALL ON HALT` or
+`SIGNAL ON HALT` as at any other clause. ooRexx r14436 raises it inside the
+monitor that writes the line, where no trap of the program reaches it, and the
+program ends with Error 4.1. A SAY in a method that has replied, on an activity
+of its own, is ended the same way, and that activity takes the HALT. In ooRexx
+r14436 that SAY keeps waiting, so the process does not end. Tests show this,
+since the write needs a reader outside the program.
