@@ -1498,6 +1498,8 @@ fn arm_late_free(armed: bool) {
 extern "C" fn free_late(_mark: *mut libc::c_void) {
     let round = LATE_ROUNDS.get() + 1;
     LATE_ROUNDS.set(round);
+    #[cfg(test)]
+    eprintln!("late round {round} list {:?} at {:?}", ATTACHED.get(), ATTACHED.with(|at| &raw const *at));
     if round < DESTRUCTOR_ROUNDS {
         arm_late_free(true);
     } else {
@@ -7908,6 +7910,24 @@ mod tests {
         assert!(PAUSE.take().is_none());
     }
 
+    #[test]
+    fn diag_repeat() {
+        let mut failed = 0;
+        for at in 0..3000 {
+            let run = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "--nocapture", "ffi::tests::an_attached_threads_context_is_not_freed"])
+                .output()
+                .unwrap();
+            if !run.status.success() || at == 0 {
+                failed += usize::from(at > 0);
+                if failed < 6 {
+                    println!("run {at}: {}", String::from_utf8_lossy(&run.stderr));
+                }
+            }
+        }
+        panic!("{failed} of 3000 failed");
+    }
+
     /// **A context a thread is attached to outlasts any number of ended
     /// interpreters**, until the thread detaches or ends.
     #[test]
@@ -7924,7 +7944,9 @@ mod tests {
         .expect("the other thread");
         end_many();
         assert!(baton.upgrade().is_some(), "freed under an attached thread");
+        eprintln!("joined, count {:?}", lock(&super::ATTACHMENTS).get(&address));
         super::forget_attached(address);
+        eprintln!("forgot, count {:?}", lock(&super::ATTACHMENTS).get(&address));
         // The first round ends the table, which a call may be reading.
         end_many();
         end_many();
