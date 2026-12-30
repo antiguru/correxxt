@@ -64,19 +64,8 @@ jobs:
         run: >
           cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
           -p correxxt-rxapi --lib --bin rexx --bin rxapi
-      - name: Whole differences
+      - name: Others during a wait
+        timeout-minutes: 14
         run: |
           python="$(command -v python3 || command -v python)"
-          "$python" scripts/trial_windows.py target/release/rexx.exe third_party/oracle/bin/rexx.exe third_party/oracle/bin scripts/trial $(grep -v '^#\|at times' ci/compare-engines-windows.txt | cut -f1 | sed -n '/rexxutil_file_tree/,$p')
-      - name: Waits for a pipe
-        timeout-minutes: 12
-        if: always()
-        run: |
-          python="$(command -v python3 || command -v python)"
-          "$python" -u scripts/trial_wait.py target/release/rexx.exe third_party/oracle/bin/rexx.exe
-  none:
-    runs-on: windows-2025
-    timeout-minutes: 6
-    steps:
-      - uses: actions/checkout@v7
-      - run: python -u scripts/trial_none.py
+          "$python" -u scripts/trial_share.py thread=target/release/rexx.exe ooRexx=third_party/oracle/bin/rexx.exe
