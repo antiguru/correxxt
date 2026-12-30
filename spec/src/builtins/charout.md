@@ -251,8 +251,14 @@ A halt that a signal asks for while CHAROUT or LINEOUT waits for room in a
 standard output that is a pipe, as one whose reader reads nothing, ends the
 write as one that fails, as in ooRexx: CHAROUT answers the count of all its
 characters and LINEOUT 1, the state is `ERROR` with the system's reason for the
-interrupted write, and the HALT is raised ahead of the NOTREADY. That holds for
-the methods of `.OUTPUT` too. How many of the characters reached the pipe is
+interrupted write, and the HALT is the condition of the clause that wrote, as
+in ooRexx. A `CALL ON HALT` handler runs as that clause ends, ahead of a `CALL
+ON NOTREADY` handler, and a `SIGNAL ON HALT` trap, or none, ends the clause
+once the NOTREADY is raised. Where a `SIGNAL ON NOTREADY` trap takes the
+NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
+for the methods of `.OUTPUT` too. A write to a stream object named `STDOUT`,
+such as `.STDOUT`'s, takes the halt as any other that a clause's wait asks for
+([the rule](r:conc.halt.pending.handlers)), as in ooRexx. How many of the characters reached the pipe is
 not specified, and the next write tries the standard output again. A `halt` of
 the activity's message leaves the write waiting, and so does a halt of any kind
 for a write to the standard error, as in ooRexx. A test shows this, since the
