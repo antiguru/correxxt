@@ -863,3 +863,64 @@ fn a_message_s_halt_ends_a_write_that_waits_while_the_others_run() {
         );
     }
 }
+
+/// **What the interpreter writes before a command doesn't wait for another activity's write**: an
+/// activity's SAY waits for room, and the main activity leaves a line in the buffer of standard
+/// output and runs a command. The line stays in the buffer, the command runs, and the main
+/// activity goes on to halt the message. The pipe is read only then, since the line that is left
+/// is written as the program ends.
+// spec: conc.activities.deviation.16
+#[test]
+fn a_command_runs_while_another_activity_s_say_waits() {
+    let dir = fixture(
+        "command-beside",
+        "m = .message~new(.w~new, 'go')\n\
+         m~start\n\
+         call syssleep 0.5\n\
+         say 'small'\n\
+         address system 'echo ran > command'\n\
+         m~halt\n\
+         call lineout 'log', 'result' m~result; call lineout 'log'\n\
+         call lineout 'done', ''; call lineout 'done'\n\
+         exit\n\
+         ::class w\n\
+         ::method go\n\
+         \x20 signal on halt name h\n\
+         \x20 do i = 1 to 2000\n\
+         \x20   say copies('x', 1000)\n\
+         \x20 end\n\
+         \x20 return 'ended'\n\
+         h: return 'halted' (i > 1)\n",
+    );
+    let mut owned = Owned::new(
+        std::process::Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let mut output = owned.child().stdout.take().expect("the piped output");
+    let deadline = Instant::now() + BOUND;
+    while !dir.join("done").exists() {
+        assert!(
+            Instant::now() < deadline,
+            "the main activity did not go on: command ran {}",
+            dir.join("command").exists()
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let mut written = String::new();
+    std::io::Read::read_to_string(&mut output, &mut written).expect("the output read");
+    let status = owned.child().wait().expect("the program waited for");
+    let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+    let command = std::fs::read_to_string(dir.join("command")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (status.code(), log.as_str(), command.as_str()),
+        (Some(0), "result halted 1\n", "ran\n")
+    );
+    assert!(written.ends_with("small\n"));
+}

@@ -120,6 +120,28 @@ impl Interp {
             .is_some_and(|moved| !moved.ended())
     }
 
+    /// Waits off the baton until `mark` ends, `deadline` passes or a halt comes, answering whether
+    /// a halt ended the wait. The other activities run meanwhile, and what they write is not part
+    /// of the [`Interp::moving_output`] that this activity waits in, so its permission does not
+    /// hold for them.
+    fn wait_while_others_run(
+        &mut self,
+        deadline: Option<std::time::Instant>,
+        mark: Arc<EndMark>,
+    ) -> Result<bool, Failure> {
+        let allowed = std::mem::replace(&mut self.output_moves.allowed, false);
+        let waited = wait_external_pinned(
+            self,
+            Vec::new(),
+            deadline,
+            mark,
+            Box::new(()),
+            correxxt_core::ObjRef::NIL,
+        );
+        self.output_moves.allowed = allowed;
+        waited.map(|(ended, _)| ended.halted)
+    }
+
     /// Waits, while the other activities run, until no moved write to `which` lasts: true where it
     /// ended, false where a halt ended the wait, or its failure was kept for the caller.
     pub(crate) fn wait_for_moved_output(&mut self, which: usize) -> bool {
@@ -131,16 +153,9 @@ impl Interp {
             if !moved.follow(&mark) {
                 return true;
             }
-            match wait_external_pinned(
-                self,
-                Vec::new(),
-                None,
-                mark,
-                Box::new(()),
-                correxxt_core::ObjRef::NIL,
-            ) {
-                Ok((ended, _)) if ended.halted => return false,
-                Ok(_) => {}
+            match self.wait_while_others_run(None, mark) {
+                Ok(true) => return false,
+                Ok(false) => {}
                 Err(failure) => {
                     self.output_moves.failure = Some(failure);
                     return false;
@@ -188,15 +203,8 @@ impl Interp {
                 break result;
             }
             let pause = signal_writer(&mut halting, halted).map(|pause| self.now() + pause);
-            match wait_external_pinned(
-                self,
-                Vec::new(),
-                pause,
-                Arc::clone(&mark),
-                Box::new(()),
-                correxxt_core::ObjRef::NIL,
-            ) {
-                Ok((ended, _)) => halted = ended.halted,
+            match self.wait_while_others_run(pause, Arc::clone(&mark)) {
+                Ok(woken) => halted = woken,
                 Err(failure) => {
                     // The write ends before the failure is answered, so that nothing of it is
                     // written after the clause has gone on.
