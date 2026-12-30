@@ -31,10 +31,10 @@ def pipes(kind):
     count += 1
     if kind == "anonymous":
         return _winapi.CreatePipe(None, 0)
-    mode = {"byte": 0, "message": 4, "message read as messages": 6}[kind]
+    mode = {"byte": 0, "message": 4, "message read as messages": 6}[kind.replace("remote ", "")]
     name = rf"\\.\pipe\none-{os.getpid()}-{count}"
     s = k.CreateNamedPipeW(name, 3, mode, 1, 4096, 4096, 0, None)
-    c = k.CreateFileW(name, 0xC0000000, 0, None, 3, 0, None)
+    c = k.CreateFileW(name.replace('\\\\.\\', '\\\\localhost\\') if 'remote' in kind else name, 0xC0000000, 0, None, 3, 0, None)
     if kind == "message read as messages":
         m = w.DWORD(2); k.SetNamedPipeHandleState.argtypes = [w.HANDLE, w.LPVOID, w.LPVOID, w.LPVOID]; k.SetNamedPipeHandleState(c, ctypes.byref(m), None, None)
     return c, s
@@ -57,7 +57,7 @@ def timed(f):
     return (r[0], round(now() - t0, 3)) if r else "blocked for 1 s"
 def take(h, n=20):
     b = ctypes.create_string_buffer(n); m = w.DWORD(); ok = k.ReadFile(h, b, n, ctypes.byref(m), None); return b.raw[:m.value] if ok else ctypes.get_last_error()
-for kind in ("byte", "message", "message read as messages", "anonymous"):
+for kind in ("remote byte", "remote message"):
     c, s = pipes(kind); r = Reader(c); time.sleep(0.5); put(s, b"abc"); print(kind, "data after 0.5 s:", r.end(), "then held", peek(c), "taken", take(c), flush=True)
     put(s, b"ab"); r = Reader(c); print(kind, "data already there:", r.end(), "held", peek(c), take(c))
     r = Reader(c); time.sleep(0.3); ok = put(s, b""); print(kind, "a write of no bytes:", bool(ok), r.end(), "held", timed(lambda: peek(c)))
