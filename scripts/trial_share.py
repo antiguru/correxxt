@@ -1,5 +1,5 @@
 """Trial: what a wait for a pipe's data costs, how fast it ends, and what Windows allows."""
-import _winapi, ctypes, os, statistics, subprocess, sys, tempfile, threading, time
+import faulthandler, _winapi, ctypes, os, statistics, subprocess, sys, tempfile, threading, time
 from ctypes import wintypes as w
 from pathlib import Path
 k = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -12,6 +12,7 @@ for f, r, a in (("GetProcessTimes", w.BOOL, [w.HANDLE] + [ctypes.POINTER(w.FILET
                 ("CreateNamedPipeW", w.HANDLE, [w.LPCWSTR] + [w.DWORD] * 6 + [w.LPVOID]),
                 ("CreateFileW", w.HANDLE, [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE])):
     getattr(k, f).restype, getattr(k, f).argtypes = r, a
+faulthandler.dump_traceback_later(40, repeat=True)
 engines = [a.split("=", 1) for a in sys.argv[1:]]
 work = Path(tempfile.mkdtemp())
 now = time.perf_counter
@@ -70,9 +71,11 @@ def run(exe, messages, act, machine, mode):
     f.write_text("p = .stream~new(value('PIPE', , 'ENVIRONMENT'))\nsay p~open('read')\ncall SysSleep 0.3\n" + act + "say p~state p~description\n")
     api = work / Path(exe).parent.name; api.mkdir(exist_ok=True)
     p = subprocess.Popen([exe, str(f)], env=dict(os.environ, PIPE="\\\\" + machine + "\\" + name, REXX_API_DIR=str(api)), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
-    t = threading.Thread(target=lambda: _winapi.ConnectNamedPipe(h, 0), daemon=True); t.start(); t.join(10)
-    for m in messages: put(h, m)
-    out = rest(p, 5); k.CloseHandle(h); return out
+    t = threading.Thread(target=lambda: _winapi.ConnectNamedPipe(h, 0), daemon=True); t.start(); t.join(5)
+    if t.is_alive(): p.kill(); return "never opened it: " + rest(p, 3)
+    w_ = threading.Thread(target=lambda: [put(h, m) for m in messages], daemon=True); w_.start(); w_.join(2)
+    out = ("(write blocked) " if w_.is_alive() else "") + rest(p, 3); threading.Thread(target=lambda: k.CloseHandle(h), daemon=True).start(); return out
+print("start", engines, flush=True)
 for mode, machine in ((4, "."), (4, "localhost"), (0, "localhost")):
     for case, (messages, act) in cases.items():
         for which, exe in engines:
