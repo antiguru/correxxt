@@ -1748,10 +1748,10 @@ impl Interp {
     /// which has no activation of its own (`r[class.message.start.settings]`).
     #[inline(always)]
     pub(crate) fn numeric_settings(&self) -> &Settings {
-        static DEFAULT: std::sync::LazyLock<Settings> = std::sync::LazyLock::new(Settings::default);
+        static DEFAULT: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
         match self.activity.running.as_deref() {
             Some(activation) => &activation.settings,
-            None => &DEFAULT,
+            None => correxxt_api::once::once(&DEFAULT, Settings::default),
         }
     }
 

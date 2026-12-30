@@ -25,6 +25,8 @@
 use std::ffi::{CStr, CString, c_char};
 
 pub use system::Crypt;
+#[cfg(target_os = "macos")]
+pub(crate) use system::turn;
 
 /// How a hash ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,7 +122,7 @@ mod system {
         #[must_use]
         pub fn of_system() -> Option<Crypt> {
             static CRYPT_R: OnceLock<Option<CryptR>> = OnceLock::new();
-            CRYPT_R.get_or_init(|| find(LIBRARIES)).map(Crypt)
+            crate::once::once(&CRYPT_R, || find(LIBRARIES)).map(Crypt)
         }
 
         /// Hashes `text` with `setting`. Both are read up to their first NUL
@@ -175,7 +177,7 @@ mod system {
 #[cfg(target_os = "macos")]
 mod system {
     use std::ffi::c_char;
-    use std::sync::{Mutex, PoisonError};
+    use std::sync::{Mutex, MutexGuard, PoisonError};
 
     use super::{Crypted, c_string, clear_errno, crypted, wipe};
 
@@ -186,6 +188,13 @@ mod system {
             /// `crypt(3)` of the system library every program is linked with.
             pub(super) fn crypt(text: *const c_char, setting: *const c_char) -> *mut c_char;
         }
+    }
+
+    /// The turn of one call. The lock guards the C library's storage, which a
+    /// panic cannot leave half written.
+    pub(crate) fn turn() -> MutexGuard<'static, ()> {
+        static TURN: Mutex<()> = Mutex::new(());
+        TURN.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The system's `crypt`.
@@ -203,11 +212,8 @@ mod system {
         /// to their first NUL byte.
         #[must_use]
         pub fn hash(self, text: &[u8], setting: &[u8]) -> Crypted {
-            static TURN: Mutex<()> = Mutex::new(());
             let (text, setting) = (c_string(text), c_string(setting));
-            // The lock guards the C library's storage, which a panic cannot
-            // leave half written.
-            let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+            let turn = turn();
             clear_errno();
             // SAFETY: the terms at the top of this file. `turn` is held until
             // the answer is copied.

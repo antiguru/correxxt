@@ -1171,11 +1171,7 @@ fn an_abandoned_call_gives_up_its_guard_lock() {
             interp.activities.guards.owner(key),
             (!granted).then_some(owner)
         );
-        assert_eq!(
-            waits.try_recv(),
-            Err(std::sync::mpsc::TryRecvError::Disconnected),
-            "the call's thread still waits"
-        );
+        assert!(waits.ended(), "the call's thread still waits");
     }
 }
 

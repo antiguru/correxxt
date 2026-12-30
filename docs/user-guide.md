@@ -267,8 +267,11 @@ Expected output: `Hello, Ada`. Windows finds `rexx.dll` in the host's own
 directory or on `PATH`, so either copy the DLLs from `bin\` beside
 `host.exe` or put `bin\` on `PATH` as above.
 
-A host that forks can run programs in the child too, but should fork only
-while none of its threads runs a program: the child can hang otherwise.
+A host may fork while programs run on other threads of it, and run programs in
+the child. The interpreter sees to its own threads only: a lock that one of the
+host's threads holds at the fork, also one inside the C library, can stay held
+in the child. Where the end of a program flushes a C stream and waits for the
+process that reads it, a fork waits too, on Linux until that process reads.
 
 ## Output, memory and the shared service
 

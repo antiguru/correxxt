@@ -164,9 +164,9 @@ pub enum GuardReserve {
     /// holds: the member does nothing more.
     Refused,
     /// Another activity holds the lock, and the call waits in its queue. The
-    /// thread asks again once the channel is closed, having given the baton
+    /// thread asks again once that wait has ended, having given the baton
     /// back meanwhile.
-    Wait(std::sync::mpsc::Receiver<()>),
+    Wait(crate::answer::Awaited<()>),
 }
 
 impl From<Raised> for Failure {

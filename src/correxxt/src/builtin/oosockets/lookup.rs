@@ -30,6 +30,7 @@ use rustc_hash::FxHashMap;
 use super::address::Address;
 use super::error::NetError;
 use super::wait::{self, EndMark, Ended};
+use crate::forks::PerProcess;
 use crate::{Failure, Interp};
 use correxxt_core::ObjRef;
 
@@ -123,13 +124,14 @@ struct Table {
     busy: usize,
 }
 
-static TABLE: Mutex<Option<Table>> = Mutex::new(None);
+static TABLE: PerProcess<Mutex<Option<Table>>> = PerProcess::new(|| Mutex::new(None));
 
 /// Tells the resolver threads the queue changed.
-static QUEUED: Condvar = Condvar::new();
+static QUEUED: PerProcess<Condvar> = PerProcess::new(Condvar::new);
 
 fn table() -> MutexGuard<'static, Option<Table>> {
     TABLE
+        .get()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
@@ -215,7 +217,7 @@ pub(crate) fn begin(question: Question, delay: Duration) -> Begun {
         let started = std::thread::Builder::new()
             .name("oosockets lookup".into())
             .stack_size(WORKER_STACK_BYTES)
-            .spawn(work);
+            .spawn(correxxt_rxapi::threads::counted(work));
         match started {
             Ok(_) => table.workers += 1,
             Err(error) if table.workers == 0 => {
@@ -231,7 +233,7 @@ pub(crate) fn begin(question: Question, delay: Duration) -> Begun {
     });
     table.under_way += 1;
     table.entries.insert(key, Arc::clone(&entry));
-    QUEUED.notify_all();
+    QUEUED.get().notify_all();
     Begun::UnderWay(Ticket { entry })
 }
 
@@ -272,6 +274,7 @@ fn work() {
             }
             Some((_, start_at)) => {
                 guard = QUEUED
+                    .get()
                     .wait_timeout(guard, start_at - now)
                     .map_or_else(|poisoned| poisoned.into_inner().0, |(guard, _)| guard);
             }

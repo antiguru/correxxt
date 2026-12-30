@@ -28,11 +28,14 @@ use super::settings::{ClientAuth, Settings, Version, name_matches};
 use super::x509::{self, AltName};
 use crate::Failure;
 use crate::error::Raised;
+use crate::forks::PerProcess;
 
 /// The cryptography every configuration uses: `aws-lc-rs`'s.
 pub(crate) fn provider() -> Arc<CryptoProvider> {
     static PROVIDER: OnceLock<Arc<CryptoProvider>> = OnceLock::new();
-    Arc::clone(PROVIDER.get_or_init(|| Arc::new(rustls::crypto::aws_lc_rs::default_provider())))
+    Arc::clone(correxxt_api::once::once(&PROVIDER, || {
+        Arc::new(rustls::crypto::aws_lc_rs::default_provider())
+    }))
 }
 
 /// The versions of TLS from `oldest` to `newest`
@@ -257,8 +260,9 @@ fn anchors(settings: &Settings) -> RootCertStore {
 /// A failure to make it is not kept, so that a later handshake tries again
 /// (`r[oosockets.tlssocket.new]`).
 fn system_verifier() -> Result<Arc<dyn ServerCertVerifier>, Error> {
-    static SYSTEM: Mutex<Option<Arc<dyn ServerCertVerifier>>> = Mutex::new(None);
-    system_verifier_by(&SYSTEM, || {
+    static SYSTEM: PerProcess<Mutex<Option<Arc<dyn ServerCertVerifier>>>> =
+        PerProcess::new(|| Mutex::new(None));
+    system_verifier_by(SYSTEM.get(), || {
         rustls_platform_verifier::Verifier::new(provider()).map(|verifier| {
             let verifier: Arc<dyn ServerCertVerifier> = Arc::new(verifier);
             verifier

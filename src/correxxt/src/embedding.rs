@@ -2,13 +2,14 @@
 //! API's `RexxCreateInterpreter`. The `librexx` exports read the caller's C structures and
 //! write the answers back.
 
-use std::io::{IsTerminal, Write};
+use std::io::IsTerminal;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 use crate::compiled::{Restore, restore};
 use crate::invocation::{ProgramInput, Sinks, StartType};
 use crate::scheduler::{ActivityId, MAIN, Named};
+use crate::standard_streams::{write_error, write_output};
 use crate::{Invocation, launcher, run_program_named};
 
 /// What `RexxStart` runs: the program `name`, or the in-store pair `instore`.
@@ -53,13 +54,16 @@ pub fn version_information() -> Vec<u8> {
 /// Each message of `correxxt_inventory::errors::MESSAGES` as a C string, in its order; built once
 /// and kept, since `RexxGetErrorMessage` answers a pointer the caller never frees.
 fn message_texts() -> &'static [std::ffi::CString] {
+    #[cfg(unix)]
+    crate::signal::watch_forks();
     static TEXTS: std::sync::OnceLock<Vec<std::ffi::CString>> = std::sync::OnceLock::new();
-    TEXTS.get_or_init(|| {
+    let texts: &Vec<_> = correxxt_api::once::once(&TEXTS, || {
         correxxt_inventory::errors::MESSAGES
             .iter()
             .map(|message| std::ffi::CString::new(message.text).unwrap_or_default())
             .collect()
-    })
+    });
+    texts
 }
 
 /// The text of the message whose code (major times 1000 plus minor) is
@@ -148,9 +152,8 @@ fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)>
 /// program wrote through stdio.
 fn write_outcome(outcome: &crate::Outcome) {
     crate::signal::flush_c_streams();
-    let _ = std::io::stdout().write_all(&outcome.stdout);
-    let _ = std::io::stdout().flush();
-    let _ = std::io::stderr().write_all(&outcome.stderr);
+    let _ = write_output(&outcome.stdout);
+    let _ = write_error(&outcome.stderr);
 }
 
 /// Runs `start` in an interpreter of its own, its output on this process's standard output
@@ -177,7 +180,7 @@ pub fn rexx_start(start: Start) -> Started {
     let loaded = match load(&name, instore) {
         Ok(loaded) => loaded,
         Err((report, code)) => {
-            let _ = std::io::stderr().write_all(&report);
+            let _ = write_error(&report);
             return Started {
                 code,
                 result: None,
@@ -217,12 +220,11 @@ pub fn rexx_start(start: Start) -> Started {
             // After what the C program wrote through stdio, in that order.
             stdout: Box::new(|bytes| {
                 crate::signal::flush_c_streams();
-                let mut stdout = std::io::stdout();
-                stdout.write_all(bytes).and_then(|()| stdout.flush())
+                write_output(bytes)
             }),
             stderr: Box::new(|bytes| {
                 crate::signal::flush_c_streams();
-                std::io::stderr().write_all(bytes)
+                write_error(bytes)
             }),
             stdout_terminal: std::io::stdout().is_terminal(),
             unbuffered: crate::unbuffered_requested(),
@@ -262,10 +264,12 @@ pub fn rexx_start(start: Start) -> Started {
 /// where `output` names a file, its image written there, encoded as `encode` says. An error
 /// is reported and answers its negated number.
 pub fn translate_file(input: &[u8], output: Option<&[u8]>, encode: bool) -> i32 {
+    #[cfg(unix)]
+    crate::signal::watch_forks();
     let loaded = match load(input, None) {
         Ok(loaded) => loaded,
         Err((report, code)) => {
-            let _ = std::io::stderr().write_all(&report);
+            let _ = write_error(&report);
             return code;
         }
     };
@@ -287,7 +291,7 @@ pub fn translate_file(input: &[u8], output: Option<&[u8]>, encode: bool) -> i32 
     {
         let _ = std::fs::remove_file(path);
         let (report, _) = launcher::output_unwritable(output);
-        let _ = std::io::stderr().write_all(&report);
+        let _ = write_error(&report);
         return UNREADABLE;
     }
     0
@@ -296,6 +300,8 @@ pub fn translate_file(input: &[u8], output: Option<&[u8]>, encode: bool) -> i32 
 /// `RexxTranslateInstoreProgram`: `source`, named `name`, translated, and its image; an error
 /// is reported nowhere and answers its negated number.
 pub fn translate_instore(name: &[u8], source: Vec<u8>) -> Result<Vec<u8>, i32> {
+    #[cfg(unix)]
+    crate::signal::watch_forks();
     let (outcome, image) = crate::translate_program_with_image(name, source, Some(false));
     match outcome.error {
         Some(number) => Err(-number),
@@ -306,6 +312,8 @@ pub fn translate_instore(name: &[u8], source: Vec<u8>) -> Result<Vec<u8>, i32> {
 /// The `RexxStart` runs in flight, each with the thread that called it, in the order they
 /// began.
 fn classic_runs() -> std::sync::MutexGuard<'static, Vec<(usize, ClassicInbox)>> {
+    #[cfg(unix)]
+    crate::signal::watch_forks();
     static RUNS: std::sync::Mutex<Vec<(usize, ClassicInbox)>> = std::sync::Mutex::new(Vec::new());
     RUNS.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -669,6 +677,8 @@ static INSTANCES: std::sync::Mutex<Vec<(usize, std::sync::Arc<Shared>)>> =
     std::sync::Mutex::new(Vec::new());
 
 fn instances() -> std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>> {
+    #[cfg(unix)]
+    crate::signal::watch_forks();
     INSTANCES
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -685,6 +695,32 @@ fn instance(address: usize) -> Option<std::sync::Arc<Shared>> {
 /// id, which [`wait_in_root`] finds its own in.
 static STARTING: std::sync::Mutex<Vec<(usize, std::sync::Arc<Shared>)>> =
     std::sync::Mutex::new(Vec::new());
+
+fn starting() -> std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>> {
+    STARTING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The locks of this module's records, held over a fork ([`crate::forks::hold`]).
+#[cfg(unix)]
+pub(crate) struct Held {
+    _instances: std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>>,
+    _starting: std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>>,
+    _runs: std::sync::MutexGuard<'static, Vec<(usize, ClassicInbox)>>,
+    _threads: std::sync::MutexGuard<'static, Vec<Arc<OtherThread>>>,
+}
+
+/// Locks this module's records.
+#[cfg(unix)]
+pub(crate) fn hold() -> Held {
+    Held {
+        _instances: instances(),
+        _starting: starting(),
+        _runs: classic_runs(),
+        _threads: other_threads(),
+    }
+}
 
 /// Holds an instance's [`State::ended`] to be set when it drops, as the
 /// interpreter thread leaves its body, normally or by unwinding.
@@ -723,7 +759,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
     let spawned = std::thread::Builder::new()
         .name("rexx-interp".to_string())
         .stack_size(crate::INTERPRETER_STACK_BYTES)
-        .spawn(move || {
+        .spawn(correxxt_rxapi::threads::counted(move || {
             crate::libraries::adopt(lineage);
             crate::signal::receive();
             let (outcome, kept) = crate::run_instance(
@@ -731,10 +767,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
                 Box::new(move |context, instance, inbox| {
                     let _ = starting.inbox.set(inbox);
                     let _ = starting.instance.set(instance);
-                    STARTING
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .push((context, starting));
+                    self::starting().push((context, starting));
                 }),
             );
             *ending
@@ -746,7 +779,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
             if let Some(interp) = kept {
                 interp.wind_down();
             }
-        })
+        }))
         .ok()?;
     drop(spawned);
     let mut state = shared.state();
@@ -774,9 +807,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
 /// threads, such as the one that created the instance, before the call ends.
 pub(crate) fn wait_in_root(context: usize) -> bool {
     let shared = {
-        let mut starting = STARTING
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut starting = starting();
         let Some(at) = starting.iter().position(|(at, _)| *at == context) else {
             return false;
         };
@@ -816,9 +847,8 @@ fn end(shared: &Shared) {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take();
     if let Some(outcome) = outcome {
-        let _ = std::io::stdout().write_all(&outcome.stdout);
-        let _ = std::io::stdout().flush();
-        let _ = std::io::stderr().write_all(&outcome.stderr);
+        let _ = write_output(&outcome.stdout);
+        let _ = write_error(&outcome.stderr);
     }
     shared
         .signals

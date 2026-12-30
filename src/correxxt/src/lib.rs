@@ -257,6 +257,12 @@ pub mod sim;
 #[cfg_attr(target_family = "wasm", path = "signal_wasm.rs")]
 mod signal;
 
+// What a forked child has of its own, and the locks held over a fork.
+mod forks;
+
+// The process's standard streams, each under a lock that a forked child has anew.
+mod standard_streams;
+
 // The baton, and the synchronisation shim it, the inbox and the timer use.
 mod baton;
 mod sync;
@@ -5406,27 +5412,27 @@ fn on_thread_of<T: Send + 'static>(
     stack: usize,
     body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
 ) -> T {
-    let (deliver, delivered) = std::sync::mpsc::channel();
+    let (deliver, delivered) = correxxt_api::answer::answer();
     #[cfg(test)]
     let family = libraries::round_gate::family();
     let interpreter = std::thread::Builder::new()
         .name("rexx-interp".to_string())
         .stack_size(stack)
-        .spawn(move || {
+        .spawn(correxxt_rxapi::threads::counted(move || {
             #[cfg(test)]
             libraries::round_gate::started_by(family);
             signal::receive();
             let (outcome, kept) = body();
-            let _ = deliver.send(outcome);
+            deliver.give(outcome);
             free_ended();
             if let Some(interp) = kept {
                 interp.wind_down();
             }
-        })
+        }))
         .expect("spawning the interpreter thread");
-    match delivered.recv() {
-        Ok(outcome) => outcome,
-        Err(_) => match interpreter.join() {
+    match delivered.wait() {
+        Some(outcome) => outcome,
+        None => match interpreter.join() {
             Err(panic) => std::panic::resume_unwind(panic),
             Ok(()) => unreachable!("the interpreter thread ended without an outcome"),
         },
@@ -5968,15 +5974,12 @@ pub(crate) fn run_instance(
     // After what the embedding C program wrote through stdio, in that order.
     interp.sinks = Some(Sinks {
         stdout: Box::new(|bytes| {
-            use std::io::Write;
             signal::flush_c_streams();
-            let mut stdout = std::io::stdout();
-            stdout.write_all(bytes).and_then(|()| stdout.flush())
+            standard_streams::write_output(bytes)
         }),
         stderr: Box::new(|bytes| {
-            use std::io::Write;
             signal::flush_c_streams();
-            std::io::stderr().write_all(bytes)
+            standard_streams::write_error(bytes)
         }),
         stdout_terminal,
         unbuffered,

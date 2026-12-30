@@ -59,7 +59,7 @@ pub(crate) struct Libraries {
 /// The libraries loaded for the instances live in the process, from the first
 /// instance's creation to the end of the last one
 /// (`r[native.loading.shared]`, `r[native.loading.unload]`).
-struct Round {
+pub(crate) struct Round {
     /// The instances live.
     live: usize,
     /// Every library loaded, in the order it loaded.
@@ -82,6 +82,17 @@ impl Round {
         // This sort keeps the order of libraries with the same place.
         loaded.sort_by_key(|loaded| place_at_end(&loaded.name));
         loaded
+    }
+
+    /// Forgets the hooks and waits of every thread but this one, the only one a forked child has.
+    #[cfg(unix)]
+    pub(crate) fn leave_other_threads(&mut self) {
+        let thread = std::thread::current().id();
+        self.unloading.retain(|holder| *holder == thread);
+        for loaded in &mut self.loaded {
+            loaded.loading = loaded.loading.filter(|holder| *holder == thread);
+        }
+        self.waits.clear();
     }
 }
 
@@ -122,7 +133,7 @@ static ROUND: LazyLock<Mutex<Round>> = LazyLock::new(|| {
 /// thread waiting in [`Libraries::new`] or [`Libraries::hold`] waits for.
 static SETTLED: Condvar = Condvar::new();
 
-fn round() -> MutexGuard<'static, Round> {
+pub(crate) fn round() -> MutexGuard<'static, Round> {
     ROUND
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)

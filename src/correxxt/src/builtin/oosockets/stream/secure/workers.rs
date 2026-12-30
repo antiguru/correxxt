@@ -14,6 +14,8 @@
 use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::forks::PerProcess;
+
 /// The most threads at a time.
 const WORKERS: usize = 8;
 
@@ -47,7 +49,7 @@ impl Pool {
 }
 
 /// The process's pool.
-static POOL: Mutex<Pool> = Mutex::new(Pool::new());
+static POOL: PerProcess<Mutex<Pool>> = PerProcess::new(|| Mutex::new(Pool::new()));
 
 fn lock(pool: &Mutex<Pool>) -> MutexGuard<'_, Pool> {
     pool.lock().unwrap_or_else(PoisonError::into_inner)
@@ -55,7 +57,7 @@ fn lock(pool: &Mutex<Pool>) -> MutexGuard<'_, Pool> {
 
 /// Runs `job` on a thread of the process's pool.
 pub(super) fn run(job: Job) -> Result<(), NoWorker> {
-    submit(&POOL, job, start)
+    submit(POOL.get(), job, start)
 }
 
 /// Starts a thread that does `work`.
@@ -63,7 +65,7 @@ fn start(work: Box<dyn FnOnce() + Send>) -> std::io::Result<()> {
     std::thread::Builder::new()
         .name("oosockets tls".into())
         .stack_size(WORKER_STACK_BYTES)
-        .spawn(work)
+        .spawn(correxxt_rxapi::threads::counted(work))
         .map(|_| ())
 }
 

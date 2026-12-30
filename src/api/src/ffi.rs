@@ -760,6 +760,30 @@ static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept {
     instances: std::collections::VecDeque::new(),
 });
 
+/// The locks of the crate's process-wide records, which [`hold`] takes.
+pub struct Held {
+    _kept: std::sync::MutexGuard<'static, Kept>,
+    _attachments: std::sync::MutexGuard<'static, std::collections::BTreeMap<usize, usize>>,
+    _libraries: crate::load::ClassicLibraries,
+    #[cfg(target_os = "macos")]
+    _crypt: std::sync::MutexGuard<'static, ()>,
+    /// The last one taken, since a value may be made under any of the others.
+    _making: std::sync::MutexGuard<'static, ()>,
+}
+
+/// Locks the crate's process-wide records, for a thread that forks to hold until the fork is
+/// over, so that the child finds them whole and unlocked.
+pub fn hold() -> Held {
+    Held {
+        _kept: lock(&KEPT),
+        _attachments: lock(&ATTACHMENTS),
+        _libraries: crate::load::classic_libraries(),
+        #[cfg(target_os = "macos")]
+        _crypt: crate::crypt::turn(),
+        _making: crate::once::making(),
+    }
+}
+
 impl Kept {
     /// How many contexts' and how many instances' states are kept, besides
     /// the contexts a thread is attached to. An interpreter that ran native
@@ -1437,7 +1461,7 @@ impl Drop for ListOwner {
 #[cfg(unix)]
 fn late_key() -> Option<libc::pthread_key_t> {
     static KEY: std::sync::OnceLock<Option<libc::pthread_key_t>> = std::sync::OnceLock::new();
-    *KEY.get_or_init(|| {
+    *crate::once::once(&KEY, || {
         let mut key: libc::pthread_key_t = 0;
         // SAFETY: `key` is a place for the new key, and `free_late` is an
         // `extern "C"` function that takes the value the key held.
@@ -1744,7 +1768,7 @@ static EMBEDDER: std::sync::OnceLock<&'static dyn Embedder> = std::sync::OnceLoc
 
 /// Installs the process's [`Embedder`], once.
 pub fn set_embedder(embedder: &'static dyn Embedder) {
-    let _ = EMBEDDER.set(embedder);
+    crate::once::once(&EMBEDDER, || embedder);
 }
 
 fn embedder() -> Option<&'static dyn Embedder> {
@@ -2334,8 +2358,8 @@ unsafe fn guarded_activation_of<'a>(
             crate::values::GuardReserve::Refused => return None,
             crate::values::GuardReserve::Wait(granted) => {
                 drop(reached);
-                // The host closes the channel, and sends nothing.
-                let _ = granted.recv();
+                // The host drops the other side, and gives nothing.
+                let _ = granted.wait();
             }
         }
     }

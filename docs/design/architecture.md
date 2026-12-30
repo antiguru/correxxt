@@ -319,6 +319,17 @@ table, not guessed.
   every live interpreter. The command installs them for good. A host has its own actions back once
   its last `RexxStart` or instance has ended, and so has a child it forks, since the timer thread
   doesn't live there. A signal that no program takes as a HALT is left to them.
+* **Forks.** A host may fork while other threads of it run programs, and run programs in the child
+  (`src/correxxt/src/forks.rs`). What a thread of the process serves (the timer, the connection to
+  the service, the socket reactor, the pools for lookups and TLS) each process makes for itself,
+  as it does the locks on its standard streams, which a thread holds while it waits for input. The
+  locks on what the child has from its parent are held over the fork, and so is the one under which
+  a process makes its tables (`correxxt_api::once`): a `static` `OnceLock` or `LazyLock` of its own
+  could stay half filled in the child. A thread that a host may fork from waits on a condition
+  variable (`correxxt_api::answer`) and not in a channel of `std`'s, whose waits a child on macOS
+  can't repeat. A thread of the interpreter's runs its work under `correxxt_rxapi::threads::counted`,
+  so that no fork comes into its start or end, where `std` takes a lock of its own. For the C
+  library's locks on its streams, they are flushed under `correxxt_rxapi::threads::apart`.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones
@@ -396,9 +407,12 @@ Linux and Apple's systems. On Windows `lib.rs` builds `host_windows.rs` in its p
   code already had: socket waits without `epoll` poll on a pool thread, and the timer without
   `timerfd` uses the poll's timeout.
 * Where a host cannot create a descriptor close-on-exec in one call, the process's own
-  descriptors are made under a shared lock that the start of a child process takes exclusively,
-  so no child inherits one half made. The lock is `src/rxapi/src/inheritance.rs`, the
-  lowest crate the API client and the interpreter share, so both take the same one.
+  descriptors are made and child processes started one at a time, so no child inherits one half
+  made. The turns are in `src/rxapi/src/inheritance.rs`, the lowest crate the API client and the
+  interpreter share, so both take the same ones. No lock is held during a turn, since a macOS
+  process forks one thread at a time and a turn can wait for another thread's fork. So a host's
+  fork waits for a descriptor that is being made, but not for a child's start, whose pipes a forked
+  child can inherit half made.
 * Tests that read `/proc`, set another process's limits or use GNU `env` are compiled on Linux
   only, each with the reason beside its `cfg`.
 * macOS is checked nightly on `main` (`.github/workflows/macos-nightly.yml`), unless the last
