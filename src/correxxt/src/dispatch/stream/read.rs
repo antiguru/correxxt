@@ -92,13 +92,12 @@ pub(super) struct OffBaton {
     before: bool,
 }
 
-/// The descriptor that a read which would have waited waits on instead, and the descriptor that
-/// it is, where the read made one for the wait, which must stay open while the wait polls it.
-/// Windows has no wait for the data of a pipe, so a read there is tried again every few
-/// milliseconds.
+/// The descriptor that a read which would have waited waits on instead, or on Windows the pipe,
+/// and the descriptor that it is, where the read made one for the wait, which must stay open while
+/// the wait polls it.
 pub(super) struct Waiting {
-    #[cfg(unix)]
-    pub descriptor: i32,
+    #[cfg(any(unix, windows))]
+    pub source: crate::builtin::rxsock::DataSource,
     #[cfg(unix)]
     pub watch: Option<std::os::fd::OwnedFd>,
 }
@@ -198,25 +197,26 @@ fn would_wait(file: &std::fs::File, taken: &mut Option<u8>) -> bool {
     let watch: Option<std::os::fd::OwnedFd> = None;
     #[cfg(not(target_vendor = "apple"))]
     let _ = &taken;
-    let descriptor = watch
+    let source = watch
         .as_ref()
         .map_or_else(|| file.as_raw_fd(), std::os::fd::AsRawFd::as_raw_fd);
-    WAITS_ON.set(Some(Waiting { descriptor, watch }));
+    WAITS_ON.set(Some(Waiting { source, watch }));
     true
 }
 
 /// [`would_wait`] for a pipe, the one transient stream of Windows whose state can be asked.
 #[cfg(windows)]
 fn would_wait(file: &std::fs::File, _taken: &mut Option<u8>) -> bool {
-    if !OFF_BATON.get()
-        || !matches!(
-            crate::host::pipe_state(file),
-            Some(crate::host::PipeState::Holds(0))
-        )
-    {
+    if !OFF_BATON.get() || !crate::host::pipe_is_empty(file) {
         return false;
     }
-    WAITS_ON.set(Some(Waiting {}));
+    // The wait has a handle of its own, since the stream's file goes back to the stream.
+    let Ok(source) = file.try_clone() else {
+        return false;
+    };
+    WAITS_ON.set(Some(Waiting {
+        source: std::sync::Arc::new(source),
+    }));
     true
 }
 

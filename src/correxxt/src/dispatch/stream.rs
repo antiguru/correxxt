@@ -1435,9 +1435,9 @@ fn park_read(
         None
     };
     #[cfg(any(unix, windows))]
-    crate::builtin::rxsock::park_descriptor_native(
+    crate::builtin::rxsock::park_data_native(
         interp,
-        watched(&waiting),
+        waiting.source,
         Box::new(ReadWait {
             reading,
             guard,
@@ -1610,18 +1610,6 @@ struct ReadWait {
     watch: Option<std::os::fd::OwnedFd>,
 }
 
-/// The descriptor a read waits on; none on Windows, where the wait tries the read again.
-#[cfg(any(unix, windows))]
-fn watched(waiting: &read::Waiting) -> Option<crate::builtin::rxsock_sys::SocketId> {
-    #[cfg(unix)]
-    return Some(waiting.descriptor);
-    #[cfg(windows)]
-    {
-        let read::Waiting {} = waiting;
-        None
-    }
-}
-
 /// `reading` run once, with a wait for data parking it where the stream is not one of records:
 /// its answer, and the descriptor a read that would have waited waits on instead.
 #[inline(always)]
@@ -1693,22 +1681,15 @@ fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Fai
                 .into());
             }
         };
-        let descriptor = watched(&waiting);
+        let source = waiting.source;
         #[cfg(unix)]
         {
             wait.watch = waiting.watch;
         }
         if !pinned {
-            return crate::builtin::rxsock::park_descriptor(
-                interp,
-                descriptor,
-                wait,
-                kept,
-                read_resumed,
-            );
+            return crate::builtin::rxsock::park_data(interp, source, wait, kept, read_resumed);
         }
-        let (again, held) =
-            crate::builtin::rxsock::wait_descriptor_pinned(interp, descriptor, wait, kept)?;
+        let (again, held) = crate::builtin::rxsock::wait_data_pinned(interp, source, wait, kept)?;
         (ended, wait) = (again, read_wait(held)?);
     };
     if let Some((object, scope)) = wait.guard
