@@ -223,6 +223,41 @@ fn the_installations_bin_comes_first() {
     );
 }
 
+/// **A host whose current directory cannot be read still finds the installation's `rxapi`**:
+/// only the relative directories of `PATH` need that directory, so the search passes over them
+/// and goes on. The host runs in a directory removed under it, whose path the system can no
+/// longer answer, as a host that dropped to a user who may not enter it can't on macOS.
+#[test]
+// spec: util.macrospace.service.deviation.309
+fn a_host_whose_current_directory_is_gone_finds_the_installations_rxapi() {
+    let layout = Layout::new("gone");
+    let library = layout.library("install/lib");
+    layout.rxapi("install/bin/rxapi");
+    std::fs::create_dir_all(layout.path("gone")).expect("the directory to remove");
+    let _ = std::fs::remove_file(layout.path("started.log"));
+    let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+        .args(["-k", "5", "30", "sh", "-c"])
+        .arg("cd \"$0\" && rmdir \"$0\" && exec \"$1\" \"$2\"")
+        .arg(layout.path("gone"))
+        .arg(layout.host())
+        .arg(&library)
+        .current_dir(layout.path(""))
+        .env_clear()
+        .env("PATH", format!("tools:{SYSTEM}"))
+        .env("REXX_API_DIR", layout.path("api"))
+        .output()
+        .expect("the host runs");
+    let output = bounded::ended_on_its_own(output, "the host");
+    let log = std::fs::read_to_string(layout.path("started.log")).unwrap_or_default();
+    assert_eq!(
+        (String::from_utf8_lossy(&output.stdout).into_owned(), log),
+        (
+            "0\n".to_string(),
+            format!("{}\n", layout.path("install/lib/../bin/rxapi").display())
+        )
+    );
+}
+
 /// Without an installation's `bin`, the `rxapi` beside the host program is started (Deviation
 /// 309), and then the one on `PATH`; with none of them the call answers 1004. An `rxapi` beside
 /// the library alone is not looked for.
