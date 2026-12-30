@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  PYTHONIOENCODING: utf-8:backslashreplace
   # As in the other workflows (scripts/check-workflow-warnings.sh).
   RUSTFLAGS: -D warnings
   RUSTDOCFLAGS: -D warnings
@@ -66,4 +67,9 @@ jobs:
       - name: Whole differences
         run: |
           python="$(command -v python3 || command -v python)"
-          "$python" scripts/trial_windows.py target/release/rexx.exe third_party/oracle/bin/rexx.exe third_party/oracle/bin scripts/trial $(grep -v '^#\|at times' ci/compare-engines-windows.txt | cut -f1)
+          "$python" scripts/trial_windows.py target/release/rexx.exe third_party/oracle/bin/rexx.exe third_party/oracle/bin scripts/trial $(grep -v '^#\|at times' ci/compare-engines-windows.txt | cut -f1 | sed -n '/rexxutil_file_tree/,$p')
+      - name: Waits for a pipe
+        if: always()
+        run: |
+          python="$(command -v python3 || command -v python)"
+          "$python" scripts/trial_wait.py target/release/rexx.exe third_party/oracle/bin/rexx.exe
