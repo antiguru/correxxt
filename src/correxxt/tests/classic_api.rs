@@ -3116,8 +3116,8 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
 /// restarts: that SAY keeps waiting, as in ooRexx, and the driver's alarm ends it. Buffered output
 /// that waits for room once the program has ended is broken off by the signal too, which no
 /// program then takes, so the host's own action for it applies. A halt that the host asks for
-/// with `RexxSetHalt` from another thread ends the SAY too.
-// spec: instr.say.halt
+/// with `RexxSetHalt` from another thread ends the SAY too, and a trace line that waits for room.
+// spec: instr.say.halt bif.charout.std.halt
 #[test]
 fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
     let files = [
@@ -3128,6 +3128,11 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
         (
             "buffered.rex",
             "do 50; say copies('x', 1000); end\nreturn 'ended'\n",
+        ),
+        (
+            "trace.rex",
+            "signal on halt name h\ntrace c\naddress system 'true'\nreturn 'ended'\n\
+             h: return 'halted'\n",
         ),
     ];
     for (arguments, expected) in [
@@ -3143,6 +3148,10 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
         // activity waits off the baton for it, or for a halt.
         (
             &["say.rex", "sethalt"][..],
+            Some("halted, own handler not set\n"),
+        ),
+        (
+            &["trace.rex", "sethalt", "error", "full"][..],
             Some("halted, own handler not set\n"),
         ),
         (
