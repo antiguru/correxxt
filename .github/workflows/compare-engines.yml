@@ -56,13 +56,6 @@ jobs:
           cmake -S third_party/ooRexx -B third_party/oracle \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release
           cmake --build third_party/oracle --parallel 4
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache-key: compare-engines
-      - name: Build correxxt
-        run: >
-          cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
-          -p correxxt-rxapi --lib --bin rexx --bin rxapi
       - name: Trial
         run: |
           python="$(command -v python3 || command -v python)"

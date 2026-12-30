@@ -15,8 +15,8 @@ import shutil
 for f in libs.iterdir():
     if f.is_file() and not ce.INTERPRETER.fullmatch(f.name):
         shutil.copy(f, lib)
-both = (("ours", rexx), ("theirs", oorexx))
-for name in names:
+both = tuple(x for x in (("ours", rexx), ("theirs", oorexx)) if x[1].is_file())
+for name in names if len(both) == 2 else []:
     print(f"##### {name}", flush=True)
     outs = []
     for which, exe in both:
@@ -45,7 +45,21 @@ for p in sorted(probes.glob("*.rex")):
         except subprocess.TimeoutExpired as e:
             print("(no end)", e.stdout, flush=True)
 
-import _winapi
+import _winapi, ctypes
+k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+def connected(h):
+    """Waits for a client that stays: a program may open the pipe only to look at it."""
+    while True:
+        try:
+            _winapi.ConnectNamedPipe(h, 0)
+        except OSError:
+            pass
+        time.sleep(0.3)
+        try:
+            _winapi.PeekNamedPipe(h)
+            return
+        except OSError:
+            k32.DisconnectNamedPipe(ctypes.c_void_p(h))
 def pipe_case(label, source, script, stdin=False):
     """Runs source with a pipe named by PIPE (or as stdin) that `script` feeds: a list of (seconds, bytes or None to close)."""
     for which, exe in both:
@@ -59,7 +73,7 @@ def pipe_case(label, source, script, stdin=False):
         def feed():
             try:
                 if not stdin:
-                    _winapi.ConnectNamedPipe(h, 0)
+                    connected(h)
                 for wait, data in script:
                     time.sleep(wait)
                     if data is None:
