@@ -72,15 +72,16 @@ filter unnoticed.
 ### Tests that need root
 
 Some tests give a file or a program to one user and run a program as another, which only root can
-do. They are in a module named `needs_root` of their test file and marked ignored, so a run that
-does not ask for them reports them as skipped. Each one fails where it runs without root. The first
-`shard` job on Linux and the `standalone` job on macOS ask for that module and run its test binaries
-with `sudo`, and the step fails where it finds no such test. To run them on a machine that you can
-throw away, name `sudo` as the runner of your target, here for Linux on x86-64:
+do. They are in modules named `needs_root` of the package `correxxt` and marked ignored, so a run
+that does not ask for them reports them as skipped. Each one fails where it runs without root. The
+first `shard` job on Linux and the `standalone` job on macOS ask for those modules and run their
+test binaries with `sudo`, and the step fails where it finds no such test. `tests/root_tests.rs` of
+`correxxt-core` fails where a test ignored for want of root is anywhere else. To run them on a
+machine that you can throw away, name `sudo` as the runner of your target, here for Linux on x86-64:
 
 ```sh
 CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER='sudo env TMPDIR=/var/tmp' \
-    cargo nextest run --workspace --run-ignored only -E 'package(correxxt) & test(/^needs_root::/)'
+    cargo nextest run --workspace --run-ignored only -E 'package(correxxt) & test(/(^|::)needs_root::/)'
 ```
 
 ## The gate
