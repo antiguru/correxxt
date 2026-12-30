@@ -10,6 +10,7 @@ mod bounded;
 use correxxt_cast::CastLossy;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 /// The length of the large string, in bytes.
 const LENGTH: u64 = 64_000_000;
@@ -25,18 +26,22 @@ fn program(fill: char, case: &str) -> String {
 }
 
 /// The peak resident set in KiB of a run of `case` over `x` of `fill`, with
-/// its standard output a pipe.
-fn peak_kib(dir: &Path, fill: char, case: &str) -> u64 {
+/// its standard output a pipe that is read from `delay` after the start.
+fn peak_kib(dir: &Path, fill: char, case: &str, delay: Duration) -> u64 {
     let file = dir.join("case.rex");
     std::fs::write(&file, program(fill, case)).expect("the program is writable");
-    let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+    let child = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
         .args(["-k", "5", "120"])
         .arg(env!("CARGO_BIN_EXE_rexx"))
         .arg(&file)
         .current_dir(dir)
         .stdin(Stdio::null())
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .expect("the run spawns");
+    std::thread::sleep(delay);
+    let output = child.wait_with_output().expect("the run ends");
     let output = bounded::ended_on_its_own(output, case);
     assert_eq!(
         (
@@ -62,7 +67,7 @@ fn a_large_operand_is_read_where_it_is() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("large-string-copies");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a scratch directory");
-    let base = peak_kib(&dir, 'a', "nop");
+    let base = peak_kib(&dir, 'a', "nop", Duration::ZERO);
     let copy_kib = f64::cast_lossy(LENGTH) / 1024.0;
     let mut cases = 0;
     datadriven::walk("tests/large_string_copies", |file| {
@@ -72,10 +77,25 @@ fn a_large_operand_is_read_where_it_is() {
             let fill: char = case.take_arg("fill").expect("a fill");
             let program = case.input.trim_end();
             let extra =
-                f64::cast_lossy(peak_kib(&dir, fill, program).saturating_sub(base)) / copy_kib;
+                f64::cast_lossy(peak_kib(&dir, fill, program, Duration::ZERO).saturating_sub(base))
+                    / copy_kib;
             format!("{:.2}\n", (extra * 4.0).round() / 4.0)
         });
     });
     assert!(cases > 0, "no case ran");
     std::fs::remove_dir_all(&dir).expect("the directory is removed");
+}
+
+/// **A SAY that waits for room holds its line once**, as one that doesn't: the pipe is read only
+/// a second after the start, so the write has long been left to a thread of the pool.
+#[test]
+fn a_large_say_that_waits_holds_one_copy() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("large-string-waits");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a scratch directory");
+    let base = peak_kib(&dir, 'a', "nop", Duration::ZERO);
+    let waited = peak_kib(&dir, 'a', "say x", Duration::from_secs(1));
+    std::fs::remove_dir_all(&dir).expect("the directory is removed");
+    let copies = f64::cast_lossy(waited.saturating_sub(base)) / (f64::cast_lossy(LENGTH) / 1024.0);
+    assert!((0.75..1.25).contains(&copies), "{copies} copies");
 }

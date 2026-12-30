@@ -1054,12 +1054,13 @@ impl Interp {
             buffer.clear();
             return written;
         };
-        let rest = buffer.split_off(moved.written);
-        buffer.clear();
+        // The buffer itself goes to the thread that writes, since a copy of the rest would hold a
+        // long line twice.
+        let bytes = std::mem::take(buffer);
         if may_move {
-            self.write_moved_output(which, moved.begun, rest)
+            self.write_moved_output(which, moved.begun, bytes, moved.written)
         } else {
-            crate::standard_streams::write_rest(which == 1, moved.begun, &rest)
+            crate::standard_streams::write_rest(which == 1, moved.begun, &bytes[moved.written..])
         }
     }
 
@@ -1106,9 +1107,19 @@ impl Interp {
         }
         let start = self.output_writing_from();
         let buffer = self.output_buffer(which);
-        let own = buffer.split_off(start.min(buffer.len()));
+        // Whole where nothing stands before them, so that a long line is not held twice.
+        let own = if start == 0 {
+            std::mem::take(buffer)
+        } else {
+            buffer.split_off(start.min(buffer.len()))
+        };
         if self.wait_for_moved_output(which) {
-            self.output_buffer(which).extend_from_slice(&own);
+            let buffer = self.output_buffer(which);
+            if buffer.is_empty() {
+                *buffer = own;
+            } else {
+                buffer.extend_from_slice(&own);
+            }
             return true;
         }
         // A halt ended the wait: the write it waited to make failed as one a halt breaks off.

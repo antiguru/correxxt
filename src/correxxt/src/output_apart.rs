@@ -175,20 +175,21 @@ impl Interp {
         }
     }
 
-    /// Writes `bytes`, the rest of a write to `which` that waited for room after it had begun with
-    /// `begun` halting signals, on a thread of the pool while the activity waits off the baton.
-    /// Each halt that wakes the activity signals that thread until the write has ended, as for a
-    /// write to a pipe that waits for room, and the write then breaks off where the stream takes
-    /// nothing for half a second. Where no thread can be had, the write goes on here.
+    /// Writes `bytes` from `written` on, the rest of a write to `which` that waited for room after
+    /// it had begun with `begun` halting signals, on a thread of the pool while the activity waits
+    /// off the baton. Each halt that wakes the activity signals that thread until the write has
+    /// ended, as for a write to a pipe that waits for room, and the write then breaks off where the
+    /// stream takes nothing for half a second. Where no thread can be had, the write goes on here.
     pub(crate) fn write_moved_output(
         &mut self,
         which: usize,
         begun: u32,
         bytes: Vec<u8>,
+        written: usize,
     ) -> std::io::Result<()> {
         let error = which == 1;
         let Ok(Some(worker)) = self.pool.reserve() else {
-            return crate::standard_streams::write_rest(error, begun, &bytes);
+            return crate::standard_streams::write_rest(error, begun, &bytes[written..]);
         };
         let moved = Arc::new(Moved {
             state: Mutex::default(),
@@ -196,15 +197,16 @@ impl Interp {
         let mark = EndMark::unregistered();
         let mut halting = Halting::new();
         let (stop, writer) = (Arc::clone(&halting.stop), Arc::clone(&halting.writer));
-        let (written, ended) = (Arc::clone(&moved), Arc::clone(&mark));
+        let (write, ended) = (Arc::clone(&moved), Arc::clone(&mark));
         worker.run(Box::new(move || {
             *writer.lock().unwrap_or_else(PoisonError::into_inner) =
                 Some(crate::signal::Interrupter::here());
-            let result = crate::standard_streams::write_moved(error, begun, &bytes, &stop);
+            let result =
+                crate::standard_streams::write_moved(error, begun, &bytes[written..], &stop);
             // Once the writer is taken back under its lock no signal reaches this thread, which
             // goes on to the pool's next work; one sent before is taken before the lock is.
             *writer.lock().unwrap_or_else(PoisonError::into_inner) = None;
-            written.end(result);
+            write.end(result);
             ended.end();
         }));
         self.output_moves.lasting[which] = Some(Arc::clone(&moved));
