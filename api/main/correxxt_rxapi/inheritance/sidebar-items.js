@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["creating","hold","is_spawning","spawning"],"struct":["Held"]};
+window.SIDEBAR_ITEMS = {"fn":["creating","is_spawning","spawning"]};

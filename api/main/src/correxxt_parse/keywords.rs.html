@@ -17,7 +17,7 @@
 <a href=#17 id=17 data-nosnippet>17</a>//!
 <a href=#18 id=18 data-nosnippet>18</a>//! They mean nothing in a table that is not over [`table`].
 <a href=#19 id=19 data-nosnippet>19</a>
-<a href=#20 id=20 data-nosnippet>20</a></span><span class="kw">use </span>std::sync::LazyLock;
+<a href=#20 id=20 data-nosnippet>20</a></span><span class="kw">use </span>correxxt_forks::OnceLock;
 <a href=#21 id=21 data-nosnippet>21</a>
 <a href=#22 id=22 data-nosnippet>22</a><span class="kw">use </span><span class="kw">crate</span>::symbols::{SymbolId, SymbolTable};
 <a href=#23 id=23 data-nosnippet>23</a>
@@ -73,14 +73,14 @@
 <a href=#73 id=73 data-nosnippet>73</a><span class="doccomment">/// The table that holds the keywords and nothing else, for [`SymbolTable::over`]. It is
 <a href=#74 id=74 data-nosnippet>74</a>/// the same one at every call.
 <a href=#75 id=75 data-nosnippet>75</a></span><span class="kw">pub fn </span>table() -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>SymbolTable {
-<a href=#76 id=76 data-nosnippet>76</a>    <span class="kw">static </span>TABLE: LazyLock&lt;SymbolTable&gt; = LazyLock::new(|| {
-<a href=#77 id=77 data-nosnippet>77</a>        <span class="kw">let </span><span class="kw-2">mut </span>table = SymbolTable::default();
-<a href=#78 id=78 data-nosnippet>78</a>        <span class="kw">for </span>word <span class="kw">in </span>WORDS {
-<a href=#79 id=79 data-nosnippet>79</a>            table.intern(word);
-<a href=#80 id=80 data-nosnippet>80</a>        }
-<a href=#81 id=81 data-nosnippet>81</a>        table
-<a href=#82 id=82 data-nosnippet>82</a>    });
-<a href=#83 id=83 data-nosnippet>83</a>    <span class="kw-2">&amp;</span>TABLE
+<a href=#76 id=76 data-nosnippet>76</a>    <span class="kw">static </span>TABLE: OnceLock&lt;SymbolTable&gt; = OnceLock::new();
+<a href=#77 id=77 data-nosnippet>77</a>    TABLE.get_or_init(|| {
+<a href=#78 id=78 data-nosnippet>78</a>        <span class="kw">let </span><span class="kw-2">mut </span>table = SymbolTable::default();
+<a href=#79 id=79 data-nosnippet>79</a>        <span class="kw">for </span>word <span class="kw">in </span>WORDS {
+<a href=#80 id=80 data-nosnippet>80</a>            table.intern(word);
+<a href=#81 id=81 data-nosnippet>81</a>        }
+<a href=#82 id=82 data-nosnippet>82</a>        table
+<a href=#83 id=83 data-nosnippet>83</a>    })
 <a href=#84 id=84 data-nosnippet>84</a>}
 <a href=#85 id=85 data-nosnippet>85</a>
 <a href=#86 id=86 data-nosnippet>86</a><span class="doccomment">/// A new table over [`table`], to read a text with.

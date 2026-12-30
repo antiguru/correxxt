@@ -2,9 +2,9 @@
 <a href=#2 id=2 data-nosnippet>2</a>//! takes, and the one dispatch every implementation hangs off.
 <a href=#3 id=3 data-nosnippet>3</a>
 <a href=#4 id=4 data-nosnippet>4</a></span><span class="kw">use </span>rustc_hash::{FxHashMap, FxHashSet};
-<a href=#5 id=5 data-nosnippet>5</a><span class="kw">use </span>std::sync::OnceLock;
-<a href=#6 id=6 data-nosnippet>6</a>
-<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span>correxxt_api::once::once;
+<a href=#5 id=5 data-nosnippet>5</a>
+<a href=#6 id=6 data-nosnippet>6</a><span class="kw">use </span>correxxt_forks::OnceLock;
+<a href=#7 id=7 data-nosnippet>7</a>
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span>correxxt_core::{Decoded, ObjRef};
 <a href=#9 id=9 data-nosnippet>9</a>
 <a href=#10 id=10 data-nosnippet>10</a><span class="kw">use </span><span class="kw">crate</span>::error::{Failure, Raised};
@@ -675,7 +675,7 @@
 <a href=#675 id=675 data-nosnippet>675</a><span class="doccomment">/// The builtin names this crate dispatches, as a set built once.
 <a href=#676 id=676 data-nosnippet>676</a></span><span class="kw">fn </span>in_scope() -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>FxHashSet&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
 <a href=#677 id=677 data-nosnippet>677</a>    <span class="kw">static </span>NAMES: OnceLock&lt;FxHashSet&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt;&gt; = OnceLock::new();
-<a href=#678 id=678 data-nosnippet>678</a>    once(<span class="kw-2">&amp;</span>NAMES, || {
+<a href=#678 id=678 data-nosnippet>678</a>    NAMES.get_or_init(|| {
 <a href=#679 id=679 data-nosnippet>679</a>        correxxt_inventory::builtins::in_scope()
 <a href=#680 id=680 data-nosnippet>680</a>            .into_iter()
 <a href=#681 id=681 data-nosnippet>681</a>            .collect()
@@ -694,7 +694,7 @@
 <a href=#694 id=694 data-nosnippet>694</a>/// loud from inside the builtin's own code.
 <a href=#695 id=695 data-nosnippet>695</a></span><span class="kw">fn </span>wholly_excluded() -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>FxHashSet&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
 <a href=#696 id=696 data-nosnippet>696</a>    <span class="kw">static </span>NAMES: OnceLock&lt;FxHashSet&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt;&gt; = OnceLock::new();
-<a href=#697 id=697 data-nosnippet>697</a>    once(<span class="kw-2">&amp;</span>NAMES, || {
+<a href=#697 id=697 data-nosnippet>697</a>    NAMES.get_or_init(|| {
 <a href=#698 id=698 data-nosnippet>698</a>        correxxt_inventory::builtins::wholly_excluded()
 <a href=#699 id=699 data-nosnippet>699</a>            .into_iter()
 <a href=#700 id=700 data-nosnippet>700</a>            .collect()
@@ -797,7 +797,7 @@
 <a href=#797 id=797 data-nosnippet>797</a>    <span class="kw">let </span>BuiltinTarget::Row(row) = target <span class="kw">else </span>{
 <a href=#798 id=798 data-nosnippet>798</a>        <span class="kw">return </span><span class="bool-val">false</span>;
 <a href=#799 id=799 data-nosnippet>799</a>    };
-<a href=#800 id=800 data-nosnippet>800</a>    once(<span class="kw-2">&amp;</span>BY_ROW, || {
+<a href=#800 id=800 data-nosnippet>800</a>    BY_ROW.get_or_init(|| {
 <a href=#801 id=801 data-nosnippet>801</a>        IMPLEMENTED
 <a href=#802 id=802 data-nosnippet>802</a>            .iter()
 <a href=#803 id=803 data-nosnippet>803</a>            .map(|builtin| QUIET.contains(<span class="kw-2">&amp;</span>builtin.name))
@@ -808,7 +808,7 @@
 <a href=#808 id=808 data-nosnippet>808</a><span class="doccomment">/// Every implemented builtin's row, keyed by the bytes a call site spells.
 <a href=#809 id=809 data-nosnippet>809</a></span><span class="kw">fn </span>rows() -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>FxHashMap&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8], u16&gt; {
 <a href=#810 id=810 data-nosnippet>810</a>    <span class="kw">static </span>ROWS: OnceLock&lt;FxHashMap&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8], u16&gt;&gt; = OnceLock::new();
-<a href=#811 id=811 data-nosnippet>811</a>    once(<span class="kw-2">&amp;</span>ROWS, || {
+<a href=#811 id=811 data-nosnippet>811</a>    ROWS.get_or_init(|| {
 <a href=#812 id=812 data-nosnippet>812</a>        IMPLEMENTED
 <a href=#813 id=813 data-nosnippet>813</a>            .iter()
 <a href=#814 id=814 data-nosnippet>814</a>            .enumerate()

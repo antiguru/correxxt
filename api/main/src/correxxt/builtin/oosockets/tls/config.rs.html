@@ -10,32 +10,32 @@
 <a href=#10 id=10 data-nosnippet>10</a>//! (`r[oosockets.index.trust.exact]`). A pin is checked after the
 <a href=#11 id=11 data-nosnippet>11</a>//! verification, which it does not replace.
 <a href=#12 id=12 data-nosnippet>12</a>
-<a href=#13 id=13 data-nosnippet>13</a></span><span class="kw">use </span>std::sync::{Arc, Mutex, OnceLock, PoisonError};
+<a href=#13 id=13 data-nosnippet>13</a></span><span class="kw">use </span>std::sync::{Arc, Mutex, PoisonError};
 <a href=#14 id=14 data-nosnippet>14</a>
-<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span>rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-<a href=#16 id=16 data-nosnippet>16</a><span class="kw">use </span>rustls::client::{ResolvesClientCert, WebPkiServerVerifier};
-<a href=#17 id=17 data-nosnippet>17</a><span class="kw">use </span>rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
-<a href=#18 id=18 data-nosnippet>18</a><span class="kw">use </span>rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
-<a href=#19 id=19 data-nosnippet>19</a><span class="kw">use </span>rustls::server::{ClientHello, ResolvesServerCert, WebPkiClientVerifier};
-<a href=#20 id=20 data-nosnippet>20</a><span class="kw">use </span>rustls::sign::CertifiedKey;
-<a href=#21 id=21 data-nosnippet>21</a><span class="kw">use </span>rustls::{
-<a href=#22 id=22 data-nosnippet>22</a>    CertificateError, ClientConfig, DigitallySignedStruct, DistinguishedName, Error, RootCertStore,
-<a href=#23 id=23 data-nosnippet>23</a>    ServerConfig, SignatureScheme, SupportedProtocolVersion,
-<a href=#24 id=24 data-nosnippet>24</a>};
-<a href=#25 id=25 data-nosnippet>25</a><span class="kw">use </span>rustls_pki_types::{CertificateDer, ServerName, UnixTime};
-<a href=#26 id=26 data-nosnippet>26</a>
-<a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span><span class="kw">super</span>::settings::{ClientAuth, Settings, Version, name_matches};
-<a href=#28 id=28 data-nosnippet>28</a><span class="kw">use </span><span class="kw">super</span>::x509::{<span class="self">self</span>, AltName};
-<a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span><span class="kw">crate</span>::Failure;
-<a href=#30 id=30 data-nosnippet>30</a><span class="kw">use </span><span class="kw">crate</span>::error::Raised;
-<a href=#31 id=31 data-nosnippet>31</a><span class="kw">use </span><span class="kw">crate</span>::forks::PerProcess;
-<a href=#32 id=32 data-nosnippet>32</a>
-<a href=#33 id=33 data-nosnippet>33</a><span class="doccomment">/// The cryptography every configuration uses: `aws-lc-rs`'s.
-<a href=#34 id=34 data-nosnippet>34</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>provider() -&gt; Arc&lt;CryptoProvider&gt; {
-<a href=#35 id=35 data-nosnippet>35</a>    <span class="kw">static </span>PROVIDER: OnceLock&lt;Arc&lt;CryptoProvider&gt;&gt; = OnceLock::new();
-<a href=#36 id=36 data-nosnippet>36</a>    Arc::clone(correxxt_api::once::once(<span class="kw-2">&amp;</span>PROVIDER, || {
-<a href=#37 id=37 data-nosnippet>37</a>        Arc::new(rustls::crypto::aws_lc_rs::default_provider())
-<a href=#38 id=38 data-nosnippet>38</a>    }))
+<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span>correxxt_forks::OnceLock;
+<a href=#16 id=16 data-nosnippet>16</a>
+<a href=#17 id=17 data-nosnippet>17</a><span class="kw">use </span>rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+<a href=#18 id=18 data-nosnippet>18</a><span class="kw">use </span>rustls::client::{ResolvesClientCert, WebPkiServerVerifier};
+<a href=#19 id=19 data-nosnippet>19</a><span class="kw">use </span>rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
+<a href=#20 id=20 data-nosnippet>20</a><span class="kw">use </span>rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
+<a href=#21 id=21 data-nosnippet>21</a><span class="kw">use </span>rustls::server::{ClientHello, ResolvesServerCert, WebPkiClientVerifier};
+<a href=#22 id=22 data-nosnippet>22</a><span class="kw">use </span>rustls::sign::CertifiedKey;
+<a href=#23 id=23 data-nosnippet>23</a><span class="kw">use </span>rustls::{
+<a href=#24 id=24 data-nosnippet>24</a>    CertificateError, ClientConfig, DigitallySignedStruct, DistinguishedName, Error, RootCertStore,
+<a href=#25 id=25 data-nosnippet>25</a>    ServerConfig, SignatureScheme, SupportedProtocolVersion,
+<a href=#26 id=26 data-nosnippet>26</a>};
+<a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span>rustls_pki_types::{CertificateDer, ServerName, UnixTime};
+<a href=#28 id=28 data-nosnippet>28</a>
+<a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span><span class="kw">super</span>::settings::{ClientAuth, Settings, Version, name_matches};
+<a href=#30 id=30 data-nosnippet>30</a><span class="kw">use </span><span class="kw">super</span>::x509::{<span class="self">self</span>, AltName};
+<a href=#31 id=31 data-nosnippet>31</a><span class="kw">use </span><span class="kw">crate</span>::Failure;
+<a href=#32 id=32 data-nosnippet>32</a><span class="kw">use </span><span class="kw">crate</span>::error::Raised;
+<a href=#33 id=33 data-nosnippet>33</a><span class="kw">use </span><span class="kw">crate</span>::forks::PerProcess;
+<a href=#34 id=34 data-nosnippet>34</a>
+<a href=#35 id=35 data-nosnippet>35</a><span class="doccomment">/// The cryptography every configuration uses: `aws-lc-rs`'s.
+<a href=#36 id=36 data-nosnippet>36</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>provider() -&gt; Arc&lt;CryptoProvider&gt; {
+<a href=#37 id=37 data-nosnippet>37</a>    <span class="kw">static </span>PROVIDER: OnceLock&lt;Arc&lt;CryptoProvider&gt;&gt; = OnceLock::new();
+<a href=#38 id=38 data-nosnippet>38</a>    Arc::clone(PROVIDER.get_or_init(|| Arc::new(rustls::crypto::aws_lc_rs::default_provider())))
 <a href=#39 id=39 data-nosnippet>39</a>}
 <a href=#40 id=40 data-nosnippet>40</a>
 <a href=#41 id=41 data-nosnippet>41</a><span class="doccomment">/// The versions of TLS from `oldest` to `newest`
@@ -261,7 +261,7 @@
 <a href=#261 id=261 data-nosnippet>261</a>/// (`r[oosockets.tlssocket.new]`).
 <a href=#262 id=262 data-nosnippet>262</a></span><span class="kw">fn </span>system_verifier() -&gt; <span class="prelude-ty">Result</span>&lt;Arc&lt;<span class="kw">dyn </span>ServerCertVerifier&gt;, Error&gt; {
 <a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">static </span>SYSTEM: PerProcess&lt;Mutex&lt;<span class="prelude-ty">Option</span>&lt;Arc&lt;<span class="kw">dyn </span>ServerCertVerifier&gt;&gt;&gt;&gt; =
-<a href=#264 id=264 data-nosnippet>264</a>        PerProcess::new(|| Mutex::new(<span class="prelude-val">None</span>));
+<a href=#264 id=264 data-nosnippet>264</a>        PerProcess::new(|| Mutex::from(<span class="prelude-val">None</span>));
 <a href=#265 id=265 data-nosnippet>265</a>    system_verifier_by(SYSTEM.get(), || {
 <a href=#266 id=266 data-nosnippet>266</a>        rustls_platform_verifier::Verifier::new(provider()).map(|verifier| {
 <a href=#267 id=267 data-nosnippet>267</a>            <span class="kw">let </span>verifier: Arc&lt;<span class="kw">dyn </span>ServerCertVerifier&gt; = Arc::new(verifier);

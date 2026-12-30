@@ -124,10 +124,10 @@
 <a href=#124 id=124 data-nosnippet>124</a>    </span>busy: usize,
 <a href=#125 id=125 data-nosnippet>125</a>}
 <a href=#126 id=126 data-nosnippet>126</a>
-<a href=#127 id=127 data-nosnippet>127</a><span class="kw">static </span>TABLE: PerProcess&lt;Mutex&lt;<span class="prelude-ty">Option</span>&lt;Table&gt;&gt;&gt; = PerProcess::new(|| Mutex::new(<span class="prelude-val">None</span>));
+<a href=#127 id=127 data-nosnippet>127</a><span class="kw">static </span>TABLE: PerProcess&lt;Mutex&lt;<span class="prelude-ty">Option</span>&lt;Table&gt;&gt;&gt; = PerProcess::new(|| Mutex::from(<span class="prelude-val">None</span>));
 <a href=#128 id=128 data-nosnippet>128</a>
 <a href=#129 id=129 data-nosnippet>129</a><span class="doccomment">/// Tells the resolver threads the queue changed.
-<a href=#130 id=130 data-nosnippet>130</a></span><span class="kw">static </span>QUEUED: PerProcess&lt;Condvar&gt; = PerProcess::new(Condvar::new);
+<a href=#130 id=130 data-nosnippet>130</a></span><span class="kw">static </span>QUEUED: PerProcess&lt;Condvar&gt; = PerProcess::new(Condvar::default);
 <a href=#131 id=131 data-nosnippet>131</a>
 <a href=#132 id=132 data-nosnippet>132</a><span class="kw">fn </span>table() -&gt; MutexGuard&lt;<span class="lifetime">'static</span>, <span class="prelude-ty">Option</span>&lt;Table&gt;&gt; {
 <a href=#133 id=133 data-nosnippet>133</a>    TABLE
@@ -205,7 +205,7 @@
 <a href=#205 id=205 data-nosnippet>205</a>        <span class="kw">return </span>Begun::Answered(<span class="prelude-val">Err</span>(NetError::too_many_lookups(LIMIT)));
 <a href=#206 id=206 data-nosnippet>206</a>    }
 <a href=#207 id=207 data-nosnippet>207</a>    <span class="kw">let </span>entry = Arc::new(Entry {
-<a href=#208 id=208 data-nosnippet>208</a>        state: Mutex::new(State::UnderWay(Vec::new())),
+<a href=#208 id=208 data-nosnippet>208</a>        state: Mutex::from(State::UnderWay(Vec::new())),
 <a href=#209 id=209 data-nosnippet>209</a>    });
 <a href=#210 id=210 data-nosnippet>210</a>    <span class="comment">// A thread is started where the free ones are fewer than the queued
 <a href=#211 id=211 data-nosnippet>211</a>    // lookups, this one included, so that while fewer than `WORKERS` run a
@@ -214,10 +214,10 @@
 <a href=#214 id=214 data-nosnippet>214</a>    // run, or, where none runs, answered with the failure to start one.
 <a href=#215 id=215 data-nosnippet>215</a>    </span><span class="kw">let </span>free = table.workers - table.busy;
 <a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">if </span>table.workers &lt; WORKERS &amp;&amp; free &lt;= table.queue.len() {
-<a href=#217 id=217 data-nosnippet>217</a>        <span class="kw">let </span>started = std::thread::Builder::new()
+<a href=#217 id=217 data-nosnippet>217</a>        <span class="kw">let </span>started = correxxt_forks::thread::Builder::new()
 <a href=#218 id=218 data-nosnippet>218</a>            .name(<span class="string">"oosockets lookup"</span>.into())
 <a href=#219 id=219 data-nosnippet>219</a>            .stack_size(WORKER_STACK_BYTES)
-<a href=#220 id=220 data-nosnippet>220</a>            .spawn(correxxt_rxapi::threads::counted(work));
+<a href=#220 id=220 data-nosnippet>220</a>            .spawn(work);
 <a href=#221 id=221 data-nosnippet>221</a>        <span class="kw">match </span>started {
 <a href=#222 id=222 data-nosnippet>222</a>            <span class="prelude-val">Ok</span>(<span class="kw">_</span>) =&gt; table.workers += <span class="number">1</span>,
 <a href=#223 id=223 data-nosnippet>223</a>            <span class="prelude-val">Err</span>(error) <span class="kw">if </span>table.workers == <span class="number">0 </span>=&gt; {

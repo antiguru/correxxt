@@ -1748,10 +1748,10 @@
 <a href=#1748 id=1748 data-nosnippet>1748</a>    /// which has no activation of its own (`r[class.message.start.settings]`).
 <a href=#1749 id=1749 data-nosnippet>1749</a>    </span><span class="attr">#[inline(always)]
 <a href=#1750 id=1750 data-nosnippet>1750</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>numeric_settings(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>Settings {
-<a href=#1751 id=1751 data-nosnippet>1751</a>        <span class="kw">static </span>DEFAULT: std::sync::OnceLock&lt;Settings&gt; = std::sync::OnceLock::new();
+<a href=#1751 id=1751 data-nosnippet>1751</a>        <span class="kw">static </span>DEFAULT: correxxt_forks::OnceLock&lt;Settings&gt; = correxxt_forks::OnceLock::new();
 <a href=#1752 id=1752 data-nosnippet>1752</a>        <span class="kw">match </span><span class="self">self</span>.activity.running.as_deref() {
 <a href=#1753 id=1753 data-nosnippet>1753</a>            <span class="prelude-val">Some</span>(activation) =&gt; <span class="kw-2">&amp;</span>activation.settings,
-<a href=#1754 id=1754 data-nosnippet>1754</a>            <span class="prelude-val">None </span>=&gt; correxxt_api::once::once(<span class="kw-2">&amp;</span>DEFAULT, Settings::default),
+<a href=#1754 id=1754 data-nosnippet>1754</a>            <span class="prelude-val">None </span>=&gt; DEFAULT.get_or_init(Settings::default),
 <a href=#1755 id=1755 data-nosnippet>1755</a>        }
 <a href=#1756 id=1756 data-nosnippet>1756</a>    }
 <a href=#1757 id=1757 data-nosnippet>1757</a>

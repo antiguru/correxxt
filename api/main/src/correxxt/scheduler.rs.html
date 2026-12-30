@@ -666,7 +666,7 @@
 <a href=#666 id=666 data-nosnippet>666</a>    <span class="doccomment">/// The activities whose native call waits for a guard lock on its own
 <a href=#667 id=667 data-nosnippet>667</a>    /// thread, off the baton, each with what ends the wait as it drops
 <a href=#668 id=668 data-nosnippet>668</a>    /// ([`Interp::reserve_call_guard`]).
-<a href=#669 id=669 data-nosnippet>669</a>    </span>call_waits: Vec&lt;(ActivityId, correxxt_api::answer::Giver&lt;()&gt;)&gt;,
+<a href=#669 id=669 data-nosnippet>669</a>    </span>call_waits: Vec&lt;(ActivityId, correxxt_forks::answer::Giver&lt;()&gt;)&gt;,
 <a href=#670 id=670 data-nosnippet>670</a>    <span class="doccomment">/// The record of [`NOBODY`], while an activity runs.
 <a href=#671 id=671 data-nosnippet>671</a>    </span>nobody: <span class="prelude-ty">Option</span>&lt;Box&lt;Idle&gt;&gt;,
 <a href=#672 id=672 data-nosnippet>672</a>    <span class="doccomment">/// Whether the strand last put in force goes on because its activity
@@ -1076,8 +1076,8 @@
 <a href=#1076 id=1076 data-nosnippet>1076</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>begin_call_wait(
 <a href=#1077 id=1077 data-nosnippet>1077</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
 <a href=#1078 id=1078 data-nosnippet>1078</a>        activity: ActivityId,
-<a href=#1079 id=1079 data-nosnippet>1079</a>    ) -&gt; correxxt_api::answer::Awaited&lt;()&gt; {
-<a href=#1080 id=1080 data-nosnippet>1080</a>        <span class="kw">let </span>(ends, waits) = correxxt_api::answer::answer();
+<a href=#1079 id=1079 data-nosnippet>1079</a>    ) -&gt; correxxt_forks::answer::Awaited&lt;()&gt; {
+<a href=#1080 id=1080 data-nosnippet>1080</a>        <span class="kw">let </span>(ends, waits) = correxxt_forks::answer::answer();
 <a href=#1081 id=1081 data-nosnippet>1081</a>        <span class="self">self</span>.call_waits.push((activity, ends));
 <a href=#1082 id=1082 data-nosnippet>1082</a>        waits
 <a href=#1083 id=1083 data-nosnippet>1083</a>    }

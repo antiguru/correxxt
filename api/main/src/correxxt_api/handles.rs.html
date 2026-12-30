@@ -309,12 +309,12 @@
 <a href=#309 id=309 data-nosnippet>309</a></span><span class="attr">#[cfg(target_pointer_width = <span class="string">"64"</span>)]
 <a href=#310 id=310 data-nosnippet>310</a>#[must_use]
 <a href=#311 id=311 data-nosnippet>311</a></span><span class="kw">pub fn </span>instance_key() -&gt; u64 {
-<a href=#312 id=312 data-nosnippet>312</a>    <span class="kw">use </span>std::hash::{BuildHasher, Hasher};
-<a href=#313 id=313 data-nosnippet>313</a>    <span class="kw">use </span>std::sync::OnceLock;
+<a href=#312 id=312 data-nosnippet>312</a>    <span class="kw">use </span>correxxt_forks::OnceLock;
+<a href=#313 id=313 data-nosnippet>313</a>    <span class="kw">use </span>std::hash::{BuildHasher, Hasher};
 <a href=#314 id=314 data-nosnippet>314</a>    <span class="kw">use </span>std::sync::atomic::{AtomicU64, Ordering};
 <a href=#315 id=315 data-nosnippet>315</a>    <span class="kw">static </span>BASE: OnceLock&lt;u64&gt; = OnceLock::new();
 <a href=#316 id=316 data-nosnippet>316</a>    <span class="kw">static </span>NEXT: AtomicU64 = AtomicU64::new(<span class="number">0</span>);
-<a href=#317 id=317 data-nosnippet>317</a>    <span class="kw">let </span>base = <span class="kw-2">*</span><span class="kw">crate</span>::once::once(<span class="kw-2">&amp;</span>BASE, || {
+<a href=#317 id=317 data-nosnippet>317</a>    <span class="kw">let </span>base = <span class="kw-2">*</span>BASE.get_or_init(|| {
 <a href=#318 id=318 data-nosnippet>318</a>        std::collections::hash_map::RandomState::new()
 <a href=#319 id=319 data-nosnippet>319</a>            .build_hasher()
 <a href=#320 id=320 data-nosnippet>320</a>            .finish()

@@ -162,7 +162,7 @@
 <a href=#162 id=162 data-nosnippet>162</a>        };
 <a href=#163 id=163 data-nosnippet>163</a>        <span class="kw">let </span><span class="kw-2">mut </span>session = rustls::ClientConnection::new(client.config, name)<span class="question-mark">?</span>;
 <a href=#164 id=164 data-nosnippet>164</a>        session.set_buffer_limit(<span class="prelude-val">Some</span>(BUFFER_LIMIT));
-<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw">let </span>facts = Arc::new(Mutex::new(Facts {
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw">let </span>facts = Arc::new(Mutex::from(Facts {
 <a href=#166 id=166 data-nosnippet>166</a>            sni,
 <a href=#167 id=167 data-nosnippet>167</a>            named: client.named,
 <a href=#168 id=168 data-nosnippet>168</a>            ..Facts::default()
@@ -192,7 +192,7 @@
 <a href=#192 id=192 data-nosnippet>192</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(Secured, SharedFacts), rustls::Error&gt; {
 <a href=#193 id=193 data-nosnippet>193</a>        <span class="kw">let </span><span class="kw-2">mut </span>session = rustls::ServerConnection::new(config)<span class="question-mark">?</span>;
 <a href=#194 id=194 data-nosnippet>194</a>        session.set_buffer_limit(<span class="prelude-val">Some</span>(BUFFER_LIMIT));
-<a href=#195 id=195 data-nosnippet>195</a>        <span class="kw">let </span>facts = Arc::new(Mutex::new(Facts {
+<a href=#195 id=195 data-nosnippet>195</a>        <span class="kw">let </span>facts = Arc::new(Mutex::from(Facts {
 <a href=#196 id=196 data-nosnippet>196</a>            server: <span class="bool-val">true</span>,
 <a href=#197 id=197 data-nosnippet>197</a>            ..Facts::default()
 <a href=#198 id=198 data-nosnippet>198</a>        }));

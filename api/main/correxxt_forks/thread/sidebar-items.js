@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["apart","spawn","spawn_scoped"],"struct":["Builder"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["apart","counted","hold"],"struct":["Held"]};

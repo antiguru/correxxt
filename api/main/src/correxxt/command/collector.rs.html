@@ -59,9 +59,9 @@
 <a href=#59 id=59 data-nosnippet>59</a>                        <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="kw">return</span>,
 <a href=#60 id=60 data-nosnippet>60</a>                    }
 <a href=#61 id=61 data-nosnippet>61</a>                }
-<a href=#62 id=62 data-nosnippet>62</a>                std::thread::spawn(correxxt_rxapi::threads::counted(<span class="kw">move </span>|| {
+<a href=#62 id=62 data-nosnippet>62</a>                correxxt_forks::thread::spawn(<span class="kw">move </span>|| {
 <a href=#63 id=63 data-nosnippet>63</a>                    <span class="kw">let _ </span>= std::io::copy(<span class="kw-2">&amp;mut </span>reader, <span class="kw-2">&amp;mut </span>std::io::sink());
-<a href=#64 id=64 data-nosnippet>64</a>                }));
+<a href=#64 id=64 data-nosnippet>64</a>                });
 <a href=#65 id=65 data-nosnippet>65</a>                <span class="kw">return</span>;
 <a href=#66 id=66 data-nosnippet>66</a>            }
 <a href=#67 id=67 data-nosnippet>67</a>        }
@@ -101,9 +101,9 @@
 <a href=#101 id=101 data-nosnippet>101</a>                    ));
 <a href=#102 id=102 data-nosnippet>102</a>                }
 <a href=#103 id=103 data-nosnippet>103</a>                <span class="kw">if </span>remaining == <span class="prelude-val">Some</span>(<span class="number">0</span>) {
-<a href=#104 id=104 data-nosnippet>104</a>                    std::thread::spawn(correxxt_rxapi::threads::counted(<span class="kw">move </span>|| {
+<a href=#104 id=104 data-nosnippet>104</a>                    correxxt_forks::thread::spawn(<span class="kw">move </span>|| {
 <a href=#105 id=105 data-nosnippet>105</a>                        <span class="kw">let _ </span>= std::io::copy(<span class="kw-2">&amp;mut </span>reader, <span class="kw-2">&amp;mut </span>std::io::sink());
-<a href=#106 id=106 data-nosnippet>106</a>                    }));
+<a href=#106 id=106 data-nosnippet>106</a>                    });
 <a href=#107 id=107 data-nosnippet>107</a>                    <span class="kw">break</span>;
 <a href=#108 id=108 data-nosnippet>108</a>                }
 <a href=#109 id=109 data-nosnippet>109</a>                <span class="kw">if </span>available == <span class="number">0 </span>{
@@ -182,15 +182,15 @@
 <a href=#182 id=182 data-nosnippet>182</a>        <span class="kw">if let </span>(<span class="prelude-val">Some</span>(<span class="kw-2">mut </span>stdin), <span class="prelude-val">Some</span>(bytes)) = (stdin, input.as_deref()) {
 <a href=#183 id=183 data-nosnippet>183</a>            <span class="comment">// A write error is dropped: a child exiting before it reads its
 <a href=#184 id=184 data-nosnippet>184</a>            // input gives `EPIPE`, which the writer ignores.
-<a href=#185 id=185 data-nosnippet>185</a>            </span>scope.spawn(correxxt_rxapi::threads::counted(<span class="kw">move </span>|| {
+<a href=#185 id=185 data-nosnippet>185</a>            </span>correxxt_forks::thread::spawn_scoped(scope, <span class="kw">move </span>|| {
 <a href=#186 id=186 data-nosnippet>186</a>                <span class="kw">use </span>std::io::Write;
 <a href=#187 id=187 data-nosnippet>187</a>                <span class="kw">let _ </span>= stdin.write_all(bytes);
-<a href=#188 id=188 data-nosnippet>188</a>            }));
+<a href=#188 id=188 data-nosnippet>188</a>            });
 <a href=#189 id=189 data-nosnippet>189</a>        }
 <a href=#190 id=190 data-nosnippet>190</a>        <span class="comment">// Releasing each native handle immediately also releases a finished
 <a href=#191 id=191 data-nosnippet>191</a>        // reader when HALT abandons the collector while its peer is blocked.
 <a href=#192 id=192 data-nosnippet>192</a>        // The scope still waits for both exclusive result borrows.
-<a href=#193 id=193 data-nosnippet>193</a>        </span>drop(scope.spawn(correxxt_rxapi::threads::counted(|| {
+<a href=#193 id=193 data-nosnippet>193</a>        </span>drop(correxxt_forks::thread::spawn_scoped(scope, || {
 <a href=#194 id=194 data-nosnippet>194</a>            err = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
 <a href=#195 id=195 data-nosnippet>195</a>                <span class="kw">let </span><span class="kw-2">mut </span>bytes = Vec::new();
 <a href=#196 id=196 data-nosnippet>196</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(stderr) = stderr {
@@ -204,8 +204,8 @@
 <a href=#204 id=204 data-nosnippet>204</a>                bytes
 <a href=#205 id=205 data-nosnippet>205</a>            }))
 <a href=#206 id=206 data-nosnippet>206</a>            .unwrap_or_default();
-<a href=#207 id=207 data-nosnippet>207</a>        })));
-<a href=#208 id=208 data-nosnippet>208</a>        drop(scope.spawn(correxxt_rxapi::threads::counted(|| {
+<a href=#207 id=207 data-nosnippet>207</a>        }));
+<a href=#208 id=208 data-nosnippet>208</a>        drop(correxxt_forks::thread::spawn_scoped(scope, || {
 <a href=#209 id=209 data-nosnippet>209</a>            out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
 <a href=#210 id=210 data-nosnippet>210</a>                <span class="kw">let </span><span class="kw-2">mut </span>bytes = Vec::new();
 <a href=#211 id=211 data-nosnippet>211</a>                <span class="kw">match </span>merged {
@@ -224,7 +224,7 @@
 <a href=#224 id=224 data-nosnippet>224</a>                bytes
 <a href=#225 id=225 data-nosnippet>225</a>            }))
 <a href=#226 id=226 data-nosnippet>226</a>            .unwrap_or_default();
-<a href=#227 id=227 data-nosnippet>227</a>        })));
+<a href=#227 id=227 data-nosnippet>227</a>        }));
 <a href=#228 id=228 data-nosnippet>228</a>    });
 <a href=#229 id=229 data-nosnippet>229</a>    <span class="kw">let </span>(rc, started) = <span class="kw">match </span>running.wait() {
 <a href=#230 id=230 data-nosnippet>230</a>        <span class="prelude-val">Ok</span>(status) =&gt; (exit_code(status), <span class="bool-val">true</span>),

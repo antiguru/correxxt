@@ -79,8 +79,8 @@
 <a href=#79 id=79 data-nosnippet>79</a>/// the widened window. A lend that holds while the panic unwinds keeps every
 <a href=#80 id=80 data-nosnippet>80</a>/// other activity from writing after that line.
 <a href=#81 id=81 data-nosnippet>81</a></span><span class="attr">#[cfg(test)]
-<a href=#82 id=82 data-nosnippet>82</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">static </span>UNWIND_MARK: std::sync::Mutex&lt;<span class="prelude-ty">Option</span>&lt;std::path::PathBuf&gt;&gt; =
-<a href=#83 id=83 data-nosnippet>83</a>    std::sync::Mutex::new(<span class="prelude-val">None</span>);
+<a href=#82 id=82 data-nosnippet>82</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">static </span>UNWIND_MARK: correxxt_forks::Mutex&lt;<span class="prelude-ty">Option</span>&lt;std::path::PathBuf&gt;&gt; =
+<a href=#83 id=83 data-nosnippet>83</a>    correxxt_forks::Mutex::new(correxxt_forks::Order::Leaf, <span class="prelude-val">None</span>);
 <a href=#84 id=84 data-nosnippet>84</a>
 <a href=#85 id=85 data-nosnippet>85</a><span class="doccomment">/// The payload [`UNWIND_MARK`] marks.
 <a href=#86 id=86 data-nosnippet>86</a></span><span class="attr">#[cfg(test)]
@@ -93,7 +93,7 @@
 <a href=#93 id=93 data-nosnippet>93</a>        <span class="kw">return</span>;
 <a href=#94 id=94 data-nosnippet>94</a>    }
 <a href=#95 id=95 data-nosnippet>95</a>    <span class="comment">// A thread that serves a strand catches the panic again as it passes it on.
-<a href=#96 id=96 data-nosnippet>96</a>    </span><span class="kw">let </span>mark = UNWIND_MARK.lock().expect(<span class="string">"unpoisoned"</span>).take();
+<a href=#96 id=96 data-nosnippet>96</a>    </span><span class="kw">let </span>mark = UNWIND_MARK.lock().take();
 <a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(path) = mark {
 <a href=#98 id=98 data-nosnippet>98</a>        <span class="kw">let </span><span class="kw-2">mut </span>file = std::fs::OpenOptions::new()
 <a href=#99 id=99 data-nosnippet>99</a>            .append(<span class="bool-val">true</span>)
@@ -187,7 +187,7 @@
 <a href=#187 id=187 data-nosnippet>187</a>        <span class="kw">let </span>pool = Pool {
 <a href=#188 id=188 data-nosnippet>188</a>            shared: Arc::new(Shared {
 <a href=#189 id=189 data-nosnippet>189</a>                returned: Condvar::new(),
-<a href=#190 id=190 data-nosnippet>190</a>                state: Mutex::new(State {
+<a href=#190 id=190 data-nosnippet>190</a>                state: Mutex::from(State {
 <a href=#191 id=191 data-nosnippet>191</a>                    idle: Vec::new(),
 <a href=#192 id=192 data-nosnippet>192</a>                    threads: Vec::new(),
 <a href=#193 id=193 data-nosnippet>193</a>                    closed: <span class="bool-val">false</span>,
@@ -310,17 +310,17 @@
 <a href=#310 id=310 data-nosnippet>310</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
 <a href=#311 id=311 data-nosnippet>311</a>        }
 <a href=#312 id=312 data-nosnippet>312</a>        <span class="kw">let </span>mailbox = Arc::new(Mailbox {
-<a href=#313 id=313 data-nosnippet>313</a>            mail: Mutex::new(<span class="prelude-val">None</span>),
+<a href=#313 id=313 data-nosnippet>313</a>            mail: Mutex::from(<span class="prelude-val">None</span>),
 <a href=#314 id=314 data-nosnippet>314</a>            arrived: Condvar::new(),
 <a href=#315 id=315 data-nosnippet>315</a>            full: AtomicBool::new(<span class="bool-val">false</span>),
 <a href=#316 id=316 data-nosnippet>316</a>        });
-<a href=#317 id=317 data-nosnippet>317</a>        <span class="kw">let </span>spawned = std::thread::Builder::new()
+<a href=#317 id=317 data-nosnippet>317</a>        <span class="kw">let </span>spawned = correxxt_forks::thread::Builder::new()
 <a href=#318 id=318 data-nosnippet>318</a>            .name(<span class="string">"rexx-pool"</span>.to_string())
 <a href=#319 id=319 data-nosnippet>319</a>            .stack_size(<span class="self">self</span>.stack)
-<a href=#320 id=320 data-nosnippet>320</a>            .spawn(correxxt_rxapi::threads::counted({
+<a href=#320 id=320 data-nosnippet>320</a>            .spawn({
 <a href=#321 id=321 data-nosnippet>321</a>                <span class="kw">let </span>(shared, mailbox) = (Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.shared), Arc::clone(<span class="kw-2">&amp;</span>mailbox));
 <a href=#322 id=322 data-nosnippet>322</a>                <span class="kw">move </span>|| work(<span class="kw-2">&amp;</span>shared, <span class="kw-2">&amp;</span>mailbox)
-<a href=#323 id=323 data-nosnippet>323</a>            }))
+<a href=#323 id=323 data-nosnippet>323</a>            })
 <a href=#324 id=324 data-nosnippet>324</a>            .map_err(|<span class="kw">_</span>| spawn_failed())<span class="question-mark">?</span>;
 <a href=#325 id=325 data-nosnippet>325</a>        <span class="kw">let </span>thread = spawned.thread().id();
 <a href=#326 id=326 data-nosnippet>326</a>        <span class="attr">#[cfg(test)]
