@@ -47,11 +47,6 @@ mod own {
         }
     }
 
-    pub(super) fn write_output(bytes: &[u8]) -> io::Result<()> {
-        let _turn = turn(&OUTPUT);
-        io::Write::write_all(&mut Descriptor(io::stdout().as_fd()), bytes)
-    }
-
     pub(super) fn write_error(bytes: &[u8]) -> io::Result<()> {
         let _turn = turn(&ERROR);
         io::Write::write_all(&mut Descriptor(io::stderr().as_fd()), bytes)
@@ -132,7 +127,7 @@ mod own {
             } else {
                 return Err(io::Error::from_raw_os_error(libc::EINTR));
             };
-            let written = if crate::signal::halts() == begun && may_wait(fd, part.len()) {
+            let written = if crate::signal::halts() == begun {
                 let _watched = watch::Watched::start(begun);
                 rustix::io::write(fd, part)
             } else {
@@ -147,28 +142,6 @@ mod own {
             }
         }
         Ok(())
-    }
-
-    /// Whether a write of `len` bytes to `fd` may wait for room: not one to a file, nor one of no
-    /// more than `PIPE_BUF` bytes to a descriptor that `poll` reports ready for output.
-    fn may_wait(fd: BorrowedFd<'_>, len: usize) -> bool {
-        use rustix::fs::FileType;
-        match rustix::fs::fstat(fd) {
-            Ok(stat) if FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile => false,
-            Err(_) => false,
-            Ok(_) => {
-                let mut ready = [rustix::event::PollFd::new(
-                    &fd,
-                    rustix::event::PollFlags::OUT,
-                )];
-                let zero = rustix::time::Timespec {
-                    tv_sec: 0,
-                    tv_nsec: 0,
-                };
-                len > libc::PIPE_BUF
-                    || !matches!(rustix::event::poll(&mut ready, Some(&zero)), Ok(1))
-            }
-        }
     }
 
     /// The watch on a write to standard output that may wait for room. A halting signal that a
@@ -318,23 +291,26 @@ mod own {
     }
 }
 
+/// How many halting signals the process has taken; 0 off Unix.
+pub(crate) fn halts() -> u32 {
+    #[cfg(unix)]
+    return crate::signal::halts();
+    #[cfg(not(unix))]
+    return 0;
+}
+
 /// Reads what standard input has into `buffer`, waiting for the first byte: 0 at its end.
 pub(crate) fn read_input(buffer: &mut [u8]) -> io::Result<usize> {
     own::read(buffer)
 }
 
-/// Writes all of `bytes` to standard output.
-pub(crate) fn write_output(bytes: &[u8]) -> io::Result<()> {
-    own::write_output(bytes)
-}
-
-/// [`write_output`], but failing with `EINTR` once a halting signal has come since the write
-/// began and the output then takes nothing for half a second. Such a signal breaks off a
-/// write that waits for room in a pipe whose reader reads nothing: on the interpreter's thread,
-/// which takes the signal without `SA_RESTART`, or through the watch where another thread takes
-/// it; a write to a file, or to a pipe whose reader
-/// reads, still completes (`r[instr.say.halt]`, `r[bif.charout.std.halt]`). Off Unix this is
-/// [`write_output`].
+/// Writes all of `bytes` to standard output, but fails with `EINTR` once a halting signal has come
+/// since the write began and the output then takes nothing for half a second. Such a signal
+/// breaks off a write that waits for room in a pipe whose reader reads nothing: on the
+/// interpreter's thread, which takes the signal without `SA_RESTART`, or through the watch where
+/// another thread takes it; a write to a file, or to a pipe whose reader reads, still completes
+/// (`r[instr.say.halt]`, `r[bif.charout.std.halt]`). A closed descriptor takes everything. Off
+/// Unix the write is whole.
 pub(crate) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
     own::write_output_until_halted(bytes)
 }
@@ -343,7 +319,7 @@ pub(crate) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
 /// that blocks the halting signals. They are unblocked for the write where the handlers are
 /// installed, so that one sent while it waits breaks it off, and so does one that came since the
 /// threads that took them have ended, which the unblock delivers, once the write would wait. Off
-/// Unix this is [`write_output`].
+/// Unix the write is whole.
 pub(crate) fn write_last_output(bytes: &[u8]) -> io::Result<()> {
     own::write_last_output(bytes)
 }

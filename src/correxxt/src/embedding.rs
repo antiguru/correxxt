@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use crate::compiled::{Restore, restore};
 use crate::invocation::{ProgramInput, Sinks, StartType};
 use crate::scheduler::{ActivityId, MAIN, Named};
-use crate::standard_streams::{write_error, write_output};
+use crate::standard_streams::{write_error, write_output_until_halted};
 use crate::{Invocation, launcher, run_program_named};
 
 /// What `RexxStart` runs: the program `name`, or the in-store pair `instore`.
@@ -149,10 +149,12 @@ fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)>
 }
 
 /// Writes a run's output to this process's standard output and error, after what the C
-/// program wrote through stdio.
+/// program wrote through stdio. A halting signal breaks off the write to standard output where it
+/// waits for room, as it does a program's own, so a host whose output nobody reads does not hang
+/// there.
 fn write_outcome(outcome: &crate::Outcome) {
     crate::signal::flush_c_streams();
-    let _ = write_output(&outcome.stdout);
+    let _ = write_output_until_halted(&outcome.stdout);
     let _ = write_error(&outcome.stderr);
 }
 
@@ -847,7 +849,7 @@ fn end(shared: &Shared) {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take();
     if let Some(outcome) = outcome {
-        let _ = write_output(&outcome.stdout);
+        let _ = write_output_until_halted(&outcome.stdout);
         let _ = write_error(&outcome.stderr);
     }
     shared

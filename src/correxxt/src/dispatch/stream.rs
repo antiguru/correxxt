@@ -1091,6 +1091,7 @@ fn standard_write(
     if interp.sink_errors[sink] == Some(libc::EINTR) {
         interp.sink_errors[sink] = None;
     }
+    let before = crate::standard_streams::halts();
     if interp.sink_errors[sink].is_none() {
         if by_handle && which == StandardStream::Out {
             interp.write_out_by_handle(bytes);
@@ -1118,6 +1119,14 @@ fn standard_write(
         }
         return raised;
     }
+    // A halting signal that came while the write went on, which then completed, is the writing
+    // clause's HALT too, as in ooRexx (`r[bif.charout.std.halt]`).
+    #[cfg(unix)]
+    if crate::standard_streams::halts() != before {
+        interp.raise_write_halt()?;
+    }
+    #[cfg(not(unix))]
+    let _ = before;
     Ok(Some(interp.text(b"0")))
 }
 

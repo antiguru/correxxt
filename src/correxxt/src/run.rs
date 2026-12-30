@@ -1515,8 +1515,9 @@ impl Interp {
                     out.reserve(text.len() + 1);
                     out.extend_from_slice(text);
                     self.out = out;
+                    let before = crate::standard_streams::halts();
                     self.write_out_line(b"");
-                    return self.say_written();
+                    return self.say_written(before);
                 }
                 self.to_text(value).to_vec()
             }
@@ -1558,26 +1559,30 @@ impl Interp {
                 )?;
             }
             _ => {
+                let before = crate::standard_streams::halts();
                 self.write_out_line(&line);
-                return self.say_written();
+                return self.say_written(before);
             }
         }
         Ok(())
     }
 
     /// What a `SAY` written to the buffer ends with: the write the `Stream`
-    /// native method's return would have ended with.
-    fn say_written(&mut self) -> Result<(), Failure> {
+    /// native method's return would have ended with. `before` is the count of halting signals
+    /// before the SAY wrote.
+    fn say_written(&mut self, before: u32) -> Result<(), Failure> {
         if !self.uninit_ready.is_empty() {
             self.run_uninits_at_return(None)?;
         }
-        // A halting signal broke the write off (`r[instr.say.halt]`): the halt is the SAY
-        // clause's HALT, taken before another clause writes, and the next write tries the
-        // descriptor again.
+        // A halting signal broke the write off, or came while it was written
+        // (`r[instr.say.halt]`): the halt is the SAY clause's HALT, taken before another clause
+        // writes, and the next write tries the descriptor again.
         #[cfg(unix)]
-        if self.sink_errors[0] == Some(libc::EINTR) {
+        if self.sink_errors[0] == Some(libc::EINTR) || crate::standard_streams::halts() != before {
             self.raise_write_halt()?;
         }
+        #[cfg(not(unix))]
+        let _ = before;
         Ok(())
     }
 
