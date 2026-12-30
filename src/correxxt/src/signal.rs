@@ -424,9 +424,51 @@ pub(crate) fn blocked<R>(start: impl FnOnce() -> R) -> R {
 /// reads nothing, on the interpreter's thread, which takes the signal without `SA_RESTART`; a
 /// write that the system ended short stops too (`r[instr.say.halt]`, `r[bif.charout.std.halt]`).
 pub(crate) fn write_stdout_until_halted(bytes: &[u8]) -> std::io::Result<()> {
+    write_stdout_since(HALTS.load(Ordering::Acquire), bytes)
+}
+
+/// [`write_stdout_until_halted`] for the write that comes after the program has ended, on a
+/// thread that blocks the halting signals (`r[instr.say.halt]`). They are unblocked for the
+/// write where the handlers are installed, so that one sent while it waits breaks it off, and so
+/// does one that came since the threads that took them have ended, which the unblock delivers.
+pub(crate) fn write_last_stdout(bytes: &[u8]) -> std::io::Result<()> {
+    let begun = HALTS.load(Ordering::Acquire);
+    unblocked(|| write_stdout_since(begun, bytes))
+}
+
+/// Writes `bytes` to the process's standard error as far as it takes them without waiting, for
+/// what a run reports once a signal has broken off its last write: standard error may be the
+/// same full pipe.
+pub(crate) fn write_stderr_now(bytes: &[u8]) {
+    use std::os::fd::AsFd as _;
+    let stderr = std::io::stderr();
+    let fd = stderr.as_fd();
+    let zero = rustix::time::Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        let mut ready = [rustix::event::PollFd::new(
+            &fd,
+            rustix::event::PollFlags::OUT,
+        )];
+        if !matches!(rustix::event::poll(&mut ready, Some(&zero)), Ok(1))
+            || !ready[0].revents().contains(rustix::event::PollFlags::OUT)
+        {
+            return;
+        }
+        match rustix::io::write(fd, rest) {
+            Ok(0) | Err(_) => return,
+            Ok(written) => rest = &rest[written..],
+        }
+    }
+}
+
+/// [`write_stdout_until_halted`], which stops once [`HALTS`] is no longer `begun`.
+fn write_stdout_since(begun: u32, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write as _;
     use std::os::fd::AsFd as _;
-    let begun = HALTS.load(Ordering::Acquire);
     let mut stdout = std::io::stdout().lock();
     stdout.flush()?;
     let mut rest = bytes;

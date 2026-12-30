@@ -116,3 +116,14 @@ pub(crate) fn write_stdout_until_halted(bytes: &[u8]) -> std::io::Result<()> {
     let mut stdout = std::io::stdout();
     stdout.write_all(bytes).and_then(|()| stdout.flush())
 }
+
+/// Writes `bytes` to the process's standard error.
+pub(crate) fn write_stderr_now(bytes: &[u8]) {
+    use std::io::Write as _;
+    let _ = std::io::stderr().write_all(bytes);
+}
+
+/// [`write_stdout_until_halted`] for the write after the program has ended.
+pub(crate) fn write_last_stdout(bytes: &[u8]) -> std::io::Result<()> {
+    write_stdout_until_halted(bytes)
+}

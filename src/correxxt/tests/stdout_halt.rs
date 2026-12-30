@@ -292,3 +292,211 @@ fn a_write_after_a_halted_one_writes_again() {
         &ended.stdout[ended.stdout.len().saturating_sub(60)..]
     );
 }
+
+/// What a run that took halting signals ended with: its exit code, its standard error, and how
+/// many signals it took to end it.
+struct Signalled {
+    code: Option<i32>,
+    stderr: String,
+    sent: usize,
+}
+
+/// The longest a run may wait after a signal before it is sent the next one.
+const AFTER_SIGNAL: Duration = Duration::from_secs(5);
+
+/// Runs `p.rex` in `dir` with its standard output a pipe that nobody reads, and sends it `signal`
+/// once the file `begun` is there and has stood for half a second, and again each time the run has
+/// not ended [`AFTER_SIGNAL`] after one, three times at most. A run still going after the third is
+/// killed, and `code` is then `None`. Where `merged`, standard error is the same pipe, and
+/// `stderr` is empty.
+#[cfg(target_os = "linux")]
+fn signalled(dir: &Path, signal: rustix::process::Signal, merged: bool) -> Signalled {
+    let mut command = host_process::with_default_halting_signals();
+    if merged {
+        command.args(["sh", "-c", "exec \"$0\" p.rex 2>&1"]);
+    }
+    let mut owned = Owned::new(
+        command
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .args(if merged { None } else { Some("p.rex") })
+            .current_dir(dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(if merged {
+                Stdio::null()
+            } else {
+                Stdio::piped()
+            })
+            .spawn()
+            .expect("rexx starts"),
+    );
+    // Kept open and never read, so that writes wait for room instead of ending with `EPIPE`.
+    let kept = owned.child().stdout.take().expect("the pipe");
+    let deadline = Instant::now() + BOUND;
+    while !dir.join("begun").exists() {
+        assert!(
+            Instant::now() < deadline,
+            "the program never got to its signal"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let pid = rustix::process::Pid::from_raw(owned.child().id().try_into().expect("a pid"))
+        .expect("a positive pid");
+    let mut sent = 0;
+    let status = 'ended: loop {
+        if sent == 3 {
+            let _ = owned.child().kill();
+            break owned.child().wait().expect("the program waited for");
+        }
+        rustix::process::kill_process(pid, signal).expect("the signal sent");
+        sent += 1;
+        let deadline = Instant::now() + AFTER_SIGNAL;
+        while Instant::now() < deadline {
+            if let Some(status) = owned.child().try_wait().expect("the program waited for") {
+                break 'ended status;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let mut stderr = String::new();
+    if let Some(mut pipe) = owned.child().stderr.take() {
+        let _ = pipe.read_to_string(&mut stderr);
+    }
+    drop(kept);
+    Signalled {
+        code: status.code(),
+        stderr,
+        sent,
+    }
+}
+
+/// The exit code of a run whose last write, after the program has ended, a signal broke off: that
+/// of an untrapped HALT.
+#[cfg(target_os = "linux")]
+const LAST_WRITE_HALTED: i32 = 252;
+
+/// What such a run reports after what the program wrote to standard error.
+#[cfg(target_os = "linux")]
+const HALT_REPORT: &str =
+    "Error 4:  Program interrupted.\nError 4.1:  Program interrupted with HALT condition.\n";
+
+/// A program that fills the pipe with a command and leaves 60,000 bytes of SAYs in the buffer
+/// (Deviation 40), writes `begun`, and ends with `ending` on standard error and `exit 3`.
+#[cfg(target_os = "linux")]
+const LEFT_IN_THE_BUFFER: &str = "address system 'head -c 65536 /dev/zero'\n\
+     do 60\n\
+     \x20 say copies('x', 1000)\n\
+     end\n\
+     call lineout 'begun', 'x'; call lineout 'begun'\n\
+     call lineout 'STDERR', 'ending'\n\
+     exit 3\n";
+
+/// **A halting signal ends the last write, after the program has ended**: SIGINT, SIGTERM and
+/// SIGHUP each end a run whose program has ended with its output still to be written to a pipe
+/// whose reader reads nothing, with the code and report of an untrapped HALT in place of the
+/// program's `exit 3`. A command fills the pipe, and the SAYs after it wait in the buffer until
+/// the end (Deviation 40). Linux only: the command's 64 KiB fill the pipe exactly there.
+// spec: instr.say.halt
+#[cfg(target_os = "linux")]
+#[test]
+fn a_signal_ends_the_last_write() {
+    for signal in [
+        rustix::process::Signal::INT,
+        rustix::process::Signal::TERM,
+        rustix::process::Signal::HUP,
+    ] {
+        let dir = fixture(&format!("last-{signal:?}"), LEFT_IN_THE_BUFFER);
+        let ended = signalled(&dir, signal, false);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (ended.code, ended.sent, ended.stderr.as_str()),
+            (
+                Some(LAST_WRITE_HALTED),
+                1,
+                format!("ending\n{HALT_REPORT}").as_str()
+            ),
+            "{signal:?}"
+        );
+    }
+}
+
+/// **The report of a broken-off last write does not wait**: with standard error the same full
+/// pipe, the run still ends at the first SIGINT, with an untrapped HALT's code.
+// spec: instr.say.halt
+#[cfg(target_os = "linux")]
+#[test]
+fn the_report_of_a_halted_last_write_does_not_wait() {
+    let dir = fixture(
+        "last-merged",
+        "address system 'head -c 65536 /dev/zero'\n\
+         do 60\n\
+         \x20 say copies('x', 1000)\n\
+         end\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n",
+    );
+    let ended = signalled(&dir, rustix::process::Signal::INT, true);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((ended.code, ended.sent), (Some(LAST_WRITE_HALTED), 1));
+}
+
+/// **A halting signal ends the last write after a HALT handler has run**: the program's
+/// `CALL ON HALT` handler takes the first SIGINT and the program ends, and the second ends the
+/// write of what the program left in the buffer, with an untrapped HALT's code in place of the
+/// program's `exit 3`. Linux only, as [`a_signal_ends_the_last_write`] says.
+// spec: instr.say.halt
+#[cfg(target_os = "linux")]
+#[test]
+fn a_signal_ends_the_last_write_after_a_halt_handler() {
+    let dir = fixture(
+        "last-handled",
+        "call on halt name h\n\
+         address system 'head -c 65536 /dev/zero'\n\
+         do 60\n\
+         \x20 say copies('x', 1000)\n\
+         end\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         do until halted = 1\n\
+         end\n\
+         call lineout 'STDERR', 'ending'\n\
+         exit 3\n\
+         h: call lineout 'STDERR', 'halt'; halted = 1; return\n",
+    );
+    let ended = signalled(&dir, rustix::process::Signal::INT, false);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (ended.code, ended.sent, ended.stderr.as_str()),
+        (
+            Some(LAST_WRITE_HALTED),
+            2,
+            format!("halt\nending\n{HALT_REPORT}").as_str()
+        ),
+    );
+}
+
+/// **A last write that completes keeps the program's code**: a SIGINT that the program's
+/// `CALL ON HALT` handler took before it ended leaves its `exit 3` standing once the reader reads
+/// what the program left in the buffer.
+// spec: instr.say.halt
+#[test]
+fn a_last_write_that_completes_keeps_the_programs_code() {
+    let dir = fixture(
+        "last-completes",
+        "call on halt name h\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         do until halted = 1\n\
+         end\n\
+         do 60\n\
+         \x20 say copies('x', 1000)\n\
+         end\n\
+         call lineout 'log', 'stopped'; call lineout 'log'\n\
+         exit 3\n\
+         h: halted = 1; return\n",
+    );
+    let ended = run(&dir, Some("stopped"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (ended.code, ended.stdout.len(), ended.stderr.as_str()),
+        (Some(3), 60 * 1001, "")
+    );
+}

@@ -604,8 +604,10 @@ fn unbuffered_output_lands_in_the_order_it_is_written() {
 /// stream that the program makes with `.stream~new('STDOUT')` writes at once either way.
 #[test]
 fn stream_writes_to_the_standard_output_are_buffered_as_say_is() {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("rexx-command-stream-buffered-{}", std::process::id()));
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "rexx-command-stream-buffered-{}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&dir).expect("the fixture directory");
     std::fs::write(
         dir.join("b.rex"),
