@@ -25,7 +25,8 @@ use read::{read_at, read_line_from, transient_has_data};
 use seeking::{Seekable, seek_standard_output, start_of_line};
 
 use correxxt_core::{
-    Body, Decoded, LineOuts, NativeState, ObjRef, StandardStream, StreamState, StreamStatus,
+    Body, Decoded, HeldBytes, LineOuts, NativeState, ObjRef, StandardStream, StreamState,
+    StreamStatus,
 };
 use correxxt_num::{DIGITS64, Number};
 
@@ -530,11 +531,9 @@ impl Drop for FifoOpening {
             state.halting = true;
         }
         let shared = std::sync::Arc::clone(&self.shared);
-        let _ = std::thread::Builder::new()
+        let _ = correxxt_forks::thread::Builder::new()
             .name("correxxt fifo stop".into())
-            .spawn(correxxt_rxapi::threads::counted(move || {
-                signal_until_stopped(&shared)
-            }));
+            .spawn(move || signal_until_stopped(&shared));
     }
 }
 
@@ -564,12 +563,12 @@ fn signal_until_stopped(shared: &std::sync::Mutex<FifoShared>) {
 /// open, a process that ignores or blocks the signal, or restarts the open after it, and waits for
 /// a writer, as ooRexx does: with [`FIFO_HALT_PAUSE`], about half a second.
 #[cfg(unix)]
-const FIFO_HALT_TRIES: u32 = 250;
+pub(super) const FIFO_HALT_TRIES: u32 = 250;
 
 /// The pause between two signals to a halted FIFO open's helper, which the activity spends off the
 /// baton.
 #[cfg(unix)]
-const FIFO_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(2);
+pub(super) const FIFO_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(2);
 
 /// The shared state of a FIFO's open, whoever poisoned its lock.
 #[cfg(unix)]
@@ -590,7 +589,7 @@ fn open_fifo_for_reading(
     options: OpenOptions,
 ) -> Result<super::NativeStarted, Failure> {
     let mark = crate::builtin::rxsock::EndMark::unregistered();
-    let shared = std::sync::Arc::new(std::sync::Mutex::new(FifoShared::default()));
+    let shared = std::sync::Arc::new(std::sync::Mutex::from(FifoShared::default()));
     let opening = FifoOpening {
         options,
         mark: std::sync::Arc::clone(&mark),
@@ -599,11 +598,9 @@ fn open_fifo_for_reading(
         halt_tries: 0,
     };
     let helper_mark = std::sync::Arc::clone(&mark);
-    let spawned = std::thread::Builder::new()
+    let spawned = correxxt_forks::thread::Builder::new()
         .name("correxxt fifo open".into())
-        .spawn(correxxt_rxapi::threads::counted(move || {
-            open_fifo_on_helper(&path, &shared, &helper_mark)
-        }));
+        .spawn(move || open_fifo_on_helper(&path, &shared, &helper_mark));
     if let Err(error) = spawned {
         return Ok(super::NativeStarted::Ran(open_failed(
             interp, receiver, &error,

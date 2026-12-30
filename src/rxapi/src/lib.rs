@@ -18,8 +18,9 @@ pub mod message;
 mod module_path;
 #[cfg(unix)]
 pub mod reserved;
+#[cfg(target_vendor = "apple")]
+mod set_id;
 #[cfg(unix)]
 mod signals;
-pub mod threads;
 pub mod transport;
 pub mod utility;

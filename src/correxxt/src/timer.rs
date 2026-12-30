@@ -10,8 +10,11 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 #[cfg(not(target_family = "wasm"))]
+#[cfg(all(loom, test))]
 use crate::sync::thread;
 use crate::sync::{Arc, AtomicU32, Condvar, Mutex, MutexGuard, Ordering, Wake, lock, now, wait};
+#[cfg(not(any(target_family = "wasm", all(loom, test))))]
+use correxxt_forks::thread;
 
 /// The running activity's slice is over.
 pub(crate) const SLICE: u32 = 1;
@@ -111,7 +114,7 @@ impl<T> Inbox<T> {
     pub(crate) fn new() -> Inbox<T> {
         Inbox {
             requests: Requests(AtomicU32::new(0)),
-            queue: Mutex::new(Queue {
+            queue: Mutex::from(Queue {
                 posted: VecDeque::new(),
                 woken: false,
                 closed: false,
@@ -385,8 +388,6 @@ impl State {
         if self.timer_running {
             return;
         }
-        #[cfg(not(all(loom, test)))]
-        let run_timer = correxxt_rxapi::threads::counted(run_timer);
         let timer = thread::Builder::new()
             .name("rexx-timer".to_string())
             .spawn(run_timer)
@@ -447,7 +448,7 @@ struct Registry {
 impl Registry {
     fn new() -> Registry {
         Registry {
-            state: Mutex::new(State {
+            state: Mutex::from(State {
                 next_id: first_id(),
                 live: Vec::new(),
                 timer_running: false,

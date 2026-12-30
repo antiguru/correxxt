@@ -2,6 +2,10 @@
 # `Interp::wall_now` (`src/correxxt/src/sim.rs`), which the simulation mode
 # answers with virtual time. The rule is workspace-wide; each other site carries
 # an `#[expect]` with its reason.
+#
+# A lock or a once-made value in a `static` is `correxxt-forks`'s, which a fork of the process
+# leaves usable. `std`'s can be made in a `static` only by its `new`; elsewhere `from` or
+# `default` makes it.
 disallowed-methods = [
     { path = "std::time::Instant::now", reason = "read the clock through Interp::now" },
     { path = "std::time::Instant::elapsed", reason = "read the clock through Interp::now" },
@@ -10,4 +14,8 @@ disallowed-methods = [
     { path = "std::thread::sleep", reason = "a wait parks on a deadline from Interp::now" },
     { path = "jiff::Timestamp::now", reason = "read the clock through Interp::wall_now" },
     { path = "jiff::ZonedDateTime::now", reason = "read the clock through Interp::wall_now" },
+    { path = "std::sync::Mutex::new", reason = "a static takes correxxt_forks::Mutex; else use Mutex::from" },
+    { path = "std::sync::RwLock::new", reason = "a static takes correxxt_forks::Mutex; else use RwLock::from" },
+    { path = "std::sync::OnceLock::new", reason = "a static takes correxxt_forks::OnceLock; else use OnceLock::default" },
+    { path = "std::sync::LazyLock::new", reason = "a static takes correxxt_forks::OnceLock" },
 ]

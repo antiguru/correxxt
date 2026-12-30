@@ -465,6 +465,7 @@ pub fn crate_side_environment(run: &Path) -> Vec<(Vec<u8>, Vec<u8>)> {
 /// ooRexx's native-API test libraries and drivers, built once by
 /// `scripts/build-testbinaries.sh` from the shared objects cargo built, as `classic_api.rs` builds them.
 pub fn testbinaries() -> &'static Path {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static BUILT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     BUILT.get_or_init(|| {
         let deps = cdylibs::libs_dir(Path::new(env!("CARGO_TARGET_TMPDIR")));
@@ -489,6 +490,7 @@ pub fn testbinaries() -> &'static Path {
 /// `hostemu` and `orxncurses`, built once by `scripts/build-extensions.sh`
 /// from the shared objects cargo built.
 fn extensions() -> &'static Path {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static BUILT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     BUILT.get_or_init(|| {
         let deps = cdylibs::libs_dir(Path::new(env!("CARGO_TARGET_TMPDIR")));

@@ -17,7 +17,7 @@
 //!
 //! They mean nothing in a table that is not over [`table`].
 
-use std::sync::LazyLock;
+use correxxt_forks::OnceLock;
 
 use crate::symbols::{SymbolId, SymbolTable};
 
@@ -73,14 +73,14 @@ const fn is_same(a: &str, b: &str) -> bool {
 /// The table that holds the keywords and nothing else, for [`SymbolTable::over`]. It is
 /// the same one at every call.
 pub fn table() -> &'static SymbolTable {
-    static TABLE: LazyLock<SymbolTable> = LazyLock::new(|| {
+    static TABLE: OnceLock<SymbolTable> = OnceLock::new();
+    TABLE.get_or_init(|| {
         let mut table = SymbolTable::default();
         for word in WORDS {
             table.intern(word);
         }
         table
-    });
-    &TABLE
+    })
 }
 
 /// A new table over [`table`], to read a text with.

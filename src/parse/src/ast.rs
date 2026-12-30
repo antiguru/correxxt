@@ -6,6 +6,7 @@ use std::ops::Range;
 
 use crate::exprs::{Bounds, ExprId, ExprRef, Exprs, Inconsistent, NodeKind};
 use crate::symbols::SymbolId;
+use correxxt_forks::{Mutex, Order};
 
 /// The prefix operators.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -137,15 +138,9 @@ pub struct Body {
     encoded: Option<&'static [u8]>,
 }
 
-/// The lock that every [`Body`] is decoded under. A thread that forks the
-/// process holds it until the fork is over: a body that another thread was
-/// decoding would stay half decoded in the child.
-pub fn decoding() -> std::sync::MutexGuard<'static, ()> {
-    static DECODING: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    DECODING
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
+/// The lock that every [`Body`] is decoded under. One that another thread was
+/// decoding as the process forked would stay half decoded in the child.
+static DECODING: Mutex<()> = Mutex::new(Order::Decoding, ());
 
 impl Body {
     /// A body that is already decoded.
@@ -159,7 +154,7 @@ impl Body {
     /// A body to decode from `encoded` when it is first read.
     pub(crate) fn encoded(encoded: &'static [u8]) -> Self {
         Body {
-            decoded: std::sync::OnceLock::new(),
+            decoded: std::sync::OnceLock::default(),
             encoded: Some(encoded),
         }
     }
@@ -183,7 +178,7 @@ impl std::ops::Deref for Body {
         if let Some(decoded) = self.decoded.get() {
             return decoded;
         }
-        let _decoding = decoding();
+        let _decoding = DECODING.lock();
         self.decoded.get_or_init(|| {
             let encoded = self.encoded.expect("a body is decoded or holds its image");
             crate::image::decode_body(encoded, None)

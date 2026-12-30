@@ -112,7 +112,7 @@
 
 use correxxt_cast::CastLossy;
 use correxxt_classes::MethodId;
-use correxxt_core::{Heap, NameMap, ObjRef, RootSet, SlotRef};
+use correxxt_core::{Heap, HeldBytes, NameMap, ObjRef, RootSet, SlotRef};
 use correxxt_num::Settings;
 use correxxt_parse::{CodeBody, InstructionKind, Operator, SymbolId, SymbolTable, compound_parts};
 use rustc_hash::FxHashMap;
@@ -4110,10 +4110,9 @@ impl Interp {
         self.programs.insert(program)
     }
 
-    /// Counts `bytes` a body holds outside its slot toward the next
-    /// collection without holding them, for a body whose
-    /// [`correxxt_core::Body::held_bytes`] does not report them: a `String`
-    /// subclass instance's text.
+    /// Counts `bytes` toward the next collection without holding them, for
+    /// what [`Body::held_bytes`](correxxt_core::HeldBytes) does not report:
+    /// one of the interpreter's own structures that a collection can free.
     pub(crate) fn charge_unheld(&mut self, bytes: usize) {
         let since = self.heap.charge_body_bytes(bytes);
         self.collect_due |= since >= self.bytes_due;
@@ -5401,13 +5400,13 @@ fn on_thread_of<T: Send + 'static>(
     stack: usize,
     body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
 ) -> T {
-    let (deliver, delivered) = correxxt_api::answer::answer();
+    let (deliver, delivered) = correxxt_forks::answer::answer();
     #[cfg(test)]
     let family = libraries::round_gate::family();
-    let interpreter = std::thread::Builder::new()
+    let interpreter = correxxt_forks::thread::Builder::new()
         .name("rexx-interp".to_string())
         .stack_size(stack)
-        .spawn(correxxt_rxapi::threads::counted(move || {
+        .spawn(move || {
             #[cfg(test)]
             libraries::round_gate::started_by(family);
             signal::receive();
@@ -5417,7 +5416,7 @@ fn on_thread_of<T: Send + 'static>(
             if let Some(interp) = kept {
                 interp.wind_down();
             }
-        }))
+        })
         .expect("spawning the interpreter thread");
     match delivered.wait() {
         Some(outcome) => outcome,

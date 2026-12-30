@@ -128,3 +128,7 @@ class.stringtable.deviation.29
 instr.address.deviation.284
 class.routine.call.method.trace
 pkg.rxftp.mode.deviation.263
+class.array.deviation.282
+util.sysfilecopy.attributes.deviation.312
+rxsock.sockets.inherit.deviation.313
+rxsock.smtp.lines.deviation.314

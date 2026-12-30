@@ -1,7 +1,8 @@
 //! The service of a host with no processes: a `Core` this process owns.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+
+use correxxt_forks::OnceLock;
 
 use super::direct::Direct;
 use super::{CancelToken, Transport, TransportError};

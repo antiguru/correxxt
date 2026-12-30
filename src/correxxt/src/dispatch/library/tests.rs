@@ -815,6 +815,7 @@ fn a_loaded_librarys_loader_and_unloader_run() {
 
 /// Which of [`program_loader`] and [`program_unloader`] ran, in order, on
 /// whichever thread ran them.
+#[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
 static PROGRAM_HOOKS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
 
 extern "C-unwind" fn program_loader(_thread: *mut correxxt_api::layout::RexxThreadContext_) {
@@ -1387,6 +1388,7 @@ fn unstarted_native_failure_releases_kept_objects_and_lent_storage() {
 #[test]
 fn a_native_buffers_bytes_are_charged_and_held() {
     use correxxt_api::callbacks::Surface;
+    use correxxt_core::HeldBytes;
     const N: usize = 1 << 20;
     let mut interp = Interp::new();
     let before = interp.heap.bytes_since();
@@ -1474,7 +1476,7 @@ fn callbacks_held_while_one_runs_are_served_in_arrival_order() {
     use correxxt_api::values::{Baton as _, TakeFor};
     let mut interp = Interp::new();
     interp.pretend_callback_runs(true);
-    let served = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let served = std::sync::Arc::new(std::sync::Mutex::from(Vec::new()));
     let inbox = interp.timer.inbox();
     let mut threads = Vec::new();
     for arrival in 0..3 {

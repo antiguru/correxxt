@@ -59,9 +59,9 @@ fn read_all<R: Read + AsFd + Send + 'static>(
                         Err(_) => return,
                     }
                 }
-                std::thread::spawn(correxxt_rxapi::threads::counted(move || {
+                correxxt_forks::thread::spawn(move || {
                     let _ = std::io::copy(&mut reader, &mut std::io::sink());
-                }));
+                });
                 return;
             }
         }
@@ -101,9 +101,9 @@ fn read_all<R: Read + std::os::windows::io::AsRawHandle + Send + 'static>(
                     ));
                 }
                 if remaining == Some(0) {
-                    std::thread::spawn(correxxt_rxapi::threads::counted(move || {
+                    correxxt_forks::thread::spawn(move || {
                         let _ = std::io::copy(&mut reader, &mut std::io::sink());
-                    }));
+                    });
                     break;
                 }
                 if available == 0 {
@@ -182,15 +182,15 @@ pub(super) fn collect(
         if let (Some(mut stdin), Some(bytes)) = (stdin, input.as_deref()) {
             // A write error is dropped: a child exiting before it reads its
             // input gives `EPIPE`, which the writer ignores.
-            scope.spawn(correxxt_rxapi::threads::counted(move || {
+            correxxt_forks::thread::spawn_scoped(scope, move || {
                 use std::io::Write;
                 let _ = stdin.write_all(bytes);
-            }));
+            });
         }
         // Releasing each native handle immediately also releases a finished
         // reader when HALT abandons the collector while its peer is blocked.
         // The scope still waits for both exclusive result borrows.
-        drop(scope.spawn(correxxt_rxapi::threads::counted(|| {
+        drop(correxxt_forks::thread::spawn_scoped(scope, || {
             err = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut bytes = Vec::new();
                 if let Some(stderr) = stderr {
@@ -204,8 +204,8 @@ pub(super) fn collect(
                 bytes
             }))
             .unwrap_or_default();
-        })));
-        drop(scope.spawn(correxxt_rxapi::threads::counted(|| {
+        }));
+        drop(correxxt_forks::thread::spawn_scoped(scope, || {
             out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut bytes = Vec::new();
                 match merged {
@@ -224,7 +224,7 @@ pub(super) fn collect(
                 bytes
             }))
             .unwrap_or_default();
-        })));
+        }));
     });
     let (rc, started) = match running.wait() {
         Ok(status) => (exit_code(status), true),

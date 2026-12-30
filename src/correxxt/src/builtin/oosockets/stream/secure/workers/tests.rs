@@ -16,6 +16,7 @@ fn refuse(_: Box<dyn FnOnce() + Send>) -> std::io::Result<()> {
 /// by the caller.
 #[test]
 fn a_job_no_thread_can_run_is_refused() {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static POOL: Mutex<Pool> = Mutex::new(Pool::new());
     let (sent, got) = mpsc::channel::<()>();
     let job: Job = Box::new(move || {
@@ -29,6 +30,7 @@ fn a_job_no_thread_can_run_is_refused() {
 /// Where a thread runs, a job is queued for it even if no other can start.
 #[test]
 fn a_running_thread_takes_a_job_no_new_thread_can() {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static POOL: Mutex<Pool> = Mutex::new(Pool::new());
     assert!(submit(&POOL, Box::new(|| {}), pretend).is_ok());
     assert!(submit(&POOL, Box::new(|| {}), refuse).is_ok());
@@ -39,6 +41,7 @@ fn a_running_thread_takes_a_job_no_new_thread_can() {
 /// However many jobs wait, at most `WORKERS` threads are started.
 #[test]
 fn the_threads_are_bounded() {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static POOL: Mutex<Pool> = Mutex::new(Pool::new());
     let mut started = 0;
     for _ in 0..3 * WORKERS {
@@ -56,6 +59,7 @@ fn the_threads_are_bounded() {
 /// empty; a job that panics does not keep its thread counted.
 #[test]
 fn jobs_run_and_the_threads_end() {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static POOL: Mutex<Pool> = Mutex::new(Pool::new());
     let run = |job: Job| submit(&POOL, job, start);
     let (sent, got) = mpsc::channel::<usize>();

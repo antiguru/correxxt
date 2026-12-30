@@ -6,6 +6,9 @@
 //! take turns. This crate is the lowest that both the API client and the
 //! interpreter build on, so both share the turns.
 
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+use correxxt_forks::{Mutex, MutexGuard, Order};
+
 /// Whose turn it is.
 #[derive(Clone, Copy, PartialEq)]
 enum State {
@@ -20,22 +23,27 @@ enum State {
 /// The state, where the host needs the threads in [`creating`] and [`spawning`] one at a time. No
 /// thread holds this lock while it is in one of them. A macOS process forks one thread at a time,
 /// from its first fork handler to its last: a thread that forks in [`spawning`] waits for
-/// another's handlers, which take this lock ([`hold`]) and so may not wait for that thread.
+/// another's handlers, which take this lock ([`none_creating`]) and so may not wait for that
+/// thread.
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
-static STATE: std::sync::Mutex<State> = std::sync::Mutex::new(State::Free);
+static STATE: Mutex<State> = Mutex::new(Order::Descriptors, State::Free)
+    .before_fork(none_creating)
+    // Ends the turn of a thread in `spawning`, which the child doesn't have. The pipes that `std`
+    // was making there stay open in the child, and may lack the flag.
+    .in_child(|state| *state = State::Free);
 
 /// Tells the threads that wait for [`STATE`] that a turn is over.
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
 static OVER: std::sync::Condvar = std::sync::Condvar::new();
 
-/// Locks [`STATE`] once `waits` no longer holds for it.
+/// Takes [`STATE`] for a fork once no thread is in [`creating`], so that the child has no
+/// descriptor that lacks the flag. It doesn't wait for a thread in [`spawning`], which may itself
+/// wait for this fork.
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
-fn state(waits: impl Fn(State) -> bool) -> std::sync::MutexGuard<'static, State> {
-    let state = STATE
+fn none_creating() -> MutexGuard<'static, State> {
+    STATE
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    OVER.wait_while(state, |state| waits(*state))
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .wait_while(&OVER, |state| *state == State::Creating)
 }
 
 /// The one thread in [`creating`] or [`spawning`], until this drops. Linux needs no turns.
@@ -49,7 +57,9 @@ impl Turn {
     fn take(next: State) -> Turn {
         #[cfg(not(any(target_os = "linux", target_os = "android")))]
         {
-            *state(|state| state != State::Free) = next;
+            *STATE
+                .lock()
+                .wait_while(&OVER, |state| *state != State::Free) = next;
         }
         Turn
     }
@@ -59,7 +69,7 @@ impl Drop for Turn {
     fn drop(&mut self) {
         #[cfg(not(any(target_os = "linux", target_os = "android")))]
         {
-            *state(|_| false) = State::Free;
+            *STATE.lock() = State::Free;
             OVER.notify_all();
         }
     }
@@ -68,34 +78,6 @@ impl Drop for Turn {
 thread_local! {
     /// Whether this thread is in [`spawning`].
     static SPAWNING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// The lock on whose turn it is, held over a fork so that the child finds it free.
-#[must_use]
-pub struct Held(
-    #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    std::sync::MutexGuard<'static, State>,
-);
-
-/// Takes the lock on whose turn it is once no thread is in [`creating`], so that the child has no
-/// descriptor that lacks the flag. It doesn't wait for a thread in [`spawning`], which may itself
-/// wait for this fork.
-pub fn hold() -> Held {
-    Held(
-        #[cfg(not(any(target_os = "linux", target_os = "android")))]
-        state(|state| state == State::Creating),
-    )
-}
-
-impl Held {
-    /// Ends the turn of a thread in [`spawning`], which the child doesn't have. The pipes that
-    /// `std` was making there stay open in the child, and may lack the flag.
-    pub fn in_child(&mut self) {
-        #[cfg(not(any(target_os = "linux", target_os = "android")))]
-        {
-            *self.0 = State::Free;
-        }
-    }
 }
 
 /// Whether this thread is starting a child process in [`spawning`]. `std` starts some with a
@@ -140,7 +122,7 @@ mod tests {
         super::spawning(|| {
             let (held, holds) = channel();
             std::thread::spawn(move || {
-                let _held = super::hold();
+                let _held = correxxt_forks::hold();
                 held.send(())
             });
             holds
@@ -169,7 +151,7 @@ mod tests {
             });
         });
         begins.recv().expect("the descriptor is begun");
-        drop(super::hold());
+        drop(correxxt_forks::hold());
         assert!(MADE.load(Ordering::Relaxed));
         maker.join().expect("the descriptor is made");
     }

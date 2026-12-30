@@ -28,6 +28,7 @@ pub fn private_service() -> PrivateService {
     private_service_for(Side::Crate)
 }
 
+#[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
 static ASSIGNED: Mutex<Option<HashMap<PathBuf, PrivateService>>> = Mutex::new(None);
 
 /// The service directory of the run in `dir`: the same one for every call with the same `dir`

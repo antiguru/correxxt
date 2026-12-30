@@ -55,6 +55,7 @@ say 'given-up' c~code c~additional[2] time('E')
 /// Why the tests cannot run here, or `None` where they can: runs the setup
 /// with `true` as its command.
 fn unavailable() -> Option<&'static str> {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static REASON: OnceLock<Option<String>> = OnceLock::new();
     REASON
         .get_or_init(|| {

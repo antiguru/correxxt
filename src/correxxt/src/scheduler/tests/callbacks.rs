@@ -15,6 +15,7 @@ use super::pool::{Ran, SHAPE, Shape, run_shaped};
 static SIGNATURE: [u16; 2] = [code::REXX_OBJECT_PTR, ARGUMENT_TERMINATOR];
 
 /// The threads [`here`] ran on, each under the test's number.
+#[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
 static THREADS: Mutex<Vec<(usize, ThreadId)>> = Mutex::new(Vec::new());
 
 extern "C-unwind" fn here<const TEST: usize>(

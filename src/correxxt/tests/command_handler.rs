@@ -319,7 +319,7 @@ full: say 'both' condition('c')
 last: say 'not reached'
   return
 files: procedure
-  address system 'ls -l /proc/$PPID/fd | grep -c kept.txt' with output stem open.
+  address system 'ls -l /proc/$PPID/fd 2>/dev/null | grep -c kept.txt' with output stem open.
   return open.1
 ::class refuses inherit OutputStream
 ::method lineOut

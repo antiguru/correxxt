@@ -149,6 +149,7 @@ dependencies = [
  "correxxt-cast",
  "correxxt-classes",
  "correxxt-core",
+ "correxxt-forks",
  "correxxt-inventory",
  "correxxt-lib",
  "correxxt-num",
@@ -180,6 +181,7 @@ version = "0.1.0"
 dependencies = [
  "correxxt-cast",
  "correxxt-core",
+ "correxxt-forks",
  "correxxt-names",
  "libc",
  "libloading",
@@ -204,6 +206,7 @@ version = "0.1.0"
 dependencies = [
  "ahash",
  "correxxt-cast",
+ "correxxt-held",
  "correxxt-num",
  "hashbrown",
  "rustc-hash",
@@ -219,6 +222,19 @@ dependencies = [
  "correxxt-parse",
  "libfuzzer-sys",
  "sha2",
+]
+
+[[package]]
+name = "correxxt-forks"
+version = "0.1.0"
+
+[[package]]
+name = "correxxt-held"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -252,6 +268,7 @@ name = "correxxt-parse"
 version = "0.1.0"
 dependencies = [
  "correxxt-cast",
+ "correxxt-forks",
  "correxxt-inventory",
  "correxxt-num",
  "rustc-hash",
@@ -263,6 +280,7 @@ version = "0.1.0"
 dependencies = [
  "correxxt-api",
  "correxxt-cast",
+ "correxxt-forks",
  "correxxt-inventory",
  "interprocess",
  "jiff",

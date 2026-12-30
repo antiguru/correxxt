@@ -28,7 +28,7 @@ pub(crate) fn run<R: Send + 'static>(
     let Ok(Some(worker)) = interp.pool.reserve() else {
         return answer(interp, work());
     };
-    let done = Arc::new(Mutex::new(None));
+    let done = Arc::new(Mutex::from(None));
     let mark = EndMark::unregistered();
     let (posted, marked) = (Arc::clone(&done), Arc::clone(&mark));
     worker.run(Box::new(move || {

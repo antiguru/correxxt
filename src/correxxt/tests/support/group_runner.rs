@@ -804,6 +804,7 @@ pub fn run_process(
 pub fn launcher_libraries() -> &'static [(PathBuf, &'static str); 2] {
     use std::sync::OnceLock;
 
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static LIBRARIES: OnceLock<[(PathBuf, &'static str); 2]> = OnceLock::new();
     LIBRARIES.get_or_init(|| {
         let names = correxxt_api::library_names::host_api_libraries();
@@ -1452,6 +1453,7 @@ pub const ROWS_DEFAULT: usize = 6;
 /// The pool every [`rows_in_parallel`] of the process shares, so the bound
 /// holds across tests.
 fn row_pool() -> &'static rayon::ThreadPool {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static POOL: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
     POOL.get_or_init(|| {
         let rows = env::var(ROWS_ENV).map_or(ROWS_DEFAULT, |value| {
@@ -1505,6 +1507,7 @@ enum Kind {
 }
 
 impl Turns {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     const fn new() -> Turns {
         Turns {
             rows: std::sync::Mutex::new(Rows {

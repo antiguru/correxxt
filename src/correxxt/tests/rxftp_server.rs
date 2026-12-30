@@ -300,7 +300,7 @@ fn an_argument_with_a_line_end_is_refused_before_anything_is_sent() {
                 o = condition('o')\n\
                 if o~code \\= 88.940 | o~additional[1] \\= position then say name o~code\n\
                 return";
-    let seen = std::sync::Mutex::new(Vec::new());
+    let seen = std::sync::Mutex::from(Vec::new());
     let found = output("line-end", body, move |client| {
         converse(client, |command| {
             let mut seen = seen.lock().expect("the commands");

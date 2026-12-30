@@ -7,11 +7,12 @@
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Condvar, LazyLock, Mutex, MutexGuard};
+use std::sync::Condvar;
 use std::thread::ThreadId;
 
 use correxxt_api::load::{Library, Unload};
 use correxxt_classes::place_at_end;
+use correxxt_forks::{Mutex, MutexGuard, Order};
 
 /// Every library name that has loaded, with the library it loaded.
 ///
@@ -85,8 +86,7 @@ impl Round {
     }
 
     /// Forgets the hooks and waits of every thread but this one, the only one a forked child has.
-    #[cfg(unix)]
-    pub(crate) fn leave_other_threads(&mut self) {
+    fn leave_other_threads(&mut self) {
         let thread = std::thread::current().id();
         self.unloading.retain(|holder| *holder == thread);
         for loaded in &mut self.loaded {
@@ -119,30 +119,24 @@ struct Loaded {
     loading: Option<ThreadId>,
 }
 
-static ROUND: LazyLock<Mutex<Round>> = LazyLock::new(|| {
-    Mutex::new(Round {
+static ROUND: Mutex<Round> = Mutex::new(
+    Order::Libraries,
+    Round {
         live: 0,
         loaded: Vec::new(),
         unloading: Vec::new(),
         waits: Vec::new(),
         next: 0,
-    })
-});
+    },
+)
+.in_child(Round::leave_other_threads);
 
 /// Signalled whenever a loader or a round's unloaders return, which is what a
 /// thread waiting in [`Libraries::new`] or [`Libraries::hold`] waits for.
 static SETTLED: Condvar = Condvar::new();
 
-pub(crate) fn round() -> MutexGuard<'static, Round> {
-    ROUND
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-fn wait(round: MutexGuard<'static, Round>) -> MutexGuard<'static, Round> {
-    SETTLED
-        .wait(round)
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+fn round() -> MutexGuard<'static, Round> {
+    ROUND.lock()
 }
 
 thread_local! {
@@ -212,7 +206,7 @@ fn wait_for(
     let blocked = lineage();
     let thread = crate::baton::this_thread();
     round.waits.push(Wait { blocked, holders });
-    round = wait(round);
+    round = round.wait(&SETTLED);
     if let Some(at) = (round.waits.iter()).position(|wait| wait.blocked.last() == Some(&thread)) {
         round.waits.remove(at);
     }
@@ -662,6 +656,7 @@ pub(crate) mod round_gate {
         live: Vec<ThreadId>,
     }
 
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static GATE: Mutex<Gate> = Mutex::new(Gate {
         exclusive: None,
         waiting: 0,

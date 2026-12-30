@@ -3,7 +3,7 @@
 //! CHAROUT and LINEOUT fail as an interrupted write does, with NOTREADY and the state `ERROR:4`
 //! after the HALT's own trap. Each test runs `rexx` with its standard output a pipe that it does not read,
 //! waits until the program has begun to write, sends SIGINT, and reads the pipe only after the
-//! halt. The expected answers are ooRexx r14436's for the same programs.
+//! halt. The answers for CHAROUT and LINEOUT are those of ooRexx r14451 for the same programs.
 
 #![cfg(unix)]
 #![expect(

@@ -217,7 +217,7 @@ fn unused_command_worker_returns_after_drop_unwind_and_exec_failure() {
 #[test]
 fn a_reader_panic_preserves_the_other_reader_and_child_status() {
     for panicking in [Piece::Out, Piece::Err] {
-        let observed = std::sync::Mutex::new(Vec::new());
+        let observed = std::sync::Mutex::from(Vec::new());
         let written = |piece, bytes: Vec<u8>| {
             assert_ne!(piece, panicking, "reader callback panic");
             observed.lock().unwrap().extend(bytes);

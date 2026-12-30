@@ -297,7 +297,12 @@ process that reads it, a fork waits too, on Linux until that process reads.
   no `rxapi` service, so registrations answer `1004`. It still finds external
   routines, `::REQUIRES` files and commands through its caller's `PATH`,
   `REXX_PATH` and current directory, as ooRexx does. A host that runs with
-  raised rights sets those itself before it runs a program.
+  raised rights sets those itself before it runs a program. On macOS, a host
+  that root started and that dropped to another user, or a set-user-id host
+  that set its real ids to its effective ones, does use a service, in
+  `/tmp/correxxt-` and its user's number, started from its installation's
+  `rxapi`. It ignores `REXX_API_DIR`, `XDG_RUNTIME_DIR`, `TMPDIR` and `PATH`,
+  so it shares no queues with programs that use them.
   [Deviation 310](../spec/src/deviations.md#310-no-service-for-a-program-with-raised-rights)
 
 ## Differences to check when moving from ooRexx

@@ -49,7 +49,7 @@ impl Pool {
 }
 
 /// The process's pool.
-static POOL: PerProcess<Mutex<Pool>> = PerProcess::new(|| Mutex::new(Pool::new()));
+static POOL: PerProcess<Mutex<Pool>> = PerProcess::new(|| Mutex::from(Pool::new()));
 
 fn lock(pool: &Mutex<Pool>) -> MutexGuard<'_, Pool> {
     pool.lock().unwrap_or_else(PoisonError::into_inner)
@@ -62,10 +62,10 @@ pub(super) fn run(job: Job) -> Result<(), NoWorker> {
 
 /// Starts a thread that does `work`.
 fn start(work: Box<dyn FnOnce() + Send>) -> std::io::Result<()> {
-    std::thread::Builder::new()
+    correxxt_forks::thread::Builder::new()
         .name("oosockets tls".into())
         .stack_size(WORKER_STACK_BYTES)
-        .spawn(correxxt_rxapi::threads::counted(work))
+        .spawn(work)
         .map(|_| ())
 }
 

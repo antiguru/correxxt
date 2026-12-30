@@ -18,6 +18,8 @@ changelog_include = [
     "correxxt-cast",
     "correxxt-classes",
     "correxxt-core",
+    "correxxt-forks",
+    "correxxt-held",
     "correxxt-inventory",
     "correxxt-lib",
     "correxxt-names",

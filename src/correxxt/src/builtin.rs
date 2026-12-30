@@ -2,9 +2,9 @@
 //! takes, and the one dispatch every implementation hangs off.
 
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::sync::OnceLock;
 
-use correxxt_api::once::once;
+use correxxt_forks::OnceLock;
+
 use correxxt_core::{Decoded, ObjRef};
 
 use crate::error::{Failure, Raised};
@@ -675,7 +675,7 @@ const IMPLEMENTED: &[Builtin] = &[
 /// The builtin names this crate dispatches, as a set built once.
 fn in_scope() -> &'static FxHashSet<&'static str> {
     static NAMES: OnceLock<FxHashSet<&'static str>> = OnceLock::new();
-    once(&NAMES, || {
+    NAMES.get_or_init(|| {
         correxxt_inventory::builtins::in_scope()
             .into_iter()
             .collect()
@@ -694,7 +694,7 @@ pub(crate) fn is_builtin(name: &[u8]) -> bool {
 /// loud from inside the builtin's own code.
 fn wholly_excluded() -> &'static FxHashSet<&'static str> {
     static NAMES: OnceLock<FxHashSet<&'static str>> = OnceLock::new();
-    once(&NAMES, || {
+    NAMES.get_or_init(|| {
         correxxt_inventory::builtins::wholly_excluded()
             .into_iter()
             .collect()
@@ -797,7 +797,7 @@ pub(crate) fn quiet(target: BuiltinTarget) -> bool {
     let BuiltinTarget::Row(row) = target else {
         return false;
     };
-    once(&BY_ROW, || {
+    BY_ROW.get_or_init(|| {
         IMPLEMENTED
             .iter()
             .map(|builtin| QUIET.contains(&builtin.name))
@@ -808,7 +808,7 @@ pub(crate) fn quiet(target: BuiltinTarget) -> bool {
 /// Every implemented builtin's row, keyed by the bytes a call site spells.
 fn rows() -> &'static FxHashMap<&'static [u8], u16> {
     static ROWS: OnceLock<FxHashMap<&'static [u8], u16>> = OnceLock::new();
-    once(&ROWS, || {
+    ROWS.get_or_init(|| {
         IMPLEMENTED
             .iter()
             .enumerate()

@@ -23,6 +23,8 @@ const BUILT_FROM: &[&str] = &[
     "correxxt-api",
     "correxxt-cast",
     "correxxt-core",
+    "correxxt-forks",
+    "correxxt-held",
     "correxxt-inventory",
     "correxxt-names",
     "correxxt-num",
