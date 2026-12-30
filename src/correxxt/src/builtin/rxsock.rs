@@ -891,6 +891,28 @@ pub(crate) fn cancel_helper(activity: &crate::activity::Activity) {
     }
 }
 
+/// Drops what `activity`'s wait holds, as nothing takes the wait's end up any more
+/// ([`Interp::drop_external_waits`]).
+pub(crate) fn drop_external(activity: &mut crate::activity::Activity) {
+    if let Some(wait) = &mut activity.socket_wait
+        && matches!(wait.op, Pending::External(_))
+    {
+        wait.op = Pending::External(Box::new(()));
+    }
+}
+
+/// Leaves what `activity`'s wait holds undropped for good, in a forked process that leaves the
+/// activity: the process may not have its descriptors, as a `kqueue` is not inherited, and their
+/// numbers may name others by the time of the drop.
+#[cfg(unix)]
+pub(crate) fn leave_external(activity: &mut crate::activity::Activity) {
+    if let Some(wait) = &mut activity.socket_wait
+        && let Pending::External(held) = &mut wait.op
+    {
+        std::mem::forget(std::mem::replace(held, Box::new(())));
+    }
+}
+
 /// Starts waiting off the baton for the running activity's socket wait,
 /// and answers whether that was done: with the process's reactor where it
 /// has one, and on a pool thread of its own where not. Neither in the

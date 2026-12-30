@@ -78,26 +78,32 @@ pub fn stamp_line(revision: &str) -> String {
     format!("derived-at: oodocs/{REXXREF} {revision}")
 }
 
-/// The `Revision:` line of `svn info <path>`.
-pub fn svn_revision(path: &std::path::Path) -> Result<String, String> {
-    let out = std::process::Command::new("svn")
-        .arg("info")
-        .arg(path)
+/// The SVN revision, as `r<number>`, of a checkout of one of ooRexx's GitHub mirrors, from the
+/// `git-svn-id` line that ends the message of each of their commits.
+pub fn svn_revision(checkout: &std::path::Path) -> Result<String, String> {
+    // Naming the git directory keeps git from answering for the repository around a checkout that
+    // has none.
+    let out = std::process::Command::new("git")
+        .arg("--git-dir")
+        .arg(checkout.join(".git"))
+        .args(["log", "-1", "--format=%B"])
         .output()
-        .map_err(|e| format!("running svn info: {e}"))?;
+        .map_err(|e| format!("running git log: {e}"))?;
     if !out.status.success() {
         return Err(format!(
-            "svn info {} exited {}: {}",
-            path.display(),
+            "git log in {} exited {}: {}",
+            checkout.display(),
             out.status,
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
     String::from_utf8_lossy(&out.stdout)
         .lines()
-        .find_map(|line| line.strip_prefix("Revision: "))
-        .map(|n| format!("r{}", n.trim()))
-        .ok_or_else(|| format!("svn info {} printed no Revision line", path.display()))
+        .filter_map(|line| line.strip_prefix("git-svn-id: "))
+        .filter_map(|id| id.split(' ').next()?.rsplit_once('@'))
+        .next_back()
+        .map(|(_, revision)| format!("r{revision}"))
+        .ok_or_else(|| format!("the commit of {} has no git-svn-id", checkout.display()))
 }
 
 /// The name of every row set, in the order this module derives them.

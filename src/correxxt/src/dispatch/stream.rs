@@ -561,14 +561,13 @@ fn signal_until_stopped(shared: &std::sync::Mutex<FifoShared>) {
 
 /// How often a halted FIFO open signals its helper before it gives up on the signal reaching the
 /// open, a process that ignores or blocks the signal, or restarts the open after it, and waits for
-/// a writer, as ooRexx does: with [`FIFO_HALT_PAUSE`], about half a second.
+/// a writer, as ooRexx does.
 #[cfg(unix)]
-pub(super) const FIFO_HALT_TRIES: u32 = 250;
+use crate::builtin::apart::TRIES as FIFO_HALT_TRIES;
 
-/// The pause between two signals to a halted FIFO open's helper, which the activity spends off the
-/// baton.
+/// The pause between two signals to a halted FIFO open's helper.
 #[cfg(unix)]
-pub(super) const FIFO_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(2);
+use crate::builtin::apart::PAUSE as FIFO_HALT_PAUSE;
 
 /// The shared state of a FIFO's open, whoever poisoned its lock.
 #[cfg(unix)]

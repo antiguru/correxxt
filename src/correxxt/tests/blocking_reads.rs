@@ -299,6 +299,55 @@ fn a_long_copy_to_a_fifo_lets_the_others_run() {
     assert!(count > 50, "the count went only {count} during the copy");
 }
 
+/// While the main activity's SysFileCopy waits for a writer of the FIFO it copies, or for a reader
+/// of the one it copies a short file to, the counting activity runs, as on the oracle.
+// spec: util.sysfilecopy.waiting
+#[test]
+fn a_copy_from_or_to_a_fifo_lets_the_others_run() {
+    let copies = [
+        ("from", "call SysFileCopy 'f', 't'; line = linein('t')"),
+        (
+            "to",
+            "call lineout 't', 'hello'; call lineout 't'; line = linein('t'); \
+             call SysFileCopy 't', 'f'",
+        ),
+    ];
+    for (way, copy) in copies {
+        let dir = fixture(&format!("blocking-copy-{way}-fifo"), &program(copy));
+        let made = Command::new("mkfifo")
+            .arg(dir.join("f"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "mkfifo failed");
+        let child = started(&dir, Stdio::null(), BOUND);
+        std::thread::sleep(Duration::from_secs(1));
+        if way == "from" {
+            std::fs::write(dir.join("f"), "hello\n").expect("the line written");
+        } else {
+            let read = std::fs::read(dir.join("f")).expect("the copy read");
+            assert_eq!(read, b"hello\n");
+        }
+        let count = counted(child);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(count > 50, "{way}: the count went only {count}");
+    }
+}
+
+/// While the main activity's SysWait waits for the child of another activity's command, the
+/// counting activity runs, as on the oracle.
+// spec: util.syswait.waiting
+#[test]
+fn a_syswait_lets_the_others_run() {
+    let source = program(
+        ".sleeper~new~start('go'); do until SysFileExists('there'); call SysSleep 0.01; end; \
+         call SysWait; line = 'hello'",
+    ) + "::class sleeper\n::method go\n  address system ': > there; sleep 1.5'\n";
+    let dir = fixture("blocking-syswait", &source);
+    let count = counted(started(&dir, Stdio::null(), BOUND));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(count > 50, "the count went only {count} during the wait");
+}
+
 /// A program that never reaches its read fails the test, and is not left running: the
 /// panic in [`started`] kills it. `pgrep -f`, run directly and so not matching itself, looks
 /// for the program's full path, which only this test's run carries.

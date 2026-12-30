@@ -18,16 +18,21 @@ use super::whole_second;
 /// the process.
 const PLAIN: OFlags = OFlags::CLOEXEC.union(OFlags::NOCTTY);
 
+/// Says whether a halt ends the copy, which is asked before each part of it and when a signal has
+/// interrupted a call that waits: the copy then fails with [`Errno::INTR`].
+type Halted<'a> = &'a mut dyn FnMut() -> bool;
+
 /// Copies the file `from` to `to` (`util.sysfilecopy.answer`), with the checks in the order of
-/// `util.sysfilecopy.fail`. A copy that fails in the middle leaves what it has written.
-pub(super) fn copy(from: &[u8], to: &[u8]) -> Result<(), Errno> {
+/// `util.sysfilecopy.fail`. A copy that fails in the middle, or that `halted` ends there, leaves what it
+/// has written.
+pub(super) fn copy(from: &[u8], to: &[u8], halted: Halted<'_>) -> Result<(), Errno> {
     let source = stat(from)?;
     let target = stat(to).ok();
     if target.is_some_and(|target| same_file(&source, &target)) {
         return Err(Errno::EXIST);
     }
-    let input = open_source(from, OFlags::empty())?;
-    let output = open_target(to, target.is_some(), input.permissions())?;
+    let input = open_source(from, OFlags::empty(), halted)?;
+    let output = open_target(to, target.is_some(), input.permissions(), halted)?;
     let target = fstat(&output.file)?;
     // The names may have changed since the first check, and emptying the source loses it.
     if same_file(&input.stat, &target) {
@@ -36,7 +41,7 @@ pub(super) fn copy(from: &[u8], to: &[u8]) -> Result<(), Errno> {
     if !output.made && file_type(&target) == FileType::RegularFile {
         retry_on_intr(|| rustix::fs::ftruncate(&output.file, 0))?;
     }
-    fill(input, output)
+    fill(input, output, halted)
 }
 
 /// Gives the entry `from` the name `to` in one file system (`util.sysfilemove.*`). [`Errno::XDEV`] says
@@ -90,9 +95,10 @@ pub(super) fn carry(from: &[u8], to: &[u8]) -> Result<Stat, Errno> {
     if file_type(&source) == FileType::Directory {
         return Err(Errno::ISDIR);
     }
-    let input = open_source(from, OFlags::NOFOLLOW)?;
+    let never = &mut || false;
+    let input = open_source(from, OFlags::NOFOLLOW, never)?;
     let source = input.stat;
-    let output = match create(to, input.permissions()) {
+    let output = match create(to, input.permissions(), never) {
         Err(Errno::EXIST) => open_other(to)?,
         made => made?,
     };
@@ -101,7 +107,7 @@ pub(super) fn carry(from: &[u8], to: &[u8]) -> Result<Stat, Errno> {
     } else {
         None
     };
-    fill(input, output).inspect_err(|_| {
+    fill(input, output, never).inspect_err(|_| {
         if let Some(made) = made {
             let _ = remove(to, &made);
         }
@@ -160,8 +166,8 @@ struct Target {
 }
 
 /// Opens the file `name` to be read; a directory is refused.
-fn open_source(name: &[u8], flags: OFlags) -> Result<Source, Errno> {
-    let file = open(name, OFlags::RDONLY | flags, Mode::empty())?;
+fn open_source(name: &[u8], flags: OFlags, halted: Halted<'_>) -> Result<Source, Errno> {
+    let file = open(name, OFlags::RDONLY | flags, Mode::empty(), halted)?;
     let stat = fstat(&file)?;
     if is_directory(&stat) {
         return Err(Errno::ISDIR);
@@ -171,27 +177,32 @@ fn open_source(name: &[u8], flags: OFlags) -> Result<Source, Errno> {
 
 /// Opens the file `name` to be written, and makes it when there is none; `there` is whether one was there
 /// just now. One that is there keeps its bytes for now.
-fn open_target(name: &[u8], there: bool, permissions: Mode) -> Result<Target, Errno> {
+fn open_target(
+    name: &[u8],
+    there: bool,
+    permissions: Mode,
+    halted: Halted<'_>,
+) -> Result<Target, Errno> {
     if there {
-        match open(name, OFlags::WRONLY, Mode::empty()) {
+        match open(name, OFlags::WRONLY, Mode::empty(), halted) {
             Err(Errno::NOENT) => {}
             opened => return opened.map(|file| Target { file, made: false }),
         }
     }
-    match create(name, permissions) {
+    match create(name, permissions, halted) {
         Err(Errno::EXIST) => {}
         made => return made,
     }
     // The name is a link that points to nothing, or another program has just made the file.
     let made = lstat(name).is_ok_and(|entry| file_type(&entry) == FileType::Symlink);
-    let file = open(name, OFlags::WRONLY | OFlags::CREATE, permissions)?;
+    let file = open(name, OFlags::WRONLY | OFlags::CREATE, permissions, halted)?;
     Ok(Target { file, made })
 }
 
 /// Makes the file `name`: [`Errno::EXIST`] when anything has the name, a link included.
-fn create(name: &[u8], permissions: Mode) -> Result<Target, Errno> {
+fn create(name: &[u8], permissions: Mode, halted: Halted<'_>) -> Result<Target, Errno> {
     let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL;
-    open(name, flags, permissions).map(|file| Target { file, made: true })
+    open(name, flags, permissions, halted).map(|file| Target { file, made: true })
 }
 
 /// Opens the entry `name`, which has refused [`create`], to be written. A move doesn't replace a file or a
@@ -203,21 +214,31 @@ fn open_other(name: &[u8]) -> Result<Target, Errno> {
         FileType::RegularFile | FileType::Symlink => return Err(Errno::EXIST),
         _ => {}
     }
-    let file = open(name, OFlags::WRONLY | OFlags::NOFOLLOW, Mode::empty())?;
+    let file = open(
+        name,
+        OFlags::WRONLY | OFlags::NOFOLLOW,
+        Mode::empty(),
+        &mut || false,
+    )?;
     if !same_file(&fstat(&file)?, &entry) {
         return Err(Errno::EXIST);
     }
     Ok(Target { file, made: false })
 }
 
-fn open(name: &[u8], flags: OFlags, permissions: Mode) -> Result<File, Errno> {
-    retry_on_intr(|| rustix::fs::open(name, flags | PLAIN, permissions)).map(File::from)
+fn open(name: &[u8], flags: OFlags, permissions: Mode, halted: Halted<'_>) -> Result<File, Errno> {
+    loop {
+        match rustix::fs::open(name, flags | PLAIN, permissions) {
+            Err(Errno::INTR) if !halted() => {}
+            opened => return opened.map(File::from),
+        }
+    }
 }
 
 /// Writes the bytes of `source` to `target`, and then the attributes (`util.sysfilecopy.attributes`). The
 /// bytes decide the answer: attributes that can't be set are left.
-fn fill(mut source: Source, mut target: Target) -> Result<(), Errno> {
-    write_all(&mut source, &mut target.file).map_err(|error| number(&error))?;
+fn fill(mut source: Source, mut target: Target, halted: Halted<'_>) -> Result<(), Errno> {
+    write_all(&mut source, &mut target.file, halted).map_err(|error| number(&error))?;
     if target.made {
         // The process mask has taken some bits away when the file was made.
         let _ = rustix::fs::fchmod(&target.file, source.permissions());
@@ -237,19 +258,39 @@ fn fill(mut source: Source, mut target: Target) -> Result<(), Errno> {
 /// Writes what `source` holds to `target`. The size of the file bounds the call that copies in the
 /// system: asked for more at the end of the file, some systems refuse it when `target` is as large as the
 /// process may make a file, though nothing is left to write. The end is therefore found by a read, which
-/// also takes what the size leaves out, as of a fifo or a file that has grown.
-fn write_all(source: &mut Source, target: &mut File) -> io::Result<()> {
-    let size = u64::try_from(source.stat.st_size).unwrap_or(0);
-    io::copy(&mut (&source.file).take(size), target)?;
+/// also takes what the size leaves out, as of a fifo or a file that has grown. Only a regular `target` is
+/// written by that call, which no halt ends.
+fn write_all(source: &mut Source, target: &mut File, halted: Halted<'_>) -> io::Result<()> {
+    if file_type(&fstat(&*target)?) == FileType::RegularFile {
+        let size = u64::try_from(source.stat.st_size).unwrap_or(0);
+        io::copy(&mut (&source.file).take(size), target)?;
+    }
     let mut block = [0; 8192];
     loop {
+        // A pipe whose other end is always ready never waits, so no signal interrupts it.
+        if halted() {
+            return Err(Errno::INTR.into());
+        }
         match source.file.read(&mut block) {
             Ok(0) => return Ok(()),
-            Ok(count) => target.write_all(&block[..count])?,
+            Ok(count) => write_block(target, &block[..count], halted)?,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
         }
     }
+}
+
+/// Writes all of `block` to `target`.
+fn write_block(target: &mut File, mut block: &[u8], halted: Halted<'_>) -> io::Result<()> {
+    while !block.is_empty() {
+        match target.write(block) {
+            Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+            Ok(count) => block = &block[count..],
+            Err(error) if error.kind() == io::ErrorKind::Interrupted && !halted() => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
 }
 
 /// The system's number of `error`.
