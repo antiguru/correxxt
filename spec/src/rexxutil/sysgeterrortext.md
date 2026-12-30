@@ -3,6 +3,7 @@ element: "SysGetErrorText"
 kind: function
 syntax: "SysGetErrorText(errornumber)"
 rexxref: "Rexx Utilities (RexxUtil) > SysGetErrorText; Rexx Utilities (RexxUtil) > A Note on Error Codes"
+deviations: [322]
 ---
 
 # SysGetErrorText

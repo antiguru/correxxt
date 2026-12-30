@@ -487,7 +487,8 @@ r[env.commands.windows.cd]
 without its double quotes. Everything else is part of the name, so that `%`
 and `~` stand for themselves and `cd /d x` names a directory `/d x`. A letter
 with a colon, alone or before a blank, makes the directory current that its
-drive keeps, which is the one that `cd` last made current there. The return
+drive keeps, which is the one that `cd` last made current there, or the root
+where it made none. The letter of the current drive changes nothing. The return
 code of a directory that cannot be made current is the number that Windows
 gives the error: `2` where the name is not there, `3` where its parent is not
 there either, or no drive has the letter, `267` where it is a file, `123` for
