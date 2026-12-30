@@ -72,9 +72,9 @@ python3 scripts/test_preflight.py
 The setup script checks out the `third_party/ooRexx` submodule, builds it as `third_party/oracle`
 (CMake `Release`) and links `build` to that. It also checks out ooTest and the documentation at a
 fixed revision, from ooRexx's GitHub mirrors. When the pins have moved, run setup again: it moves
-these two checkouts to the new revisions. It leaves a linked one alone. The preflight checks the
-tools, the checkouts and the oracle libraries in `build/lib/`. After that, the `ci` profile runs
-[every test](#run-all-tests).
+these two checkouts to the new revisions. It leaves a linked one alone, and stops at one with local
+changes. The preflight checks the tools, the checkouts and the oracle libraries in `build/lib/`.
+After that, the `ci` profile runs [every test](#run-all-tests).
 
 ## Running ooRexx and correxxt
 

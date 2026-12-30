@@ -13,10 +13,11 @@ OODOCS_REVISION=14435
 OODOCS_COMMIT=0a9c0257de3eb2846dc41215c27a50065559fc72
 
 # clone DIR REPOSITORY COMMIT REVISION [SUBDIRECTORY ...]
-# Brings DIR to COMMIT, without history. With subdirectories, only those are checked out, beside
-# the ones that DIR has already.
+# Brings DIR to COMMIT, without history. COMMIT has to be SVN revision REVISION of the 5.3.0
+# branch. Stops rather than move a DIR that has local changes. With subdirectories, only those are
+# checked out, beside the ones that DIR has already.
 clone() {
-    local dir=$1 url=https://github.com/ooRexx/$2 commit=$3 revision=$4
+    local dir=$1 repository=$2 url=https://github.com/ooRexx/$2 commit=$3 revision=$4 head
     shift 4
     # Another worktree's checkout, which is not this one's to move.
     [ ! -L "$dir" ] || return 0
@@ -37,10 +38,17 @@ clone() {
     if ! GIT_NO_LAZY_FETCH=1 git -C "$dir" cat-file -e "$commit^{commit}" 2>/dev/null; then
         git -C "$dir" fetch -q --depth 1 origin "$commit"
     fi
+    # A new clone has no HEAD yet.
+    if head=$(git -C "$dir" rev-parse -q --verify HEAD) && [ "$head" != "$commit" ] &&
+        [ -n "$(git -C "$dir" status --porcelain)" ]; then
+        echo "Move $dir aside before running setup. It has local changes, and the pin has moved." >&2
+        exit 1
+    fi
     git -C "$dir" -c advice.detachedHead=false checkout -q "$commit"
     [ "$#" -eq 0 ] || git -C "$dir" sparse-checkout add "$@"
-    if ! git -C "$dir" log -1 --format=%B | grep -q "^git-svn-id: .*@$revision "; then
-        echo "Commit $commit of $url is not SVN revision $revision." >&2
+    if ! git -C "$dir" log -1 --format=%B |
+        grep -q "^git-svn-id: .*/$repository/branches/5\.3\.0/trunk@$revision "; then
+        echo "Commit $commit of $url is not SVN revision $revision of the 5.3.0 branch." >&2
         exit 1
     fi
 }
