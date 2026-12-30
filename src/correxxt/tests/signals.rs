@@ -1265,12 +1265,13 @@ fn sigint_during_a_long_library_method_halts_at_the_end_of_its_clause() {
 /// SIGINT during a loop over `clause`, which takes some milliseconds, after
 /// the assignments of `setup`: the halt is taken at the clause it finds
 /// running, and not at the call after it, which looks for one.
+/// Only the halt ends the loop, however long the signal takes to come.
 fn halts_a_long_clause(name: &str, setup: &str, clause: &str) {
     halts_after(
         name,
         &format!(
-            "{setup}\nsay 'a'; call SysSleep 0.01\ndo i = 1 to 200\n  {clause}\n  \
-             y = abs(1)\nend\nsay 'b'\n"
+            "{setup}\nsay 'a'; call SysSleep 0.01\ndo forever\n  {clause}\n  \
+             y = abs(1)\nend\n"
         ),
         "a\n",
         &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
@@ -1355,7 +1356,7 @@ fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
             name,
             &format!(
                 "c = copies('a', 30000000); o = .k~new(c)\nsay 'a'; call SysSleep 0.01\n\
-                 do i = 1 to 200\n  {call}\nend\nsay 'b'\nexit\nr:\n  {clause}\n  \
+                 do forever\n  {call}\nend\nr:\n  {clause}\n  \
                  y = abs(1)\n  return\n::class k\n::method init\n  expose c\n  \
                  use arg c\n::method m\n  expose c s.c\n  y = abs(1)\n",
             ),
@@ -1375,12 +1376,12 @@ fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
             },
         );
     };
-    let used = "     9 *-*     use arg s.c";
+    let used = "     7 *-*     use arg s.c";
     halts("use_set", "call r 5", "use arg s.c", used);
     halts("use_drop", "call r", "use arg s.c", used);
-    let procedure = "     9 *-*     procedure expose s.c";
+    let procedure = "     7 *-*     procedure expose s.c";
     halts("exposed", "call r", "procedure expose s.c", procedure);
-    halts("exposed_by_method", "o~m", "nop", "    17 *-* expose c s.c");
+    halts("exposed_by_method", "o~m", "nop", "    15 *-* expose c s.c");
 }
 
 /// SIGINT while a clause frees the long strings or numbers it worked through,
@@ -2028,6 +2029,155 @@ fn a_halt_ends_a_sysgetkey_on_a_terminal() {
         &Ended {
             code: Some(0),
             stdout: "ready\nHALT 5 [] 1\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
+/// While `SysGetKey` waits on a terminal in two activities, main runs. A
+/// message's `halt` ends one of the waits and a signal the other, and the
+/// terminal has its settings back once both have ended.
+// spec: util.sysgetkey.terminal
+// spec: util.sysgetkey.halt
+#[cfg(target_os = "linux")]
+#[test]
+fn halts_end_two_sysgetkeys_on_a_terminal() {
+    let source = "signal on halt\n\
+        before = settings()\n\
+        .local~begun = 0\n\
+        k = .keys~new\n\
+        a = k~start('wait')\n\
+        b = k~start('wait')\n\
+        do while .local~begun < 2; call SysSleep 0.01; end; call SysSleep 0.2\n\
+        say 'waiting' (settings() \\= before) a~completed b~completed\n\
+        a~halt\n\
+        say 'first' a~result (settings() \\= before) b~completed\n\
+        say 'ready'\n\
+        r = b~result\n\
+        say 'not halted'\n\
+        exit\n\
+        halt: say 'second' r (settings() = before)\n\
+        exit\n\
+        settings: procedure\n\
+        address system 'stty -a </dev/tty' with output stem s.\n\
+        all = ''\n\
+        do i = 1 to s.0; all = all s.i; end\n\
+        return all\n\
+        ::class keys\n\
+        ::method wait unguarded\n\
+        \x20 signal on halt\n\
+        \x20 .local~begun += 1\n\
+        \x20 key = 'old'\n\
+        \x20 key = SysGetKey('NOECHO')\n\
+        \x20 return 'key'\n\
+        halt: return '['key']'\n";
+    halts(
+        "getkeys",
+        source,
+        "ready\n",
+        "INT",
+        Launch::Terminal,
+        &Ended {
+            code: Some(0),
+            stdout: "waiting 1 0 0\nfirst [] 1 0\nready\nsecond [] 1\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
+/// A program that a refusal ends while another of its activities waits in
+/// `SysGetKey` gives the terminal its settings back.
+// spec: util.sysgetkey.terminal
+#[cfg(target_os = "linux")]
+#[test]
+fn a_program_that_ends_in_a_sysgetkey_restores_the_terminal() {
+    let rexx = env!("CARGO_BIN_EXE_rexx");
+    let source = format!(
+        "before = settings()\n\
+        call lineout 'refused.rex', \".k~new~start('wait'); do until .local~begun = 1; call SysSleep 0.01; end; call SysSleep 0.2\"\n\
+        call lineout 'refused.rex', \"'a'~objectName = 'x'\"\n\
+        call lineout 'refused.rex', '::class k; ::method wait; .local~begun = 1; return SysGetKey()'\n\
+        call lineout 'refused.rex'\n\
+        address system '{rexx} refused.rex 2>/dev/null'\n\
+        say 'ended' rc (settings() = before)\n\
+        say 'ready'\n\
+        call SysSleep 9\n\
+        exit\n\
+        settings: procedure\n\
+        address system 'stty -a </dev/tty' with output stem s.\n\
+        all = ''\n\
+        do i = 1 to s.0; all = all s.i; end\n\
+        return all\n"
+    );
+    halts(
+        "getkeyend",
+        &source,
+        "ready\n",
+        "INT",
+        Launch::Terminal,
+        &Ended {
+            code: Some(252),
+            stdout: "ended 120 1\nready\n".to_string(),
+            stderr: expand(
+                "     9 *-* call SysSleep 9\n\
+                     Error 4 running PROGRAM line 9:  ⟨4⟩\n\
+                     Error 4.1:  ⟨4.1¦HALT⟩\n",
+            )
+            .to_string(),
+        },
+    );
+}
+
+/// A signal ends a `SysWait` and a `SysFileCopy` from and to a named pipe in
+/// every activity, also in those that a message started, where the oracle ends
+/// the main activity's alone (Deviation 10).
+// spec: util.syswait.deviation.10
+// spec: util.sysfilecopy.deviation.10
+#[test]
+fn sigint_ends_a_syswait_and_the_copies_of_pipes() {
+    let source = "signal on halt\n\
+        address system 'mkfifo f g; echo x > t'\n\
+        .local~begun = 0\n\
+        .w~new~start('command')\n\
+        do until SysFileExists('there'); call SysSleep 0.01; end\n\
+        waits = .w~new~start('waits')\n\
+        from = .w~new~start('copies', 'f', 'u')\n\
+        to = .w~new~start('copies', 't', 'g')\n\
+        do while .local~begun < 3; call SysSleep 0.01; end; call SysSleep 0.2\n\
+        say 'ready'\n\
+        r = 'none'\n\
+        r = SysWait()\n\
+        say 'not halted'\n\
+        exit\n\
+        halt: say r '/' waits~result '/' from~result '/' to~result\n\
+        exit\n\
+        ::class w\n\
+        ::method command\n\
+        \x20 signal on halt\n\
+        \x20 address system ': > there; exec sleep 4 >/dev/null 2>&1'\n\
+        halt: return\n\
+        ::method waits\n\
+        \x20 signal on halt\n\
+        \x20 .local~begun += 1\n\
+        \x20 r = 'none'\n\
+        \x20 r = SysWait()\n\
+        halt: return r\n\
+        ::method copies\n\
+        \x20 use arg from, to\n\
+        \x20 signal on halt\n\
+        \x20 .local~begun += 1\n\
+        \x20 r = 'none'\n\
+        \x20 r = SysFileCopy(from, to)\n\
+        halt: return r\n";
+    halts(
+        "syswait",
+        source,
+        "ready\n",
+        "INT",
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "ready\n-1 / -1 / 4 / 4\n".to_string(),
             stderr: String::new(),
         },
     );

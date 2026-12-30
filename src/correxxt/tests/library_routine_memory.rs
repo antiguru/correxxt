@@ -7,15 +7,9 @@
 //! [`support::oracle::locate`], as `licensed_divergences.rs` and
 //! `datetime_zone.rs` do, and checks the library the same way.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 
 use std::fs;
-use std::path::Path;
 use std::process::{Command, Stdio};
 
 use support::oracle::{ORACLE_MEMORY_LIMIT_KIB, locate};
@@ -32,13 +26,7 @@ fn run_capped(tag: &str, library: &str, source: &str) -> (Option<i32>, String, S
          would fail for that reason and not for the one this test is about",
         library.display()
     );
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("{tag}-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a probe directory of this run's own");
+    let dir = support::run_dir::fresh(tag);
     fs::write(dir.join("main.rex"), source).expect("the program is writable");
     let output = Command::new("bash")
         .arg("-c")

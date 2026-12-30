@@ -107,21 +107,20 @@ r[bif.chars.transient]
 On a [transient stream](r:bif.index.stream.transient), CHARS answers 1 when a
 character waits to be read and 0 when none does, and a character it finds
 stays for the next read. The standard input and a terminal are asked as they
-stand: with no character waiting, the answer is 0 at once. On a Unix-like
-system, any other transient stream, such as a
-[named pipe](r:bif.index.stream.transient.named), waits for a character, and
-answers 1 when one arrives and 0 when its input ends first. Whether it waits
-on other systems is not specified. A stream that opened a named pipe by its
-name holds it open for writing too, so its input does not end while the
-stream is open, and CHARS waits until a character comes. A HALT that a
-signal asks for ([the host's request](r:conc.halt.signal)) ends the wait:
-CHARS answers 0, the HALT is taken at the end of the clause that waited, and
-CHARS and LINES answer 0 without waiting until the next read of the stream.
-A HALT that native code asks for of every activity, or with
-[`RexxSetHalt`](r:native.threads.named) of the waiting one, and one that
-[`halt`](r:conc.halt.sent) sends to the message the waiting activity runs end
-the wait in the same way (Deviation 10). The other activities run while CHARS
-waits. The examples of this book run with an empty standard input.
+stand: with no character waiting, the answer is 0 at once. Any other transient
+stream, such as a [named pipe](r:bif.index.stream.transient.named), waits for
+a character, and answers 1 when one arrives and 0 when its input ends first.
+On a Unix-like system, a stream that opened a named pipe by its name holds it
+open for writing too, so its input does not end while the stream is open, and
+CHARS waits until a character comes. A HALT that a signal asks for ([the
+host's request](r:conc.halt.signal)) ends the wait: CHARS answers 0, the HALT
+is taken at the end of the clause that waited, and CHARS and LINES answer 0
+without waiting until the next read of the stream. A HALT that native code
+asks for of every activity, or with [`RexxSetHalt`](r:native.threads.named) of
+the waiting one, and one that [`halt`](r:conc.halt.sent) sends to the message
+the waiting activity runs end the wait in the same way (Deviation 10). The
+other activities run while CHARS waits. The examples of this book run with an
+empty standard input.
 
 ```rexx
 f = 'spec-chars-transient.tmp'

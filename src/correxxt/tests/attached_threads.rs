@@ -2472,6 +2472,26 @@ fn a_program_that_a_host_runs_cannot_fork() {
     assert_eq!(stderr.matches("Error 48.1:").count(), 1, "{stderr}");
 }
 
+/// A host gets the answer of a routine whose work runs on a thread of the interpreter's own, with no
+/// Rexx code below the call: a copy of a long file, a move of one to another file system, and
+/// SysWait.
+// spec: util.sysfilecopy.apart, util.sysfilemove.answer, util.syswait.waiting
+#[test]
+fn a_host_gets_the_answer_of_a_routine_that_waits_for_a_thread() {
+    let ours = run_driver("hostroutine", &[]);
+    assert_eq!(
+        ours,
+        (
+            "copy 0 0\ncopied 1\nmove 0 0\nmoved 1\nwait 3 0\nends\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("hostroutine", &[], SECONDS), ours);
+    }
+}
+
 /// An embedding host lowers the limit on its stack after its first call: a call that recurses
 /// without end is refused with 11.1 within the new limit. The oracle, with the same driver,
 /// overflows the stack and dies.

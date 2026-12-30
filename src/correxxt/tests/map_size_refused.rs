@@ -8,10 +8,11 @@
 //! already reserved, as `buffer_growth_error_exit` says.
 
 #![cfg(target_os = "linux")]
-#![expect(clippy::disallowed_methods, reason = "this harness bounds a real run")]
+
+#[path = "support/run_dir.rs"]
+mod run_dir;
 
 use std::fs;
-use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The address-space cap, in KiB: room for the interpreter and a small
@@ -23,13 +24,7 @@ const CAP_KIB: u32 = 1_200_000;
 /// `new`, the store is built only at the first store, and `new` answers.
 #[test]
 fn a_map_size_the_host_refuses_raises_at_new() {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("map-size-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a probe directory of this run's own");
+    let dir = run_dir::fresh("map-size");
     fs::write(
         dir.join("main.rex"),
         "signal on syntax\n\

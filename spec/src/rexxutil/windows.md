@@ -128,7 +128,10 @@ through `Z:`, separated by spaces and in ascending order. With both
 arguments omitted it lists the assigned drives starting at `C:`. `USED`
 lists assigned drives and `FREE` lists unassigned letters. `LOCAL`,
 `REMOTE`, `REMOVABLE`, `CDROM` and `RAMDISK` restrict the list to drives
-of the chosen type.
+of the chosen type. The option is read in any case. A `drive` that is not a
+letter alone or a letter and a colon raises `SYNTAX 40.930`, `C:\` and the
+null string included, and any other `option` raises `SYNTAX 40.920`. The
+error of the drive comes first. A list without drives is the null string.
 
 ## Windows file encryption
 

@@ -2,16 +2,10 @@
 //! runs through both interpreters and all three descriptors must agree,
 //! except for the declared gaps in [`DECLARED_GAPS`].
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use support::oracle::{Oracle, assert_finished, descriptor_diffs};
 
@@ -509,18 +503,7 @@ const CASES: &[Case] = &[
 /// an unresolved name searches the working directory for an external
 /// routine, so a swept program must not share a directory with stale ones.
 fn fresh_run_root() -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("state-builtin-{}-{nanos}", std::process::id()));
-    if root.exists() {
-        fs::remove_dir_all(&root)
-            .unwrap_or_else(|e| panic!("cannot clear {}: {e}", root.display()));
-    }
-    fs::create_dir_all(&root).unwrap_or_else(|e| panic!("cannot create {}: {e}", root.display()));
-    root
+    support::run_dir::fresh("state-builtin")
 }
 
 /// Runs one case through both interpreters and reports which descriptors
