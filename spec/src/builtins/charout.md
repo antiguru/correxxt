@@ -159,7 +159,10 @@ r[bif.charout.fail]
 When the stream cannot be written, CHAROUT writes nothing, answers the number
 of characters of `string`, and raises [NOTREADY](r:bif.index.stream.notready).
 That is the case when the name cannot be opened for writing, as a name in a
-directory that does not exist, or a directory, and when the name is `STDIN`.
+directory that does not exist, or a directory, and when the name is `STDIN`. A
+write that fails partway, as on a full disk, at a file size limit or to a
+reader that closes, answers the count of all its characters as in ooRexx, and
+so does one that a halt breaks off.
 A `start` below 1 raises `SYNTAX 40.14` all the same, as [the start
 rule](r:bif.index.stream.start) says. A valid `start` given with the name
 `STDIN` is not checked further (see [the transient
