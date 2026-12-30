@@ -3174,3 +3174,21 @@ both programs, and where the buffer is empty, one program writes over the lines
 of the other. Whether a line is in the file twice, once or not at all then
 follows from how much was in the buffer at the call. Ruled by the owner on
 2026-12-30.
+
+## 321. The parent of a device on Windows
+
+On Windows the absolute path of a file whose name is that of a device is that
+name alone, so it has no parent: `parent` and `parentFile` answer `.nil` for
+every device ([rule](r:class.file.parent.deviation.321)). ooRexx answers so for
+`NUL`, `CON`, `PRN` and `AUX`, but takes the last character off the name of a
+numbered port, so that the parent of `COM1` is `COM` and its `parentFile` is a
+file `COM` in the current directory. Ruled by the owner on 2026-12-30.
+
+## 322. The text of a system error that has a placeholder
+
+On Windows SysGetErrorText answers the description that Windows gives for a
+number as it stands, also where it has a placeholder, such as the `%1` of
+`Insert the diskette for drive %1.`
+([rule](r:util.sysgeterrortext.deviation.322)). ooRexx answers the null string
+for each such number, 34, 106 and 129 among them, as it does for a number that
+has no description. Ruled by the owner on 2026-12-30.

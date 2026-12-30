@@ -23,7 +23,7 @@ lang/rexxutil_file_search.rex	a file name that is not UTF-8 (Deviation 305)
 lang/rexxutil_file_tests.rex	a file name that is not UTF-8 (Deviation 305)
 lang/rexxutil_file_tree.rex	a file name that is not UTF-8 (Deviation 305)
 lang/rexxutil_library_requires.rex	classes and routines that one of the two has on Windows alone
-lang/rexxutil_messages.rex	open: the text of a system message that has a placeholder
+lang/rexxutil_messages.rex	the text of a system error that has a placeholder (Deviation 322)
 lang/rexxutil_temp_file_name.rex	the names of temporary files (Deviation 304); a file name that is not UTF-8 (Deviation 305) too
 lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/scope_internal_depth.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)

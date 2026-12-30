@@ -116,12 +116,20 @@ do command over .array~of('cd correxxt host dir', '@ CHDIR  "correxxt host dir"'
 end
 address system 'cd correxxt host dir' with output stem got.
 if rc \== 0 | got.0 \== 0 | directory() \== sub then exit 39
-/* The drive keeps the directory of `cd`, not that of DIRECTORY. */
-call directory here
+/* The current drive stays where it is, and another one keeps the directory of its last `cd`. */
 drive = here~left(2)
+call directory sub
 drive
 if rc \== 0 | directory() \== sub then exit 40
-if value('='drive, , 'ENVIRONMENT') \== sub then exit 41
+call directory here
+'cd correxxt host dir'
+call directory here
+other = translate(drive, 'CD', 'DC')
+other
+if rc \== 0 | directory()~left(3) \== other'\' then exit 41
+if value('='drive, , 'ENVIRONMENT') \== sub then exit 55
+drive
+if rc \== 0 | directory() \== sub then exit 56
 'cd 'here
 do pair over .array~of('cd no-such/2', 'cd no-such\x/3', 'cd Cargo.toml/267', 'cd ""/123', 'cd /d C:\/123', '1:/15')
   at = pair~lastPos('/')
