@@ -177,13 +177,14 @@
 <pre><code>SysFork()
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFork (Unix-like systems only)</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-42">D42</a></p>
-<p>SysFork asks for a copy of the running program. ooRexx makes one, and
-correxxt refuses the call (<a href="#r-util.sysfork.deviation.42">Deviation 42</a>).</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-42">D42</a>, <a href="../deviations.html#deviation-318">D318</a></p>
+<p>SysFork makes a copy of the running program, and both go on after the call.
+The calls that correxxt refuses are listed in <a href="#r-util.sysfork.deviation.42">Deviation
+42</a>.</p>
 <h2 id="arguments"><a class="header" href="#arguments">Arguments</a></h2>
 <div class="rule" id="r-util.sysfork.args"><a href="#r-util.sysfork.args">[util.sysfork.args]</a></div>
 <p>SysFork takes no argument. Any argument raises <code>SYNTAX 88.922</code>, and the call
-is made, or refused, only when it has none. The same holds for an omitted
+copies the program only when it has none. The same holds for an omitted
 place that is followed by an argument.</p>
 <pre><code class="language-rexx">call try "SysFork(1)"
 call try "SysFork('')"
@@ -204,23 +205,131 @@ e: say condition('o')~code
 88.922
 88.922
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-util.sysfork.deviation.42"><a href="#r-util.sysfork.deviation.42">[util.sysfork.deviation.42]</a> <a class="deviation-link" href="../deviations.html#deviation-42">Deviation 42</a></div>
-<p>A call of SysFork with no argument ends the program at once, with exit code
-<code>120</code> and a message on the error stream, and makes no copy: nothing that
-follows the call runs. ooRexx makes a copy of the process, in which both
-programs go on after the call. The call answers <code>0</code> in the copy and the number
-of the new process in the original, and <a href="syswait.html">SysWait</a> in the original
-answers, for a copy that ended with EXIT and a whole number from <code>0</code> to <code>255</code>,
-256 times that number. correxxt can show none of this: the example shows the
-program that the refusal ends.</p>
-<pre><code class="language-rexx">say 'before'
+<h2 id="the-two-programs"><a class="header" href="#the-two-programs">The two programs</a></h2>
+<div class="rule" id="r-util.sysfork.answer"><a href="#r-util.sysfork.answer">[util.sysfork.answer]</a></div>
+<p>A call answers <code>0</code> in the copy, the child, and the child's process number in
+the original, its parent. The child starts with the parent's variables, objects,
+open streams and queues, and goes on with the clause after the call. What either
+one sets later the other does not see, but both use the same files, session
+queue and named queues. <a href="syswait.html">SysWait</a> in the parent waits for the child.
+For a child that ended with EXIT and a whole number from <code>0</code> to <code>255</code> it answers
+256 times that number.</p>
+<pre><code class="language-rexx">who = 'parent'
 pid = SysFork()
-say 'after' pid
+if pid = 0 then do
+  who = 'child'
+  exit 3
+end
+say datatype(pid, 'W') SysWait() who
 </code></pre>
-<pre><code class="language-output rc=120">before
+<pre><code class="language-output">1 768 parent
 </code></pre>
-<p class="example-status">Exit code 120.</p>
+<div class="rule" id="r-util.sysfork.end"><a href="#r-util.sysfork.end">[util.sysfork.end]</a></div>
+<p>The child ends as a program does. It reports an error that it does not trap,
+and ends all calls of routines and methods that it was made in.</p>
+<pre><code class="language-rexx">say 'forks'
+call inside
+say 'after the call'
+exit
+inside:
+  if SysFork() = 0 then exit 5
+  say 'the child ended with' SysWait() / 256
+  return
+</code></pre>
+<pre><code class="language-output">forks
+the child ended with 5
+after the call
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-util.sysfork.child.deviation.42"><a href="#r-util.sysfork.child.deviation.42">[util.sysfork.child.deviation.42]</a> <a class="deviation-link" href="../deviations.html#deviation-42">Deviation 42</a></div>
+<p>The child has the main activity alone: the other activities of the parent are
+gone from it, with what they had not done yet, and a lock that one of them held
+stays held. A wait for one of them is a wait that nothing can end, as in
+<a href="../concurrency/locks.html#r-conc.locks.deviation.20">Deviation 20</a>. An object whose lock is held in this
+way gets no <code>UNINIT</code> as the child ends. In ooRexx a child made while other
+activities run, or after one has run, does not end, and the first answer that a
+queue gives after the fork can be the one meant for the other program.</p>
+<pre><code class="language-rexx">m = .worker~new~start('work')
+call SysSleep 0.1
+if SysFork() = 0 then do
+  call SysSleep 1
+  say 'child'
+  exit 4
+end
+say m~result SysWait() / 256
+::class worker
+::method work
+  call SysSleep 0.3
+  return 'done'
+::method uninit
+  say 'uninit'
+</code></pre>
+<pre><code class="language-output">child
+done 4
+uninit
+</code></pre>
+<div class="rule" id="r-util.sysfork.streams.deviation.318"><a href="#r-util.sysfork.streams.deviation.318">[util.sysfork.streams.deviation.318]</a> <a class="deviation-link" href="../deviations.html#deviation-318">Deviation 318</a></div>
+<p>A stream that is open for writing at the call goes on in both programs at one
+place in its file. A line written before the call is in the file once, and the
+lines that the two write after it follow in the order in which they were
+written. In ooRexx, both programs write what the stream still holds in its
+buffer at the call, so it is in the file twice. Where the buffer is empty, as
+with <code>NOBUFFER</code> or after FLUSH, each program writes at a place of its own, and
+one writes over the lines of the other, unless the stream was opened with
+<code>APPEND</code>.</p>
+<pre><code class="language-rexx">s = .stream~new('spec-sysfork-zq.tmp')
+do how over .array~of('write replace', 'write replace nobuffer')
+  say s~open(how)
+  s~lineout('before')
+  if SysFork() = 0 then do
+    s~lineout('child')
+    s~close
+    exit
+  end
+  call SysWait
+  s~lineout('parent')
+  s~close
+  say s~arrayIn~toString('Line', ' ')
+  s~close
+end
+call SysFileDelete 'spec-sysfork-zq.tmp'
+</code></pre>
+<pre><code class="language-output">READY:
+before child parent
+READY:
+before child parent
+</code></pre>
+<div class="rule" id="r-util.sysfork.deviation.42"><a href="#r-util.sysfork.deviation.42">[util.sysfork.deviation.42]</a> <a class="deviation-link" href="../deviations.html#deviation-42">Deviation 42</a></div>
+<p>SysFork raises <code>SYNTAX 48.1</code> where the child would lack a thread that the
+program returns to: in an activity other than the main one, in a method or
+routine that native code calls, in a program that a host runs through the API,
+and in the main activity while another one waits beneath it for want of a
+thread (<a href="../concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a>). The error's text says which
+it is. The call makes no child and changes nothing, so that a program that traps
+the error goes on. ooRexx makes the child, which can go on in the host's code.
+Such a child of another activity does not end there.</p>
+<pre><code class="language-rexx">say .worker~new~start('work')~result
+say 'no child:' SysWait()
+say FxSend(.worker~new, 'work')
+say FxSend(.worker~new, 'fork')
+x = .worker~new~start('fork')~result
+say 'not reached'
+::requires 'specfixture' LIBRARY
+::class worker
+::method work
+  signal on syntax
+  return SysFork()
+syntax:
+  return 'trapped' condition('o')~code
+::method fork
+  return SysFork()
+</code></pre>
+<pre><code class="language-output rc=208">trapped 48.1
+no child: -1
+trapped 48.1
+condition 48.1
+</code></pre>
+<p class="example-status">Exit code 208.</p>
 
                     </main>
 

@@ -2186,7 +2186,7 @@
 <a href=#2186 id=2186 data-nosnippet>2186</a>    }
 <a href=#2187 id=2187 data-nosnippet>2187</a>    <span class="kw">match </span>write_open(open, at, <span class="kw-2">&amp;</span>data) {
 <a href=#2188 id=2188 data-nosnippet>2188</a>        <span class="prelude-val">Ok</span>(()) =&gt; {
-<a href=#2189 id=2189 data-nosnippet>2189</a>            open.write_position = position_after(at, data.len());
+<a href=#2189 id=2189 data-nosnippet>2189</a>            open.wrote_to(position_after(at, data.len()));
 <a href=#2190 id=2190 data-nosnippet>2190</a>            <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"0"</span>)))
 <a href=#2191 id=2191 data-nosnippet>2191</a>        }
 <a href=#2192 id=2192 data-nosnippet>2192</a>        <span class="prelude-val">Err</span>(error) =&gt; {
@@ -2359,7 +2359,7 @@
 <a href=#2359 id=2359 data-nosnippet>2359</a>    }
 <a href=#2360 id=2360 data-nosnippet>2360</a>    <span class="kw">match </span>write_open(open, at, <span class="kw-2">&amp;</span>bytes) {
 <a href=#2361 id=2361 data-nosnippet>2361</a>        <span class="prelude-val">Ok</span>(()) =&gt; {
-<a href=#2362 id=2362 data-nosnippet>2362</a>            open.write_position = position_after(at, bytes.len());
+<a href=#2362 id=2362 data-nosnippet>2362</a>            open.wrote_to(position_after(at, bytes.len()));
 <a href=#2363 id=2363 data-nosnippet>2363</a>            <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"0"</span>)))
 <a href=#2364 id=2364 data-nosnippet>2364</a>        }
 <a href=#2365 id=2365 data-nosnippet>2365</a>        <span class="prelude-val">Err</span>(error) =&gt; {
@@ -2643,7 +2643,7 @@
 <a href=#2643 id=2643 data-nosnippet>2643</a>    <span class="kw">if </span>append &amp;&amp; !open.transient {
 <a href=#2644 id=2644 data-nosnippet>2644</a>        as_position(open.size()) + <span class="number">1
 <a href=#2645 id=2645 data-nosnippet>2645</a>    </span>} <span class="kw">else </span>{
-<a href=#2646 id=2646 data-nosnippet>2646</a>        position
+<a href=#2646 id=2646 data-nosnippet>2646</a>        open.lands(position)
 <a href=#2647 id=2647 data-nosnippet>2647</a>    }
 <a href=#2648 id=2648 data-nosnippet>2648</a>}
 <a href=#2649 id=2649 data-nosnippet>2649</a>

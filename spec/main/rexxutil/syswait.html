@@ -178,11 +178,9 @@
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysWait (Unix-like systems only)</p>
 <p>SysWait waits for a child process that the program has made with
-<a href="sysfork.html">SysFork</a> to end, and answers what the system reports about it.
-<a href="sysfork.html">SysFork</a> is refused (<a href="sysfork.html#r-util.sysfork.deviation.42">Deviation
-42</a>), so that a program has no child process to
-wait for. A call answers <code>-1</code> when there is no child to wait for (<a href="#r-util.syswait.no-child">the
-rule</a>).</p>
+<a href="sysfork.html">SysFork</a> to end, and answers what the system reports about it
+(<a href="sysfork.html#r-util.sysfork.answer">the rule</a>). A call answers <code>-1</code> when there is no child
+to wait for (<a href="#r-util.syswait.no-child">the rule</a>).</p>
 <h2 id="arguments"><a class="header" href="#arguments">Arguments</a></h2>
 <div class="rule" id="r-util.syswait.args"><a href="#r-util.syswait.args">[util.syswait.args]</a></div>
 <p>SysWait takes no argument. Any argument raises <code>SYNTAX 88.922</code>, whether it is

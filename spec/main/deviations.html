@@ -356,7 +356,7 @@ about 2,740 beside four, and a start beyond that raises <code>SYNTAX 48.1</code>
 does that ooRexx cannot create a thread for
 (<a href="classes/message.html#r-class.message.start.memory">rule</a>). Ruled by the owner on 2026-12-23
 (#2062).</p>
-<p class="deviation-uses">Stated in <a href="concurrency/locks.html#r-conc.locks.deviation.14"><code>conc.locks.deviation.14</code></a>, <a href="concurrency/locks.html#r-conc.locks.trace.deviation.14"><code>conc.locks.trace.deviation.14</code></a>. Cited in <a href="concurrency/activities.html">Activities</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="native/threads.html">Threads and halting</a>, <a href="#deviation-17">Deviation 17</a>, <a href="#deviation-18">Deviation 18</a>, <a href="#deviation-178">Deviation 178</a>, <a href="#deviation-238">Deviation 238</a>.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/locks.html#r-conc.locks.deviation.14"><code>conc.locks.deviation.14</code></a>, <a href="concurrency/locks.html#r-conc.locks.trace.deviation.14"><code>conc.locks.trace.deviation.14</code></a>. Cited in <a href="concurrency/activities.html">Activities</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="native/threads.html">Threads and halting</a>, <a href="rexxutil/sysfork.html">SysFork</a>, <a href="#deviation-17">Deviation 17</a>, <a href="#deviation-18">Deviation 18</a>, <a href="#deviation-178">Deviation 178</a>, <a href="#deviation-238">Deviation 238</a>.</p>
 <h2 id="deviation-15"><a class="header" href="#deviation-15">15. Withdrawn</a></h2>
 <p>A REPLY inside a labelled DO group runs as it does in ooRexx.</p>
 <h2 id="deviation-16"><a class="header" href="#deviation-16">16. Blocking operations hold every activity</a></h2>
@@ -412,7 +412,7 @@ that method returns, and the method is what waits. The refusal comes once
 nothing else can run, after the other activities' output and errors, also
 inside a message an attached thread sends or a routine an embedding host
 calls. ooRexx blocks for ever there too.</p>
-<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.20"><code>conc.activities.deviation.20</code></a>, <a href="concurrency/locks.html#r-conc.locks.deviation.20"><code>conc.locks.deviation.20</code></a>, <a href="rexxutil/syseventsem.html#r-util.syseventsem.deviation.20"><code>util.syseventsem.deviation.20</code></a>, <a href="rexxutil/sysmutexsem.html#r-util.sysmutexsem.deviation.20"><code>util.sysmutexsem.deviation.20</code></a>. Cited in <a href="instructions/guard.html">GUARD</a>, <a href="classes/message.html">Message</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="builtins/rxqueue.html">RXQUEUE</a>, <a href="#deviation-14">Deviation 14</a>, <a href="#deviation-241">Deviation 241</a>.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.20"><code>conc.activities.deviation.20</code></a>, <a href="concurrency/locks.html#r-conc.locks.deviation.20"><code>conc.locks.deviation.20</code></a>, <a href="rexxutil/syseventsem.html#r-util.syseventsem.deviation.20"><code>util.syseventsem.deviation.20</code></a>, <a href="rexxutil/sysmutexsem.html#r-util.sysmutexsem.deviation.20"><code>util.sysmutexsem.deviation.20</code></a>. Cited in <a href="instructions/guard.html">GUARD</a>, <a href="classes/message.html">Message</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="rexxutil/sysfork.html">SysFork</a>, <a href="builtins/rxqueue.html">RXQUEUE</a>, <a href="#deviation-14">Deviation 14</a>, <a href="#deviation-241">Deviation 241</a>.</p>
 <h2 id="deviation-21"><a class="header" href="#deviation-21">21. Activities at program end</a></h2>
 <p>Program end does not wait for activities that termination-time UNINIT
 methods start, REPLY continuations included, nor for any activity once the
@@ -577,10 +577,15 @@ sentences were ruled by the owner on 2026-12-30.</p>
 <code>3.903</code>. ooRexx runs the partly decoded buffer as source, with unpredictable
 results.</p>
 <p class="deviation-uses">Stated in <a href="classes/method.html#r-class.method.deviation.41"><code>class.method.deviation.41</code></a>, <a href="classes/package.html#r-class.package.deviation.41"><code>class.package.deviation.41</code></a>, <a href="classes/routine.html#r-class.routine.deviation.41"><code>class.routine.deviation.41</code></a>, <a href="environment/invocation.html#r-env.invocation.deviation.41"><code>env.invocation.deviation.41</code></a>.</p>
-<h2 id="deviation-42"><a class="header" href="#deviation-42">42. SysFork is refused</a></h2>
-<p>A call to SysFork is refused and forks nothing. In ooRexx both processes
-continue the program.</p>
-<p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42"><code>util.sysfork.deviation.42</code></a>. Cited in <a href="rexxutil/syswait.html">SysWait</a>.</p>
+<h2 id="deviation-42"><a class="header" href="#deviation-42">42. SysFork keeps the main activity alone</a></h2>
+<p>SysFork raises <code>SYNTAX 48.1</code> in a program that a host runs through the API, in
+an activity other than the main one, in a method or routine that native code
+calls, and in the main activity while another one waits beneath it for want of a
+thread (<a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42">rule</a>). ooRexx makes the child. In a child,
+the other activities are gone, and an object whose lock one of them held gets no
+<code>UNINIT</code> (<a href="rexxutil/sysfork.html#r-util.sysfork.child.deviation.42">rule</a>). In ooRexx a child with
+other activities never ends. Ruled by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.child.deviation.42"><code>util.sysfork.child.deviation.42</code></a>, <a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42"><code>util.sysfork.deviation.42</code></a>.</p>
 <h2 id="deviation-43"><a class="header" href="#deviation-43">43. Named RexxUtil semaphores are refused</a></h2>
 <p>SysCreateEventSem and SysCreateMutexSem with a name, and SysOpenEventSem and
 SysOpenMutexSem with a name other than the null string, are refused; unnamed
@@ -2895,6 +2900,16 @@ SysReorderRexxMacro, SysSaveRexxMacroSpace and SysClearRexxMacroSpace, where
 with a service it answers <code>0</code>, <code>2</code>, <code>2</code>, <code>5</code> and <code>0</code> for the same calls. Ruled
 by the owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.none.deviation.317"><code>util.macrospace.service.none.deviation.317</code></a>.</p>
+<h2 id="deviation-318"><a class="header" href="#deviation-318">318. SysFork: a file that both programs write</a></h2>
+<p>A stream that is open for writing when SysFork is called writes each line to its
+file once, and the lines of the two programs follow in the order in which they
+were written (<a href="rexxutil/sysfork.html#r-util.sysfork.streams.deviation.318">rule</a>), as they do in the
+standard output. ooRexx writes a line that the stream's buffer still holds in
+both programs, and where the buffer is empty, one program writes over the lines
+of the other. Whether a line is in the file twice, once or not at all then
+follows from how much was in the buffer at the call. Ruled by the owner on
+2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.streams.deviation.318"><code>util.sysfork.streams.deviation.318</code></a>.</p>
 
                     </main>
 
