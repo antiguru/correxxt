@@ -174,10 +174,13 @@ fn no_sigpipe(stream: &UnixStream) -> io::Result<()> {
 }
 
 /// The first `rxapi` that can run among [`daemon_candidates`], and for a [`Rights::Marked`]
-/// process the installation's alone. The answer is absolute because the daemon starts in `/`. A candidate that is there but cannot run is passed over; the one
-/// found is started, and a failure to start it is not answered with a later one.
+/// process the installation's alone. The answer is absolute because the daemon starts in `/`.
+/// A candidate that is there but cannot run is passed over; the one found is started, and a
+/// failure to start it is not answered with a later one.
 fn find_daemon() -> Result<PathBuf, TransportError> {
-    let here = std::env::current_dir().map_err(|error| unavailable(&error))?;
+    // A current directory that cannot be read, as after a host has dropped to a user that may
+    // not enter it, leaves only the relative directories of `PATH` out.
+    let here = std::env::current_dir().ok();
     // A marked process starts only the installation's `rxapi`: the running program's directory
     // and `PATH` are its caller's to choose.
     let marked = rights() == Rights::Marked;
@@ -187,7 +190,7 @@ fn find_daemon() -> Result<PathBuf, TransportError> {
         &std::env::var_os("PATH")
             .filter(|_| !marked)
             .unwrap_or_default(),
-        &here,
+        here.as_deref(),
     )
     .into_iter()
     .find(|candidate| candidate.is_file() && access(candidate, Access::EXEC_OK).is_ok())
@@ -197,12 +200,13 @@ fn find_daemon() -> Result<PathBuf, TransportError> {
 /// Where a client looks for `rxapi`, in order (`r[util.macrospace.service.deviation.309]`): `bin` beside
 /// the directory of `module`, the file this code is loaded from, with the links in its path
 /// resolved, as an installation lays out `lib` and `bin`; the directory of `program`, the running
-/// program (Deviation 309); and each directory of `path`, a relative one taken from `here`.
+/// program (Deviation 309); and each directory of `path`, a relative one taken from `here`, and
+/// passed over where there is no `here`.
 fn daemon_candidates(
     module: Option<PathBuf>,
     program: Option<PathBuf>,
     path: &std::ffi::OsStr,
-    here: &Path,
+    here: Option<&Path>,
 ) -> Vec<PathBuf> {
     // The directory is resolved and `..` is left to the file system, so that a module directory
     // at the root still has a `bin` beside it.
@@ -213,7 +217,13 @@ fn daemon_candidates(
     installed
         .into_iter()
         .chain(beside)
-        .chain(std::env::split_paths(path).map(|dir| here.join(dir).join("rxapi")))
+        .chain(std::env::split_paths(path).filter_map(|dir| {
+            if dir.is_absolute() {
+                Some(dir.join("rxapi"))
+            } else {
+                Some(here?.join(dir).join("rxapi"))
+            }
+        }))
         .collect()
 }
 
@@ -685,7 +695,7 @@ mod tests {
                     Some(root.join(module)),
                     Some(PathBuf::from("/opt/app/host")),
                     std::ffi::OsStr::new("/usr/bin:tools"),
-                    Path::new("/work"),
+                    Some(Path::new("/work")),
                 ),
                 [
                     bin.clone(),
@@ -703,7 +713,7 @@ mod tests {
                     module,
                     Some(PathBuf::from("/opt/app/host")),
                     std::ffi::OsStr::new("/usr/bin"),
-                    Path::new("/work"),
+                    Some(Path::new("/work")),
                 ),
                 [
                     PathBuf::from("/opt/app/rxapi"),
@@ -711,6 +721,11 @@ mod tests {
                 ]
             );
         }
+        // With no current directory to read, a relative directory of `PATH` is passed over.
+        assert_eq!(
+            daemon_candidates(None, None, std::ffi::OsStr::new("/usr/bin:tools"), None),
+            [PathBuf::from("/usr/bin/rxapi")]
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
