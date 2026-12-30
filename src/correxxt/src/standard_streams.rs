@@ -188,6 +188,11 @@ mod own {
         /// host whose own handler of the signal restarts the write: with [`SLICE`], half a second.
         const TRIES: u32 = 50;
 
+        /// How many slices the watch goes on looking after a write has ended before it waits to be
+        /// woken: a write that follows within them is watched without a wake, which would cost
+        /// each write of a steady output a switch to the watch's thread.
+        const LINGER: u32 = 10;
+
         #[derive(Default)]
         struct State {
             /// The writing thread and the count of halting signals its write began with, for as
@@ -197,6 +202,10 @@ mod own {
             tries: u32,
             /// Whether this process's watch thread has started.
             started: bool,
+            /// Whether the watch waits to be woken, rather than looking each [`SLICE`].
+            idle: bool,
+            /// The slices the watch has looked with no write to watch.
+            quiet: u32,
         }
 
         static WATCH: PerProcess<(Mutex<State>, Condvar)> = PerProcess::new(Default::default);
@@ -222,7 +231,9 @@ mod own {
                 }
                 state.writer = Some((Interrupter::here(), begun));
                 state.tries = 0;
-                WATCH.get().1.notify_one();
+                if state.idle {
+                    WATCH.get().1.notify_one();
+                }
                 Some(Watched)
             }
         }
@@ -244,24 +255,31 @@ mod own {
             let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
             loop {
                 let held = &mut *state;
-                let watching = match &held.writer {
-                    None => None,
-                    Some(_) if held.tries >= TRIES => None,
+                let looks = match &held.writer {
+                    None => {
+                        held.quiet += 1;
+                        held.quiet < LINGER
+                    }
+                    Some(_) if held.tries >= TRIES => false,
                     Some((writer, begun)) => {
+                        held.quiet = 0;
                         if crate::signal::halts() != *begun {
                             writer.interrupt();
                             held.tries += 1;
                         }
-                        Some(())
+                        true
                     }
                 };
-                state = match watching {
-                    None => wake.wait(state).unwrap_or_else(PoisonError::into_inner),
-                    Some(()) => {
-                        wake.wait_timeout(state, SLICE)
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .0
-                    }
+                held.idle = !looks;
+                state = if looks {
+                    wake.wait_timeout(state, SLICE)
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0
+                } else {
+                    let mut woken = wake.wait(state).unwrap_or_else(PoisonError::into_inner);
+                    woken.idle = false;
+                    woken.quiet = 0;
+                    woken
                 };
             }
         }
