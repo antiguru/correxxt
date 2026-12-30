@@ -80,7 +80,8 @@ jobs:
           #[path = "src/correxxt/src/require.rs"]
           mod require;
           '@ | Set-Content -Encoding utf8 windows-path-tests.rs
-          rustc --edition=2024 --test windows-path-tests.rs -o windows-path-tests.exe
+          # The callers of some functions are in files that are not compiled here.
+          rustc --edition=2024 -A dead_code --test windows-path-tests.rs -o windows-path-tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./windows-path-tests.exe
 
@@ -204,7 +205,8 @@ jobs:
             target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-bytes.rex" %%p || exit /b 1
           )
           target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-utf8.rex" 65001 || exit /b 1
-          rustc --edition=2024 --test src\correxxt\src\host_windows\console_input.rs -o target\debug\console-input-tests.exe || exit /b 1
+          rem The callers of some methods are in files that are not compiled here.
+          rustc --edition=2024 -A dead_code --test src\correxxt\src\host_windows\console_input.rs -o target\debug\console-input-tests.exe || exit /b 1
           target\debug\console-input-tests.exe || exit /b 1
           echo RexxUtil console and key byte checks passed.
 
