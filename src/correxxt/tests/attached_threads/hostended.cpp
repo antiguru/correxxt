@@ -6,8 +6,9 @@
 // The host creates an instance and starts `enders` threads, one by default, that each wait 300 ms
 // and call `Terminate`. The creating thread meanwhile calls, through the root context, a routine
 // that sleeps a second and returns 7; once the call has answered it prints whether it answered an
-// object. Each thread prints when its `Terminate` has returned, and the creating thread prints
-// `end` once they have ended. With `again`, the creating thread then asks the root context for a
+// object. Each thread prints `terminated` after that, once its `Terminate` has returned, or
+// `terminated early` if that was before the routine had slept. The creating thread prints `end`
+// once they have ended. With `again`, the creating thread then asks the root context for a
 // routine once more and prints whether it got one. With `check`, the creating thread calls
 // `CheckCondition` and `NewStringFromAsciiz` through the root context from the moment the call has
 // answered until every `Terminate` has returned, at least once, and prints `refused` once it has
@@ -17,6 +18,7 @@
 // `CheckCondition` and `NewStringFromAsciiz` through the root context ten times, and prints how
 // many strings were refused.
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -29,6 +31,8 @@ static RexxThreadContext *root;
 static std::atomic<int> ended{0};
 static std::atomic<bool> answered{false};
 static std::atomic<bool> ending{false};
+// When a `Terminate` can return at the earliest: the routine sleeps until then or longer.
+static std::chrono::steady_clock::time_point slept;
 
 RexxRoutine0(int, Reach)
 {
@@ -69,7 +73,12 @@ static void *ender(void *) {
     usleep(300000);
     ending.store(true);
     instance->Terminate();
-    std::puts("terminated");
+    bool early = std::chrono::steady_clock::now() < slept;
+    // The call and `Terminate` return on two threads, so the order of the lines is set here.
+    while (!answered.load()) {
+        usleep(1000);
+    }
+    std::puts(early ? "terminated early" : "terminated");
     std::fflush(stdout);
     ended.fetch_add(1);
     return nullptr;
@@ -98,6 +107,7 @@ int main(int argc, char **argv) {
     if (attached) {
         root->RegisterLibrary("Ended", &package);
     }
+    slept = std::chrono::steady_clock::now() + std::chrono::seconds(attached ? 0 : 1);
     pthread_t threads[4];
     for (int at = 0; at < enders; at++) {
         pthread_create(&threads[at], nullptr, ender, nullptr);
