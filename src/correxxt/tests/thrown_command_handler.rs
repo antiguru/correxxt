@@ -238,7 +238,7 @@ fn a_redirecting_handlers_error_wins_over_its_targets_and_closes_the_files() {
                    say 'not here'\n\
                    syntax:\n\
                    \x20 say condition('o')~code target~got\n\
-                   \x20 address system 'ls -l /proc/$PPID/fd | grep -c err.txt' with output stem open.\n\
+                   \x20 address system 'ls -l /proc/$PPID/fd 2>/dev/null | grep -c err.txt' with output stem open.\n\
                    \x20 say open.1\n\
                    ::routine AddProbe external 'LIBRARY probe AddProbe'\n\
                    ::class refuses inherit OutputStream\n\
