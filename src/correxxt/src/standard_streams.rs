@@ -83,10 +83,12 @@ mod own {
     }
 
     /// How long a write goes on waiting for room once a halting signal has come: a reader that
-    /// reads makes room within it, and one that reads nothing leaves the write to break off.
+    /// reads makes room within it, and one that reads nothing leaves the write to break off. A
+    /// pipe reports room only for `PIPE_BUF` bytes, on Linux once a whole page of it is free, so
+    /// a reader that takes 1 KiB every 50 ms makes room every 200 ms.
     const ROOM_AFTER_A_HALT: rustix::time::Timespec = rustix::time::Timespec {
         tv_sec: 0,
-        tv_nsec: 100_000_000,
+        tv_nsec: 500_000_000,
     };
 
     /// Whether `fd` takes a write within [`ROOM_AFTER_A_HALT`]: `poll` reports it ready for
@@ -327,9 +329,10 @@ pub(crate) fn write_output(bytes: &[u8]) -> io::Result<()> {
 }
 
 /// [`write_output`], but failing with `EINTR` once a halting signal has come since the write
-/// began and the output then takes nothing for a tenth of a second. Such a signal breaks off a
-/// write that waits for room in a pipe whose reader reads nothing, on the interpreter's thread,
-/// which takes the signal without `SA_RESTART`; a write to a file, or to a pipe whose reader
+/// began and the output then takes nothing for half a second. Such a signal breaks off a
+/// write that waits for room in a pipe whose reader reads nothing: on the interpreter's thread,
+/// which takes the signal without `SA_RESTART`, or through the watch where another thread takes
+/// it; a write to a file, or to a pipe whose reader
 /// reads, still completes (`r[instr.say.halt]`, `r[bif.charout.std.halt]`). Off Unix this is
 /// [`write_output`].
 pub(crate) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
@@ -347,7 +350,7 @@ pub(crate) fn write_last_output(bytes: &[u8]) -> io::Result<()> {
 
 /// Writes `bytes` to standard error as far as it takes them, for what a run reports once a signal
 /// has broken off its last write: standard error may be the same full pipe, so the write stops
-/// where it takes nothing for a tenth of a second. Off Unix this is [`write_error`], whose
+/// where it takes nothing for half a second. Off Unix this is [`write_error`], whose
 /// failure it drops.
 pub(crate) fn write_error_now(bytes: &[u8]) {
     own::write_error_now(bytes)

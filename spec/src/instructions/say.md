@@ -194,10 +194,14 @@ that is a pipe, as one whose reader reads nothing, ends the write, as in
 ooRexx: the rest of what SAY had to write is not written, and the HALT is the
 condition of the SAY's clause, which the program's traps take (Deviation 316):
 a `CALL ON HALT` handler runs as that clause ends. The next write tries the standard output again. A `halt` of the activity's message leaves the SAY waiting, as in ooRexx.
-Once the signal has come, the write goes on as long as the standard output
-takes more within a tenth of a second, so a write to a file, or to a pipe whose
-reader reads, is written whole, and the HALT is taken as any other that a
-signal asks for.
+This holds whichever thread of the process takes the signal, the interpreter's
+or, in a program that a host runs, one of the host's own, where the handler
+that takes it is the interpreter's.
+Once the signal has come, the write goes on as long as the standard output has
+room again within half a second of the last time it had room. A pipe reports
+room only for `PIPE_BUF` bytes, on Linux once a whole page of it is free, so a
+write to a file, or to a pipe whose reader reads, even 1 KiB every 50 ms, is
+written whole, and the HALT is taken as any other that a signal asks for.
 A halting signal also ends the write of what is still buffered once the
 program has ended (Deviation 40), by the same rule: where that write is broken
 off, the run ends with Error 4.1 and the code of an untrapped HALT, whatever

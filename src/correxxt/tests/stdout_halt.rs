@@ -577,3 +577,67 @@ fn a_last_write_that_completes_keeps_the_programs_code() {
         (Some(3), 60 * 1001, "")
     );
 }
+
+/// **A SAY goes on after a halting signal while a slow reader makes room**: the reader takes
+/// 1 KiB every 40 ms, and Linux reports room in a pipe once a whole page of it is free, so room
+/// comes about every 160 ms, longer than a tenth of a second and well within the half second
+/// that a halted write waits for room. The reader gets the whole line, and the program goes on
+/// after the HALT's trap, which the SysSleep after the SAY gives a place in the program's own
+/// code to be taken.
+// spec: instr.say.halt
+#[test]
+fn a_say_goes_on_while_a_slow_reader_makes_room() {
+    let dir = fixture(
+        "slow-reader",
+        "call on halt name h\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         say copies('x', 120000)\n\
+         call syssleep 5\n\
+         call lineout 'log', 'after'\n\
+         exit\n\
+         h: call lineout 'log', 'halted'; return\n",
+    );
+    let mut command = host_process::with_default_halting_signals();
+    let mut owned = Owned::new(
+        command
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let mut stdout = owned.child().stdout.take().expect("the pipe");
+    let reader = std::thread::spawn(move || {
+        let mut piece = [0; 1024];
+        let mut taken = 0;
+        loop {
+            match stdout.read(&mut piece) {
+                Ok(0) => break taken,
+                Ok(count) => taken += count,
+                Err(error) => panic!("the read failed: {error}"),
+            }
+            std::thread::sleep(Duration::from_millis(40));
+        }
+    });
+    let deadline = Instant::now() + BOUND;
+    while !dir.join("begun").exists() {
+        assert!(
+            Instant::now() < deadline,
+            "the program never began to write"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let pid = rustix::process::Pid::from_raw(owned.child().id().try_into().expect("a pid"))
+        .expect("a positive pid");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+    let status = owned.child().wait().expect("the program waited for");
+    let taken = reader.join().expect("the reader");
+    let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((status.code(), taken), (Some(0), 120_001));
+    assert!(log.contains("halted") && log.contains("after"), "{log}");
+}
