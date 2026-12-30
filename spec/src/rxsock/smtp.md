@@ -291,7 +291,8 @@ EHLO name / QUIT
 r[rxsock.smtp.lines]
 `send` raises `SYNTAX 88.940` and sends nothing where the `from`, a recipient
 or the subject of the message has a carriage return or a line feed in it,
-which would end its command or header line early. It sends the `content` as
+which would end its command or header line early. A subject may be folded, [as
+the headers of a part](r:rxsock.mime.headers), and is then sent as it is. It sends the `content` as
 lines: each carriage return, line feed or pair of them ends one, and a line
 that starts with `.` is sent with a second `.` in front, as SMTP's `DATA`
 needs, so that no line of the content ends the message.
@@ -312,7 +313,7 @@ msg~addRecipient('<a@example.com>')
 signal on syntax name refused
 say m~send(msg)
 refused: say 'refused' condition('o')~code
-msg~subject = 'Hello'
+msg~subject = 'Hello,' || '0d0a'x || ' all'
 msg~content = 'one' || '0d0a'x || '.' || '0a'x || '.x' || '0d'x || 'MAIL FROM:<x@example.com>'
 say m~send(msg)
 say m~logoff
@@ -371,7 +372,8 @@ server|RCPT TO: <a@example.com>
 server|DATA
 server|From: <me@example.com>
 server|To: <a@example.com>
-server|Subject: Hello
+server|Subject: Hello,
+server| all
 server|one
 server|..
 server|..x

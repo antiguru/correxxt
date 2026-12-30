@@ -3,17 +3,11 @@
 //! LOSTDIGITS`, and records both. The oracle answers the same, except on
 //! [`ORACLE_DEPARTURES`], as each row records it.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::PathBuf;
 
 use correxxt::{Invocation, run_program};
 use support::oracle::{assert_finished, locate};
@@ -283,15 +277,7 @@ fn program(digits: &str, fuzz: &str, form: &str, op: &Operation<'_>) -> String {
 
 /// The canonical path of the case's program, in a fresh directory.
 fn materialise(name: &str, text: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "numeric-cases-{name}-{}-{nanos}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
+    let dir = support::run_dir::fresh(&format!("numeric-cases-{name}"));
     let file = dir.join("case.rex");
     fs::write(&file, text).unwrap_or_else(|e| panic!("cannot write {}: {e}", file.display()));
     fs::canonicalize(&file).unwrap_or_else(|e| panic!("cannot resolve {}: {e}", file.display()))

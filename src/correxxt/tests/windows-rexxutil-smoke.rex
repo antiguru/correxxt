@@ -64,6 +64,14 @@ if SysDriveMap('a:', 'used') \== used then exit 48
 if SysDriveMap('A:', 'FREE') \== free then exit 49
 if wordpos(bootDrive, SysDriveMap()) = 0 then exit 50
 if wordpos(bootDrive, SysDriveMap('A:', 'LOCAL')) = 0 then exit 51
+if SysDriveMap('c') \== SysDriveMap() then exit 146
+do given over .array~of('', 'C:\', 'C:/', 'CC', '1:', ':', ' C:', 'C: ')
+  if driveError(given, 'USED') \== 40.930 then exit 147
+end
+do given over .array~of('', 'US', 'USED ', 'ALL')
+  if driveError('C', given) \== 40.920 then exit 148
+end
+if driveError('1', 'ALL') \== 40.930 then exit 149
 if SysDriveInfo('?:') \== '' | SysFileSystemType('?:') \== '' | SysVolumeLabel('?:') \== '' then exit 37
 if SysLoadFuncs() <> 0 | SysDropFuncs() <> 0 | SysUtilVersion() = "" then exit 12
 if \datatype(SysCls(), "Whole") then exit 16
@@ -303,3 +311,12 @@ call RxMessageBox 'unopened', , 'invalid-button'
 exit 154
 rejected:
 if condition('O')~code <> 40.920 then exit 155
+exit 0
+
+driveError: procedure
+  use strict arg drive, mode
+  signal on syntax
+  answer = SysDriveMap(drive, mode)
+  return 'answered' answer
+syntax:
+  return condition('O')~code
