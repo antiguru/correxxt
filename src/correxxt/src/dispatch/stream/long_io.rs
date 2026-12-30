@@ -299,9 +299,10 @@ const SLOW_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(10
 
 /// How long a halted write to a pipe or FIFO goes on waiting for room: a reader that reads makes
 /// room within it, and one that reads nothing leaves the write to stop, as a halted write to the
-/// standard output does.
+/// standard output does. A pipe reports room only for `PIPE_BUF` bytes, on Linux once a whole page
+/// of it is free, so a reader that takes 1 KiB every 50 ms makes room every 200 ms.
 #[cfg(unix)]
-const ROOM_AFTER_A_HALT: std::time::Duration = std::time::Duration::from_millis(100);
+const ROOM_AFTER_A_HALT: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Whether `file` takes more within [`ROOM_AFTER_A_HALT`]: `poll` reports it ready for output, or
 /// reports an error or a hang-up, which the write then answers. The halt's signals, which go on
@@ -354,11 +355,22 @@ fn finish(
     if result.is_ok() {
         open.write_position = position_after(at, len);
     }
+    let transient = open.transient;
     require_mut(interp, receiver)?.open = Some(open);
     match result {
         Ok(()) => Ok(Some(interp.text(b"0"))),
         Err(error) => {
             let errno = error.raw_os_error().unwrap_or(interrupted(&error));
+            // The halt that broke the write off is the writing clause's HALT, raised ahead of its
+            // NOTREADY as a halted write to the standard output's is: a `CALL ON HALT` handler
+            // runs as that clause ends, and a `SIGNAL ON HALT` trap, or none, ends the clause now
+            // (`r[bif.charout.apart]`).
+            #[cfg(unix)]
+            if transient && errno == libc::EINTR {
+                interp.raise_write_halt()?;
+            }
+            #[cfg(not(unix))]
+            let _ = transient;
             notready(interp, receiver, StreamStatus::Error(errno), failed)
         }
     }
