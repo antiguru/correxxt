@@ -2242,6 +2242,13 @@ struct Interp {
     /// standard error's bytes, which every stream write to that descriptor
     /// answers from then on.
     pub(crate) sink_errors: [Option<i32>; 2],
+    /// How many halting signals the process had taken when this interpreter began, for the write
+    /// of an error report ([`standard_streams::reporting`]).
+    pub(crate) halts_at_start: u32,
+    /// How many halting signals the process had taken when the program last took the HALT of
+    /// one: a write to standard error that begins while a later one has yet to be taken breaks off
+    /// where the stream takes nothing for half a second, as one that the signal interrupted does.
+    pub(crate) halts_taken: u32,
     /// Where the two output buffers go before a read that would wait on a
     /// live standard input, or `None` for an embedding that reads them out of
     /// the `Outcome` at the end. See [`crate::Sinks`].
@@ -3155,6 +3162,8 @@ impl Interp {
             // caller owns real descriptors.
             standard_transient: [true; 3],
             sink_errors: [None; 2],
+            halts_at_start: standard_streams::halts(),
+            halts_taken: standard_streams::halts(),
             sinks: None,
             command_words: Vec::new(),
             command_words_base: Some(1),
@@ -4463,6 +4472,8 @@ impl Interp {
             // here is reachable from the collector.
             standard_transient: _,
             sink_errors: _,
+            halts_at_start: _,
+            halts_taken: _,
             command_words: _,
             hash_seed_named: _,
             command_words_base: _,
@@ -5992,7 +6003,7 @@ pub(crate) fn run_instance(
         }),
         stderr: Box::new(|bytes| {
             signal::flush_c_streams();
-            standard_streams::write_error(bytes)
+            standard_streams::write_error_until_halted(bytes)
         }),
         stdout_terminal,
         unbuffered,

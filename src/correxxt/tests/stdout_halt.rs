@@ -707,3 +707,84 @@ fn a_write_goes_on_while_a_slow_reader_makes_room() {
         );
     }
 }
+
+/// The writes to standard error that SIGINT ends with a halt, each with what it answers then.
+const ERROR_WRITES: [(&str, &str, &str); 3] = [
+    ("charout", "r = charout('STDERR', x)", "1000"),
+    ("lineout", "r = lineout('STDERR', x)", "1"),
+    ("method", "r = .error~charout(x)", "1000"),
+];
+
+/// **SIGINT ends a write to standard error that waits for room**, as it ends one to standard
+/// output (Deviation 10): the writing clause takes the HALT, a `CALL ON HALT` handler runs as it
+/// ends, ahead of the NOTREADY handler, and the write fails with the state `ERROR:4`. ooRexx goes
+/// on waiting.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_write_to_standard_error_that_waits_for_room() {
+    for (name, write, answer) in ERROR_WRITES {
+        let dir = fixture(
+            &format!("error-{name}"),
+            &format!(
+                "call on halt name h; call on notready name n\n\
+                 call lineout 'begun', 'x'; call lineout 'begun'\n\
+                 x = copies('x', 1000)\n\
+                 do until halted = 1\n\
+                 \x20 {write}\n\
+                 end\n\
+                 call lineout 'log', 'answer' r 'state' stream('STDERR', 'd')\n\
+                 exit 3\n\
+                 h: call lineout 'log', 'halt at' sigl; halted = 1; return\n\
+                 n: call lineout 'log', 'notready at' sigl; return\n"
+            ),
+        );
+        let ended = run(&dir, None);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (ended.code, ended.log.as_str()),
+            (
+                Some(3),
+                format!(
+                    "halt at 5\nnotready at 5\nanswer {answer} state ERROR:4 Interrupted system \
+                     call\n"
+                )
+                .as_str()
+            ),
+            "{name}"
+        );
+    }
+}
+
+/// **SIGINT ends a program whose trace lines wait for room in standard error**: the program ends
+/// with `Error 4.1`, whose report nobody reads either, so the run ends without it.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_program_whose_trace_waits_for_room() {
+    let dir = fixture(
+        "error-trace",
+        "call lineout 'begun', 'x'; call lineout 'begun'\n\
+         trace r\n\
+         do i = 1 to 100000000; x = i; end\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+}
+
+/// **The report of an error that SIGINT raised does not keep the program waiting**: standard
+/// error is full when the HALT ends the program, so its `Error 4.1` report is left out where
+/// nobody reads it, and the run ends with the HALT's code.
+// spec: bif.charout.std.halt
+#[test]
+fn the_report_of_a_halt_that_nobody_reads_does_not_wait() {
+    let dir = fixture(
+        "error-report",
+        "call lineout 'begun', 'x'; call lineout 'begun'\n\
+         call lineout 'STDERR', copies('y', 200000)\n\
+         say 'not here'\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+    assert!(!ended.stderr.contains("Error 4.1"), "{}", ended.stderr);
+}

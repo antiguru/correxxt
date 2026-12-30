@@ -464,9 +464,23 @@ impl Interp {
     /// report.
     pub(crate) fn write_trace_report(&mut self, report: &[u8]) {
         let body = report.strip_suffix(b"\n").unwrap_or(report);
-        for line in body.split(|&byte| byte == b'\n') {
-            self.write_trace_report_line(line);
-        }
+        crate::standard_streams::reporting(self.halts_at_start, || {
+            for line in body.split(|&byte| byte == b'\n') {
+                self.write_trace_report_line(line);
+                if self.report_broken_off() {
+                    break;
+                }
+            }
+        });
+    }
+
+    /// Whether a halting signal broke off the write of a report's line to standard error, after
+    /// which the rest of the report is not written: each line would wait for room again.
+    fn report_broken_off(&self) -> bool {
+        #[cfg(unix)]
+        return self.sink_errors[1] == Some(libc::EINTR);
+        #[cfg(not(unix))]
+        return false;
     }
 
     /// [`Interp::write_trace_report`] over the report's own lines, each
@@ -481,13 +495,18 @@ impl Interp {
     pub(crate) fn write_trace_report_lines(&mut self, lines: &[Vec<u8>]) {
         self.clear_failure_levels();
         let mut direct = false;
-        for line in lines {
-            if direct {
-                self.write_out_line(line);
-            } else {
-                direct = self.write_trace_report_line(line);
+        crate::standard_streams::reporting(self.halts_at_start, || {
+            for line in lines {
+                if direct {
+                    self.write_out_line(line);
+                } else {
+                    direct = self.write_trace_report_line(line);
+                    if self.report_broken_off() {
+                        break;
+                    }
+                }
             }
-        }
+        });
     }
 
     fn write_trace_report_line(&mut self, line: &[u8]) -> bool {

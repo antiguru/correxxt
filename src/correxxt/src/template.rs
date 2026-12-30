@@ -346,6 +346,8 @@ pub(crate) fn offer(interp: &Interp) {
         input: _,
         standard_transient: _,
         sink_errors: _,
+        halts_at_start: _,
+        halts_taken: _,
         sinks: _,
         command_words: _,
         command_words_base: _,

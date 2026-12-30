@@ -5981,6 +5981,9 @@ impl Interp {
         for arrived in &request.signals {
             arrived.taken();
         }
+        if !request.signals.is_empty() {
+            self.halts_taken = crate::standard_streams::halts();
+        }
         let description = request.description;
         let description_is_nil = request.object == Some(ObjRef::NIL);
         let raised = Raised {
@@ -6573,6 +6576,7 @@ impl Interp {
             {
                 arrived.taken();
             }
+            self.halts_taken = crate::standard_streams::halts();
             return Err(Raised::halt().into());
         }
         self.take_requested_halt().map(drop)
