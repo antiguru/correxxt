@@ -3,7 +3,7 @@ element: "SysFileCopy"
 kind: function
 syntax: "SysFileCopy(source, target)"
 rexxref: "Rexx Utilities (RexxUtil) > SysFileCopy"
-deviations: [265]
+deviations: [265, 312]
 ---
 
 # SysFileCopy
@@ -126,6 +126,33 @@ r[util.sysfilecopy.apart]
 A copy of a file that holds a megabyte or more lets the other activities run
 until it has ended, and so does SysFileMove of such a file. A halt that comes
 during it is raised once the call has answered.
+
+r[util.sysfilecopy.attributes.deviation.312]
+A `target` that the call makes has neither the set-user-id nor the
+set-group-id bit, whatever its source has; nor has a file that SysFileMove
+copies to another file system. The copy belongs to the user who makes it, so
+with either bit it would run with that user's rights, or its group's, which
+the owner of the source chose for their own file. ooRexx r14436 keeps both
+bits (Deviation 312).
+
+```rexx
+call charout 'c1zqctu', 'x'
+call charout 'c1zqctu'
+call charout 'c1zqctg', 'x'
+call charout 'c1zqctg'
+address system 'chmod 4755 c1zqctu; chmod 2750 c1zqctg'
+say SysFileCopy('c1zqctu', 'c1zqctun') SysFileCopy('c1zqctg', 'c1zqctgn')
+address system 'stat -c %a c1zqctu c1zqctun c1zqctg c1zqctgn'
+address system 'rm -f c1zqctu c1zqctun c1zqctg c1zqctgn'
+```
+
+```output
+0 0
+4755
+755
+2750
+750
+```
 
 r[util.sysfilecopy.fail]
 SysFileCopy answers a number that is not zero when it cannot copy, and it

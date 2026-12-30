@@ -3065,3 +3065,16 @@ the two calls cannot have one file's mode written to another; on systems other
 than Linux a file that the user may neither read nor write keeps its mode
 there. ooRexx r14451 sets the owner's write permission alone and follows links
 as correxxt does (upstream bug #2350). Ruled by the owner on 2026-12-29.
+
+## 312. A copy without the set-user-id and set-group-id bits
+
+On a Unix-like system, a file that SysFileCopy makes, or that SysFileMove
+copies to another file system, has neither the set-user-id nor the
+set-group-id bit of its source
+([rule](r:util.sysfilecopy.attributes.deviation.312)). ooRexx r14436 keeps
+them: a copy of a file of mode `4755` had mode `4755`. The copy belongs to the
+user who made it, so a program run by one user that copies another user's
+set-user-id program would make a program that runs with the first user's
+rights for anyone who may run it. ooRexx r14451 does the same as correxxt
+(upstream bug #2350), so this entry is withdrawn when the pinned revision
+reaches it. Ruled by the owner on 2026-12-29.

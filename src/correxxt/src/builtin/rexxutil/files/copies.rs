@@ -142,9 +142,13 @@ struct Source {
 }
 
 impl Source {
-    /// The mode that a file made as its copy gets.
+    /// The mode that a file made as its copy gets: the source's permission
+    /// bits without the set-user-id and set-group-id bits
+    /// (`r[util.sysfilecopy.attributes.deviation.312]`).
     fn permissions(&self) -> Mode {
-        Mode::from_raw_mode(self.stat.st_mode)
+        // A copy belongs to whoever makes it, so with either bit it would run with
+        // that user's rights or group, which the source's owner chose for theirs.
+        Mode::from_raw_mode(self.stat.st_mode) - (Mode::SUID | Mode::SGID)
     }
 }
 
