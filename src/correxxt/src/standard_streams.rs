@@ -130,7 +130,13 @@ mod own {
             } else {
                 return Err(io::Error::from_raw_os_error(libc::EINTR));
             };
-            match rustix::io::write(fd, part) {
+            let written = if crate::signal::halts() == begun && may_wait(fd, part.len()) {
+                let _watched = watch::Watched::start(begun);
+                rustix::io::write(fd, part)
+            } else {
+                rustix::io::write(fd, part)
+            };
+            match written {
                 Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
                 Ok(written) => rest = &rest[written..],
                 Err(rustix::io::Errno::INTR) => {}
@@ -139,6 +145,126 @@ mod own {
             }
         }
         Ok(())
+    }
+
+    /// Whether a write of `len` bytes to `fd` may wait for room: not one to a file, nor one of no
+    /// more than `PIPE_BUF` bytes to a descriptor that `poll` reports ready for output.
+    fn may_wait(fd: BorrowedFd<'_>, len: usize) -> bool {
+        use rustix::fs::FileType;
+        match rustix::fs::fstat(fd) {
+            Ok(stat) if FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile => false,
+            Err(_) => false,
+            Ok(_) => {
+                let mut ready = [rustix::event::PollFd::new(
+                    &fd,
+                    rustix::event::PollFlags::OUT,
+                )];
+                let zero = rustix::time::Timespec {
+                    tv_sec: 0,
+                    tv_nsec: 0,
+                };
+                len > libc::PIPE_BUF
+                    || !matches!(rustix::event::poll(&mut ready, Some(&zero)), Ok(1))
+            }
+        }
+    }
+
+    /// The watch on a write to standard output that may wait for room. A halting signal that a
+    /// thread other than the writer takes, as a host's own thread can, leaves the write waiting:
+    /// so while such a write lasts, a thread of its own looks every [`SLICE`] at the count of
+    /// halting signals and, once it is no longer the one the write began with, signals the writer,
+    /// which breaks the write off as a signal it takes itself does.
+    mod watch {
+        use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+        use std::time::Duration;
+
+        use crate::forks::PerProcess;
+        use crate::signal::Interrupter;
+
+        /// How often the watch looks at the count of halting signals while a write lasts.
+        const SLICE: Duration = Duration::from_millis(10);
+
+        /// How often the watch signals one write before it leaves the write to wait, as for a
+        /// host whose own handler of the signal restarts the write: with [`SLICE`], half a second.
+        const TRIES: u32 = 50;
+
+        #[derive(Default)]
+        struct State {
+            /// The writing thread and the count of halting signals its write began with, for as
+            /// long as the write lasts.
+            writer: Option<(Interrupter, u32)>,
+            /// How often the watch has signalled the write.
+            tries: u32,
+            /// Whether this process's watch thread has started.
+            started: bool,
+        }
+
+        static WATCH: PerProcess<(Mutex<State>, Condvar)> = PerProcess::new(Default::default);
+
+        fn state() -> MutexGuard<'static, State> {
+            WATCH.get().0.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+
+        /// A write under the watch, which ends when this is dropped.
+        pub(super) struct Watched;
+
+        impl Watched {
+            /// Puts this thread's write, begun with `begun` halting signals, under the watch;
+            /// `None` where the watch's thread cannot be started, and the write runs unwatched.
+            pub(super) fn start(begun: u32) -> Option<Watched> {
+                let mut state = state();
+                if !state.started {
+                    std::thread::Builder::new()
+                        .name("correxxt output watch".into())
+                        .spawn(correxxt_rxapi::threads::counted(watch))
+                        .ok()?;
+                    state.started = true;
+                }
+                state.writer = Some((Interrupter::here(), begun));
+                state.tries = 0;
+                WATCH.get().1.notify_one();
+                Some(Watched)
+            }
+        }
+
+        impl Drop for Watched {
+            fn drop(&mut self) {
+                state().writer = None;
+            }
+        }
+
+        /// The watch thread: signals the writer, while one is watched, once a halting signal has
+        /// come since its write began, and again each [`SLICE`] until the write has ended or
+        /// [`TRIES`] signals have not ended it, since a signal that comes just before the write
+        /// begins does not break it off. The writer is signalled under the lock that its write's
+        /// end takes, so no signal reaches it after.
+        fn watch() {
+            crate::signal::block();
+            let (lock, wake) = WATCH.get();
+            let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
+            loop {
+                let held = &mut *state;
+                let watching = match &held.writer {
+                    None => None,
+                    Some(_) if held.tries >= TRIES => None,
+                    Some((writer, begun)) => {
+                        if crate::signal::halts() != *begun {
+                            writer.interrupt();
+                            held.tries += 1;
+                        }
+                        Some(())
+                    }
+                };
+                state = match watching {
+                    None => wake.wait(state).unwrap_or_else(PoisonError::into_inner),
+                    Some(()) => {
+                        wake.wait_timeout(state, SLICE)
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .0
+                    }
+                };
+            }
+        }
     }
 }
 
