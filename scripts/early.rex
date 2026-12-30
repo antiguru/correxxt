@@ -22,21 +22,21 @@ do i = 1 to 1500
   end
   longest = max(longest, time('e'))
 end
-r~over = 1
+r~finished = 1
 m~halt
 say 'slow' slow 'of 1500, longest' longest 'at' missed
 exit 0
 ::class waiter
 ::attribute turns unguarded
-::attribute over unguarded
+::attribute finished unguarded
 ::method init
-  expose turns over
-  turns = 0; over = 0
+  expose turns finished
+  turns = 0; finished = 0
 ::method wait unguarded
-  expose turns over
+  expose turns finished
   use arg stream
   call on halt name go_on
-  do until over
+  do until finished
     line = stream~linein
     turns += 1
   end
