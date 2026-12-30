@@ -26,8 +26,14 @@ printf '#!/bin/sh\nid > %s/evil/ran\n' "$R" > "$R/evil/rxapi"; chmod 755 "$R/evi
 chmod -R a+rX "$R"; chmod 777 "$R/evil"
 sudo -n cp "$R/drop" "$R/raised"; sudo -n chown root:wheel "$R/raised"; sudo -n chmod 4755 "$R/raised"
 
+echo "cwd: $(pwd) $(ls -ld "$(pwd)" | cut -c1-10); home: $(ls -ld "$HOME" | cut -c1-10)"
 clean; stop
-case_ "root host drops to nobody: served in the fixed directory, from the installation"
+case_ "root host drops to nobody, run from /: served in the fixed directory, from the installation"
+(cd / && sudo -n env -i "${evilenv[@]}" perl -e 'alarm 60; exec @ARGV' "$R/drop" "$R/lib/librexx.dylib" drop "$nob")
+report; stop
+
+clean; stop
+case_ "root host drops to nobody, run from a directory nobody may not enter"
 sudo -n env -i "${evilenv[@]}" perl -e 'alarm 60; exec @ARGV' "$R/drop" "$R/lib/librexx.dylib" drop "$nob"
 report; stop
 
