@@ -70,13 +70,19 @@ fn room_for(dir: &Path, power: u32, invocation: Invocation) -> (String, String, 
 
 /// A length the system can't allocate answers null with Error 5 pending, which raises as the
 /// routine returns. ooRexx r14385 answers the same for 2 to the 62 and 2 to the 40 bytes, and ends
-/// with a segmentation fault for `SIZE_MAX`.
+/// with a segmentation fault for `SIZE_MAX`. 2 to the 62 is asked for on a 64-bit host only, since
+/// the library shifts a `size_t` by the power.
 // spec: native.calls.raise
 #[test]
 fn a_buffer_string_there_is_no_room_for_answers_null_and_raises_error_5() {
     let dir = fresh_dir("buffer-string-room");
     build_library(&dir);
-    for power in [62, 64] {
+    let powers: &[u32] = if cfg!(target_pointer_width = "64") {
+        &[62, 64]
+    } else {
+        &[64]
+    };
+    for &power in powers {
         assert_eq!(
             room_for(&dir, power, Invocation::none()),
             (

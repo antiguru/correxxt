@@ -35,6 +35,11 @@ static WAKE: AtomicI32 = AtomicI32::new(-1);
 /// Whether the handlers are installed.
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 
+/// How many halting signals [`handler`] has taken, never taken back, so that a write can tell
+/// whether one came after it began however soon the timer serves it
+/// ([`crate::standard_streams::write_output_until_halted`]).
+static HALTS: AtomicU32 = AtomicU32::new(0);
+
 /// Who has the handlers installed, and the actions they replaced.
 struct Installation {
     /// The [`Installed`]s that live.
@@ -329,6 +334,7 @@ fn install_where_unset(signal: libc::c_int, over_ignored: bool) -> Option<libc::
 extern "C" fn handler(signal: libc::c_int) {
     if let Some(at) = HALTING.iter().position(|(halting, _)| *halting == signal) {
         PENDING.fetch_or(1 << at, Ordering::Release);
+        HALTS.fetch_add(1, Ordering::Release);
     }
     let wake = WAKE.load(Ordering::Acquire);
     // SAFETY: async-signal-safe: an atomic load and store, `write(2)` and
@@ -449,6 +455,12 @@ pub(crate) fn blocked<R>(start: impl FnOnce() -> R) -> R {
     }
     let _restore = Restore(mask(libc::SIG_BLOCK, &halting()));
     start()
+}
+
+/// How many halting signals [`handler`] has taken since the process began
+/// ([`crate::standard_streams::write_output_until_halted`]).
+pub(crate) fn halts() -> u32 {
+    HALTS.load(Ordering::Acquire)
 }
 
 /// The signal that interrupts the thread running a native call under

@@ -5881,6 +5881,12 @@ impl Interp {
     /// untrapped it is 4.1, and an active CATCH clause that names it
     /// catches it.
     pub(crate) fn raise_requested_halt(&mut self, request: PendingTrap) -> Result<(), Failure> {
+        self.raise_halt(request, false)
+    }
+
+    /// [`Interp::raise_requested_halt`] at a clause boundary, or, where `in_clause`, inside the
+    /// clause that is still running, whose own end then runs a `CALL ON HALT` handler.
+    fn raise_halt(&mut self, request: PendingTrap, in_clause: bool) -> Result<(), Failure> {
         for arrived in &request.signals {
             arrived.taken();
         }
@@ -5916,7 +5922,7 @@ impl Interp {
                     description,
                     object: Some(object),
                     activation: owner,
-                    boundary: if owner == running {
+                    boundary: if owner == running && !in_clause {
                         crate::TrapBoundary::Later
                     } else {
                         crate::TrapBoundary::Current
@@ -6365,6 +6371,54 @@ impl Interp {
     pub(crate) fn serve_signal_now(&mut self) {
         crate::timer::serve_signal();
         self.serve_posted_halt();
+    }
+
+    /// Raises the halt of a halting signal that broke off a SAY's write to the standard output
+    /// (`r[instr.say.halt]`) as the HALT condition of the SAY's clause: a `CALL ON HALT` handler
+    /// runs as that clause ends, and a `SIGNAL ON HALT` trap, or none, ends the clause now.
+    #[cfg(unix)]
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn raise_write_halt(&mut self) -> Result<(), Failure> {
+        match self.take_stream_halt() {
+            Some((_, request)) => self.raise_halt(request, true),
+            None => Ok(()),
+        }
+    }
+
+    /// Keeps a halt asked for while a stream's method ran, such as one that ended its wait or its
+    /// write, for the code that traps conditions after a `SIGNAL ON NOTREADY` has left the clause
+    /// (`r[bif.charout.std.halt]`, `r[bif.linein.transient]`): its next clause takes it.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn keep_stream_halt(&mut self) {
+        let running = self.activation().id;
+        let owner = self.trap_frame().map_or(running, |frame| frame.id);
+        if let Some((at, mut request)) = self.take_stream_halt() {
+            // Queued for the monitor's forwarding activation, the halt would end with it unraised.
+            request.activation = owner;
+            self.activity.pending_traps.insert(at, request);
+        }
+    }
+
+    /// Serves a halting signal that has arrived, and takes the running activity's halt request
+    /// queued for the running activation or the code that traps its conditions, with its place
+    /// in the queue.
+    fn take_stream_halt(&mut self) -> Option<(usize, PendingTrap)> {
+        self.serve_signal_now();
+        let running = self.activation().id;
+        // For a method of `.OUTPUT` or `.INPUT` the running activation is the monitor's
+        // forwarding one, and the trap and the clause are its caller's.
+        let owner = self.trap_frame().map_or(running, |frame| frame.id);
+        let at = self.activity.pending_traps.iter().position(|pending| {
+            pending.request && (pending.activation == running || pending.activation == owner)
+        })?;
+        let request = self
+            .activity
+            .pending_traps
+            .remove(at)
+            .expect("position answered an index inside the queue");
+        Some((at, request))
     }
 
     #[cold]

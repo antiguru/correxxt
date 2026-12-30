@@ -1389,16 +1389,15 @@ thread_local! {
     /// host that detaches in a `pthread_key_create` or `thread_local`
     /// destructor of its own calls `DetachThread` there. The list is freed
     /// whenever it is empty, through [`with_attached`], and as the thread
-    /// ends, by [`free_at_end`], which detaches the thread from every context
+    /// ends, by [`free_late`], which detaches the thread from every context
     /// it is still attached to.
-    static ATTACHED: Cell<*mut std::cell::RefCell<Vec<(Attachment, usize)>>> =
-        const { Cell::new(std::ptr::null_mut()) };
+    static ATTACHED: Cell<*mut AttachedList> = const { Cell::new(std::ptr::null_mut()) };
 
     /// The rounds of POSIX key destructors [`free_late`] has passed over on
     /// this thread as it ends. A count needs no destructor, so it is read
     /// there.
     #[cfg(unix)]
-    static LATE_ROUNDS: Cell<u32> = const { Cell::new(0) };
+    static LATE_ROUNDS: Cell<usize> = const { Cell::new(0) };
 
     /// Frees this thread's list of attachments as the thread ends. A
     /// destructor that runs after it finds no list, as for a thread attached
@@ -1406,6 +1405,9 @@ thread_local! {
     #[cfg(not(unix))]
     static LIST_OWNER: ListOwner = const { ListOwner };
 }
+
+/// The thread contexts a thread is attached to, each with how often.
+type AttachedList = std::cell::RefCell<Vec<(Attachment, usize)>>;
 
 /// Frees this thread's [`ATTACHED`] list, where it has one.
 fn free_attached_list() {
@@ -1436,8 +1438,8 @@ impl Drop for ListOwner {
 /// A host's own destructors run before the last round of key destructors:
 /// those of its `thread_local` objects before any key's, and its keys' in the
 /// first round, once each. [`free_late`] sets the key again for each round
-/// but the last, so that the list is still there for them, as the thread's
-/// state is in ooRexx, and frees it in the last.
+/// but the one it frees in, so that the list is still there for them, as the thread's
+/// state is in ooRexx.
 #[cfg(unix)]
 fn late_key() -> Option<libc::pthread_key_t> {
     static KEY: OnceLock<Option<libc::pthread_key_t>> = OnceLock::new();
@@ -1453,42 +1455,85 @@ fn late_key() -> Option<libc::pthread_key_t> {
 /// The rounds of key destructors that POSIX promises at the least, and that
 /// glibc and macOS run (`PTHREAD_DESTRUCTOR_ITERATIONS`).
 #[cfg(unix)]
-const DESTRUCTOR_ROUNDS: u32 = 4;
+const DESTRUCTOR_ROUNDS: usize = 4;
 
-/// Marks, or with `armed` false unmarks, this thread's list of attachments
-/// for [`free_late`] as the thread ends.
+/// The round in which [`free_late`] frees the list, the last. On Apple's systems it is the one
+/// before: the call makes the thread's `thread_local`s anew there, and the system frees them in
+/// the next round.
 #[cfg(unix)]
-fn arm_late_free(armed: bool) {
+const FREEING_ROUND: usize = if cfg!(target_vendor = "apple") {
+    DESTRUCTOR_ROUNDS - 1
+} else {
+    DESTRUCTOR_ROUNDS
+};
+
+/// The bits of a list's address that are always zero and that [`late_key`]'s value counts the
+/// rounds passed over in.
+#[cfg(unix)]
+const ROUND_BITS: usize = align_of::<AttachedList>() - 1;
+
+#[cfg(unix)]
+const _: () = assert!(DESTRUCTOR_ROUNDS <= ROUND_BITS + 1);
+
+/// Hands `list`, this thread's list of attachments, to [`free_late`] as the thread ends, after
+/// `rounds` rounds of key destructors. A null `list` hands it nothing.
+#[cfg(unix)]
+fn arm_late_free(list: *mut AttachedList, rounds: usize) {
     if let Some(key) = late_key() {
-        let value: *const libc::c_void = if armed {
-            std::ptr::NonNull::<libc::c_void>::dangling().as_ptr()
-        } else {
-            std::ptr::null()
-        };
-        // SAFETY: `key` was made by `pthread_key_create`; the value is only a
-        // mark that `free_late` does not read.
-        unsafe { libc::pthread_setspecific(key, value) };
+        let value = list.map_addr(|address| address | rounds);
+        // SAFETY: `key` was made by `pthread_key_create`; `value` is null or
+        // names this thread's list, which only `free_attached_list` frees.
+        unsafe { libc::pthread_setspecific(key, value.cast::<libc::c_void>()) };
     }
 }
 
-/// The destructor of [`late_key`]: it marks the key again for each round of
-/// key destructors but the last, and frees the thread's list in that one.
+/// The destructor of [`late_key`]: it hands the list to each round of key
+/// destructors up to [`FREEING_ROUND`], and frees it in that one.
 /// Where the system runs fewer rounds, the list is left to the process.
+///
+/// The list and the count come with the key's value, since Apple's systems free a thread's
+/// `thread_local`s in the first round: [`ATTACHED`] and [`LATE_ROUNDS`] then start anew.
 #[cfg(unix)]
-extern "C" fn free_late(_mark: *mut libc::c_void) {
-    let round = LATE_ROUNDS.get() + 1;
+extern "C" fn free_late(mark: *mut libc::c_void) {
+    let passed = mark.addr() & ROUND_BITS;
+    let list = marked_list(mark);
+    let round = LATE_ROUNDS.get().max(passed) + 1;
     LATE_ROUNDS.set(round);
-    if round < DESTRUCTOR_ROUNDS {
-        arm_late_free(true);
+    ATTACHED.set(list);
+    if round < FREEING_ROUND {
+        arm_late_free(list, round);
     } else {
         free_attached_list();
     }
 }
 
+/// The list that [`late_key`]'s value `mark` names, null for a null one.
+#[cfg(unix)]
+fn marked_list(mark: *mut libc::c_void) -> *mut AttachedList {
+    (mark.cast::<AttachedList>()).map_addr(|address| address & !ROUND_BITS)
+}
+
+/// This thread's list of attachments, null where it has none. A host's destructor can ask for it
+/// after an Apple system freed the thread's `thread_local`s and before [`free_late`] has set
+/// [`ATTACHED`] again: the key's value names the list then.
+fn held_list() -> *mut AttachedList {
+    let held = ATTACHED.get();
+    #[cfg(target_vendor = "apple")]
+    if held.is_null()
+        && let Some(key) = late_key()
+    {
+        // SAFETY: `key` was made by `pthread_key_create` and is never deleted.
+        let held = marked_list(unsafe { libc::pthread_getspecific(key) });
+        ATTACHED.set(held);
+        return held;
+    }
+    held
+}
+
 /// `f` of this thread's list of attachments ([`ATTACHED`]), made where there
 /// is none; the list is freed again where `f` leaves it empty.
 fn with_attached<R>(f: impl FnOnce(&mut Vec<(Attachment, usize)>) -> R) -> R {
-    let mut held = ATTACHED.get();
+    let mut held = held_list();
     if held.is_null() {
         held = Box::into_raw(Box::new(std::cell::RefCell::new(Vec::new())));
         ATTACHED.set(held);
@@ -1496,7 +1541,7 @@ fn with_attached<R>(f: impl FnOnce(&mut Vec<(Attachment, usize)>) -> R) -> R {
         // destructors are already running the list may be left to the process,
         // and the contexts in it stay kept.
         #[cfg(unix)]
-        arm_late_free(true);
+        arm_late_free(held, 0);
         #[cfg(not(unix))]
         let _ = LIST_OWNER.try_with(|_| ());
     }
@@ -1509,7 +1554,7 @@ fn with_attached<R>(f: impl FnOnce(&mut Vec<(Attachment, usize)>) -> R) -> R {
         // `list` is not used after this.
         free_attached_list();
         #[cfg(unix)]
-        arm_late_free(false);
+        arm_late_free(std::ptr::null_mut(), 0);
     }
     answer
 }
@@ -1517,7 +1562,7 @@ fn with_attached<R>(f: impl FnOnce(&mut Vec<(Attachment, usize)>) -> R) -> R {
 /// `f` of this thread's list of attachments ([`ATTACHED`]), which is empty
 /// where there is none.
 fn attached_list<R>(f: impl FnOnce(&[(Attachment, usize)]) -> R) -> R {
-    let held = ATTACHED.get();
+    let held = held_list();
     if held.is_null() {
         return f(&[]);
     }
@@ -7909,6 +7954,53 @@ mod tests {
         end_many();
         end_many();
         assert!(baton.upgrade().is_none(), "kept after the last detach");
+    }
+
+    /// **A host's own destructor detaches as its thread ends**, of a key made before the
+    /// library's or after it: the context is then free, as one is whose thread detached before.
+    #[cfg(unix)]
+    #[test]
+    fn a_context_detached_in_a_hosts_destructor_is_freed() {
+        extern "C" fn detaches(context: *mut libc::c_void) {
+            let last = matches!(
+                super::detach_counted(context.addr()),
+                Some(super::Detached::Last(_))
+            );
+            DETACHED.fetch_add(usize::from(last), std::sync::atomic::Ordering::Relaxed);
+        }
+        static DETACHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        fn host_key() -> libc::pthread_key_t {
+            let mut key = 0;
+            // SAFETY: `key` is a place for the new key, and `detaches` takes the value it held.
+            assert_eq!(
+                unsafe { libc::pthread_key_create(&raw mut key, Some(detaches)) },
+                0
+            );
+            key
+        }
+        let early = host_key();
+        super::late_key().expect("a key");
+        let late = host_key();
+        for (key, detached) in [(early, 1), (late, 2)] {
+            let (table, root, baton) = interpreter();
+            let address = root.address();
+            drop((table, root));
+            std::thread::spawn(move || {
+                super::attach_current_thread(address);
+                // SAFETY: the key was made above, and `detaches` only compares the address.
+                unsafe { libc::pthread_setspecific(key, std::ptr::without_provenance(address)) };
+            })
+            .join()
+            .expect("the attached thread");
+            assert_eq!(
+                DETACHED.load(std::sync::atomic::Ordering::Relaxed),
+                detached
+            );
+            // The first round ends the table, which a call may be reading.
+            end_many();
+            end_many();
+            assert!(baton.upgrade().is_none(), "kept after the detach");
+        }
     }
 
     /// **An interpreter's table carries its constants from the start**: a
