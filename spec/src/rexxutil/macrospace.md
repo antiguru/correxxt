@@ -1,7 +1,7 @@
 ---
 element: "Macrospace"
 kind: concept
-deviations: [86, 309, 310]
+deviations: [86, 309, 310, 317]
 rexxref: "Rexx Utilities (RexxUtil) > SysAddRexxMacro; Rexx Utilities (RexxUtil) > SysDropRexxMacro; Rexx Utilities (RexxUtil) > SysQueryRexxMacro; Rexx Utilities (RexxUtil) > SysReorderRexxMacro"
 ---
 
@@ -133,6 +133,42 @@ anyone else, so that one another user made first leaves it with no service,
 and it starts only the `rxapi` beside its installation's library
 directory, with none of its environment: `REXX_API_DIR`, `XDG_RUNTIME_DIR`,
 `TMPDIR` and `PATH` are passed over for it.
+
+r[util.macrospace.service.none.deviation.317]
+Where no service can be reached, as where none is running and no service
+program starts one, or where the service directory is refused, each function of
+the macrospace answers as for a macrospace that holds no macro, except
+SysAddRexxMacro, which answers `1004`, the code for no service: SysDropRexxMacro
+and SysReorderRexxMacro answer `2`, as for a name that is not there,
+SysSaveRexxMacroSpace and SysLoadRexxMacroSpace answer `5` and write or add
+nothing, SysClearRexxMacroSpace answers `0`, and SysQueryRexxMacro answers the
+null string. ooRexx answers `1` for SysAddRexxMacro, SysDropRexxMacro,
+SysReorderRexxMacro, SysSaveRexxMacroSpace and SysClearRexxMacroSpace there
+(Deviation 317). In the
+example a program runs with a service directory that the group can write to,
+which is refused, and writes what each function answers.
+
+```rexx
+call SysMkDir 'c4zqnone'
+call SysChmod 'c4zqnone', 'rwxrwxr-x'
+call lineout 'c4zqnone.rex', 'say SysAddRexxMacro("C4ZQNONE", "c4zqnone.rex")' -
+  'SysDropRexxMacro("C4ZQNONE") SysReorderRexxMacro("C4ZQNONE", "A")' -
+  'SysSaveRexxMacroSpace("c4zqnone.ms") SysLoadRexxMacroSpace("c4zqnone.ms")' -
+  'SysClearRexxMacroSpace() "["SysQueryRexxMacro("C4ZQNONE")"]"' -
+  '(stream("c4zqnone.ms", "c", "query exists") = "")'
+call lineout 'c4zqnone.rex'
+old = value('REXX_API_DIR', directory() || '/c4zqnone', 'ENVIRONMENT')
+address system 'rexx c4zqnone.rex 2>/dev/null' with output stem got.
+call value 'REXX_API_DIR', old, 'ENVIRONMENT'
+say got.1
+call SysFileDelete 'c4zqnone.rex'
+call SysRmDir 'c4zqnone'
+::requires 'rxunixsys' library
+```
+
+```output
+1004 2 2 5 5 0 [] 1
+```
 
 r[util.macrospace.names]
 The name of a macro is a string, and it is matched without regard to case: a

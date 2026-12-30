@@ -3127,3 +3127,16 @@ so the program ends with Error 4.1 whatever traps are on. A SAY in a method
 that has replied, on an activity of its own, is ended the same way, and that
 activity takes the HALT; in ooRexx r14451 that SAY keeps waiting, and the
 process does not end. Ruled by the owner on 2026-12-30.
+
+## 317. The macrospace with no service
+
+Where no service can be reached, the functions of the macrospace answer as for
+a macrospace that holds no macro: SysDropRexxMacro and SysReorderRexxMacro
+answer `2`, SysSaveRexxMacroSpace and SysLoadRexxMacroSpace answer `5`,
+SysClearRexxMacroSpace answers `0`, SysQueryRexxMacro answers the null string,
+and SysAddRexxMacro answers `1004`, the code for no service
+([rule](r:util.macrospace.service.none.deviation.317)). ooRexx r14436 answers
+`1`, the code for no storage, for SysAddRexxMacro, SysDropRexxMacro,
+SysReorderRexxMacro, SysSaveRexxMacroSpace and SysClearRexxMacroSpace, where
+with a service it answers `0`, `2`, `2`, `5` and `0` for the same calls. Ruled
+by the owner on 2026-12-30.
