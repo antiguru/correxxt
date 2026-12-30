@@ -231,8 +231,15 @@
   return text
 
 /* A string that has an anchor. Two strings can be one object where they are  */
-/* equal, but only this one has the anchor.                                   */
+/* equal, but only this one has the anchor. It passes for the String that a   */
+/* scalar without an anchor is (r[pkg.yaml.read.anchors]).                    */
 ::class AnchoredString private subclass String
+
+::method class
+  return .String
+
+::method defaultName
+  return ''~defaultName
 
 
 /*----------------------------------------------------------------------------*/
