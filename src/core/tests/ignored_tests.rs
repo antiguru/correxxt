@@ -22,7 +22,8 @@ const KINDS: &[&str] = &[
     "a hundred runs; CI runs it with ",
     "two hundred runs; CI runs it with ",
     "run by the jit-eager job, ",
-    // Ignored under Miri alone, which cannot run it.
+    // Ignored under Miri alone, which cannot run it or would measure something else.
+    "native thread stack size is not a Miri measurement",
     "opens the running image",
     "spawns a process",
     // Run by hand.
