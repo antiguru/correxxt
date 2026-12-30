@@ -33,7 +33,8 @@ jobs:
               Start-Sleep -Milliseconds 500
               if ($request.Result -eq 'close') { break }
               $bytes = [Text.Encoding]::ASCII.GetBytes($request.Result.Substring(5).Replace('/', "`r`n"))
-              $server.Write($bytes, 0, $bytes.Length)
+              # The program has ended at a check that failed.
+              try { $server.Write($bytes, 0, $bytes.Length) } catch { break }
             }
           } finally {
             $server.Dispose()
@@ -93,7 +94,8 @@ jobs:
               Start-Sleep -Milliseconds 500
               if ($request.Result -eq 'close') { break }
               $bytes = [Text.Encoding]::ASCII.GetBytes($request.Result.Substring(5).Replace('/', "`r`n"))
-              $server.Write($bytes, 0, $bytes.Length)
+              # The program has ended at a check that failed.
+              try { $server.Write($bytes, 0, $bytes.Length) } catch { break }
             }
           } finally {
             $server.Dispose()
