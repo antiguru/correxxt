@@ -14,6 +14,8 @@ test-direct = []
 [dependencies]
 # Every numeric conversion, named for whether it is exact or truncates.
 correxxt-cast.workspace = true
+# What a `static` holds, which a fork of the process leaves usable.
+correxxt-forks.workspace = true
 # `classic_procedure`: `rxsubcom LOAD` loads a registration's library and finds its handler.
 correxxt-api.workspace = true
 correxxt-inventory.workspace = true

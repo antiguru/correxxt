@@ -7,7 +7,9 @@
 
 use std::hash::BuildHasher;
 use std::ops::Deref;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::Arc;
+
+use correxxt_forks::{Mutex, OnceLock, Order};
 
 use correxxt_parse::{
     Access, Body, Directive, DirectiveKind, GuardOption, MethodDirective, ParseError, Program,
@@ -48,7 +50,7 @@ impl From<Program> for LoadedProgram {
 /// Where the library's source has an error, which
 /// `the_library_program_passes_the_declaration_checks` finds first.
 pub(crate) fn library() -> Result<LoadedProgram, &'static ParseError> {
-    static LIBRARY: OnceLock<Result<LoadedProgram, ParseError>> = OnceLock::new();
+    static LIBRARY: OnceLock<Result<LoadedProgram, ParseError>> = OnceLock::ordered(Order::Program);
     let library = LIBRARY.get_or_init(|| {
         let library = &correxxt_lib::LIBRARY;
         correxxt_parse::program_from_static_image(library.image, library.source)
@@ -119,10 +121,7 @@ impl ReadAs {
 }
 
 /// The process's [`Parses`].
-pub(crate) fn parses() -> MutexGuard<'static, Parses> {
-    static PARSES: Mutex<Parses> = Mutex::new(Parses::new());
-    PARSES.lock().unwrap_or_else(PoisonError::into_inner)
-}
+static PARSES: Mutex<Parses> = Mutex::new(Order::Parses, Parses::new());
 
 /// The program in `source`, parsed, or as an earlier call for an equal source
 /// and form parsed it.
@@ -132,7 +131,7 @@ pub(crate) fn parses() -> MutexGuard<'static, Parses> {
 /// The first error in it, together with the source.
 pub(crate) fn read(source: ProgramSource, form: ReadAs) -> Result<LoadedProgram, Rejected> {
     let hash = rustc_hash::FxBuildHasher.hash_one(&source);
-    let found = parses().find(hash, &form);
+    let found = PARSES.lock().find(hash, &form);
     if let Found::Program(program) = &found
         && program.is_of(&source)
     {
@@ -140,7 +139,7 @@ pub(crate) fn read(source: ProgramSource, form: ReadAs) -> Result<LoadedProgram,
     }
     let program = form.of(correxxt_parse::program_from(source)?);
     if let Found::Seen = found {
-        parses().keep(hash, &form, &program);
+        PARSES.lock().keep(hash, &form, &program);
     }
     Ok(program)
 }

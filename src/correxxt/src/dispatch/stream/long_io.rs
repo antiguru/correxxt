@@ -114,7 +114,7 @@ fn run_apart(
     bytes: Vec<u8>,
     failed: Vec<u8>,
 ) -> Result<NativeStarted, Failure> {
-    let done = Arc::new(Mutex::new(None));
+    let done = Arc::new(Mutex::from(None));
     let mark = EndMark::unregistered();
     let len = bytes.len();
     let (posted, ended) = (Arc::clone(&done), Arc::clone(&mark));

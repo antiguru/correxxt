@@ -1748,10 +1748,10 @@ impl Interp {
     /// which has no activation of its own (`r[class.message.start.settings]`).
     #[inline(always)]
     pub(crate) fn numeric_settings(&self) -> &Settings {
-        static DEFAULT: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
+        static DEFAULT: correxxt_forks::OnceLock<Settings> = correxxt_forks::OnceLock::new();
         match self.activity.running.as_deref() {
             Some(activation) => &activation.settings,
-            None => correxxt_api::once::once(&DEFAULT, Settings::default),
+            None => DEFAULT.get_or_init(Settings::default),
         }
     }
 

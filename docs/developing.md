@@ -431,6 +431,15 @@ a raw pointer, which nothing else does, under a local
 exists only on the pointer widths where it is exact. Code that needs `u64` to `usize` therefore does
 not build for a 32-bit target until it says what a value that does not fit does.
 
+### Statics and threads
+
+A host may fork while its other threads run programs, and the child has only the thread that forked.
+So a lock or a once-made value in a `static` is of a type of `correxxt-forks`, which a fork leaves
+usable. `clippy.toml` refuses `Mutex::new`, `RwLock::new`, `OnceLock::new` and `LazyLock::new` of
+`std`'s, the ways to make one in a `static`. Everywhere else use `std`'s types, made with `from` or
+`default`. Start a thread of the interpreter's with `correxxt_forks::thread`, which clippy doesn't
+check.
+
 ### Macros, comments and representation
 
 * Macros are only for small mechanical code; prefer an `#[inline(always)]` function.

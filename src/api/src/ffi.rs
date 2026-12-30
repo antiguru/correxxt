@@ -21,6 +21,7 @@ use crate::layout::{
 use crate::redirect::Redirector;
 use crate::values::{Activation, Baton, Converted, Host, MAX_WHOLENUMBER, Repr, Value};
 use correxxt_cast::CastFrom;
+use correxxt_forks::{Mutex, OnceLock, Order};
 
 /// The state that owns the context `context` addresses.
 ///
@@ -755,34 +756,13 @@ struct EndedInstance(NonNull<InstanceOwner>);
 // SAFETY: as for `TableHome`, which held it.
 unsafe impl Send for EndedInstance {}
 
-static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept {
-    contexts: std::collections::VecDeque::new(),
-    instances: std::collections::VecDeque::new(),
-});
-
-/// The locks of the crate's process-wide records, which [`hold`] takes.
-pub struct Held {
-    _kept: std::sync::MutexGuard<'static, Kept>,
-    _attachments: std::sync::MutexGuard<'static, std::collections::BTreeMap<usize, usize>>,
-    _libraries: crate::load::ClassicLibraries,
-    #[cfg(target_os = "macos")]
-    _crypt: std::sync::MutexGuard<'static, ()>,
-    /// The last one taken, since a value may be made under any of the others.
-    _making: std::sync::MutexGuard<'static, ()>,
-}
-
-/// Locks the crate's process-wide records, for a thread that forks to hold until the fork is
-/// over, so that the child finds them whole and unlocked.
-pub fn hold() -> Held {
-    Held {
-        _kept: lock(&KEPT),
-        _attachments: lock(&ATTACHMENTS),
-        _libraries: crate::load::classic_libraries(),
-        #[cfg(target_os = "macos")]
-        _crypt: crate::crypt::turn(),
-        _making: crate::once::making(),
-    }
-}
+static KEPT: Mutex<Kept> = Mutex::new(
+    Order::Kept,
+    Kept {
+        contexts: std::collections::VecDeque::new(),
+        instances: std::collections::VecDeque::new(),
+    },
+);
 
 impl Kept {
     /// How many contexts' and how many instances' states are kept, besides
@@ -800,7 +780,7 @@ impl Kept {
             table_ended: false,
         };
         left.end_table();
-        let mut kept = lock(&KEPT);
+        let mut kept = KEPT.lock();
         kept.contexts.push_back(left);
         // One in and up to three out, so that contexts passed over while a
         // thread was attached to them go later.
@@ -830,7 +810,7 @@ impl Kept {
 
     /// Leaves `instance`, whose table is gone.
     fn leave_instance(instance: EndedInstance) {
-        let mut kept = lock(&KEPT);
+        let mut kept = KEPT.lock();
         kept.instances.push_back(instance);
         if kept.instances.len() > Kept::MOST
             && let Some(EndedInstance(owner)) = kept.instances.pop_front()
@@ -952,7 +932,7 @@ impl ThreadTable {
             requester: requester.as_ref().map(std::sync::Arc::downgrade),
             root: AtomicPtr::new(std::ptr::null_mut()),
             table: std::sync::Weak::new(),
-            pending: std::sync::Mutex::new(Vec::new()),
+            pending: std::sync::Mutex::default(),
             free: std::sync::Mutex::default(),
         }));
         let head = Box::into_raw(Box::new(InstanceHead {
@@ -1460,8 +1440,8 @@ impl Drop for ListOwner {
 /// state is in ooRexx, and frees it in the last.
 #[cfg(unix)]
 fn late_key() -> Option<libc::pthread_key_t> {
-    static KEY: std::sync::OnceLock<Option<libc::pthread_key_t>> = std::sync::OnceLock::new();
-    *crate::once::once(&KEY, || {
+    static KEY: OnceLock<Option<libc::pthread_key_t>> = OnceLock::new();
+    *KEY.get_or_init(|| {
         let mut key: libc::pthread_key_t = 0;
         // SAFETY: `key` is a place for the new key, and `free_late` is an
         // `extern "C"` function that takes the value the key held.
@@ -1549,8 +1529,8 @@ fn attached_list<R>(f: impl FnOnce(&[(Attachment, usize)]) -> R) -> R {
 
 /// The thread contexts some thread of the process is attached to, each with
 /// the count of [`Attachment`]s of it.
-static ATTACHMENTS: std::sync::Mutex<std::collections::BTreeMap<usize, usize>> =
-    std::sync::Mutex::new(std::collections::BTreeMap::new());
+static ATTACHMENTS: Mutex<std::collections::BTreeMap<usize, usize>> =
+    Mutex::new(Order::Attachments, std::collections::BTreeMap::new());
 
 /// One thread's attachment to the thread context at this address, whose
 /// state [`Kept`] frees only once there is none. A thread that ends drops its own.
@@ -1558,14 +1538,14 @@ struct Attachment(usize);
 
 impl Attachment {
     fn new(context: usize) -> Attachment {
-        *lock(&ATTACHMENTS).entry(context).or_default() += 1;
+        *ATTACHMENTS.lock().entry(context).or_default() += 1;
         Attachment(context)
     }
 }
 
 impl Drop for Attachment {
     fn drop(&mut self) {
-        let mut attachments = lock(&ATTACHMENTS);
+        let mut attachments = ATTACHMENTS.lock();
         if let Some(count) = attachments.get_mut(&self.0) {
             *count -= 1;
             if *count == 0 {
@@ -1577,7 +1557,7 @@ impl Drop for Attachment {
 
 /// Whether any thread is attached to the thread context at `context`.
 fn attached_anywhere(context: usize) -> bool {
-    lock(&ATTACHMENTS).contains_key(&context)
+    ATTACHMENTS.lock().contains_key(&context)
 }
 
 /// Whether this thread is attached to the thread context at `context`.
@@ -1764,11 +1744,11 @@ pub trait Embedder: Send + Sync {
     fn set_trace(&self, instance: usize, on: bool) -> bool;
 }
 
-static EMBEDDER: std::sync::OnceLock<&'static dyn Embedder> = std::sync::OnceLock::new();
+static EMBEDDER: OnceLock<&'static dyn Embedder> = OnceLock::new();
 
 /// Installs the process's [`Embedder`], once.
 pub fn set_embedder(embedder: &'static dyn Embedder) {
-    crate::once::once(&EMBEDDER, || embedder);
+    EMBEDDER.get_or_init(|| embedder);
 }
 
 fn embedder() -> Option<&'static dyn Embedder> {

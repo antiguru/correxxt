@@ -5401,13 +5401,13 @@ fn on_thread_of<T: Send + 'static>(
     stack: usize,
     body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
 ) -> T {
-    let (deliver, delivered) = correxxt_api::answer::answer();
+    let (deliver, delivered) = correxxt_forks::answer::answer();
     #[cfg(test)]
     let family = libraries::round_gate::family();
-    let interpreter = std::thread::Builder::new()
+    let interpreter = correxxt_forks::thread::Builder::new()
         .name("rexx-interp".to_string())
         .stack_size(stack)
-        .spawn(correxxt_rxapi::threads::counted(move || {
+        .spawn(move || {
             #[cfg(test)]
             libraries::round_gate::started_by(family);
             signal::receive();
@@ -5417,7 +5417,7 @@ fn on_thread_of<T: Send + 'static>(
             if let Some(interp) = kept {
                 interp.wind_down();
             }
-        }))
+        })
         .expect("spawning the interpreter thread");
     match delivered.wait() {
         Some(outcome) => outcome,

@@ -1,9 +1,10 @@
 //! Winsock-specific operations missing from the portable socket API.
 
 use super::{Os, PollFlags, RawFd};
+use correxxt_forks::OnceLock;
 use rustix::fd::{AsRawFd as _, BorrowedFd};
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 use windows_sys::Win32::Networking::WinSock as wsa;
 
 fn raw_error() -> i32 {
@@ -31,7 +32,7 @@ fn socket_modes() -> &'static Mutex<HashMap<RawFd, bool>> {
     // each socket released to Rexx is nonblocking. The pool's own sockets
     // are never in this table and cannot be borrowed or closed from Rexx.
     static MODES: OnceLock<Mutex<HashMap<RawFd, bool>>> = OnceLock::new();
-    MODES.get_or_init(|| Mutex::new(HashMap::new()))
+    MODES.get_or_init(|| Mutex::default())
 }
 
 pub(crate) fn publish_socket(fd: RawFd, nonblocking: bool) -> RawFd {

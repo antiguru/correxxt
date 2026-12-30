@@ -29,7 +29,7 @@ mod tests {
 
     #[test]
     fn a_second_worker_completes_the_first_workers_character() {
-        let input = Mutex::new(ConsoleInput::default());
+        let input = Mutex::<ConsoleInput>::default();
         std::thread::scope(|scope| {
             scope
                 .spawn(|| {

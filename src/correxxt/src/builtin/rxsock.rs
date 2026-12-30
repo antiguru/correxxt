@@ -584,7 +584,7 @@ impl EndMark {
         Arc::new(EndMark {
             sockets: Box::new([]),
             closed: AtomicBool::new(false),
-            stop: Mutex::new(None),
+            stop: Mutex::from(None),
         })
     }
 
@@ -624,7 +624,7 @@ pub(crate) fn mark_parked(polls: &[PollRequest]) -> Arc<EndMark> {
     let mark = Arc::new(EndMark {
         sockets: polls.iter().map(|&(socket, _)| socket).collect(),
         closed: AtomicBool::new(false),
-        stop: Mutex::new(None),
+        stop: Mutex::from(None),
     });
     let mut parked = parked();
     parked.retain(|weak| weak.strong_count() > 0);

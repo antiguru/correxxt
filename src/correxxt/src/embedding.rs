@@ -6,6 +6,8 @@ use std::io::IsTerminal;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
+use correxxt_forks::{Mutex, MutexGuard, OnceLock, Order};
+
 use crate::compiled::{Restore, restore};
 use crate::invocation::{ProgramInput, Sinks, StartType};
 use crate::scheduler::{ActivityId, MAIN, Named};
@@ -54,16 +56,14 @@ pub fn version_information() -> Vec<u8> {
 /// Each message of `correxxt_inventory::errors::MESSAGES` as a C string, in its order; built once
 /// and kept, since `RexxGetErrorMessage` answers a pointer the caller never frees.
 fn message_texts() -> &'static [std::ffi::CString] {
-    #[cfg(unix)]
-    crate::signal::watch_forks();
-    static TEXTS: std::sync::OnceLock<Vec<std::ffi::CString>> = std::sync::OnceLock::new();
-    let texts: &Vec<_> = correxxt_api::once::once(&TEXTS, || {
+    crate::forks::watch();
+    static TEXTS: OnceLock<Vec<std::ffi::CString>> = OnceLock::new();
+    TEXTS.get_or_init(|| {
         correxxt_inventory::errors::MESSAGES
             .iter()
             .map(|message| std::ffi::CString::new(message.text).unwrap_or_default())
             .collect()
-    });
-    texts
+    })
 }
 
 /// The text of the message whose code (major times 1000 plus minor) is
@@ -264,8 +264,7 @@ pub fn rexx_start(start: Start) -> Started {
 /// where `output` names a file, its image written there, encoded as `encode` says. An error
 /// is reported and answers its negated number.
 pub fn translate_file(input: &[u8], output: Option<&[u8]>, encode: bool) -> i32 {
-    #[cfg(unix)]
-    crate::signal::watch_forks();
+    crate::forks::watch();
     let loaded = match load(input, None) {
         Ok(loaded) => loaded,
         Err((report, code)) => {
@@ -300,8 +299,7 @@ pub fn translate_file(input: &[u8], output: Option<&[u8]>, encode: bool) -> i32 
 /// `RexxTranslateInstoreProgram`: `source`, named `name`, translated, and its image; an error
 /// is reported nowhere and answers its negated number.
 pub fn translate_instore(name: &[u8], source: Vec<u8>) -> Result<Vec<u8>, i32> {
-    #[cfg(unix)]
-    crate::signal::watch_forks();
+    crate::forks::watch();
     let (outcome, image) = crate::translate_program_with_image(name, source, Some(false));
     match outcome.error {
         Some(number) => Err(-number),
@@ -311,12 +309,10 @@ pub fn translate_instore(name: &[u8], source: Vec<u8>) -> Result<Vec<u8>, i32> {
 
 /// The `RexxStart` runs in flight, each with the thread that called it, in the order they
 /// began.
-fn classic_runs() -> std::sync::MutexGuard<'static, Vec<(usize, ClassicInbox)>> {
-    #[cfg(unix)]
-    crate::signal::watch_forks();
-    static RUNS: std::sync::Mutex<Vec<(usize, ClassicInbox)>> = std::sync::Mutex::new(Vec::new());
+fn classic_runs() -> MutexGuard<'static, Vec<(usize, ClassicInbox)>> {
+    crate::forks::watch();
+    static RUNS: Mutex<Vec<(usize, ClassicInbox)>> = Mutex::new(Order::Runs, Vec::new());
     RUNS.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 type ClassicInbox = std::sync::Arc<crate::timer::Inbox<crate::timer::Posted>>;
@@ -382,12 +378,7 @@ struct OtherThread {
 }
 
 /// Every live thread that has made a native call, with its entries.
-fn other_threads() -> std::sync::MutexGuard<'static, Vec<Arc<OtherThread>>> {
-    static THREADS: std::sync::Mutex<Vec<Arc<OtherThread>>> = std::sync::Mutex::new(Vec::new());
-    THREADS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
+static OTHER_THREADS: Mutex<Vec<Arc<OtherThread>>> = Mutex::new(Order::NativeCallers, Vec::new());
 
 /// This thread's side of its [`OtherThread`]: the entries without the lock, and the count
 /// that orders its calls. Dropped when the thread ends, which takes the thread off the list.
@@ -401,9 +392,9 @@ impl OtherLocal {
     fn new() -> OtherLocal {
         let shared = Arc::new(OtherThread {
             thread: crate::signal::current_thread(),
-            entries: std::sync::Mutex::new(Vec::new()),
+            entries: std::sync::Mutex::default(),
         });
-        other_threads().push(Arc::clone(&shared));
+        OTHER_THREADS.lock().push(Arc::clone(&shared));
         OtherLocal {
             shared,
             entries: std::cell::RefCell::new(Vec::new()),
@@ -451,7 +442,9 @@ impl OtherLocal {
 
 impl Drop for OtherLocal {
     fn drop(&mut self) {
-        other_threads().retain(|thread| !Arc::ptr_eq(thread, &self.shared));
+        OTHER_THREADS
+            .lock()
+            .retain(|thread| !Arc::ptr_eq(thread, &self.shared));
     }
 }
 
@@ -519,7 +512,7 @@ impl Drop for OtherRun {
 /// activities the thread stands for there: the one whose call is innermost on it, or where
 /// none is in flight, every one that is live.
 fn other_named(thread: usize) -> Vec<(ClassicInbox, Named)> {
-    let threads = other_threads();
+    let threads = OTHER_THREADS.lock();
     let Some(on) = threads.iter().find(|on| on.thread == thread) else {
         return Vec::new();
     };
@@ -673,15 +666,11 @@ impl Shared {
 }
 
 /// The live instances, by instance address.
-static INSTANCES: std::sync::Mutex<Vec<(usize, std::sync::Arc<Shared>)>> =
-    std::sync::Mutex::new(Vec::new());
+static INSTANCES: Mutex<Vec<(usize, Arc<Shared>)>> = Mutex::new(Order::Instances, Vec::new());
 
-fn instances() -> std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>> {
-    #[cfg(unix)]
-    crate::signal::watch_forks();
-    INSTANCES
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+fn instances() -> MutexGuard<'static, Vec<(usize, Arc<Shared>)>> {
+    crate::forks::watch();
+    INSTANCES.lock()
 }
 
 fn instance(address: usize) -> Option<std::sync::Arc<Shared>> {
@@ -693,34 +682,7 @@ fn instance(address: usize) -> Option<std::sync::Arc<Shared>> {
 
 /// Instances not yet waiting in their root call, by the interpreter thread's
 /// id, which [`wait_in_root`] finds its own in.
-static STARTING: std::sync::Mutex<Vec<(usize, std::sync::Arc<Shared>)>> =
-    std::sync::Mutex::new(Vec::new());
-
-fn starting() -> std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>> {
-    STARTING
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// The locks of this module's records, held over a fork ([`crate::forks::hold`]).
-#[cfg(unix)]
-pub(crate) struct Held {
-    _instances: std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>>,
-    _starting: std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>>,
-    _runs: std::sync::MutexGuard<'static, Vec<(usize, ClassicInbox)>>,
-    _threads: std::sync::MutexGuard<'static, Vec<Arc<OtherThread>>>,
-}
-
-/// Locks this module's records.
-#[cfg(unix)]
-pub(crate) fn hold() -> Held {
-    Held {
-        _instances: instances(),
-        _starting: starting(),
-        _runs: classic_runs(),
-        _threads: other_threads(),
-    }
-}
+static STARTING: Mutex<Vec<(usize, Arc<Shared>)>> = Mutex::new(Order::Starting, Vec::new());
 
 /// Holds an instance's [`State::ended`] to be set when it drops, as the
 /// interpreter thread leaves its body, normally or by unwinding.
@@ -746,7 +708,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
     // The instance takes the halting signals until it ends, which reach every
     // live interpreter; the caller's mask is its own.
     let shared = std::sync::Arc::new(Shared {
-        signals: std::sync::Mutex::new(Some(crate::timer::install_signals())),
+        signals: std::sync::Mutex::from(Some(crate::timer::install_signals())),
         ..Shared::default()
     });
     let starting = std::sync::Arc::clone(&shared);
@@ -756,10 +718,10 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
     // This thread waits for the instance to start, so the instance must not
     // wait for a library hook this thread is running.
     let lineage = crate::libraries::lineage();
-    let spawned = std::thread::Builder::new()
+    let spawned = correxxt_forks::thread::Builder::new()
         .name("rexx-interp".to_string())
         .stack_size(crate::INTERPRETER_STACK_BYTES)
-        .spawn(correxxt_rxapi::threads::counted(move || {
+        .spawn(move || {
             crate::libraries::adopt(lineage);
             crate::signal::receive();
             let (outcome, kept) = crate::run_instance(
@@ -767,7 +729,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
                 Box::new(move |context, instance, inbox| {
                     let _ = starting.inbox.set(inbox);
                     let _ = starting.instance.set(instance);
-                    self::starting().push((context, starting));
+                    STARTING.lock().push((context, starting));
                 }),
             );
             *ending
@@ -779,7 +741,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
             if let Some(interp) = kept {
                 interp.wind_down();
             }
-        }))
+        })
         .ok()?;
     drop(spawned);
     let mut state = shared.state();
@@ -807,7 +769,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
 /// threads, such as the one that created the instance, before the call ends.
 pub(crate) fn wait_in_root(context: usize) -> bool {
     let shared = {
-        let mut starting = starting();
+        let mut starting = STARTING.lock();
         let Some(at) = starting.iter().position(|(at, _)| *at == context) else {
             return false;
         };

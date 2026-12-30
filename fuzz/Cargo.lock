@@ -149,6 +149,7 @@ dependencies = [
  "correxxt-cast",
  "correxxt-classes",
  "correxxt-core",
+ "correxxt-forks",
  "correxxt-inventory",
  "correxxt-lib",
  "correxxt-num",
@@ -180,6 +181,7 @@ version = "0.1.0"
 dependencies = [
  "correxxt-cast",
  "correxxt-core",
+ "correxxt-forks",
  "correxxt-names",
  "libc",
  "libloading",
@@ -222,6 +224,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "correxxt-forks"
+version = "0.1.0"
+
+[[package]]
 name = "correxxt-inventory"
 version = "0.1.0"
 dependencies = [
@@ -252,6 +258,7 @@ name = "correxxt-parse"
 version = "0.1.0"
 dependencies = [
  "correxxt-cast",
+ "correxxt-forks",
  "correxxt-inventory",
  "correxxt-num",
  "rustc-hash",
@@ -263,6 +270,7 @@ version = "0.1.0"
 dependencies = [
  "correxxt-api",
  "correxxt-cast",
+ "correxxt-forks",
  "correxxt-inventory",
  "interprocess",
  "jiff",

@@ -20,6 +20,5 @@ mod module_path;
 pub mod reserved;
 #[cfg(unix)]
 mod signals;
-pub mod threads;
 pub mod transport;
 pub mod utility;

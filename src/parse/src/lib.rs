@@ -42,7 +42,7 @@ pub use ast::{
     InstructionKind, Loop, LoopConditional, LoopKind, MethodDirective, NumericSetting, OptionsForm,
     OutputOption, PackageOption, Parse, ParseSource, ParseTrigger, PrefixOp, Protection, Raise,
     RaiseResult, Redirection, Requires, Resource, RoutineDirective, Signal, Tail, Trace,
-    TriggerPlace, Use, UseTarget, VariableRef, compound_parts, decoding,
+    TriggerPlace, Use, UseTarget, VariableRef, compound_parts,
 };
 pub use body::{read_body, shown_clause};
 pub use convert::syntax_code;

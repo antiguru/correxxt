@@ -255,6 +255,7 @@ dependencies = [
  "correxxt-classes",
  "correxxt-core",
  "correxxt-extract",
+ "correxxt-forks",
  "correxxt-inventory",
  "correxxt-lib",
  "correxxt-num",
@@ -296,6 +297,7 @@ version = "0.1.0"
 dependencies = [
  "correxxt-cast",
  "correxxt-core",
+ "correxxt-forks",
  "correxxt-names",
  "correxxt-upstream",
  "libc",
@@ -378,6 +380,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "correxxt-forks"
+version = "0.1.0"
+
+[[package]]
 name = "correxxt-highlight"
 version = "0.1.0"
 dependencies = [
@@ -425,6 +431,7 @@ name = "correxxt-parse"
 version = "0.1.0"
 dependencies = [
  "correxxt-cast",
+ "correxxt-forks",
  "correxxt-inventory",
  "correxxt-lib",
  "correxxt-num",
@@ -438,6 +445,7 @@ version = "0.1.0"
 dependencies = [
  "correxxt-api",
  "correxxt-cast",
+ "correxxt-forks",
  "correxxt-inventory",
  "interprocess",
  "jiff",

@@ -35,8 +35,8 @@ pub struct Awaited<T>(Arc<Shared<T>>);
 #[must_use]
 pub fn answer<T>() -> (Giver<T>, Awaited<T>) {
     let shared = Arc::new(Shared {
-        state: Mutex::new(State::Awaited),
-        changed: Condvar::new(),
+        state: Mutex::from(State::Awaited),
+        changed: Condvar::default(),
     });
     (Giver(Arc::clone(&shared)), Awaited(shared))
 }

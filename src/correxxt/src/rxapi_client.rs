@@ -2,10 +2,9 @@
 //! process's life, so a registration it makes stays owned by it.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 use crate::forks::PerProcess;
-use correxxt_api::once::{making, once};
+use correxxt_forks::OnceLock;
 use correxxt_rxapi::client::{Session, connect};
 use correxxt_rxapi::message::code::NO_SERVICE;
 use correxxt_rxapi::message::wire::PROTOCOL_VERSION;
@@ -24,7 +23,8 @@ pub(crate) struct ApiClient {
 }
 
 /// The connection, or the failure every later call answers.
-static CLIENT: PerProcess<OnceLock<Result<ApiClient, u64>>> = PerProcess::new(OnceLock::new);
+static CLIENT: PerProcess<std::sync::OnceLock<Result<ApiClient, u64>>> =
+    PerProcess::new(std::sync::OnceLock::default);
 
 /// The service directory and the daemon to start in it, where the process named them.
 static SERVICE: OnceLock<(PathBuf, PathBuf)> = OnceLock::new();
@@ -34,7 +34,6 @@ static SERVICE: OnceLock<(PathBuf, PathBuf)> = OnceLock::new();
 /// programs must not reach the user's service. `false` where the process already chose one.
 pub fn use_api_service(dir: &Path, daemon: &Path) -> bool {
     let chosen = CLIENT.get().get().is_some();
-    let _making = making();
     !chosen
         && SERVICE
             .set((dir.to_path_buf(), daemon.to_path_buf()))
@@ -52,7 +51,7 @@ fn chosen_dir() -> PathBuf {
 /// This process's session queue.
 pub(crate) fn session() -> Session {
     static SESSION: OnceLock<Session> = OnceLock::new();
-    *once(&SESSION, Session::of_process)
+    *SESSION.get_or_init(Session::of_process)
 }
 
 pub(crate) fn has_shared_session() -> bool {

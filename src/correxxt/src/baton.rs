@@ -332,7 +332,7 @@ impl<L: Copy> Baton<L> {
     /// A free baton.
     pub(crate) fn new() -> Baton<L> {
         Baton {
-            state: Mutex::new(State {
+            state: Mutex::from(State {
                 holder: None,
                 lends: Vec::new(),
                 parked: Vec::new(),

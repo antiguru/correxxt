@@ -33,6 +33,7 @@ fn repository() -> PathBuf {
 
 /// This test's directory under cargo's target, which each run overwrites.
 fn scratch() -> &'static Path {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static SCRATCH: OnceLock<PathBuf> = OnceLock::new();
     SCRATCH.get_or_init(|| {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("classic-api");
@@ -196,6 +197,7 @@ fn restaging_keeps_every_library_name_in_place() {
 /// from the shared objects cargo built. It needs no upstream source, so the drivers this
 /// repository owns link against it.
 fn staged() -> &'static Path {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static STAGED: OnceLock<PathBuf> = OnceLock::new();
     STAGED.get_or_init(|| {
         let out = scratch().join("staged");
@@ -207,6 +209,7 @@ fn staged() -> &'static Path {
 /// The compiled upstream test libraries, built once from the shared objects cargo built.
 /// Needs the `third_party/ooRexx` sources.
 fn testbinaries() -> &'static Path {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static BUILT: OnceLock<PathBuf> = OnceLock::new();
     BUILT.get_or_init(|| {
         let out = scratch().join("testbinaries");
@@ -218,6 +221,7 @@ fn testbinaries() -> &'static Path {
 /// `hostemu` and `orxncurses`, built once by `scripts/build-extensions.sh` from the shared
 /// objects cargo built.
 fn extensions() -> &'static Path {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static BUILT: OnceLock<PathBuf> = OnceLock::new();
     BUILT.get_or_init(|| {
         let deps = cdylibs::libs_dir(scratch());

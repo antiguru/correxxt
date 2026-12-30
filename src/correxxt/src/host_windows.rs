@@ -927,7 +927,9 @@ pub(crate) fn console_key(stopped: &std::sync::atomic::AtomicBool) -> ConsoleKey
 
     // Greenthread waits can use different workers. Keep incomplete UTF-16
     // characters and unread bytes with the serialized console input.
+    #[expect(clippy::disallowed_methods, reason = "Windows forks no process")]
     static INPUT: LazyLock<Mutex<ConsoleInput>> = LazyLock::new(Mutex::default);
+    #[expect(clippy::disallowed_methods, reason = "Windows forks no process")]
     static READER: Mutex<()> = Mutex::new(());
     let mut mode = 0;
     // SAFETY: GetStdHandle supplies a borrowed standard handle; it is validated
@@ -1387,6 +1389,7 @@ pub(crate) fn request_shutdown(
 
     // Keep changes to the process privilege serialized, and restore the
     // prior token state whether the requested shutdown succeeds or fails.
+    #[expect(clippy::disallowed_methods, reason = "Windows forks no process")]
     static SHUTDOWN: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = SHUTDOWN.lock().expect("Windows shutdown privilege lock");
     let mut raw = null_mut();

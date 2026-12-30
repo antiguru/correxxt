@@ -21,6 +21,9 @@ correxxt-core.workspace = true
 # The numeric conversions, each named for what it keeps.
 correxxt-cast.workspace = true
 
+# What a `static` holds, which a fork of the process leaves usable.
+correxxt-forks.workspace = true
+
 # `dlopen`/`dlsym` provider for `load.rs` and `crypt.rs`; `rustix` does not wrap either.
 libloading = "0.9.1"
 
