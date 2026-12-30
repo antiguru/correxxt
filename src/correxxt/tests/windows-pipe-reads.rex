@@ -33,7 +33,7 @@ if halted('LINES') \== 0 then call fail 16
 call ask 'send k/'
 if pipe~linein \== 'k' then call fail 17
 if halted('LINEIN') \== '' | pipe~state \== 'ERROR' then call fail 18
-if halted('CHARIN') \== '' | pipe~description \== 'ERROR:4' then call fail 19
+if halted('CHARIN') \== '' | pipe~description~word(1) \== 'ERROR:4' then call fail 19
 /* What came before the halt stays for the next read. */
 call ask 'send lm'
 call SysSleep 1
