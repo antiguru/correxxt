@@ -11,7 +11,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use correxxt_core::ObjRef;
 
-use crate::builtin::rxsock::{EndMark, park_external, take_external};
+use crate::builtin::rxsock::{EndMark, park_external, park_external_native, take_external};
+use crate::dispatch::NativeStarted;
 use crate::{Failure, Interp};
 
 /// What a routine that waits for its work holds: the work's end, and the answer made from it.
@@ -228,16 +229,14 @@ fn park<R: Send + 'static>(
         halting,
     };
     let receiver = ObjRef::NIL;
-    let parked = park_external(
-        interp,
-        Vec::new(),
-        None,
-        mark,
-        Box::new(apart),
-        receiver,
-        ended,
-    )?;
-    Ok(parked.unwrap_or(receiver))
+    // No frame of the call's own pins the activity, so where one does, as in a routine that a host
+    // calls, the wait is made here.
+    Ok(
+        match park_external_native(interp, mark, Box::new(apart), receiver, ended)? {
+            NativeStarted::Ran(answer) => answer.unwrap_or(receiver),
+            NativeStarted::Entered(_) => receiver,
+        },
+    )
 }
 
 /// [`park`]'s continuation: the answer once the work has ended, and the wait again before that, as

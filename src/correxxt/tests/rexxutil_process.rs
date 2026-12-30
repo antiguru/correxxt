@@ -325,7 +325,7 @@ fn a_forked_child_leaves_a_copy_that_waits_to_its_parent() {
         call SysSleep 0.2\n\
         if SysFork() = 0 then exit 3\n\
         say SysWait() / 256 copy~completed\n\
-        call lineout 'f', 'text'\ncall lineout 'f'\n\
+        address system 'echo text > f'\n\
         say copy~result linein('t')\n\
         ::class worker\n::method copies\nreturn SysFileCopy('f', 't')\n";
     let (mut command, dir) = rexx("fork-copies", program);
