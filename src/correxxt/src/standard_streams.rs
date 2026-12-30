@@ -325,7 +325,8 @@ mod own {
             begun: u32,
             tries: u32,
             /// Whether the write may be moved to another thread once it waits
-            /// ([`super::super::movable`]), and whether the watch has broken it off for that.
+            /// ([`super::super::write_output_movable`]), and whether the watch has broken it off for
+            /// that.
             movable: bool,
             moved: bool,
             /// How often the watch has looked at the write.
@@ -512,6 +513,7 @@ pub(crate) fn halts() -> u32 {
 
 /// How far a write that waited for room had gone when the watch broke it off, so that the rest
 /// is written apart ([`write_output_movable`]): the error that such a write answers carries it.
+#[cfg(unix)]
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Moved {
     /// The bytes written.
@@ -520,6 +522,7 @@ pub(crate) struct Moved {
     pub(crate) begun: u32,
 }
 
+#[cfg(unix)]
 impl std::fmt::Display for Moved {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
@@ -530,9 +533,11 @@ impl std::fmt::Display for Moved {
     }
 }
 
+#[cfg(unix)]
 impl std::error::Error for Moved {}
 
 /// What `error` says of a write that was moved ([`Moved`]).
+#[cfg(unix)]
 pub(crate) fn moved(error: &io::Error) -> Option<Moved> {
     error
         .get_ref()

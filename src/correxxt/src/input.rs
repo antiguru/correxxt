@@ -1067,6 +1067,23 @@ impl Interp {
         }
     }
 
+    /// Runs `write`: off Unix no write to the standard streams is moved.
+    #[cfg(not(unix))]
+    pub(crate) fn moving_output<R>(&mut self, write: impl FnOnce(&mut Interp) -> R) -> R {
+        write(self)
+    }
+
+    /// Off Unix no wait of a moved write fails.
+    #[cfg(not(unix))]
+    #[expect(
+        clippy::unused_self,
+        clippy::unnecessary_wraps,
+        reason = "the Unix version answers the failure it kept"
+    )]
+    pub(crate) fn take_output_failure(&mut self) -> Result<(), Failure> {
+        Ok(())
+    }
+
     /// Waits for the moved write to `which` to end where the program writes, which lets the others
     /// run: false where the wait did not end with it, or where nothing may wait here, so that the
     /// bytes stay in the buffer.
