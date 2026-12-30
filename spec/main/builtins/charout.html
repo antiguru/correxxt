@@ -177,7 +177,7 @@
 <pre><code>CHAROUT([name] [, [string] [, start]])
 </code></pre>
 <p class="references">ANSI: 9.7.2; rexxref: Functions &gt; Built-in Functions &gt; CHAROUT (Character Output)</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-60">D60</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-40">D40</a>, <a href="../deviations.html#deviation-60">D60</a></p>
 <p>CHAROUT writes the characters of a string to a <a href="index.html#r-bif.index.stream.name">stream</a>
 and answers how many of them it could not write, which is 0 when the write
 succeeded. Given a start it writes there; given no string it only sets the
@@ -369,7 +369,31 @@ say charout('STDERR', 'x')
 93.958
 0
 </code></pre>
+<div class="rule" id="r-bif.charout.std.halt"><a href="#r-bif.charout.std.halt">[bif.charout.std.halt]</a></div>
+<p>A halt that a signal asks for while CHAROUT or LINEOUT waits for room in a
+standard output that is a pipe, as one whose reader reads nothing, ends the
+write as one that fails, as in ooRexx: CHAROUT answers the count of all its
+characters and LINEOUT 1, the state is <code>ERROR</code> with the system's reason for the
+interrupted write, and the HALT is the condition of the clause that wrote, as
+in ooRexx. A <code>CALL ON HALT</code> handler runs as that clause ends, ahead of a <code>CALL ON NOTREADY</code> handler, and a <code>SIGNAL ON HALT</code> trap, or none, ends the clause
+once the NOTREADY is raised. Where a <code>SIGNAL ON NOTREADY</code> trap takes the
+NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
+for the methods of <code>.OUTPUT</code> too. A write to a stream object named <code>STDOUT</code>,
+such as <code>.STDOUT</code>'s, takes the halt as any other that a clause's wait asks for
+(<a href="../concurrency/halt.html#r-conc.halt.pending.handlers">the rule</a>), as in ooRexx. How many of the characters reached the pipe is
+not specified, and the next write tries the standard output again. A <code>halt</code> of
+the activity's message leaves the write waiting, and so does a halt of any kind
+for a write to the standard error, as in ooRexx. A test shows this, since the
+write needs a reader outside the program.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-bif.charout.deviation.40"><a href="#r-bif.charout.deviation.40">[bif.charout.deviation.40]</a> <a class="deviation-link" href="../deviations.html#deviation-40">Deviation 40</a></div>
+<p>CHAROUT to the standard output writes to the stream that SAY writes to. When that is a
+pipe or a file, it is buffered and handed over at the points that <a href="../deviations.html#deviation-40">Deviation 40</a>
+names, unless <a href="../environment/invocation.html#r-env.invocation.unbuffered"><code>rexx -u</code></a> or <code>REXX_UNBUFFERED</code>
+makes it unbuffered, and a write error is reported by the writes after the
+hand-over that met it. ooRexx writes each string at once. A stream that a program
+makes with <code>.stream~new('STDOUT')</code> writes each string at once here too, as
+<a href="../classes/stream.html#r-class.stream.standard.unbuffered">its rule</a> says.</p>
 <div class="rule" id="r-bif.charout.deviation.60"><a href="#r-bif.charout.deviation.60">[bif.charout.deviation.60]</a> <a class="deviation-link" href="../deviations.html#deviation-60">Deviation 60</a></div>
 <p>A <code>'1a'x</code> at the end of a stream is data like any other character: a write
 without a <code>start</code> goes after it, and a write at its position replaces it.

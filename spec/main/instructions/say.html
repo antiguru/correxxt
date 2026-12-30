@@ -177,7 +177,7 @@
 <pre><code>SAY [expression]
 </code></pre>
 <p class="references">ANSI: 6.3.2.81, 8.3.23; rexxref: Keyword Instructions &gt; SAY</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-40">D40</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-40">D40</a>, <a href="../deviations.html#deviation-316">D316</a></p>
 <p>SAY writes one line of text to the standard output. It evaluates its
 expression, converts the result to a string and writes that string followed by
 a line end. Without an expression it writes an empty line. The instruction
@@ -320,6 +320,22 @@ nr: say 'notready'
 two
 three
 </code></pre>
+<div class="rule" id="r-instr.say.halt"><a href="#r-instr.say.halt">[instr.say.halt]</a></div>
+<p>A halt that a signal asks for while SAY waits for room in a standard output
+that is a pipe, as one whose reader reads nothing, ends the write, as in
+ooRexx: the rest of what SAY had to write is not written, and the HALT is the
+condition of the SAY's clause, which the program's traps take (<a href="../deviations.html#deviation-316">Deviation 316</a>):
+a <code>CALL ON HALT</code> handler runs as that clause ends. The next write tries the standard output again. A <code>halt</code> of the activity's message leaves the SAY waiting, as in ooRexx.
+Once the signal has come, the write goes on as long as the standard output
+takes more within a tenth of a second, so a write to a file, or to a pipe whose
+reader reads, is written whole, and the HALT is taken as any other that a
+signal asks for.
+A halting signal also ends the write of what is still buffered once the
+program has ended (<a href="../deviations.html#deviation-40">Deviation 40</a>), by the same rule: where that write is broken
+off, the run ends with Error 4.1 and the code of an untrapped HALT, whatever
+the program's own exit code and traps, and where it completes, also after a
+signal, the program's own code stands. Tests show this, since the write needs a
+reader outside the program.</p>
 <h2 id="syntax"><a class="header" href="#syntax">Syntax</a></h2>
 <div class="rule" id="r-instr.say.keyword"><a href="#r-instr.say.keyword">[instr.say.keyword]</a></div>
 <p>The word SAY starts the instruction in any case, and it may be followed
@@ -399,6 +415,15 @@ two three
 four
 </code></pre>
 <p class="example-status">The oracle answers this example as shown.</p>
+<div class="rule" id="r-instr.say.halt.deviation.316"><a href="#r-instr.say.halt.deviation.316">[instr.say.halt.deviation.316]</a> <a class="deviation-link" href="../deviations.html#deviation-316">Deviation 316</a></div>
+<p>The HALT of a SAY whose write a halting signal broke off, as <a href="#r-instr.say.halt">the halt
+rule</a> says, is taken by the program's <code>CALL ON HALT</code> or
+<code>SIGNAL ON HALT</code> as at any other clause. ooRexx r14436 raises it inside the
+monitor that writes the line, where no trap of the program reaches it, and the
+program ends with Error 4.1. A SAY in a method that has replied, on an activity
+of its own, is ended the same way, and that activity takes the HALT. In ooRexx
+r14436 that SAY keeps waiting, so the process does not end. Tests show this,
+since the write needs a reader outside the program.</p>
 
                     </main>
 

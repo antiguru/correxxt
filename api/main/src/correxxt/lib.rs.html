@@ -5964,7 +5964,7 @@
 <a href=#5964 id=5964 data-nosnippet>5964</a>    </span>interp.sinks = <span class="prelude-val">Some</span>(Sinks {
 <a href=#5965 id=5965 data-nosnippet>5965</a>        stdout: Box::new(|bytes| {
 <a href=#5966 id=5966 data-nosnippet>5966</a>            signal::flush_c_streams();
-<a href=#5967 id=5967 data-nosnippet>5967</a>            standard_streams::write_output(bytes)
+<a href=#5967 id=5967 data-nosnippet>5967</a>            standard_streams::write_output_until_halted(bytes)
 <a href=#5968 id=5968 data-nosnippet>5968</a>        }),
 <a href=#5969 id=5969 data-nosnippet>5969</a>        stderr: Box::new(|bytes| {
 <a href=#5970 id=5970 data-nosnippet>5970</a>            signal::flush_c_streams();

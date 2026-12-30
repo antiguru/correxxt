@@ -746,7 +746,11 @@ the clause, in the activation that ran it. A <code>SIGNAL ON HALT</code> trap se
 clause's line in <code>SIGL</code>, and with no trap the HALT becomes <code>SYNTAX 4.1</code> at
 that clause once the routines have run. A HALT that the host's halt exit asks
 for at the end of the clause is raised as the first such routine starts
-instead, as <a href="../conditions/halt.html#r-cond.halt.raise.handlers">the HALT page</a> says.</p>
+instead, as <a href="../conditions/halt.html#r-cond.halt.raise.handlers">the HALT page</a> says. A halt that a
+signal asks for while CHAROUT, LINEOUT, LINEIN or a method of <code>.OUTPUT</code> or
+<code>.INPUT</code> waits on the standard output or input is not one of these: its HALT
+comes ahead of the routines, as <a href="../builtins/charout.html#r-bif.charout.std.halt">CHAROUT</a> and
+<a href="../builtins/linein.html#r-bif.linein.stdin.halt">LINEIN</a> say.</p>
 <pre><code class="language-rexx">w = .worker~new
 m = w~start('run')
 w~waiting

@@ -434,7 +434,11 @@ return
 <p>A HALT that a signal asks for (<a href="../concurrency/halt.html#r-conc.halt.signal">the host's
 request</a>) ends a LINEIN that waits for a line of the
 standard input: LINEIN answers the null string and raises NOTREADY and HALT, as
-in ooRexx. The part of the line that had come stays for the next read of the
+in ooRexx, through <code>.INPUT</code> too. Where a <code>SIGNAL ON NOTREADY</code> trap takes the
+NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. A read
+through a stream object named <code>STDIN</code>, such as <code>.STDIN</code>'s, takes the halt as any
+other that a clause's wait asks for (<a href="../concurrency/halt.html#r-conc.halt.pending.handlers">the rule</a>),
+as in ooRexx. The part of the line that had come stays for the next read of the
 standard input, which returns it first (<a href="../deviations.html#deviation-10">Deviation 10</a>). ooRexx loses it, and its
 next LINEIN fails too, answering the null string with NOTREADY and the state
 <code>ERROR:4</code>, so that the rest of that line is lost as well. A HALT that native

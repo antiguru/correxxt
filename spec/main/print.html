@@ -19987,7 +19987,7 @@ e: say condition('o')~code
 <pre><code>SAY [expression]
 </code></pre>
 <p class="references">ANSI: 6.3.2.81, 8.3.23; rexxref: Keyword Instructions &gt; SAY</p>
-<p class="deviations">Deviations: <a href="instructions/../deviations.html#deviation-40">D40</a></p>
+<p class="deviations">Deviations: <a href="instructions/../deviations.html#deviation-40">D40</a>, <a href="instructions/../deviations.html#deviation-316">D316</a></p>
 <p>SAY writes one line of text to the standard output. It evaluates its
 expression, converts the result to a string and writes that string followed by
 a line end. Without an expression it writes an empty line. The instruction
@@ -20130,6 +20130,22 @@ nr: say 'notready'
 two
 three
 </code></pre>
+<div class="rule" id="r-instr.say.halt"><a href="instructions/say.html#r-instr.say.halt">[instr.say.halt]</a></div>
+<p>A halt that a signal asks for while SAY waits for room in a standard output
+that is a pipe, as one whose reader reads nothing, ends the write, as in
+ooRexx: the rest of what SAY had to write is not written, and the HALT is the
+condition of the SAY's clause, which the program's traps take (<a href="instructions/../deviations.html#deviation-316">Deviation 316</a>):
+a <code>CALL ON HALT</code> handler runs as that clause ends. The next write tries the standard output again. A <code>halt</code> of the activity's message leaves the SAY waiting, as in ooRexx.
+Once the signal has come, the write goes on as long as the standard output
+takes more within a tenth of a second, so a write to a file, or to a pipe whose
+reader reads, is written whole, and the HALT is taken as any other that a
+signal asks for.
+A halting signal also ends the write of what is still buffered once the
+program has ended (<a href="instructions/../deviations.html#deviation-40">Deviation 40</a>), by the same rule: where that write is broken
+off, the run ends with Error 4.1 and the code of an untrapped HALT, whatever
+the program's own exit code and traps, and where it completes, also after a
+signal, the program's own code stands. Tests show this, since the write needs a
+reader outside the program.</p>
 <h2 id="syntax"><a class="header" href="#syntax">Syntax</a></h2>
 <div class="rule" id="r-instr.say.keyword"><a href="instructions/say.html#r-instr.say.keyword">[instr.say.keyword]</a></div>
 <p>The word SAY starts the instruction in any case, and it may be followed
@@ -20209,6 +20225,15 @@ two three
 four
 </code></pre>
 <p class="example-status">The oracle answers this example as shown.</p>
+<div class="rule" id="r-instr.say.halt.deviation.316"><a href="instructions/say.html#r-instr.say.halt.deviation.316">[instr.say.halt.deviation.316]</a> <a class="deviation-link" href="instructions/../deviations.html#deviation-316">Deviation 316</a></div>
+<p>The HALT of a SAY whose write a halting signal broke off, as <a href="instructions/say.html#r-instr.say.halt">the halt
+rule</a> says, is taken by the program's <code>CALL ON HALT</code> or
+<code>SIGNAL ON HALT</code> as at any other clause. ooRexx r14436 raises it inside the
+monitor that writes the line, where no trap of the program reaches it, and the
+program ends with Error 4.1. A SAY in a method that has replied, on an activity
+of its own, is ended the same way, and that activity takes the HALT. In ooRexx
+r14436 that SAY keeps waiting, so the process does not end. Tests show this,
+since the write needs a reader outside the program.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="select"><a class="header" href="#select">SELECT</a></h1>
 <pre><code>SELECT [LABEL name] [CASE expression]; WHEN expression [, expression]... [;] THEN [;] instruction ... [OTHERWISE [instructions]] END [name]
 </code></pre>
@@ -99519,7 +99544,7 @@ say condition('o')~code
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="stream"><a class="header" href="#stream">Stream</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Stream Classes &gt; Stream Class; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; new (Inherited Class Method); Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; chars; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; close; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; command; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; description; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; flush; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; init; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lines; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; makeArray; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; open; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; position; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; qualify; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; query; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; say; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; seek; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; state; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; string; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; supplier; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; uninit</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-55">D55</a>, <a href="classes/../deviations.html#deviation-58">D58</a>, <a href="classes/../deviations.html#deviation-59">D59</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-135">D135</a>, <a href="classes/../deviations.html#deviation-139">D139</a>, <a href="classes/../deviations.html#deviation-140">D140</a>, <a href="classes/../deviations.html#deviation-142">D142</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-40">D40</a>, <a href="classes/../deviations.html#deviation-55">D55</a>, <a href="classes/../deviations.html#deviation-58">D58</a>, <a href="classes/../deviations.html#deviation-59">D59</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-135">D135</a>, <a href="classes/../deviations.html#deviation-139">D139</a>, <a href="classes/../deviations.html#deviation-140">D140</a>, <a href="classes/../deviations.html#deviation-142">D142</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a></p>
 <p>A <code>Stream</code> is an object that stands for a stream: the file, or the standard
 stream, that its name denotes. Its methods do what the stream built-in
 functions do, with the stream as the receiver in place of a name argument, and
@@ -102221,6 +102246,14 @@ command =&gt; 48.1
 spec-stream-uninit2-zq.tmp
 </code></pre>
 <h2 id="deviations-76"><a class="header" href="#deviations-76">Deviations</a></h2>
+<div class="rule" id="r-class.stream.deviation.40"><a href="classes/stream.html#r-class.stream.deviation.40">[class.stream.deviation.40]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-40">Deviation 40</a></div>
+<p>The writes of <code>.STDOUT</code> and <code>.OUTPUT</code> go to the stream that SAY writes to. When that is a
+pipe or a file, it is buffered and handed over at the points that <a href="classes/../deviations.html#deviation-40">Deviation 40</a>
+names, unless <a href="classes/../environment/invocation.html#r-env.invocation.unbuffered"><code>rexx -u</code></a> or <code>REXX_UNBUFFERED</code>
+makes it unbuffered, and a write error is reported by the writes after the
+hand-over that met it. ooRexx writes each string at once. A stream that a program
+makes with <code>.stream~new('STDOUT')</code> is not buffered, as <a href="classes/stream.html#r-class.stream.standard.unbuffered">its
+rule</a> says.</p>
 <div class="rule" id="r-class.stream.deviation.55"><a href="classes/stream.html#r-class.stream.deviation.55">[class.stream.deviation.55]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-55">Deviation 55</a></div>
 <p>A stream opened <code>WRITE</code> reads nothing, as <a href="classes/../builtins/stream.html#r-bif.stream.deviation.55">the
 function</a> says, and so every method that reads
@@ -115217,7 +115250,11 @@ the clause, in the activation that ran it. A <code>SIGNAL ON HALT</code> trap se
 clause's line in <code>SIGL</code>, and with no trap the HALT becomes <code>SYNTAX 4.1</code> at
 that clause once the routines have run. A HALT that the host's halt exit asks
 for at the end of the clause is raised as the first such routine starts
-instead, as <a href="concurrency/../conditions/halt.html#r-cond.halt.raise.handlers">the HALT page</a> says.</p>
+instead, as <a href="concurrency/../conditions/halt.html#r-cond.halt.raise.handlers">the HALT page</a> says. A halt that a
+signal asks for while CHAROUT, LINEOUT, LINEIN or a method of <code>.OUTPUT</code> or
+<code>.INPUT</code> waits on the standard output or input is not one of these: its HALT
+comes ahead of the routines, as <a href="concurrency/../builtins/charout.html#r-bif.charout.std.halt">CHAROUT</a> and
+<a href="concurrency/../builtins/linein.html#r-bif.linein.stdin.halt">LINEIN</a> say.</p>
 <pre><code class="language-rexx">w = .worker~new
 m = w~start('run')
 w~waiting
@@ -148656,7 +148693,7 @@ call sysfiledelete f
 <pre><code>CHAROUT([name] [, [string] [, start]])
 </code></pre>
 <p class="references">ANSI: 9.7.2; rexxref: Functions &gt; Built-in Functions &gt; CHAROUT (Character Output)</p>
-<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-60">D60</a></p>
+<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-40">D40</a>, <a href="builtins/../deviations.html#deviation-60">D60</a></p>
 <p>CHAROUT writes the characters of a string to a <a href="builtins/index.html#r-bif.index.stream.name">stream</a>
 and answers how many of them it could not write, which is 0 when the write
 succeeded. Given a start it writes there; given no string it only sets the
@@ -148848,7 +148885,31 @@ say charout('STDERR', 'x')
 93.958
 0
 </code></pre>
+<div class="rule" id="r-bif.charout.std.halt"><a href="builtins/charout.html#r-bif.charout.std.halt">[bif.charout.std.halt]</a></div>
+<p>A halt that a signal asks for while CHAROUT or LINEOUT waits for room in a
+standard output that is a pipe, as one whose reader reads nothing, ends the
+write as one that fails, as in ooRexx: CHAROUT answers the count of all its
+characters and LINEOUT 1, the state is <code>ERROR</code> with the system's reason for the
+interrupted write, and the HALT is the condition of the clause that wrote, as
+in ooRexx. A <code>CALL ON HALT</code> handler runs as that clause ends, ahead of a <code>CALL ON NOTREADY</code> handler, and a <code>SIGNAL ON HALT</code> trap, or none, ends the clause
+once the NOTREADY is raised. Where a <code>SIGNAL ON NOTREADY</code> trap takes the
+NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
+for the methods of <code>.OUTPUT</code> too. A write to a stream object named <code>STDOUT</code>,
+such as <code>.STDOUT</code>'s, takes the halt as any other that a clause's wait asks for
+(<a href="builtins/../concurrency/halt.html#r-conc.halt.pending.handlers">the rule</a>), as in ooRexx. How many of the characters reached the pipe is
+not specified, and the next write tries the standard output again. A <code>halt</code> of
+the activity's message leaves the write waiting, and so does a halt of any kind
+for a write to the standard error, as in ooRexx. A test shows this, since the
+write needs a reader outside the program.</p>
 <h2 id="deviations-117"><a class="header" href="#deviations-117">Deviations</a></h2>
+<div class="rule" id="r-bif.charout.deviation.40"><a href="builtins/charout.html#r-bif.charout.deviation.40">[bif.charout.deviation.40]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-40">Deviation 40</a></div>
+<p>CHAROUT to the standard output writes to the stream that SAY writes to. When that is a
+pipe or a file, it is buffered and handed over at the points that <a href="builtins/../deviations.html#deviation-40">Deviation 40</a>
+names, unless <a href="builtins/../environment/invocation.html#r-env.invocation.unbuffered"><code>rexx -u</code></a> or <code>REXX_UNBUFFERED</code>
+makes it unbuffered, and a write error is reported by the writes after the
+hand-over that met it. ooRexx writes each string at once. A stream that a program
+makes with <code>.stream~new('STDOUT')</code> writes each string at once here too, as
+<a href="builtins/../classes/stream.html#r-class.stream.standard.unbuffered">its rule</a> says.</p>
 <div class="rule" id="r-bif.charout.deviation.60"><a href="builtins/charout.html#r-bif.charout.deviation.60">[bif.charout.deviation.60]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-60">Deviation 60</a></div>
 <p>A <code>'1a'x</code> at the end of a stream is data like any other character: a write
 without a <code>start</code> goes after it, and a write at its position replaces it.
@@ -153729,7 +153790,11 @@ return
 <p>A HALT that a signal asks for (<a href="builtins/../concurrency/halt.html#r-conc.halt.signal">the host's
 request</a>) ends a LINEIN that waits for a line of the
 standard input: LINEIN answers the null string and raises NOTREADY and HALT, as
-in ooRexx. The part of the line that had come stays for the next read of the
+in ooRexx, through <code>.INPUT</code> too. Where a <code>SIGNAL ON NOTREADY</code> trap takes the
+NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. A read
+through a stream object named <code>STDIN</code>, such as <code>.STDIN</code>'s, takes the halt as any
+other that a clause's wait asks for (<a href="builtins/../concurrency/halt.html#r-conc.halt.pending.handlers">the rule</a>),
+as in ooRexx. The part of the line that had come stays for the next read of the
 standard input, which returns it first (<a href="builtins/../deviations.html#deviation-10">Deviation 10</a>). ooRexx loses it, and its
 next LINEIN fails too, answering the null string with NOTREADY and the state
 <code>ERROR:4</code>, so that the rest of that line is lost as well. A HALT that native
@@ -153780,7 +153845,7 @@ hello NOTREADY:EOF
 <pre><code>LINEOUT([name] [, [string] [, line]])
 </code></pre>
 <p class="references">ANSI: 9.7.5; rexxref: Functions &gt; Built-in Functions &gt; LINEOUT (Line Output)</p>
-<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-60">D60</a>, <a href="builtins/../deviations.html#deviation-73">D73</a></p>
+<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-40">D40</a>, <a href="builtins/../deviations.html#deviation-60">D60</a>, <a href="builtins/../deviations.html#deviation-73">D73</a></p>
 <p>LINEOUT writes a string and a line end to a <a href="builtins/index.html#r-bif.index.stream.name">stream</a>
 and answers 0 when it did, or 1 when it could not. Given a line number it
 writes there; given neither a string nor a line number it closes the
@@ -154128,6 +154193,14 @@ call sysfiledelete f
 <pre><code class="language-output">780A7A0A7A0A
 </code></pre>
 <h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
+<div class="rule" id="r-bif.lineout.deviation.40"><a href="builtins/lineout.html#r-bif.lineout.deviation.40">[bif.lineout.deviation.40]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-40">Deviation 40</a></div>
+<p>LINEOUT to the standard output writes to the stream that SAY writes to. When that is a
+pipe or a file, it is buffered and handed over at the points that <a href="builtins/../deviations.html#deviation-40">Deviation 40</a>
+names, unless <a href="builtins/../environment/invocation.html#r-env.invocation.unbuffered"><code>rexx -u</code></a> or <code>REXX_UNBUFFERED</code>
+makes it unbuffered, and a write error is reported by the writes after the
+hand-over that met it. ooRexx writes each line at once. A stream that a program makes
+with <code>.stream~new('STDOUT')</code> writes each line at once here too, as <a href="builtins/../classes/stream.html#r-class.stream.standard.unbuffered">its
+rule</a> says.</p>
 <div class="rule" id="r-bif.lineout.deviation.60"><a href="builtins/lineout.html#r-bif.lineout.deviation.60">[bif.lineout.deviation.60]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-60">Deviation 60</a></div>
 <p>A <code>'1a'x</code> at the end of a stream is data like any other character: a write
 without a <code>line</code> goes after it. ooRexx treats a final <code>'1a'x</code> as the end of
@@ -163727,8 +163800,18 @@ sharing one pipe interleave differently. The environment variable
 both streams unbuffered, which is ooRexx's order, and <code>.output~flush</code> hands the
 buffer over from a program, ruled by the owner on 2026-11-15 (#721). A write
 error on a buffered standard output is reported by the writes after the
-hand-over that met it.</p>
-<p class="deviation-uses">Stated in <a href="instructions/command.html#r-instr.command.deviation.40"><code>instr.command.deviation.40</code></a>, <a href="instructions/say.html#r-instr.say.deviation.40"><code>instr.say.deviation.40</code></a>. Cited in <a href="environment/invocation.html">Invocation</a>.</p>
+hand-over that met it. Output that is still buffered when the program ends is
+written then, so that write can wait for room, and need a halting signal of its
+own, where ooRexx's program has already ended, or has taken that signal at a
+write that waits. A halting signal that breaks that write off ends the run with
+Error 4.1 and the code of an untrapped HALT, but the rest of the program has run
+by then, so the program's later output, such as a line to standard error,
+appears here and not in ooRexx. Where ooRexx's write that waits is a SAY, or the
+HALT is not trapped, ooRexx stops there with the same code; where it is a
+CHAROUT or LINEOUT under <code>CALL ON HALT</code> or <code>SIGNAL ON HALT</code>, ooRexx's trap takes
+that signal and the program goes on to the exit code it reaches. These three
+sentences were ruled by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="builtins/charout.html#r-bif.charout.deviation.40"><code>bif.charout.deviation.40</code></a>, <a href="builtins/lineout.html#r-bif.lineout.deviation.40"><code>bif.lineout.deviation.40</code></a>, <a href="classes/stream.html#r-class.stream.deviation.40"><code>class.stream.deviation.40</code></a>, <a href="instructions/command.html#r-instr.command.deviation.40"><code>instr.command.deviation.40</code></a>, <a href="instructions/say.html#r-instr.say.deviation.40"><code>instr.say.deviation.40</code></a>. Cited in <a href="environment/invocation.html">Invocation</a>.</p>
 <h2 id="deviation-41"><a class="header" href="#deviation-41">41. A damaged compiled image</a></h2>
 <p>An encoded program image whose decoded bytes lack the image tag raises
 <code>3.903</code>. ooRexx runs the partly decoded buffer as source, with unpredictable
@@ -166047,6 +166130,17 @@ hides <code>PASS</code> and <code>ACCT</code> as correxxt does (upstream bug #23
 withdrawn when the pinned revision reaches it; it shows both passwords of
 <code>SITE PSWD</code>. Ruled by the owner on 2026-12-29.</p>
 <p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315"><code>pkg.rxftp.trace.deviation.315</code></a>.</p>
+<h2 id="deviation-316"><a class="header" href="#deviation-316">316. A HALT that breaks off a SAY's write</a></h2>
+<p>A halt that a signal asks for while SAY waits for room in a standard output
+that is a pipe is taken at the end of the SAY's clause, where the program's
+<code>CALL ON HALT</code> or <code>SIGNAL ON HALT</code> takes it, as at any other clause
+(<a href="instructions/say.html#r-instr.say.halt.deviation.316">rule</a>). ooRexx r14436 raises it inside the
+monitor that writes the SAY's line, where no trap of the program reaches it,
+so the program ends with Error 4.1 whatever traps are on. A SAY in a method
+that has replied, on an activity of its own, is ended the same way, and that
+activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
+process does not end. Ruled by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="instructions/say.html#r-instr.say.halt.deviation.316"><code>instr.say.halt.deviation.316</code></a>.</p>
 
                     </main>
 

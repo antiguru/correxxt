@@ -546,8 +546,18 @@ sharing one pipe interleave differently. The environment variable
 both streams unbuffered, which is ooRexx's order, and <code>.output~flush</code> hands the
 buffer over from a program, ruled by the owner on 2026-11-15 (#721). A write
 error on a buffered standard output is reported by the writes after the
-hand-over that met it.</p>
-<p class="deviation-uses">Stated in <a href="instructions/command.html#r-instr.command.deviation.40"><code>instr.command.deviation.40</code></a>, <a href="instructions/say.html#r-instr.say.deviation.40"><code>instr.say.deviation.40</code></a>. Cited in <a href="environment/invocation.html">Invocation</a>.</p>
+hand-over that met it. Output that is still buffered when the program ends is
+written then, so that write can wait for room, and need a halting signal of its
+own, where ooRexx's program has already ended, or has taken that signal at a
+write that waits. A halting signal that breaks that write off ends the run with
+Error 4.1 and the code of an untrapped HALT, but the rest of the program has run
+by then, so the program's later output, such as a line to standard error,
+appears here and not in ooRexx. Where ooRexx's write that waits is a SAY, or the
+HALT is not trapped, ooRexx stops there with the same code; where it is a
+CHAROUT or LINEOUT under <code>CALL ON HALT</code> or <code>SIGNAL ON HALT</code>, ooRexx's trap takes
+that signal and the program goes on to the exit code it reaches. These three
+sentences were ruled by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="builtins/charout.html#r-bif.charout.deviation.40"><code>bif.charout.deviation.40</code></a>, <a href="builtins/lineout.html#r-bif.lineout.deviation.40"><code>bif.lineout.deviation.40</code></a>, <a href="classes/stream.html#r-class.stream.deviation.40"><code>class.stream.deviation.40</code></a>, <a href="instructions/command.html#r-instr.command.deviation.40"><code>instr.command.deviation.40</code></a>, <a href="instructions/say.html#r-instr.say.deviation.40"><code>instr.say.deviation.40</code></a>. Cited in <a href="environment/invocation.html">Invocation</a>.</p>
 <h2 id="deviation-41"><a class="header" href="#deviation-41">41. A damaged compiled image</a></h2>
 <p>An encoded program image whose decoded bytes lack the image tag raises
 <code>3.903</code>. ooRexx runs the partly decoded buffer as source, with unpredictable
@@ -2866,6 +2876,17 @@ hides <code>PASS</code> and <code>ACCT</code> as correxxt does (upstream bug #23
 withdrawn when the pinned revision reaches it; it shows both passwords of
 <code>SITE PSWD</code>. Ruled by the owner on 2026-12-29.</p>
 <p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315"><code>pkg.rxftp.trace.deviation.315</code></a>.</p>
+<h2 id="deviation-316"><a class="header" href="#deviation-316">316. A HALT that breaks off a SAY's write</a></h2>
+<p>A halt that a signal asks for while SAY waits for room in a standard output
+that is a pipe is taken at the end of the SAY's clause, where the program's
+<code>CALL ON HALT</code> or <code>SIGNAL ON HALT</code> takes it, as at any other clause
+(<a href="instructions/say.html#r-instr.say.halt.deviation.316">rule</a>). ooRexx r14436 raises it inside the
+monitor that writes the SAY's line, where no trap of the program reaches it,
+so the program ends with Error 4.1 whatever traps are on. A SAY in a method
+that has replied, on an activity of its own, is ended the same way, and that
+activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
+process does not end. Ruled by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="instructions/say.html#r-instr.say.halt.deviation.316"><code>instr.say.halt.deviation.316</code></a>.</p>
 
                     </main>
 

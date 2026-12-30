@@ -177,7 +177,7 @@
 <pre><code>LINEOUT([name] [, [string] [, line]])
 </code></pre>
 <p class="references">ANSI: 9.7.5; rexxref: Functions &gt; Built-in Functions &gt; LINEOUT (Line Output)</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-60">D60</a>, <a href="../deviations.html#deviation-73">D73</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-40">D40</a>, <a href="../deviations.html#deviation-60">D60</a>, <a href="../deviations.html#deviation-73">D73</a></p>
 <p>LINEOUT writes a string and a line end to a <a href="index.html#r-bif.index.stream.name">stream</a>
 and answers 0 when it did, or 1 when it could not. Given a line number it
 writes there; given neither a string nor a line number it closes the
@@ -525,6 +525,14 @@ call sysfiledelete f
 <pre><code class="language-output">780A7A0A7A0A
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-bif.lineout.deviation.40"><a href="#r-bif.lineout.deviation.40">[bif.lineout.deviation.40]</a> <a class="deviation-link" href="../deviations.html#deviation-40">Deviation 40</a></div>
+<p>LINEOUT to the standard output writes to the stream that SAY writes to. When that is a
+pipe or a file, it is buffered and handed over at the points that <a href="../deviations.html#deviation-40">Deviation 40</a>
+names, unless <a href="../environment/invocation.html#r-env.invocation.unbuffered"><code>rexx -u</code></a> or <code>REXX_UNBUFFERED</code>
+makes it unbuffered, and a write error is reported by the writes after the
+hand-over that met it. ooRexx writes each line at once. A stream that a program makes
+with <code>.stream~new('STDOUT')</code> writes each line at once here too, as <a href="../classes/stream.html#r-class.stream.standard.unbuffered">its
+rule</a> says.</p>
 <div class="rule" id="r-bif.lineout.deviation.60"><a href="#r-bif.lineout.deviation.60">[bif.lineout.deviation.60]</a> <a class="deviation-link" href="../deviations.html#deviation-60">Deviation 60</a></div>
 <p>A <code>'1a'x</code> at the end of a stream is data like any other character: a write
 without a <code>line</code> goes after it. ooRexx treats a final <code>'1a'x</code> as the end of
