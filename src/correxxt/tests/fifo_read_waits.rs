@@ -276,13 +276,7 @@ fn a_halt_of_the_message_ends_a_copy() {
             "1 4",
         ),
         ("opening", ":", "f", "t", "0"),
-        (
-            "fast",
-            "(exec timeout 9 yes) > f 2>&1 &",
-            "f",
-            "/dev/null",
-            "0",
-        ),
+        ("fast", "(exec yes) > f 2>&1 &", "f", "/dev/null", "0"),
         ("to-opening", "echo x > t", "t", "f", "1 2"),
         (
             "to-full",

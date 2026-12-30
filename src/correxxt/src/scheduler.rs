@@ -1282,7 +1282,8 @@ impl Activities {
         self.handoff = None;
         self.in_flight = 0;
         for at in 0..self.idle.len() {
-            if self.idle[at].is_some() {
+            if let Some(idle) = &mut self.idle[at] {
+                crate::builtin::rxsock::leave_external(&mut idle.activity);
                 let activity = ActivityId(u32::try_from(at).expect("a handle"));
                 self.guards.withdraw(activity);
                 self.gone.insert(activity);
