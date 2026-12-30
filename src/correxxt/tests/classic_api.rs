@@ -3258,7 +3258,7 @@ fn the_rxsock_group_matches_the_oracles_counts() {
     let outcome = run_group("extensions/rxsock", "socketClass", library_path(false));
     assert_eq!(
         (outcome.ran, outcome.assertions, outcome.failed.len()),
-        (33, 259, 0),
+        (34, 266, 0),
         "{}",
         outcome.stdout
     );

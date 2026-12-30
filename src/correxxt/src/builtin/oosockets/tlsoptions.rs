@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use correxxt_api::callbacks::Surface as _;
-use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
+use correxxt_core::{Body, ExtensionFields, ExtensionState, HeldBytes, NativeState, ObjRef};
 use rustls_pki_types::{CertificateDer, CertificateRevocationListDer};
 
 use super::error;
@@ -32,14 +32,19 @@ struct Lists {
 
 /// The native state of a `TLSOptions` object. A copy of the object has
 /// all of it as its own (`r[oosockets.tlsoptions.copy]`).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, HeldBytes)]
 struct Held {
+    #[held(skip = "the setters grow it unrecorded")]
     lists: Lists,
+    #[held(plain)]
     client_auth: ClientAuth,
+    #[held(skip = "the setters replace it unrecorded")]
     protocols: Vec<Vec<u8>>,
     /// The oldest version taken and the newest spoken; the oldest is never
     /// the newer (`r[oosockets.tlsoptions.minversion]`).
+    #[held(plain)]
     min_version: Version,
+    #[held(plain)]
     max_version: Version,
 }
 

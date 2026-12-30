@@ -7,8 +7,8 @@ use correxxt_api::callbacks::{BufferKind, Surface};
 use correxxt_api::layout::{POINTER, RexxObjectPtr};
 use correxxt_api::values::Numeric;
 use correxxt_core::{
-    BehaviourId, Body, BufferState, Bytes, Decoded, NativeState, ObjRef, ScopePools, VarRef,
-    VarRefHome,
+    BehaviourId, Body, BufferState, Bytes, Decoded, HeldBytes, NativeState, ObjRef, ScopePools,
+    VarRef, VarRefHome,
 };
 
 use super::super::hash;

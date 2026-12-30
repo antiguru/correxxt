@@ -365,6 +365,7 @@ version = "0.1.0"
 dependencies = [
  "ahash",
  "correxxt-cast",
+ "correxxt-held",
  "correxxt-num",
  "criterion",
  "hashbrown 0.17.2",
@@ -382,6 +383,15 @@ dependencies = [
 [[package]]
 name = "correxxt-forks"
 version = "0.1.0"
+
+[[package]]
+name = "correxxt-held"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "correxxt-highlight"

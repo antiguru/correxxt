@@ -14,6 +14,7 @@ All under `src/`, each in a directory named for the crate without its
 | `correxxt-forks` | locks, once-made values and threads that a fork of the host leaves usable |
 | `correxxt-num` | decimal arithmetic under `NUMERIC DIGITS`, `FUZZ` and `FORM` |
 | `correxxt-core` | object handles, the arena heap and collector, behaviours, register frame arenas |
+| `correxxt-held` | the derive of `HeldBytes`, the bytes a heap object holds outside its slot, from a rule on each field |
 | `correxxt-parse` | source retention, scanner, clause splitter, grammar; produces the AST |
 | `correxxt-classes` | the class and method-dictionary model, and the native class table |
 | `correxxt-lib` | correxxt's own Rexx-written class library (`rexx/`), embedded at build time as one program |

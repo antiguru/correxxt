@@ -1,7 +1,7 @@
 ---
 element: "smtp"
 kind: class
-deviations: [216, 219, 220, 314]
+deviations: [216, 219, 220]
 ---
 
 # smtpmsg and smtp
@@ -288,16 +288,13 @@ EHLO name / QUIT
 0
 ```
 
-r[rxsock.smtp.lines.deviation.314]
+r[rxsock.smtp.lines]
 `send` raises `SYNTAX 88.940` and sends nothing where the `from`, a recipient
 or the subject of the message has a carriage return or a line feed in it,
 which would end its command or header line early. It sends the `content` as
 lines: each carriage return, line feed or pair of them ends one, and a line
 that starts with `.` is sent with a second `.` in front, as SMTP's `DATA`
-needs, so that no line of the content ends the message. ooRexx r14436 sends all three as they
-are, and the content as it is, so that a line end in them ends a command or a
-header, and a line `.` in the content ends the message, after which the rest
-of it is read as commands (Deviation 314).
+needs, so that no line of the content ends the message.
 
 ```rexx
 srv = .Socket~new

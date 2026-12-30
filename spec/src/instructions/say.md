@@ -306,9 +306,9 @@ four
 r[instr.say.halt.deviation.316]
 The HALT of a SAY whose write a halting signal broke off, as [the halt
 rule](r:instr.say.halt) says, is taken by the program's `CALL ON HALT` or
-`SIGNAL ON HALT` as at any other clause. ooRexx r14436 raises it inside the
+`SIGNAL ON HALT` as at any other clause. ooRexx r14451 raises it inside the
 monitor that writes the line, where no trap of the program reaches it, and the
 program ends with Error 4.1. A SAY in a method that has replied, on an activity
 of its own, is ended the same way, and that activity takes the HALT. In ooRexx
-r14436 that SAY keeps waiting, so the process does not end. Tests show this,
+r14451 that SAY keeps waiting, so the process does not end. Tests show this,
 since the write needs a reader outside the program.

@@ -144,7 +144,7 @@ struct Source {
 impl Source {
     /// The mode that a file made as its copy gets: the source's permission
     /// bits without the set-user-id and set-group-id bits
-    /// (`r[util.sysfilecopy.attributes.deviation.312]`).
+    /// (`r[util.sysfilecopy.attributes.set-id]`).
     fn permissions(&self) -> Mode {
         // A copy belongs to whoever makes it, so with either bit it would run with
         // that user's rights or group, which the source's owner chose for theirs.

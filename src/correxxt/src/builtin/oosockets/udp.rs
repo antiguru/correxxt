@@ -31,7 +31,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use correxxt_api::callbacks::Surface as _;
-use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
+use correxxt_core::{Body, ExtensionFields, ExtensionState, HeldBytes, NativeState, ObjRef};
 use rustix::event::PollFlags;
 use rustix::fd::{AsFd as _, OwnedFd};
 use rustix::net::{AddressFamily, SocketType};
@@ -223,8 +223,10 @@ impl std::fmt::Debug for Buffer {
 
 pub(crate) type SharedUdp = Rc<RefCell<Udp>>;
 
-#[derive(Clone, Debug)]
-struct Held(SharedUdp);
+#[derive(Clone, Debug, HeldBytes)]
+struct Held(
+    #[held(skip = "shared by the object's copies, and changed as it reads and writes")] SharedUdp,
+);
 
 impl ExtensionFields for Held {
     fn clone_fields(&self) -> Box<dyn ExtensionFields> {

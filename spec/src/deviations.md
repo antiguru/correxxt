@@ -2797,12 +2797,12 @@ holds a colon ([rule](r:util.syssearchpath.deviation.281)). ooRexx reads the
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.
 
-## 282. A sort whose comparator changes the array
+## 282. Withdrawn
 
-A comparator that changes the array while it is sorted causes no error: the sort
-goes on with the items it started with ([rule](r:class.array.deviation.282)).
-What the array holds then is not specified. ooRexx can raise an error or end
-abnormally. Ruled by the owner on 2026-12-25 (#423).
+A comparison that changes the array it sorts causes no error, and the array ends
+with the items it had when the sort began, as in ooRexx r14451
+([rule](r:class.array.sort.changed)). Withdrawn on 2026-12-30, when ooRexx had
+fixed its bug 2349 (r14443).
 
 ## 283. A carriage return at the end of a command's output
 
@@ -3050,96 +3050,80 @@ set-user-id program does, uses no API service on a Unix-like system
 ([rule](r:util.macrospace.service.raised.deviation.310)). Its caller chooses
 the service directory and can run a service there, or a program that passes
 the connection on to one, so the service's macros, exits and queues would run
-the caller's code with the program's rights. On Linux the kernel's mark for a program
-started with raised rights decides, and elsewhere the real and effective ids
-alone: a set-user-id program that sets its real ids to its effective ones uses
-the service again on macOS and the BSDs, whose manual pages describe
-`issetugid()` as staying true for it. Such a program still finds external
-routines, required files and commands through its caller's `PATH`, `REXX_PATH`
-and current directory, as in ooRexx, and closing that search is the host's.
-Ruled by the owner on 2026-12-29.
+the caller's code with the program's rights. On Linux the kernel's mark for a
+program started with raised rights decides. On macOS a program whose real and
+effective ids differ is refused, and one that `issetugid()` marks but whose ids
+are the same, as a host that root started and that has dropped to another user,
+or a set-user-id program that has set its real ids to its effective ones, uses a
+service in a fixed directory of its user's, `/tmp/correxxt-` and the user's
+number, started only from the `rxapi` of its installation, with
+`REXX_API_DIR`, `XDG_RUNTIME_DIR`, `TMPDIR` and `PATH` passed over and none of
+its environment handed to the service. That directory is taken only where it
+belongs to the user, is no link and gives no access to anyone else, so another
+user who makes it first keeps the service from that program, whose calls then
+answer `1004`, but cannot serve it. Such a
+program shares no queues, macros or registrations with programs of the same
+user that find their service through those variables. A set-user-id program
+that drops to its caller's user this way talks to a service that the caller
+can also run, so the caller's code can run in that service with the caller's
+rights and whatever the program still holds open, where Linux refuses that
+program by its mark. Elsewhere the real and effective ids alone decide, so on
+the BSDs a set-user-id program that sets its real ids to its effective ones
+uses the service of its environment again. A program with raised rights still
+finds external routines, required files and commands through its caller's
+`PATH`, `REXX_PATH` and current directory, as in ooRexx, and closing that
+search is the host's. Ruled by the owner on 2026-12-29, and for macOS's marked
+programs on 2026-12-30.
 
-## 311. Write permission for the owner alone
+## 311. One open file for a change of permissions
 
-On a Unix-like system, `setWritable` of a `File` sets the write permission for
-the owner alone, and `setReadOnly` and `setWritable` change what a symbolic
-link names ([rule](r:class.file.permissions.owner.deviation.311)). ooRexx
-r14436 sets it for the owner, the group and everybody else: a file of mode
-`0600` became `0622`. A program that changes the permissions of a file in a
-directory that another user may write would then make a file of its own
-user's, which that user named by a link, writable for everybody. correxxt
-reads the mode and changes it on one open file, so that a link swapped between
-the two calls cannot have one file's mode written to another; on systems other
-than Linux a file that the user may neither read nor write keeps its mode
-there. ooRexx r14451 sets the owner's write permission alone and follows links
-as correxxt does (upstream bug #2350). Ruled by the owner on 2026-12-29.
+On a Unix-like system, `setReadOnly` and `setWritable` of a `File` read the mode
+of a file and change it on one open file, so that the mode of one file is never
+written to another ([rule](r:class.file.permissions.owner.deviation.311)). On
+systems other than Linux a file that the user may neither read nor write keeps
+its mode there. Ruled by the owner on 2026-12-29. Narrowed for the owner's write
+permission and the links on 2026-12-30, which are as in ooRexx r14451 (upstream
+bug 2350).
 
-## 312. A copy without the set-user-id and set-group-id bits
+## 312. Withdrawn
 
-On a Unix-like system, a file that SysFileCopy makes, or that SysFileMove
-copies to another file system, has neither the set-user-id nor the
-set-group-id bit of its source
-([rule](r:util.sysfilecopy.attributes.deviation.312)). ooRexx r14436 keeps
-them: a copy of a file of mode `4755` had mode `4755`. The copy belongs to the
-user who made it, so a program run by one user that copies another user's
-set-user-id program would make a program that runs with the first user's
-rights for anyone who may run it. ooRexx r14451 does the same as correxxt
-(upstream bug #2350), so this entry is withdrawn when the pinned revision
-reaches it. Ruled by the owner on 2026-12-29.
+A copy has neither the set-user-id nor the set-group-id bit of its source, as in
+ooRexx r14451 ([rule](r:util.sysfilecopy.attributes.set-id)). Withdrawn on
+2026-12-30, when ooRexx had fixed its bug 2350 (r14447).
 
-## 313. Sockets closed in commands
+## 313. Withdrawn
 
-On a Unix-like system, a socket that `SockSocket` makes or `SockAccept` answers
-is closed in the commands that the program runs
-([rule](r:rxsock.sockets.inherit.deviation.313)). In ooRexx r14436 a command
-started after `SockSocket` had the socket open. A command that the program runs
-as another user, or that runs longer than the program, could then accept on a
-listening socket of the program's, or read what a peer sends. correxxt's
-ooSockets sockets and its own descriptors were closed in commands already.
-ooRexx r14451 does the same as correxxt (upstream bug #2350), so this entry is
-withdrawn when the pinned revision reaches it. Ruled by the owner on
-2026-12-29.
+A socket that `SockSocket` makes or `SockAccept` answers is closed in the
+commands that the program runs, as in ooRexx r14451
+([rule](r:rxsock.sockets.inherit)). Withdrawn on 2026-12-30, when ooRexx had
+fixed its bug 2350 (r14447).
 
-## 314. Line ends and periods in a mail
+## 314. Line ends in the headers of a mail's part
 
-`smtp.cls` raises `SYNTAX 88.940` for a message whose `from`, recipients or
-subject hold a carriage return or a line feed, and sends the content line by
-line with every period that starts a line doubled
-([rule](r:rxsock.smtp.lines.deviation.314)). With ooRexx r14436's `smtp.cls`,
-a content of `x`, a line `.` and then `MAIL FROM`, `RCPT TO` and `DATA` lines
-made the test server accept a second message from and to addresses of the
-program's choosing, and `send` answered `0`. Anyone whose text a program puts
-into a mail could add recipients or headers, or send mail as another sender
-through the program's session. ooRexx r14451 does the same as correxxt here
-(upstream bug #2350), so this part is withdrawn when the pinned revision
-reaches it. `mime.cls` stores a content line as it is given, as r14451 does
-too, and writes each run of line ends in a header's value as one blank
-([rule](r:rxsock.mime.headers.deviation.314)), where r14451 writes them as
-they are: a line end in a part's description then starts a header of its own,
-which the SMTP client sends with the message's headers. Ruled by the owner on
-2026-12-29.
+`mime.cls` writes each run of line ends in a header's value as one blank
+([rule](r:rxsock.mime.headers.deviation.314)). ooRexx writes them as they are: a
+line end in a part's description then starts a header of its own, which the SMTP
+client sends with the message's headers. Ruled by the owner on 2026-12-29.
+Narrowed for what `smtp.cls` sends and what a part stores on 2026-12-30, which
+are as in ooRexx r14451 (upstream bug 2350).
 
-## 315. No account or password in an FTP trace
+## 315. No password of SITE PSWD in an FTP trace
 
-`rxftp.cls` shows `XXXX` in place of the argument of a `PASS` or `ACCT`
-command, and of the passwords of a `SITE PSWD` command, in its display and its
-log, whatever the case of the verb
-([rule](r:pkg.rxftp.trace.deviation.315)). With ooRexx r14436's `rxftp.cls`,
-`ftpSetUser` with an account wrote `ACCT` and the account in clear to the log,
-and so did a password that `ftpQuote` sent as `pass`. A log or a display that
-others can read then gives away what the program logs in with. ooRexx r14451
-hides `PASS` and `ACCT` as correxxt does (upstream bug #2350), so that part is
-withdrawn when the pinned revision reaches it; it shows both passwords of
-`SITE PSWD`. Ruled by the owner on 2026-12-29.
+`rxftp.cls` shows `XXXX` in place of the passwords of a `SITE PSWD` command, in
+its display and its log, whatever the case of the verb
+([rule](r:pkg.rxftp.trace.deviation.315)). ooRexx shows both passwords. A log or
+a display that others can read then gives away what the program logs in with.
+Ruled by the owner on 2026-12-29. Narrowed for `PASS` and `ACCT` on 2026-12-30,
+which are as in ooRexx r14451 (upstream bug 2350).
 
 ## 316. A HALT that breaks off a SAY's write
 
 A halt that a signal asks for while SAY waits for room in a standard output
 that is a pipe is taken at the end of the SAY's clause, where the program's
 `CALL ON HALT` or `SIGNAL ON HALT` takes it, as at any other clause
-([rule](r:instr.say.halt.deviation.316)). ooRexx r14436 raises it inside the
+([rule](r:instr.say.halt.deviation.316)). ooRexx r14451 raises it inside the
 monitor that writes the SAY's line, where no trap of the program reaches it,
 so the program ends with Error 4.1 whatever traps are on. A SAY in a method
 that has replied, on an activity of its own, is ended the same way, and that
-activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
+activity takes the HALT; in ooRexx r14451 that SAY keeps waiting, and the
 process does not end. Ruled by the owner on 2026-12-30.

@@ -146,7 +146,7 @@
 /* A from, a recipient or a subject with a carriage return or a line feed in */
 /* it would end its command or header line early, so that the rest became    */
 /* commands or headers of its own; such a message raises SYNTAX 88.940 and   */
-/* is sent no part of (r[rxsock.smtp.lines.deviation.314]).                  */
+/* is sent no part of (r[rxsock.smtp.lines]).                                */
 ::method send
   expose stream debug
   use strict arg msg
@@ -191,7 +191,7 @@
 /* Writes text, the content of a message, to stream as lines of DATA: each    */
 /* carriage return, line feed or pair of them ends a line, and a line that    */
 /* starts with a period gets a second one, so that no line of the content     */
-/* ends the message (r[rxsock.smtp.lines.deviation.314]). A line end is       */
+/* ends the message (r[rxsock.smtp.lines]). A line end is                     */
 /* written after the last line too, also where the text ends with one.        */
 ::routine data
   use arg stream, text

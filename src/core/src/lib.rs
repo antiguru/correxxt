@@ -4,6 +4,9 @@
 //! [`correxxt`](https://antiguru.github.io/correxxt/api/) crate, which also
 //! maps the other parts.
 
+// The derive names this crate by its name, here as in the crates above.
+extern crate self as correxxt_core;
+
 mod behaviour;
 mod body;
 // **An `unsafe` exception.** The workspace lint is `deny` rather than `forbid` so that this
@@ -18,11 +21,14 @@ mod handle;
 mod hash_seed;
 mod hash_table;
 mod heap;
+mod held;
 #[cfg(any(test, not(target_pointer_width = "64")))]
 mod name_hash;
 mod roots;
 mod slots;
 mod tails;
+
+pub use correxxt_held::HeldBytes;
 
 pub use behaviour::BehaviourTable;
 pub use body::{
@@ -42,6 +48,7 @@ pub use hash_table::{HashEntry, HashTable, NO_ENTRY, SLOT_DELETED, SLOT_EMPTY};
 #[cfg(feature = "sharing")]
 pub use heap::SharingCount;
 pub use heap::{CollectStats, Heap};
+pub use held::HeldBytes;
 pub use roots::{
     ActivityRoots, FrameAliases, FrameId, IdleRoots, Parked, RootSet, SlotFrame, SlotRef, VarSlot,
 };

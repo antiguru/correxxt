@@ -3,7 +3,7 @@
 
 use crate::plan::{CompoundName, TailPiece};
 use crate::{Code, Failure, Interp, Novalue};
-use correxxt_core::{BehaviourId, Body, Decoded, ObjRef, SlotFrame};
+use correxxt_core::{BehaviourId, Body, Decoded, HeldBytes, ObjRef, SlotFrame};
 use correxxt_parse::SymbolId;
 
 /// Names a `Body` variant without printing it.

@@ -1243,20 +1243,18 @@ server|QUIT
 93.914
 ```
 
-r[pkg.rxftp.trace.deviation.315]
+r[pkg.rxftp.trace.account]
 The display and the log show no account either, and they hide the argument of a
-`PASS` or `ACCT` command in any case, also one that `FtpQuote` sends, and the
-passwords of a `SITE PSWD` command. Each shows the command's verb in capitals,
-and `PSWD`, with `XXXX` in place of the rest; the server gets the command as it
-is. ooRexx r14436 hides only a command that starts with `PASS ` in capitals
-(Deviation 315).
+`PASS` or `ACCT` command in any case, also one that `FtpQuote` sends. Each shows
+the command's verb in capitals with `XXXX` in place of the rest; the server gets
+the command as it is.
 
 ```rexx
 name = 'ftp.log'
 ftp = .rxftp~new
 say ftp~ftpTraceLog(name, 'replace')
 say ftp~ftpSetUser(.server~new~address, 'user', 'secret', 'dept 7')
-say ftp~ftpQuote('pass other') ftp~ftpQuote('Acct dept 8') ftp~ftpQuote('site  Pswd old new')
+say ftp~ftpQuote('pass other') ftp~ftpQuote('Acct dept 8')
 ftp~ftpTraceLogoff
 do while lines(name) > 0
   say 'log|'lineIn(name)
@@ -1303,8 +1301,7 @@ server|SYST
 0
 server|pass other
 server|Acct dept 8
-server|site  Pswd old new
-0 0 0
+0 0
 log|220 ready
 log|USER user
 log|200 ok
@@ -1317,6 +1314,71 @@ log|200 ok
 log|PASS XXXX
 log|332 account
 log|ACCT XXXX
+log|200 ok
+server|QUIT
+```
+
+r[pkg.rxftp.trace.deviation.315]
+The display and the log hide the passwords of a `SITE PSWD` command too, in any
+case, and show it as `SITE PSWD XXXX`. ooRexx shows the command as it is
+(Deviation 315).
+
+```rexx
+name = 'ftp.log'
+ftp = .rxftp~new
+say ftp~ftpTraceLog(name, 'replace')
+say ftp~ftpSetUser(.server~new~address, 'user', 'secret')
+say ftp~ftpQuote('site  Pswd old new')
+ftp~ftpTraceLogoff
+do while lines(name) > 0
+  say 'log|'lineIn(name)
+end
+call stream name, 'c', 'close'
+call SysFileDelete name
+ftp~ftpLogoff
+::requires "rxftp.cls"
+::requires "streamsocket.cls"
+
+/* A server for one session, which shows what it is sent. */
+::class server
+::method init
+  expose door
+  door = .Socket~new
+  door~bind(.InetAddress~new('127.0.0.1', 0))
+  door~listen(1)
+  self~serve
+::method address
+  expose door
+  return '127.0.0.1:'door~getSockName~port
+::method serve unguarded
+  expose door
+  reply
+  client = .StreamSocket~new(door~accept)
+  client~lineOut('220 ready')
+  do until verb == 'QUIT'
+    line = client~lineIn
+    if client~state \== 'READY' then leave
+    parse upper var line verb .
+    say 'server|'line
+    client~lineOut('200 ok')
+  end
+  client~close
+```
+
+```output
+0
+server|USER user
+server|PASS secret
+server|SYST
+0
+server|site  Pswd old new
+0
+log|220 ready
+log|USER user
+log|200 ok
+log|PASS XXXX
+log|200 ok
+log|SYST
 log|200 ok
 log|SITE PSWD XXXX
 log|200 ok
