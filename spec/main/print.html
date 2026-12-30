@@ -144898,7 +144898,8 @@ E9
 <p>An anchor can be in front of any node but an alias, and a tag before or after it. An
 alias answers the object of the last anchor of its name, so a collection is
 then in two places. The attribute <code>anchorMap</code> is an <code>IdentityTable</code> of the last
-text read, from each object with an anchor to its name. <code>.nil</code> has no entry.</p>
+text read, from each object with an anchor to its name. <code>.nil</code> has no entry. A
+scalar with an anchor has the class that it has without one.</p>
 <pre><code class="language-rexx">parser = .Yaml~new
 lines = .Array~of('base: &amp;b', '  size: 1', 'also: *b')
 value = parser~parseString(lines)
@@ -144908,6 +144909,8 @@ do text over '- &amp;a [x, y]', '- &amp;a {k: 1}', '- &amp;a !t [x]', '- !t &amp
   value = parser~parseString(.Array~of(text, '- *a'))
   say value[1]~class~id (value[1] == value[2])
 end
+text = parser~parseString('&amp;a x')
+say text~class~id text~class~defaultName text~defaultName parser~anchorMap[text]
 ::requires "yaml.cls"
 </code></pre>
 <pre><code class="language-output">2 IdentityTable b
@@ -144915,6 +144918,7 @@ Array 1
 Table 1
 Array 1
 Array 1
+String The String class a String a
 </code></pre>
 <div class="rule" id="r-pkg.yaml.read.merge"><a href="packages/yaml.html#r-pkg.yaml.read.merge">[pkg.yaml.read.merge]</a></div>
 <p>The key <code>&lt;&lt;</code> gives a mapping the entries of the mapping that is its value, or of
