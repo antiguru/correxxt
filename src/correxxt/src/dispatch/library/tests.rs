@@ -1387,6 +1387,7 @@ fn unstarted_native_failure_releases_kept_objects_and_lent_storage() {
 #[test]
 fn a_native_buffers_bytes_are_charged_and_held() {
     use correxxt_api::callbacks::Surface;
+    use correxxt_core::HeldBytes;
     const N: usize = 1 << 20;
     let mut interp = Interp::new();
     let before = interp.heap.bytes_since();

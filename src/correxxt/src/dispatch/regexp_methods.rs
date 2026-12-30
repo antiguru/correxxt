@@ -6,7 +6,7 @@
 
 use std::rc::Rc;
 
-use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
+use correxxt_core::{Body, ExtensionFields, ExtensionState, HeldBytes, NativeState, ObjRef};
 
 use correxxt_api::values::Host;
 
@@ -15,36 +15,35 @@ use crate::regexp::{self, Regex};
 use crate::{Failure, Interp};
 
 /// What an instance's pattern is.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, HeldBytes)]
 enum Compiled {
     /// None was given: `new` with no pattern.
     Absent,
-    Pattern(Rc<Regex>),
+    Pattern(#[held(with = shared_automaton)] Rc<Regex>),
     /// The last `parse` failed, after which everything matches.
     Failed,
     /// `uninit` has run (Deviation 88).
     Freed,
 }
 
-#[derive(Clone, Debug)]
+/// The automaton, counted for each expression that holds it: a copy shares
+/// its original's, and is counted again, so that what one instance reports
+/// does not change when another is collected.
+fn shared_automaton(regex: &Rc<Regex>) -> usize {
+    regex.held_bytes()
+}
+
+#[derive(Clone, Debug, HeldBytes)]
 struct RegExpState {
+    #[held(count)]
     compiled: Compiled,
+    #[held(plain)]
     minimal: bool,
 }
 
 impl ExtensionFields for RegExpState {
     fn clone_fields(&self) -> Box<dyn ExtensionFields> {
         Box::new(self.clone())
-    }
-
-    /// The automaton, counted for each expression that holds it: a copy
-    /// shares its original's, and is counted again, so that what one
-    /// instance reports does not change when another is collected.
-    fn held_bytes(&self) -> usize {
-        match &self.compiled {
-            Compiled::Pattern(regex) => regex.held_bytes(),
-            Compiled::Absent | Compiled::Failed | Compiled::Freed => 0,
-        }
     }
 }
 

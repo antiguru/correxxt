@@ -82,8 +82,8 @@ out> answer 127.0.0.1
 program
 p = .UDPSocket~new(0, "127.0.0.1")
 port = p~localPort
-p~close
 u = .UDPSocket~new(0, "127.0.0.1")
+p~close
 u~connect("127.0.0.1", port)
 u~send("x")
 u~receiveTimeout = 2
@@ -163,8 +163,8 @@ out> from the peer
 program
 p = .UDPSocket~new(0, "127.0.0.1")
 port = p~localPort
-p~close
 u = .UDPSocket~new(0, "127.0.0.1")
+p~close
 u~connect("127.0.0.1", port)
 u~send("x")
 call SysSleep 0.2

@@ -10,8 +10,9 @@
 
 /// One automaton state.
 use correxxt_cast::{CastFrom, CastTruncate};
+use correxxt_core::HeldBytes;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 enum State {
     /// Consumes one byte in the set, then goes to `next`.
     Byte { set: u32, next: u32 },
@@ -378,18 +379,14 @@ fn class_named(name: &[u8]) -> Option<fn(u8) -> bool> {
 }
 
 /// A compiled pattern.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, HeldBytes)]
 pub(crate) struct Regex {
+    #[held(count)]
     states: Vec<State>,
+    #[held(count)]
     sets: Vec<ByteSet>,
+    #[held(plain)]
     start: u32,
-}
-
-impl Regex {
-    /// The bytes the automaton holds in allocations of its own.
-    pub(crate) fn held_bytes(&self) -> usize {
-        self.states.capacity() * size_of::<State>() + self.sets.capacity() * size_of::<ByteSet>()
-    }
 }
 
 /// What compiling a pattern answers: the automaton and the number of

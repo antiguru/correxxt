@@ -389,3 +389,32 @@ say 'trapped' condition('o')~code (i < 400000)
 ----
 trapped 5.0 1
 rc=0
+
+# The text of a String subclass's instance counts as any string's does, a
+# copy's too.
+
+run limit=16M
+signal on syntax name made
+a = .array~new
+do i = 1 to 2000
+  a~append(.text~new(copies('x', 100000)))
+end
+say 'no error'
+exit
+made:
+say 'trapped' condition('o')~code (i < 2000)
+a~empty
+signal on syntax name copied
+text = .text~new(copies('x', 100000))
+do i = 1 to 2000
+  a~append(text~copy)
+end
+say 'no error'
+exit
+copied:
+say 'trapped' condition('o')~code (i < 2000)
+::class text subclass string
+----
+trapped 5.0 1
+trapped 5.0 1
+rc=0

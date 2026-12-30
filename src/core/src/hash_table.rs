@@ -4,7 +4,7 @@
 //! searched; this is the layout it works on, which the heap traces and
 //! measures.
 
-use crate::ObjRef;
+use crate::{HeldBytes, ObjRef};
 
 /// A link that names no entry: the end of a chain, or a chain's oldest entry
 /// that is also its newest.
@@ -49,25 +49,24 @@ impl HashEntry {
 /// included, and an open-addressed slot index that names the oldest entry
 /// of each chain. Its capacities are fixed when it is built; a store that
 /// outgrows them is rebuilt into a new table.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, HeldBytes)]
 pub struct HashTable {
     /// Every entry position, the first `used` of them taken.
+    #[held(count)]
     pub entries: Box<[HashEntry]>,
     /// [`SLOT_EMPTY`], [`SLOT_DELETED`], or the position of a chain's oldest
     /// entry plus one. A power of two long.
+    #[held(count)]
     pub slots: Box<[u32]>,
     /// Entry positions taken, holes included: where the next entry goes.
+    #[held(plain)]
     pub used: usize,
     /// Entries held.
+    #[held(plain)]
     pub live: usize,
 }
 
 impl HashTable {
-    /// The bytes the table's two allocations hold.
-    pub fn held_bytes(&self) -> usize {
-        size_of_val::<[HashEntry]>(&self.entries) + size_of_val::<[u32]>(&self.slots)
-    }
-
     /// Appends every object the table reaches: each held entry's index and
     /// item.
     pub fn trace(&self, out: &mut Vec<ObjRef>) {

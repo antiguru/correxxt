@@ -10,7 +10,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use correxxt_core::{Body, Decoded, ObjRef};
+use correxxt_core::{Body, Decoded, HeldBytes, ObjRef};
 use correxxt_parse::{
     AddressIo, ExprId, Fragment, Instruction, InstructionKind, OutputOption, ProgramSource,
     Redirection, SymbolId,
