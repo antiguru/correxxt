@@ -10,6 +10,7 @@ base/class/Stream.testGroup TEST_STREAM_STDIN_SOCKET_2173 -- rxapi persistent st
 extensions/rxftp/rxftp.testGroup TEST_GET_REFUSED_KEEPS_FILE -- native extension
 extensions/rxftp/rxftp.testGroup TEST_GET_REFUSED_MAKES_NO_FILE -- native extension
 extensions/rxftp/rxftp.testGroup TEST_GET_REPLACES_FILE -- native extension
+extensions/rxftp/rxftp.testGroup TEST_TRACE_LOG_HIDES_SECRETS -- native extension
 extensions/rxftp/rxftp.testGroup TEST_PASV_ADDRESS_NOT_USED -- native extension
 extensions/rxftp/rxftp.testGroup TEST_ACTIVE -- native extension
 extensions/rxftp/rxftp.testGroup TEST_ACTIVE_OTHER_HOST -- native extension
@@ -20,6 +21,11 @@ extensions/rxftp/rxftp.testGroup TEST_DEBUG -- native extension
 extensions/rxftp/rxftp.testGroup TEST_STANDARD_INPUT_NOT_CLOSED -- native extension
 extensions/rxftp/rxftp.testGroup TEST_LINE_BREAKS -- native extension
 extensions/rxftp/rxftp.testGroup TEST_SERVER_CLOSES_CONNECTION -- native extension
+extensions/rxsock/smtpClass.testGroup TEST_SEND -- native extension
+extensions/rxsock/smtpClass.testGroup TEST_PERIOD_LINE -- native extension
+extensions/rxsock/smtpClass.testGroup TEST_LEADING_PERIODS -- native extension
+extensions/rxsock/smtpClass.testGroup TEST_MIMEPART_PERIOD -- native extension
+extensions/rxsock/smtpClass.testGroup TEST_LINE_BREAKS -- native extension
 extensions/rxsock/socketClass.testGroup TEST_005 -- native extension
 extensions/rxsock/socketClass.testGroup TEST_006 -- native extension
 extensions/rxsock/socketClass.testGroup TEST_007 -- native extension

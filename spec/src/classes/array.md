@@ -2,7 +2,7 @@
 element: "Array"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > Array Class; Builtin Classes > Collection Classes > Array Class > new (Class Method); Builtin Classes > Collection Classes > Array Class > of (Class Method); Builtin Classes > Collection Classes > Array Class > []; Builtin Classes > Collection Classes > Array Class > []=; Builtin Classes > Collection Classes > Array Class > allIndexes; Builtin Classes > Collection Classes > Array Class > allItems; Builtin Classes > Collection Classes > Array Class > append; Builtin Classes > Collection Classes > Array Class > at; Builtin Classes > Collection Classes > Array Class > delete; Builtin Classes > Collection Classes > Array Class > dimension; Builtin Classes > Collection Classes > Array Class > dimensions; Builtin Classes > Collection Classes > Array Class > empty; Builtin Classes > Collection Classes > Array Class > fill; Builtin Classes > Collection Classes > Array Class > first; Builtin Classes > Collection Classes > Array Class > firstItem; Builtin Classes > Collection Classes > Array Class > hasIndex; Builtin Classes > Collection Classes > Array Class > hasItem; Builtin Classes > Collection Classes > Array Class > index; Builtin Classes > Collection Classes > Array Class > insert; Builtin Classes > Collection Classes > Array Class > isEmpty; Builtin Classes > Collection Classes > Array Class > items; Builtin Classes > Collection Classes > Array Class > last; Builtin Classes > Collection Classes > Array Class > lastItem; Builtin Classes > Collection Classes > Array Class > makeArray; Builtin Classes > Collection Classes > Array Class > makeString; Builtin Classes > Collection Classes > Array Class > next; Builtin Classes > Collection Classes > Array Class > previous; Builtin Classes > Collection Classes > Array Class > put; Builtin Classes > Collection Classes > Array Class > remove; Builtin Classes > Collection Classes > Array Class > removeItem; Builtin Classes > Collection Classes > Array Class > section; Builtin Classes > Collection Classes > Array Class > size; Builtin Classes > Collection Classes > Array Class > sort; Builtin Classes > Collection Classes > Array Class > sortWith; Builtin Classes > Collection Classes > Array Class > stableSort; Builtin Classes > Collection Classes > Array Class > stableSortWith; Builtin Classes > Collection Classes > Array Class > supplier; Builtin Classes > Collection Classes > Array Class > toString"
-deviations: [109, 120, 282]
+deviations: [109, 120]
 ---
 
 # Array
@@ -1500,11 +1500,8 @@ be a whole number, and an answer that is not a string counts as the string that
 [the conversion rule](r:conv.string.object) makes of it: another answer raises
 `SYNTAX 26.903`; the answer of an item's `compareTo` raises `SYNTAX 26.902` in
 the same case.
-A comparator, or a `compareTo`, that changes the receiver while the sort runs
-(removes items, adds some or empties it) leaves the contents of the array
-unspecified: the sort ends, no error is raised for the change, and every item
-the array holds afterwards is one that it held before the sort or that the
-comparator put there.
+[The next rule](r:class.array.sort.changed) says what a comparison that changes
+the array, or raises an error, leaves.
 
 ```rexx
 a = .array~of('b', 'A', 'a', '10', '9')
@@ -1626,6 +1623,67 @@ bad: return condition('o')~code
 -1 a,b
 1 b,a
 x 26.903
+```
+
+r[class.array.sort.changed]
+A comparator, or the `compareTo` of an item, may change the array while it is
+sorted. That raises no error of the sort's, and the sort orders the items that
+the array held when it began. At the end they fill the slots from index 1 on,
+as many as there were: an array that has become shorter gets those slots again,
+and what the array holds past them stays. Until then the array shows only the
+changes that the comparisons made. An error that a comparison raises ends the
+sort, and the array stays as it was, apart from such changes.
+
+```rexx
+do change over .array~of('remove', 'empty', 'delete', 'append', 'error')
+  a = .array~of(5, 4, 3, 2, 1)
+  say change sorted(a, .changer~new(a, change)) a~items':' a~makeString('L', ',')
+end
+.local~a = .array~of(.it~new, .it~new, .it~new)
+.local~n = 0
+.a~sort
+say 'compareTo' .a~items
+exit
+sorted:
+  use arg array, comparator
+  signal on syntax
+  array~sortWith(comparator)
+  return 'sorted'
+syntax:
+  return condition('o')~code
+::class changer
+::method init
+  expose array change done
+  use arg array, change
+  done = .false
+::method compare
+  expose array change done
+  use arg left, right
+  if \done then do
+    done = .true
+    select case change
+      when 'remove' then array~remove(5)
+      when 'empty' then array~empty
+      when 'delete' then array~delete(1)
+      when 'append' then array~append(0)
+      when 'error' then raise syntax 93.900 array ('no comparison')
+    end
+  end
+  return left - right
+::class it
+::method compareTo
+  .local~n = .n + 1
+  if .n = 1 then .a~delete(1)
+  return 0
+```
+
+```output
+remove sorted 5: 1,2,3,4,5
+empty sorted 5: 1,2,3,4,5
+delete sorted 5: 1,2,3,4,5
+append sorted 6: 1,2,3,4,5,0
+error 93.900 5: 5,4,3,2,1
+compareTo 3
 ```
 
 r[class.array.sort.sends]
@@ -1902,28 +1960,4 @@ say b~previous(4, 1)~makeString('L', ',') b~previous(1, 5)~makeString('L', ',')
 2,2 2,2
 2,2 2,2
 3,3 3,3
-```
-
-r[class.array.deviation.282]
-A sort during which the comparator, or the `compareTo` of an item, changes the
-array raises no error for that: the sort goes on with the items that the array
-held when it started. [The sort rule](r:class.array.sort) leaves open what the
-array holds afterwards. ooRexx can raise an error, as `SYNTAX 97.1`, or end
-abnormally (Deviation 282). In the example the `compareTo` of an item removes
-the last item, which ends ooRexx r14327.
-
-```rexx
-.local~a = .array~of(.it~new, .it~new, .it~new, .it~new, .it~new)
-.local~n = 0
-.a~sort
-say 'sorted' (.n > 2)
-::class it
-::method compareTo
-  .local~n = .n + 1
-  if .n = 2 then .a~remove(5)
-  return 0
-```
-
-```output
-sorted 1
 ```

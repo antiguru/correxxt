@@ -3,7 +3,7 @@ element: "SockSocket"
 kind: chapter
 syntax: "SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()"
 rexxref: "Rexx Socket Functions Library (rxsock) > Functions"
-deviations: [204, 217, 258, 293, 313]
+deviations: [204, 217, 258, 293]
 ---
 
 # Sockets
@@ -65,11 +65,10 @@ SockSocket('AF_INET', 'SOCK_STREAM', 6) -> 40.1
 SockSocket('', 'SOCK_STREAM', 0) -> 40.1
 ```
 
-r[rxsock.sockets.inherit.deviation.313]
+r[rxsock.sockets.inherit]
 On a Unix-like system, a socket that `SockSocket` makes or `SockAccept`
 answers is closed in every command that the program runs, so that no command
-can read from it, write to it or accept on it. ooRexx r14436 leaves both open
-in the command (Deviation 313).
+can read from it, write to it or accept on it.
 
 ```rexx
 srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)

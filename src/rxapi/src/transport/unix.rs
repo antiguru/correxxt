@@ -40,11 +40,18 @@ pub fn lock_path(dir: &Path, version: u32) -> PathBuf {
 }
 
 /// The service directory for this user: `REXX_API_DIR` where it is set and not empty, else
-/// `$XDG_RUNTIME_DIR/correxxt`, else a directory of this user's under the temp directory. The
+/// `$XDG_RUNTIME_DIR/correxxt`, else a directory of this user's under the temp directory, and
+/// for a process that the system marks as started set-user-id or set-group-id but whose real and
+/// effective ids are the same, `/tmp/correxxt-` and the user's number, whatever the environment
+/// says. The
 /// runtime directory is passed over where its socket path is one the platform cannot bind; a set
 /// `REXX_API_DIR` never is, and [`Unix::connect_or_start`] refuses it where that path does not fit
 /// ([`TransportError::TooLong`]), so a run told to use a directory never reaches another service.
 pub fn service_dir() -> PathBuf {
+    // A marked process takes nothing from its environment, which its caller chose.
+    if rights() == Rights::Marked {
+        return marked_dir(own_uid());
+    }
     choose_dir(
         std::env::var_os("REXX_API_DIR"),
         std::env::var_os("XDG_RUNTIME_DIR"),
@@ -102,14 +109,20 @@ fn choose_dir(api: Option<OsString>, xdg: Option<OsString>, temp: &Path, uid: u3
 }
 
 /// Creates `dir` if needed and insists it is a `0700` directory of this user, answering its
-/// absolute path.
+/// absolute path. A link is refused, also one to such a directory, and so is a directory that
+/// another user made there first.
 pub fn prepare_dir(dir: &Path) -> io::Result<PathBuf> {
+    prepare_dir_of(dir, own_uid())
+}
+
+/// [`prepare_dir`] for user `uid`.
+fn prepare_dir_of(dir: &Path, uid: u32) -> io::Result<PathBuf> {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
         .create(dir)?;
     let metadata = fs::symlink_metadata(dir)?;
-    let ours = metadata.uid() == rustix::process::getuid().as_raw();
+    let ours = metadata.uid() == uid;
     if !metadata.is_dir() || !ours || metadata.mode() & 0o077 != 0 {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
@@ -162,16 +175,24 @@ fn no_sigpipe(stream: &UnixStream) -> io::Result<()> {
     Ok(rustix::net::sockopt::set_socket_nosigpipe(stream, true)?)
 }
 
-/// The first `rxapi` that can run among [`daemon_candidates`]. The answer is absolute because
-/// the daemon starts in `/`. A candidate that is there but cannot run is passed over; the one
-/// found is started, and a failure to start it is not answered with a later one.
+/// The first `rxapi` that can run among [`daemon_candidates`], and for a [`Rights::Marked`]
+/// process the installation's alone. The answer is absolute because the daemon starts in `/`.
+/// A candidate that is there but cannot run is passed over; the one found is started, and a
+/// failure to start it is not answered with a later one.
 fn find_daemon() -> Result<PathBuf, TransportError> {
-    let here = std::env::current_dir().map_err(|error| unavailable(&error))?;
+    // A current directory that cannot be read, as after a host has dropped to a user that may
+    // not enter it, leaves only the relative directories of `PATH` out.
+    let here = std::env::current_dir().ok();
+    // A marked process starts only the installation's `rxapi`: the running program's directory
+    // and `PATH` are its caller's to choose.
+    let marked = rights() == Rights::Marked;
     daemon_candidates(
         crate::module_path::own_file(),
-        std::env::current_exe().ok(),
-        &std::env::var_os("PATH").unwrap_or_default(),
-        &here,
+        std::env::current_exe().ok().filter(|_| !marked),
+        &std::env::var_os("PATH")
+            .filter(|_| !marked)
+            .unwrap_or_default(),
+        here.as_deref(),
     )
     .into_iter()
     .find(|candidate| candidate.is_file() && access(candidate, Access::EXEC_OK).is_ok())
@@ -181,12 +202,13 @@ fn find_daemon() -> Result<PathBuf, TransportError> {
 /// Where a client looks for `rxapi`, in order (`r[util.macrospace.service.deviation.309]`): `bin` beside
 /// the directory of `module`, the file this code is loaded from, with the links in its path
 /// resolved, as an installation lays out `lib` and `bin`; the directory of `program`, the running
-/// program (Deviation 309); and each directory of `path`, a relative one taken from `here`.
+/// program (Deviation 309); and each directory of `path`, a relative one taken from `here`, and
+/// passed over where there is no `here`.
 fn daemon_candidates(
     module: Option<PathBuf>,
     program: Option<PathBuf>,
     path: &std::ffi::OsStr,
-    here: &Path,
+    here: Option<&Path>,
 ) -> Vec<PathBuf> {
     // The directory is resolved and `..` is left to the file system, so that a module directory
     // at the root still has a `bin` beside it.
@@ -197,16 +219,48 @@ fn daemon_candidates(
     installed
         .into_iter()
         .chain(beside)
-        .chain(std::env::split_paths(path).map(|dir| here.join(dir).join("rxapi")))
+        .chain(std::env::split_paths(path).filter_map(|dir| {
+            if dir.is_absolute() {
+                Some(dir.join("rxapi"))
+            } else {
+                Some(here?.join(dir).join("rxapi"))
+            }
+        }))
         .collect()
 }
 
-/// Whether this process runs with rights that whoever started it lacks: its real and effective
-/// user or group differ, or the kernel started it in secure mode, as it does for a program with
-/// file capabilities too.
-fn raised_rights() -> bool {
+/// How this process may use the service (`r[util.macrospace.service.raised.deviation.310]`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Rights {
+    /// It runs with the rights of whoever started it, and uses the service its environment names.
+    Plain,
+    /// The system marks it as started set-user-id or set-group-id, but its real and effective ids
+    /// are the same, as after a host that root started drops to another user, or after a
+    /// set-user-id host sets its real ids to its effective ones: it uses [`marked_dir`] and the
+    /// installation's `rxapi`, and nothing of its environment.
+    Marked,
+    /// It runs with rights that whoever started it lacks: its real and effective user or group
+    /// differ, or Linux started it in secure mode, as it does for a program with file
+    /// capabilities too. It uses no service.
+    Raised,
+}
+
+fn rights() -> Rights {
     use rustix::process::{getegid, geteuid, getgid, getuid};
-    getuid() != geteuid() || getgid() != getegid() || started_secure()
+    if getuid() != geteuid() || getgid() != getegid() || started_secure() {
+        Rights::Raised
+    } else if marked() {
+        Rights::Marked
+    } else {
+        Rights::Plain
+    }
+}
+
+/// The service directory of a [`Rights::Marked`] process of user `uid`: a fixed one under `/tmp`,
+/// which [`prepare_dir`] takes only as a directory that `uid` owns and no one else can use, and
+/// not as a link.
+fn marked_dir(uid: u32) -> PathBuf {
+    PathBuf::from(format!("/tmp/correxxt-{uid}"))
 }
 
 /// Whether the kernel's auxiliary vector for this process sets `AT_SECURE`; `false` where it
@@ -216,9 +270,23 @@ fn started_secure() -> bool {
     std::fs::read("/proc/self/auxv").is_ok_and(|auxv| secure_in(&auxv))
 }
 
-/// Other systems have no auxiliary vector to read: their real and effective ids decide.
+/// Other systems have no secure mode that is read here: their real and effective ids decide.
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
 fn started_secure() -> bool {
+    false
+}
+
+/// Whether Apple's system marks this process as started set-user-id or set-group-id, which it
+/// does after a process that root started changes its ids too, and still does after the process
+/// has set its real ids to its effective ones.
+#[cfg(target_vendor = "apple")]
+fn marked() -> bool {
+    crate::set_id::started_raised()
+}
+
+/// Other systems have no such mark that is read here.
+#[cfg(not(target_vendor = "apple"))]
+fn marked() -> bool {
     false
 }
 
@@ -247,6 +315,10 @@ pub const DETACH_VARIABLE: &str = "REXX_API_DETACH";
 
 fn start_daemon(daemon: &Path, dir: &Path) -> Result<(), TransportError> {
     let mut command = Command::new(daemon);
+    // A marked process's environment is its caller's, so the service gets none of it.
+    if rights() == Rights::Marked {
+        command.env_clear();
+    }
     command
         .env("REXX_API_DIR", dir)
         .env(DETACH_VARIABLE, "1")
@@ -310,7 +382,7 @@ fn private(dir: &Path) -> Result<PathBuf, TransportError> {
     // The service directory, the service running in it and the program that starts one are all
     // the caller's to choose, so a client with rights the caller lacks would run the caller's
     // macros, exits and queues with those rights.
-    if raised_rights() {
+    if rights() == Rights::Raised {
         return Err(TransportError::Raised);
     }
     check_fits(dir)?;
@@ -625,7 +697,7 @@ mod tests {
                     Some(root.join(module)),
                     Some(PathBuf::from("/opt/app/host")),
                     std::ffi::OsStr::new("/usr/bin:tools"),
-                    Path::new("/work"),
+                    Some(Path::new("/work")),
                 ),
                 [
                     bin.clone(),
@@ -643,7 +715,7 @@ mod tests {
                     module,
                     Some(PathBuf::from("/opt/app/host")),
                     std::ffi::OsStr::new("/usr/bin"),
-                    Path::new("/work"),
+                    Some(Path::new("/work")),
                 ),
                 [
                     PathBuf::from("/opt/app/rxapi"),
@@ -651,6 +723,11 @@ mod tests {
                 ]
             );
         }
+        // With no current directory to read, a relative directory of `PATH` is passed over.
+        assert_eq!(
+            daemon_candidates(None, None, std::ffi::OsStr::new("/usr/bin:tools"), None),
+            [PathBuf::from("/usr/bin/rxapi")]
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -677,7 +754,14 @@ mod tests {
     /// everywhere.
     #[test]
     fn a_plain_process_has_no_raised_rights() {
-        assert!(!raised_rights());
+        assert_eq!(rights(), Rights::Plain);
+    }
+
+    /// **A marked process's directory is a fixed one of its user's**, named by nothing in the
+    /// environment.
+    #[test]
+    fn a_marked_process_has_a_fixed_directory() {
+        assert_eq!(marked_dir(501), Path::new("/tmp/correxxt-501"));
     }
 
     #[test]
@@ -861,6 +945,34 @@ mod tests {
         fs::set_permissions(&private, fs::Permissions::from_mode(0o755)).expect("chmod");
         let error = prepare_dir(&private).expect_err("a shared directory");
         assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+
+        fs::remove_dir_all(&root).expect("cleanup");
+    }
+
+    /// **A directory made beforehand by another user, or put there as a link, is refused**, as
+    /// a [`marked_dir`] under `/tmp` could be: a private directory of another user, a link to a
+    /// private directory of this user's, and one that others can write to.
+    #[test]
+    fn a_directory_prepared_beforehand_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("rxapi-before-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let private = root.join("private");
+        prepare_dir(&private).expect("a private directory");
+
+        let foreign = prepare_dir_of(&private, own_uid() + 1).expect_err("another user's");
+        assert_eq!(foreign.kind(), io::ErrorKind::PermissionDenied);
+
+        let link = root.join("link");
+        std::os::unix::fs::symlink(&private, &link).expect("a link");
+        let linked = prepare_dir(&link).expect_err("a link");
+        assert_eq!(linked.kind(), io::ErrorKind::PermissionDenied);
+
+        let open = root.join("open");
+        fs::create_dir(&open).expect("a directory");
+        fs::set_permissions(&open, fs::Permissions::from_mode(0o733)).expect("chmod");
+        let written = prepare_dir(&open).expect_err("one others can write to");
+        assert_eq!(written.kind(), io::ErrorKind::PermissionDenied);
 
         fs::remove_dir_all(&root).expect("cleanup");
     }

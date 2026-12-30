@@ -9,7 +9,7 @@
 # assertions are gated. An assertion can be an expectSyntax with inserts, which
 # then expects the code alone. LINES are line numbers and FIRST-LAST ranges,
 # separated by spaces.
-# ootest revision 14433
+# ootest revision 14453
 API/oo/CONVERSION	TESTISSTRING	Deviation 173	the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made
 API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1405; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
 API/oo/METHOD	TESTISSTRING01	Deviation 173	the second assertion expects the oracle's false from IsString for 1, a number written as a literal
@@ -28,6 +28,7 @@ base/bif/ERRORTEXT	TEST_ERRORTEXT_VALUES_RULES	Unspecified	assertions 254-256; e
 base/bif/ERRORTEXT	TEST_MESSAGE_OBJECTNAME_MANY_OBJECTS	Unspecified	assertions 315; the child program compares the message text of error 93.924 with a text, whose wording is unspecified, r[conv.error.text]
 base/bif/FORMAT	TEST_FORMAT_RFE_834	Unspecified	assertions 2725 2727 2731 2735 2737 2745; each compares the message text of error 93.941 or 93.942, whose wording is unspecified, r[conv.error.text]
 base/bif/LINEOUT	TEST_LINE_TRANSIENT	Flaky	common.txt: LINEOUT.testGroup/TEST_LINE_TRANSIENT
+base/class/Array	TEST_SORT_ERROR_IN_COMPARISON	Unspecified	assertions 1851 1854; the comparator raises an error in the comparison whose number is the number of items, and how many comparisons a sort makes is unspecified, r[class.array.sort.sends]: correxxt sorts items in descending order with one fewer, so no error comes and the array is sorted; the example of r[class.array.sort.changed] checks what an error leaves
 base/class/Bag	TEST_HASITEM_VALUE_NOTEQUAL_INDEX	Deviation 45	the test's one assertion expects the oracle's .nil from hasItem with an index unequal to the item
 base/class/Class	TEST_CLASS_DEFINE	Deviation 110	the second assertion expects an instance made before a DEFINE not to have the method it adds
 base/class/Class	TEST_DEFINE	Deviation 110	after DEFINE hides TESTMETHOD, the test expects an instance made before it still to answer TESTMETHOD

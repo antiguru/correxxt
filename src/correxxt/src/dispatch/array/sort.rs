@@ -5,7 +5,7 @@ mod strings;
 
 use super::collection::{item_argument, read_slots, store_of};
 use super::{
-    Arity, Body, Cleared, Failure, Interp, NativeMethod, ObjRef, Raised, array_slots,
+    Arity, Body, Cleared, Failure, Interp, NativeMethod, ObjRef, Raised, array_resize, array_slots,
     whole_comparison,
 };
 
@@ -93,8 +93,12 @@ fn sorted(interp: &mut Interp, order: &Order, items: Vec<ObjRef>) -> Result<Vec<
 
 /// Writes `items` back over the receiver's slots, which is what makes the
 /// sort family sort **in place**: measured, `p = .Array~of('b','a')` then
-/// `q = p~sort` leaves `p` reading `a,b` and `q` is that same array.
+/// `q = p~sort` leaves `p` reading `a,b` and `q` is that same array. A receiver
+/// that a comparison has made shorter than `items` gets their length again.
 fn write_back(interp: &mut Interp, receiver: ObjRef, items: Vec<ObjRef>) -> Result<(), Failure> {
+    if read_slots(interp, receiver, |slots| slots.len())? < items.len() {
+        array_resize(interp, receiver, items.len())?;
+    }
     let receiver = store_of(interp, receiver)?;
     match interp.heap.get_mut(receiver).map(|object| &mut object.body) {
         Some(Body::Array { slots, .. }) => {
@@ -130,10 +134,9 @@ fn sort_by(
         crate::pinning::PinKind::SortComparator,
         sorted(interp, order, items)
     )?;
-    // The sorted items go back over the receiver's slots as they are now: a
-    // comparator that changed the receiver while the sort ran leaves contents
-    // the specification does not fix (r[class.array.sort]), and this writes
-    // only items the receiver held before the sort, into slots it still has.
+    // The items the receiver held when the sort began fill its first slots, also
+    // where a comparison changed it since; what lies past them stays
+    // (r[class.array.sort.changed]).
     write_back(interp, receiver, sorted)?;
     Ok(Some(receiver))
 }

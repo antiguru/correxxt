@@ -31,30 +31,44 @@ use std::hash::{BuildHasher, Hasher};
 use hashbrown::HashMap;
 use hashbrown::hash_map::EntryRef;
 
-use crate::{HashSeed, ObjRef};
+use crate::held::kept;
+use crate::{HashSeed, HeldBytes, ObjRef};
 
 /// The tails of one stem. Allocated on the first tail, so a stem that never
 /// holds one costs a null pointer.
 #[derive(Clone, Default, Debug)]
 pub struct Tails(Option<Box<Store>>);
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, HeldBytes)]
 struct Store {
+    #[held(with = bucket_bytes)]
     ordinals: HashMap<Vec<u8>, usize, TailHasher>,
     /// Indexed by ordinal: one slot per entry of `ordinals`, and the holes.
+    #[held(count)]
     values: Slab,
     /// How many slots of `values` are holes.
+    #[held(plain)]
     holes: usize,
     /// How many slots hold values; neither holes nor tombstones count.
+    #[held(plain)]
     live: usize,
     /// Changed whenever ordinals are renumbered or dropped wholesale.
+    #[held(plain)]
     epoch: u64,
     /// The bytes of every key `ordinals` holds, each allocated at its length
     /// when it is filed.
+    #[held(with = kept)]
     key_bytes: usize,
     /// What [`Tails::held_bytes`] answers, counted again by [`Store::recount`]
     /// after each write that can change it.
+    #[held(plain)]
     held: usize,
+}
+
+/// The map's buckets: its capacity at an entry and a control byte each, which
+/// the map's own layout rounds and pads a little beyond.
+fn bucket_bytes(ordinals: &HashMap<Vec<u8>, usize, TailHasher>) -> usize {
+    ordinals.capacity() * (size_of::<(Vec<u8>, usize)>() + 1)
 }
 
 /// The map's hasher: a keyed hash of a tail's bytes, keyed from the
@@ -133,10 +147,13 @@ impl Slot {
 }
 
 /// The slots, the first [`INLINE`] of them in the store itself.
-#[derive(Clone, Default, Debug)]
+#[derive(Clone, Default, Debug, HeldBytes)]
 struct Slab {
+    #[held(plain)]
     len: usize,
+    #[held(plain)]
     inline: [Slot; INLINE],
+    #[held(count)]
     spill: Vec<Slot>,
 }
 
@@ -204,14 +221,9 @@ impl Store {
     }
 
     /// Counts what the store holds in allocations of its own: itself, its
-    /// map's buckets, the keys and the ordinals past the inline few. The map's
-    /// figure is its capacity at an entry and a control byte each, which the
-    /// map's own layout rounds and pads a little beyond.
+    /// map's buckets, the keys and the ordinals past the inline few.
     fn recount(&mut self) {
-        self.held = size_of::<Store>()
-            + self.ordinals.capacity() * (size_of::<(Vec<u8>, usize)>() + 1)
-            + self.key_bytes
-            + self.values.spill.capacity() * size_of::<Slot>();
+        self.held = size_of::<Store>() + self.held_bytes();
     }
 
     /// Rebuilds the slab without its holes where they make up more than half
@@ -242,19 +254,20 @@ impl Store {
     }
 }
 
+/// The bytes the tails hold in allocations of their own, the store among
+/// them, as counted at the last write that could change them. None before the
+/// first tail.
+impl HeldBytes for Tails {
+    #[inline]
+    fn held_bytes(&self) -> usize {
+        self.0.as_deref().map_or(0, |store| store.held)
+    }
+}
+
 impl Tails {
     /// No tails.
     pub fn new() -> Tails {
         Tails(None)
-    }
-
-    /// The bytes the tails hold in allocations of their own: the store, its
-    /// map's buckets at an entry and a control byte each, the keys and the
-    /// ordinals past the inline few, as counted at the last write that could
-    /// change them. None before the first tail.
-    #[inline]
-    pub fn held_bytes(&self) -> usize {
-        self.0.as_deref().map_or(0, |store| store.held)
     }
 
     /// How many tails there are, tombstones included and holes not.

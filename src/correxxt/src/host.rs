@@ -67,7 +67,7 @@ pub(crate) fn prepare_socket(socket: BorrowedFd<'_>) -> rustix::io::Result<()> {
 }
 
 /// A new socket of `family`, `kind` and `protocol`, made close-on-exec so that
-/// no command the program runs inherits it (`r[rxsock.sockets.inherit.deviation.313]`).
+/// no command the program runs inherits it (`r[rxsock.sockets.inherit]`).
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub(crate) fn socket(
     family: rustix::net::AddressFamily,
@@ -78,7 +78,7 @@ pub(crate) fn socket(
 }
 
 /// A new socket of `family`, `kind` and `protocol`, made close-on-exec so that
-/// no command the program runs inherits it (`r[rxsock.sockets.inherit.deviation.313]`).
+/// no command the program runs inherits it (`r[rxsock.sockets.inherit]`).
 /// The host sets the flag in a call of its own, so under [`creating`].
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
 pub(crate) fn socket(

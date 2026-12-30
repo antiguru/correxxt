@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use correxxt_api::callbacks::Surface as _;
-use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
+use correxxt_core::{Body, ExtensionFields, ExtensionState, HeldBytes, NativeState, ObjRef};
 
 use super::address::{self, Address};
 use super::error::{self, Layer, NetError, Place, Subject};
@@ -586,8 +586,10 @@ enum Os {
 }
 
 /// The native state of a `TCPSocket` object.
-#[derive(Clone, Debug)]
-struct Held(Shared);
+#[derive(Clone, Debug, HeldBytes)]
+struct Held(
+    #[held(skip = "shared by the object's copies, and changed as it reads and writes")] Shared,
+);
 
 impl ExtensionFields for Held {
     fn clone_fields(&self) -> Box<dyn ExtensionFields> {

@@ -4,8 +4,8 @@
 use crate::{Failure, Interp};
 use correxxt_cast::{CastFrom, CastTruncate};
 use correxxt_core::{
-    BehaviourId, Body, BufferState, Bytes, Decoded, INLINE_BYTES, InlineText, NotNumeric, ObjRef,
-    SMALL_INT_MAX, SMALL_INT_MIN, VarRef, VarRefHome,
+    BehaviourId, Body, BufferState, Bytes, Decoded, HeldBytes, INLINE_BYTES, InlineText,
+    NotNumeric, ObjRef, SMALL_INT_MAX, SMALL_INT_MIN, VarRef, VarRefHome,
 };
 use correxxt_num::{Form, Number, Scaled};
 use std::borrow::Cow;

@@ -1,5 +1,5 @@
 use correxxt_core::{
-    BehaviourId, Body, Bytes, Heap, ObjRef, Object, RootSet, SlotRef, VarRef, VarRefHome,
+    BehaviourId, Body, Bytes, Heap, HeldBytes, ObjRef, Object, RootSet, SlotRef, VarRef, VarRefHome,
 };
 
 #[test]
