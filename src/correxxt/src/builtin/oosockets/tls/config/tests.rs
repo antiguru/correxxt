@@ -343,7 +343,7 @@ fn another_failure_of_the_system_verifier_fails_the_client() {
 /// the next handshake makes it again (`r[oosockets.tlssocket.new]`).
 #[test]
 fn a_failure_to_make_the_system_verifier_is_not_kept() {
-    let slot = Mutex::new(None);
+    let slot = Mutex::from(None);
     let made = std::cell::Cell::new(0);
     let failing = || {
         made.set(made.get() + 1);

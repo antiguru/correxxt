@@ -30,6 +30,7 @@ use correxxt_cast::{CastFrom, CastLossy};
 use std::collections::{BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::error::Failure;
@@ -664,8 +665,11 @@ impl Streams {
 pub(crate) struct LiveKey(u64);
 
 /// The keys simulated interpreters hold now.
-static LIVE_KEYS: std::sync::Mutex<std::collections::BTreeSet<u64>> =
-    std::sync::Mutex::new(std::collections::BTreeSet::new());
+static LIVE_KEYS: correxxt_forks::Mutex<std::collections::BTreeSet<u64>> =
+    correxxt_forks::Mutex::new(
+        correxxt_forks::Order::Leaf,
+        std::collections::BTreeSet::new(),
+    );
 
 impl LiveKey {
     /// The key itself.
@@ -676,10 +680,7 @@ impl LiveKey {
 
 impl Drop for LiveKey {
     fn drop(&mut self) {
-        LIVE_KEYS
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&self.0);
+        LIVE_KEYS.lock().remove(&self.0);
     }
 }
 
@@ -695,9 +696,7 @@ impl Drop for LiveKey {
 /// another replay of the same trace -- the run is refused rather than given
 /// another key, so a replay that runs hands out its recording's handles.
 pub(crate) fn reserve_handle_key(config: &mut SimConfig) -> Result<LiveKey, String> {
-    let mut live = LIVE_KEYS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut live = LIVE_KEYS.lock();
     let key = if config.replay.is_some() || config.knobs.ordinal.is_some() {
         let ordinal = config
             .knobs

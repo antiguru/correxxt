@@ -309,12 +309,12 @@ impl Counted {
 #[cfg(target_pointer_width = "64")]
 #[must_use]
 pub fn instance_key() -> u64 {
+    use correxxt_forks::OnceLock;
     use std::hash::{BuildHasher, Hasher};
-    use std::sync::OnceLock;
     use std::sync::atomic::{AtomicU64, Ordering};
     static BASE: OnceLock<u64> = OnceLock::new();
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let base = *crate::once::once(&BASE, || {
+    let base = *BASE.get_or_init(|| {
         std::collections::hash_map::RandomState::new()
             .build_hasher()
             .finish()

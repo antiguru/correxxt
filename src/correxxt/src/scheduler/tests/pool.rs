@@ -89,6 +89,7 @@ extern "C-unwind" fn meet<const SLOT: usize>(
 }
 
 /// The threads [`nap`] and [`here`] ran on.
+#[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
 static THREADS: Mutex<Vec<(&str, ThreadId)>> = Mutex::new(Vec::new());
 
 /// Sleeps a fifth of a second.
@@ -1705,9 +1706,7 @@ fn a_panic_under_a_lend_reaches_the_lender_before_it_runs_on() {
 fn a_native_panic_on_a_pool_thread_unwinds_under_a_lend() {
     let path = std::env::temp_dir().join(format!("rexx-native-panic-{}", std::process::id()));
     let _ = std::fs::remove_file(&path);
-    *crate::scheduler::pool::UNWIND_MARK
-        .lock()
-        .expect("unpoisoned") = Some(path.clone());
+    *crate::scheduler::pool::UNWIND_MARK.lock() = Some(path.clone());
     let ran = run_shaped(
         &format!(
             "m = .t~new~start('ticks')\ncall SysSleep 0.05\ncall BOOMMARKED\nsay 'after'\n\
@@ -1721,9 +1720,7 @@ fn a_native_panic_on_a_pool_thread_unwinds_under_a_lend() {
             ..SHAPE
         },
     );
-    *crate::scheduler::pool::UNWIND_MARK
-        .lock()
-        .expect("unpoisoned") = None;
+    *crate::scheduler::pool::UNWIND_MARK.lock() = None;
     let written = std::fs::read_to_string(&path).expect("the file");
     let _ = std::fs::remove_file(&path);
     let Err(payload) = ran else {

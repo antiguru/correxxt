@@ -211,6 +211,7 @@ pub const INSTRUMENTS: &[(&str, &str)] = &[
 /// oracle. A link already there pointing elsewhere (an oracle root moved
 /// between runs) is replaced; one another test process made first is kept.
 pub fn instrument_directory() -> PathBuf {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static MADE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     MADE.get_or_init(|| {
         let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("corpus-instruments");

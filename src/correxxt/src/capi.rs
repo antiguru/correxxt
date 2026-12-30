@@ -5,7 +5,8 @@
 
 use correxxt_cast::CastFrom;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
+
+use correxxt_forks::{Mutex, MutexGuard, Order};
 
 use correxxt_api::load::ClassicEntry;
 use correxxt_rxapi::message::code::{
@@ -53,14 +54,11 @@ pub(crate) struct Registered {
 }
 
 /// This process's entry-point registrations, in registration order.
-static ENTRY_POINTS: Mutex<Vec<Registered>> = Mutex::new(Vec::new());
+static ENTRY_POINTS: Mutex<Vec<Registered>> = Mutex::new(Order::EntryPoints, Vec::new());
 
 pub(crate) fn entry_points() -> MutexGuard<'static, Vec<Registered>> {
-    #[cfg(unix)]
-    crate::signal::watch_forks();
-    ENTRY_POINTS
-        .lock()
-        .expect("the registrations' critical sections cannot panic")
+    crate::forks::watch();
+    ENTRY_POINTS.lock()
 }
 
 fn find(entries: &[Registered], registry: Registry, name: &[u8]) -> Option<usize> {

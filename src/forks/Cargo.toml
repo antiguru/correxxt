@@ -1,0 +1,11 @@
+[package]
+name = "correxxt-forks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Locks, once-made values and threads that a fork of the process leaves usable, for correxxt"
+
+[lints]
+workspace = true

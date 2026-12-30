@@ -511,7 +511,7 @@ fn a_halted_fifo_open_leaves_no_reader_behind() {
     use std::os::unix::fs::OpenOptionsExt as _;
     use std::sync::{Arc, Mutex};
     let path = own_fifo("halted-open");
-    let shared = Arc::new(Mutex::new(super::FifoShared::default()));
+    let shared = Arc::new(Mutex::from(super::FifoShared::default()));
     let mark = crate::builtin::rxsock::EndMark::unregistered();
     let (helper_shared, helper_path, helper_mark) =
         (Arc::clone(&shared), path.clone(), Arc::clone(&mark));

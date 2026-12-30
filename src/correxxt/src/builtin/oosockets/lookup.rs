@@ -124,10 +124,10 @@ struct Table {
     busy: usize,
 }
 
-static TABLE: PerProcess<Mutex<Option<Table>>> = PerProcess::new(|| Mutex::new(None));
+static TABLE: PerProcess<Mutex<Option<Table>>> = PerProcess::new(|| Mutex::from(None));
 
 /// Tells the resolver threads the queue changed.
-static QUEUED: PerProcess<Condvar> = PerProcess::new(Condvar::new);
+static QUEUED: PerProcess<Condvar> = PerProcess::new(Condvar::default);
 
 fn table() -> MutexGuard<'static, Option<Table>> {
     TABLE
@@ -205,7 +205,7 @@ pub(crate) fn begin(question: Question, delay: Duration) -> Begun {
         return Begun::Answered(Err(NetError::too_many_lookups(LIMIT)));
     }
     let entry = Arc::new(Entry {
-        state: Mutex::new(State::UnderWay(Vec::new())),
+        state: Mutex::from(State::UnderWay(Vec::new())),
     });
     // A thread is started where the free ones are fewer than the queued
     // lookups, this one included, so that while fewer than `WORKERS` run a
@@ -214,10 +214,10 @@ pub(crate) fn begin(question: Question, delay: Duration) -> Begun {
     // run, or, where none runs, answered with the failure to start one.
     let free = table.workers - table.busy;
     if table.workers < WORKERS && free <= table.queue.len() {
-        let started = std::thread::Builder::new()
+        let started = correxxt_forks::thread::Builder::new()
             .name("oosockets lookup".into())
             .stack_size(WORKER_STACK_BYTES)
-            .spawn(correxxt_rxapi::threads::counted(work));
+            .spawn(work);
         match started {
             Ok(_) => table.workers += 1,
             Err(error) if table.workers == 0 => {

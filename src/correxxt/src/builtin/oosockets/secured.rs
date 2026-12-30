@@ -162,7 +162,7 @@ impl Secured {
         };
         let mut session = rustls::ClientConnection::new(client.config, name)?;
         session.set_buffer_limit(Some(BUFFER_LIMIT));
-        let facts = Arc::new(Mutex::new(Facts {
+        let facts = Arc::new(Mutex::from(Facts {
             sni,
             named: client.named,
             ..Facts::default()
@@ -192,7 +192,7 @@ impl Secured {
     ) -> Result<(Secured, SharedFacts), rustls::Error> {
         let mut session = rustls::ServerConnection::new(config)?;
         session.set_buffer_limit(Some(BUFFER_LIMIT));
-        let facts = Arc::new(Mutex::new(Facts {
+        let facts = Arc::new(Mutex::from(Facts {
             server: true,
             ..Facts::default()
         }));

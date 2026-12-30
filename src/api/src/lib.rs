@@ -4,7 +4,6 @@
 //! [`correxxt`](https://antiguru.github.io/correxxt/api/) crate, which also
 //! maps the other parts.
 
-pub mod answer;
 pub mod callbacks;
 pub mod constants;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -19,7 +18,6 @@ pub use correxxt_names as library_names;
 pub mod load;
 #[cfg(target_family = "wasm")]
 mod no_libraries;
-pub mod once;
 pub mod redirect;
 mod scan;
 pub mod values;

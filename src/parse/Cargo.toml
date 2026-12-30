@@ -11,6 +11,9 @@ description = "Source scanner, clause splitter and grammar for correxxt; produce
 # Every numeric conversion, named for whether it is exact or truncates.
 correxxt-cast.workspace = true
 
+# What a `static` holds, which a fork of the process leaves usable.
+correxxt-forks.workspace = true
+
 # A hasher with no per-process seed.
 rustc-hash = "2.1.5"
 

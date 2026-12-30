@@ -109,7 +109,7 @@ fn wait(
     let Some(worker) = interp.pool.reserve()? else {
         return Ok(finish(interp, on_failure(ERROR_NOT_ENOUGH_MEMORY)));
     };
-    let reply = Arc::new(Mutex::new(None));
+    let reply = Arc::new(Mutex::from(None));
     let stopped = Arc::new(AtomicBool::new(false));
     interp.activity.windows_util_wait = Some(Pending {
         reply: Arc::clone(&reply),

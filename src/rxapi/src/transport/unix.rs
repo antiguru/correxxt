@@ -20,7 +20,7 @@ use rustix::net::{SendFlags, send};
 use super::{CancelToken, Transport, TransportError, choose_service_dir, named_dir};
 use crate::message::wire::{self, PROTOCOL_VERSION};
 use crate::message::{Reply, Request};
-use correxxt_api::answer::{Giver, answer};
+use correxxt_forks::answer::{Giver, answer};
 
 /// How long a client keeps trying to reach a service it may have started.
 const START_TIMEOUT: Duration = Duration::from_secs(5);
@@ -551,15 +551,13 @@ impl Unix {
         let calls = SharedCalls::default();
         let reader = {
             let calls = Arc::clone(&calls);
-            std::thread::Builder::new()
+            correxxt_forks::thread::Builder::new()
                 .name("rexx-api".to_owned())
-                .spawn(crate::threads::counted(move || {
-                    read_replies(reader_stream, calls)
-                }))
+                .spawn(move || read_replies(reader_stream, calls))
                 .map_err(ConnectFailure::Absent)?
         };
         Ok(Unix {
-            stream: Mutex::new(stream),
+            stream: Mutex::from(stream),
             calls,
             reader: Some(reader),
         })
