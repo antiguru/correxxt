@@ -4,21 +4,12 @@ on:
 permissions:
   contents: read
 jobs:
-  none:
-    runs-on: windows-2025
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v7
-      - run: python -u scripts/trial_none.py
   reads:
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - run: git checkout -q 718dc8bad -- src
-      - run: git checkout -q HEAD -- src/correxxt/tests
-      - run: git status --short | head -20
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
@@ -83,4 +74,6 @@ jobs:
             if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
           }
           if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the piped standard input failed" }
-
+      - run: python -u scripts/trial_share.py ours=target/debug/rexx.exe
+        if: always()
+        timeout-minutes: 6

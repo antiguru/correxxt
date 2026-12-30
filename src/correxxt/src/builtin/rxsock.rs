@@ -687,8 +687,9 @@ impl Stop {
 }
 
 impl Helper {
-    /// Whether another helper would end as soon as this one did, and the wait still go on: a read
-    /// of a pipe that has no data returns at once where the pipe's mode is not to wait.
+    /// Whether another helper would end as soon as this one did, and the wait still go on, so that
+    /// the rest of the wait polls: a read of no bytes returns at once from a pipe that is opened
+    /// by the name of a machine, this one included, and from one whose mode is not to wait.
     fn idled(&self) -> bool {
         #[cfg(windows)]
         if let Stop::Pipe(reader) = &*self.stop {
