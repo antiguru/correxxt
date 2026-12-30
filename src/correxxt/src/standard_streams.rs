@@ -41,31 +41,40 @@ mod own {
     }
 
     pub(super) fn write_error_until_halted(bytes: &[u8]) -> io::Result<()> {
-        let begun = REPORT_SINCE
+        let begun = COUNTED_FROM
             .with(std::cell::Cell::get)
             .unwrap_or_else(crate::signal::halts);
         write_error_since(begun, bytes)
     }
 
     std::thread_local! {
-        /// While this thread writes an error report, the count of halting signals when its
-        /// program began ([`super::reporting`]).
-        static REPORT_SINCE: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+        /// The count of halting signals that this thread's writes to standard error go by
+        /// ([`super::counting_from`]).
+        static COUNTED_FROM: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
     }
 
-    pub(super) fn reporting<R>(since: u32, report: impl FnOnce() -> R) -> R {
-        // An outer scope's count is the earlier one, and stays.
-        let outer = REPORT_SINCE.with(|cell| {
+    pub(super) fn counting_from<R>(since: u32, write: impl FnOnce() -> R) -> R {
+        // An outer scope's count stays.
+        let outer = COUNTED_FROM.with(|cell| {
             let outer = cell.get();
             cell.set(Some(outer.unwrap_or(since)));
             outer
         });
-        let answer = report();
-        REPORT_SINCE.with(|cell| cell.set(outer));
+        let answer = write();
+        COUNTED_FROM.with(|cell| cell.set(outer));
         answer
     }
 
-    pub(super) fn write_last_error(begun: u32, bytes: &[u8]) -> io::Result<()> {
+    pub(super) fn error_has_room() -> bool {
+        const NOW: rustix::time::Timespec = rustix::time::Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        takes_within(io::stderr().as_fd(), &NOW)
+    }
+
+    pub(super) fn write_last_error(bytes: &[u8]) -> io::Result<()> {
+        let begun = crate::signal::halts();
         crate::signal::unblocked(|| write_error_since(begun, bytes))
     }
 
@@ -98,14 +107,15 @@ mod own {
     /// output, or reports an error or a hang-up, which the write then answers. A signal during the
     /// wait answers no, as a second halt.
     fn takes_soon(fd: BorrowedFd<'_>) -> bool {
+        takes_within(fd, &ROOM_AFTER_A_HALT)
+    }
+
+    fn takes_within(fd: BorrowedFd<'_>, wait: &rustix::time::Timespec) -> bool {
         let mut ready = [rustix::event::PollFd::new(
             &fd,
             rustix::event::PollFlags::OUT,
         )];
-        matches!(
-            rustix::event::poll(&mut ready, Some(&ROOM_AFTER_A_HALT)),
-            Ok(1)
-        )
+        matches!(rustix::event::poll(&mut ready, Some(wait)), Ok(1))
     }
 
     /// The start of `bytes` that a descriptor that [`takes_soon`] takes without waiting: a pipe
@@ -323,12 +333,12 @@ mod own {
         write_error(bytes)
     }
 
-    pub(super) fn write_last_error(_begun: u32, bytes: &[u8]) -> io::Result<()> {
+    pub(super) fn write_last_error(bytes: &[u8]) -> io::Result<()> {
         write_error(bytes)
     }
 
-    pub(super) fn reporting<R>(_since: u32, report: impl FnOnce() -> R) -> R {
-        report()
+    pub(super) fn counting_from<R>(_since: u32, write: impl FnOnce() -> R) -> R {
+        write()
     }
 
     pub(super) fn write_error_now(bytes: &[u8]) {
@@ -384,27 +394,34 @@ pub(crate) fn write_error_until_halted(bytes: &[u8]) -> io::Result<()> {
     own::write_error_until_halted(bytes)
 }
 
-/// Runs `report`, which writes to standard error through [`write_error_until_halted`], with that
-/// write broken off by a halting signal that came since `since`, a count of halting signals
-/// ([`halts`]), where the stream takes nothing for half a second. For an error report it is the
-/// count when the program began, so the halt that ended the program also ends a write of its
-/// report that nobody reads; for any other write, the count when the program last took a signal's
-/// HALT, so a write that begins before the program has taken the HALT of a signal, such as the
-/// trace line of the clause that takes it, does not wait for room either. Within another such
-/// scope the outer count holds. Off Unix this runs `report`.
-pub(crate) fn reporting<R>(since: u32, report: impl FnOnce() -> R) -> R {
-    own::reporting(since, report)
+/// Runs `write`, in which a write to standard error through [`write_error_until_halted`] is broken
+/// off by a halting signal that came since `since`, a count of halting signals ([`halts`]), where
+/// the stream takes nothing for half a second. With the count of the signals whose HALT the
+/// program has been given, a write that begins before it has taken a later one's, such as the
+/// trace line of the clause that takes it, does not wait for room. Within another such scope the
+/// outer count holds. Off Unix this runs `write`.
+pub(crate) fn counting_from<R>(since: u32, write: impl FnOnce() -> R) -> R {
+    own::counting_from(since, write)
 }
 
-/// [`write_error_until_halted`] for what is written to standard error after the program has
-/// ended, such as its error report, on a thread that blocks the halting signals, as
-/// [`write_last_output`] is for standard output. `begun` is the count of halting signals when the
-/// program began ([`halts`]), so a halt that ended the program, or any other that
-/// came while it ran, also lets the write break off where the error stream takes nothing for half
-/// a second: a program halted by Ctrl-C ends though nobody reads its report. Off Unix the write is
-/// whole.
-pub(crate) fn write_last_error(begun: u32, bytes: &[u8]) -> io::Result<()> {
-    own::write_last_error(begun, bytes)
+/// [`counting_from`] with a count that says that a halting signal has come: a write to standard
+/// error breaks off where the stream takes nothing for half a second. For what a HALT that no trap
+/// takes leaves to write as it ends the program's code.
+pub(crate) fn without_waiting<R>(write: impl FnOnce() -> R) -> R {
+    own::counting_from(halts().wrapping_sub(1), write)
+}
+
+/// Whether standard error takes a write now. Off Unix it always does.
+pub(crate) fn error_has_room() -> bool {
+    #[cfg(unix)]
+    return own::error_has_room();
+    #[cfg(not(unix))]
+    true
+}
+
+/// [`write_last_output`] for standard error.
+pub(crate) fn write_last_error(bytes: &[u8]) -> io::Result<()> {
+    own::write_last_error(bytes)
 }
 
 #[cfg(all(test, unix))]
