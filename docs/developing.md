@@ -439,7 +439,8 @@ A host may fork while its other threads run programs, and the child has only the
 So a lock or a once-made value in a `static` is of a type of `correxxt-forks`, which a fork leaves
 usable. `clippy.toml` refuses `Mutex::new`, `RwLock::new`, `OnceLock::new`, `LazyLock::new` and
 `Once::new` of `std`'s, the ways to make one in a `static`. A `static` condition variable is `std`'s
-`Condvar`, which needs no care. Everywhere else use `std`'s types, made with `from` or `default`.
+`Condvar`: in repeated forks on Linux and on macOS, while threads waited on one, no thread that the
+child started missed a wake-up. Everywhere else use `std`'s types, made with `from` or `default`.
 Start a thread of the interpreter's with `correxxt_forks::thread`, which clippy doesn't check.
 
 ### Macros, comments and representation
