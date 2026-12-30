@@ -2,6 +2,7 @@
 //
 // Usage: hostsysfork. Prints what each program says and answers, and the host's own line once.
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include "oorexxapi.h"
 #include "rexx.h"
@@ -43,6 +44,8 @@ static void call(RexxThreadContext *context, const char *source)
 
 int main()
 {
+    // Each line comes as it is said: a program's output is otherwise held (Deviation 40).
+    setenv("REXX_UNBUFFERED", "1", 1);
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("started %d\n", start(trapping));
     printf("started %d\n", start(plain));
