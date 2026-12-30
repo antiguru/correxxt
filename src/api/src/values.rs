@@ -742,11 +742,31 @@ pub struct Constants<T> {
     pub null_string: T,
 }
 
+/// What a callback asks the host for, which says whether it may wait while it
+/// holds the baton.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Need {
+    /// Values the host makes, converts or reads: no message of the program's
+    /// own is sent, but for a conversion of an object that defines one, and
+    /// nothing is waited for.
+    Data,
+    /// Rexx code to be run, a package or library to be loaded, or a wait.
+    Run,
+}
+
 /// The right to touch a host's state, which one thread holds at a time
 pub trait Baton {
     /// Takes the baton unless this thread holds it, waiting for it if
     /// another thread does, and answers whether it took it.
     fn take_unless_held(&self) -> bool;
+
+    /// [`Baton::take_unless_held`] for a callback that asks for `need`. A host
+    /// that lets only so many callbacks run at a time may let one that needs
+    /// [`Need::Data`] pass them.
+    fn take_for_need(&self, need: Need) -> bool {
+        let _ = need;
+        self.take_unless_held()
+    }
 
     /// Gives up the baton this thread holds.
     fn release(&self);
@@ -1055,11 +1075,12 @@ impl<'a> Activation<'a> {
 
     /// For a call that runs with the baton released, takes the baton unless
     /// this thread holds it, until the answer drops: what a callback does
-    /// before it reads any state of the interpreter's.
-    pub fn hold_baton(&self) -> BatonHold<'a> {
+    /// before it reads any state of the interpreter's. `need` is what the
+    /// callback asks for.
+    pub fn hold_baton(&self, need: Need) -> BatonHold<'a> {
         BatonHold {
             taken: match self.baton {
-                Some(baton) if baton.take_unless_held() => Some(Taken(baton)),
+                Some(baton) if baton.take_for_need(need) => Some(Taken(baton)),
                 _ => None,
             },
         }
