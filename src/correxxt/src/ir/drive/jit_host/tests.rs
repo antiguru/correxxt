@@ -110,7 +110,7 @@ fn compiled_loops_run_with_minimum_frame_block() {
 
 /// Runs `source` as a program on this thread, as `run::tests::run_source`
 /// does, and answers the interpreter after it.
-fn ran(source: &[u8]) -> crate::Interp {
+fn ran(source: &[u8]) -> Box<crate::Interp> {
     use crate::plan::BodyKey;
     use std::rc::Rc;
     let mut interp = crate::Interp::new();
