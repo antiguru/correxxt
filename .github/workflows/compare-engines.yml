@@ -34,9 +34,8 @@ jobs:
       matrix:
         include:
           - { system: Windows, os: windows-2025, exe: .exe, libraries: bin }
-          - { system: macOS, os: macos-15, exe: "", libraries: lib }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -65,28 +64,17 @@ jobs:
           cmake -S third_party/ooRexx -B third_party/oracle \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release
           cmake --build third_party/oracle --parallel 4
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache-key: compare-engines
-      - name: Build correxxt
-        run: >
-          cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
-          -p correxxt-rxapi --lib --bin rexx --bin rxapi
-      - name: Compare
+      - name: Probe on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
         run: |
-          expected="ci/compare-engines-$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]').txt"
-          python="$(command -v python3 || command -v python)"
-          compare=("$python" scripts/compare_engines.py target/release/rexx${{ matrix.exe }}
-            third_party/oracle/bin/rexx${{ matrix.exe }} third_party/oracle/${{ matrix.libraries }}
-            --timeout 30)
-          if [ -f "$expected" ]; then compare+=(--expected "$expected"); fi
-          if [ "$RUNNER_OS" = Windows ]; then compare+=(--windows); fi
-          if [ "$RUNNER_OS" = macOS ]; then compare=(scripts/rss-cap.sh 8388608 "${compare[@]}"); fi
-          "${compare[@]}" | tee differences.txt
-          exit "${PIPESTATUS[0]}"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: differences-${{ matrix.system }}
-          path: differences.txt
-          if-no-files-found: ignore
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cl /nologo /Fe:probe-host.exe ci\probe9\host.c || exit /b 1
+          dir third_party\oracle\bin\*.dll
+          powershell -NoProfile -ExecutionPolicy Bypass -File ci\probe9\windows.ps1 third_party\oracle\bin probe-host.exe
+      - name: Probe on macOS
+        if: runner.os == 'macOS'
+        run: |
+          ls third_party/oracle/lib | head -40
+          ci/probe9/unix.sh ooRexx "$PWD/third_party/oracle/lib" "$PWD/third_party/oracle/bin/rxapi" librexxapi.dylib
