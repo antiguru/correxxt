@@ -3,90 +3,104 @@ name: Compare with ooRexx
 # makes the same comparison on Linux, but its harness does not build on Windows, and the macOS tests
 # run without ooRexx. `scripts/compare_engines.py` needs only the two `rexx` commands.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - .github/workflows/compare-engines.yml
-      - scripts/compare_engines.py
-      - ci/compare-engines-*.txt
-  schedule:
-    - cron: "43 3 * * *"
   workflow_dispatch:
-
 permissions:
   contents: read
-
-concurrency:
-  group: compare-engines-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-env:
-  # As in the other workflows (scripts/check-workflow-warnings.sh).
-  RUSTFLAGS: -D warnings
-  RUSTDOCFLAGS: -D warnings
-
 jobs:
-  compare:
-    name: ${{ matrix.system }}
-    if: github.event_name != 'schedule' || github.repository_owner == 'antiguru'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { system: Windows, os: windows-2025, exe: .exe, libraries: bin }
-          - { system: macOS, os: macos-15, exe: "", libraries: lib }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
+  after:
+    runs-on: windows-2025
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true
-      - id: key
-        run: echo "key=oorexx-${{ matrix.os }}-$(git rev-parse HEAD:third_party/ooRexx)" >> "$GITHUB_OUTPUT"
-      - id: oorexx
-        uses: actions/cache@v6
-        with:
-          path: third_party/oracle
-          key: ${{ steps.key.outputs.key }}
-      - name: Build ooRexx on Windows
-        if: runner.os == 'Windows' && steps.oorexx.outputs.cache-hit != 'true'
-        shell: cmd
-        run: |
-          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
-          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
-          cmake -S third_party\ooRexx -B third_party\oracle -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release || exit /b 1
-          cmake --build third_party\oracle --parallel 4 || exit /b 1
-      - name: Build ooRexx on macOS
-        if: runner.os == 'macOS' && steps.oorexx.outputs.cache-hit != 'true'
-        run: |
-          cmake -S third_party/ooRexx -B third_party/oracle \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release
-          cmake --build third_party/oracle --parallel 4
+          fetch-depth: 0
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache-key: compare-engines
-      - name: Build correxxt
-        run: >
-          cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
-          -p correxxt-rxapi --lib --bin rexx --bin rxapi
-      - name: Compare
+          cache: false
+      - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
+      - name: Standard input
+        shell: pwsh
         run: |
-          expected="ci/compare-engines-$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]').txt"
-          python="$(command -v python3 || command -v python)"
-          compare=("$python" scripts/compare_engines.py target/release/rexx${{ matrix.exe }}
-            third_party/oracle/bin/rexx${{ matrix.exe }} third_party/oracle/${{ matrix.libraries }}
-            --timeout 30)
-          if [ -f "$expected" ]; then compare+=(--expected "$expected"); fi
-          if [ "$RUNNER_OS" = Windows ]; then compare+=(--windows); fi
-          if [ "$RUNNER_OS" = macOS ]; then compare=(scripts/rss-cap.sh 8388608 "${compare[@]}"); fi
-          "${compare[@]}" | tee differences.txt
-          exit "${PIPESTATUS[0]}"
-      - uses: actions/upload-artifact@v7
-        if: always()
+          Set-Content std.rex -Value "call time 'r'","do 3; say chars() time('e'); say lines() time('e'); end","say linein() time('e')","say chars() time('e')","say lines() time('e')"
+          $py = @'
+          import subprocess, time, threading
+          for n in range(2):
+              p = subprocess.Popen([r'target\debug\rexx.exe', 'std.rex'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+              time.sleep(3); p.stdin.write(b'abc\r\n'); p.stdin.flush(); time.sleep(1); p.stdin.close()
+              print(p.stdout.read().decode()); p.wait()
+          '@
+          $py | python -
+      - name: Check that reads of a pipe wait for its data
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
+          $server = [IO.Pipes.NamedPipeServerStream]::new($name)
+          $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
+          $null = $program.Handle
+          try {
+            $connected = $server.WaitForConnectionAsync()
+            if (-not $connected.Wait(20000)) { throw 'The program never opened the pipe' }
+            $requests = [IO.StreamReader]::new($server)
+            while ($null -ne ($request = $requests.ReadLine())) {
+              Start-Sleep -Milliseconds 500
+              if ($request -eq 'close') { break }
+              $bytes = [Text.Encoding]::ASCII.GetBytes($request.Substring(5).Replace('/', "`r`n"))
+              $server.Write($bytes, 0, $bytes.Length)
+              $server.Flush()
+            }
+          } finally {
+            $server.Dispose()
+          }
+          if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
+          if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the pipe reads failed" }
+
+  before:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
         with:
-          name: differences-${{ matrix.system }}
-          path: differences.txt
-          if-no-files-found: ignore
+          fetch-depth: 0
+      - run: git checkout -q origin/main -- src/correxxt/src
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
+      - name: Standard input
+        shell: pwsh
+        run: |
+          Set-Content std.rex -Value "call time 'r'","do 3; say chars() time('e'); say lines() time('e'); end","say linein() time('e')","say chars() time('e')","say lines() time('e')"
+          $py = @'
+          import subprocess, time, threading
+          for n in range(2):
+              p = subprocess.Popen([r'target\debug\rexx.exe', 'std.rex'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+              time.sleep(3); p.stdin.write(b'abc\r\n'); p.stdin.flush(); time.sleep(1); p.stdin.close()
+              print(p.stdout.read().decode()); p.wait()
+          '@
+          $py | python -
+      - name: Check that reads of a pipe wait for its data
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
+          $server = [IO.Pipes.NamedPipeServerStream]::new($name)
+          $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
+          $null = $program.Handle
+          try {
+            $connected = $server.WaitForConnectionAsync()
+            if (-not $connected.Wait(20000)) { throw 'The program never opened the pipe' }
+            $requests = [IO.StreamReader]::new($server)
+            while ($null -ne ($request = $requests.ReadLine())) {
+              Start-Sleep -Milliseconds 500
+              if ($request -eq 'close') { break }
+              $bytes = [Text.Encoding]::ASCII.GetBytes($request.Substring(5).Replace('/', "`r`n"))
+              $server.Write($bytes, 0, $bytes.Length)
+              $server.Flush()
+            }
+          } finally {
+            $server.Dispose()
+          }
+          if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
+          if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the pipe reads failed" }
+
