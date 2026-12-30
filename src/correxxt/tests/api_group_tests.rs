@@ -114,6 +114,7 @@ fn not_run() -> BTreeSet<String> {
 /// its directory once this process has ended: a queue a test leaves behind
 /// would keep it running.
 fn private_service() {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static CHOSEN: std::sync::Once = std::sync::Once::new();
     CHOSEN.call_once(|| {
         let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))

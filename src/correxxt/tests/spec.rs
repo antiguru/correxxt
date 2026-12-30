@@ -540,6 +540,7 @@ fn daemon_path() -> PathBuf {
 /// watcher, which then still cleans up.
 fn start_cleanup() {
     use std::os::unix::process::CommandExt;
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static STARTED: std::sync::Once = std::sync::Once::new();
     STARTED.call_once(|| {
         // The shell starts the watcher in the background and exits, so the watcher's parent is
