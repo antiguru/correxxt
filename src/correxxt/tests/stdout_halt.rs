@@ -564,7 +564,7 @@ fn a_signal_ends_the_last_write_after_a_halt_handler() {
 // spec: instr.say.halt util.sysfork.end
 #[test]
 fn a_signal_ends_the_last_write_of_a_forked_child() {
-    let beside = "call .worker~new~start 'selects'\ncall SysSleep 0.3\n";
+    let beside = ".worker~new~start('selects')\ncall SysSleep 0.3\n";
     let worker = "::requires 'rxsock' library\n\
         ::class worker\n::method selects\n\
         read.1 = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
