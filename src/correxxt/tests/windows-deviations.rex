@@ -59,6 +59,17 @@ do character over .array~of('?', '*', '<', '>', '|', '"')
   call check 'a temporary name with' character, SysTempFileName(dir || '\x' || character, 'x'), ''
 end
 
+/* spec: class.file.parent.deviation.321 */
+do device over .array~of('COM1', 'com9', 'LPT1', 'NUL')
+  file = .File~new(device)
+  call check 'the parent of' device, file~absolutePath (file~parent == .nil) (file~parentFile == .nil), device 1 1
+end
+/* spec: util.sysgeterrortext.deviation.322 */
+do number over .array~of(34, 106, 129)
+  call check 'the placeholder of' number, pos('%1', SysGetErrorText(number)) > 0, 1
+end
+call check 'no description', SysGetErrorText(-3), ''
+
 /* spec: conv.string.deviation.305 */
 utf8 = 'C3BCE4B8AD'
 call check 'the argument', c2x(name), utf8

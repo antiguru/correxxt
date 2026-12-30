@@ -155,3 +155,10 @@ say (result == SysGetErrorText(2))
 2 1
 1
 ```
+
+## Deviations
+
+r[util.sysgeterrortext.deviation.322]
+On Windows a description that has a placeholder, such as `%1`, is answered with
+the placeholder in it (Deviation 322). ooRexx answers the null string for its
+number.

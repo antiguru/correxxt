@@ -3320,3 +3320,9 @@ call sysfiledelete f~path
 ```output
 2003-01-15T21:05:06.000000 2003-01-15T21:05:06.000000
 ```
+
+r[class.file.parent.deviation.321]
+On Windows `parent` and `parentFile` answer `.nil` for a file whose [absolute
+path is the name of a device](r:bif.qualify.windows), such as `NUL` or `COM1`.
+In ooRexx the parent of `COM1` to `COM9` is `COM`, and that of `LPT1` to `LPT9`
+is `LPT` (Deviation 321).
