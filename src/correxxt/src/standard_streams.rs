@@ -158,11 +158,11 @@ mod own {
         Ok(())
     }
 
-    /// The watch on a write to standard output or standard error that may wait for room. A halting signal that a
-    /// thread other than the writer takes, as a host's own thread can, leaves the write waiting:
-    /// so while such a write lasts, a thread of its own looks every `SLICE` at the count of
-    /// halting signals and, once it is no longer the one the write began with, signals the writer,
-    /// which breaks the write off as a signal it takes itself does.
+    /// The watch on a write to standard output or standard error that may wait for room. A halting
+    /// signal that a thread other than the writer takes, as a host's own thread can, leaves the
+    /// write waiting: so while such a write lasts, a thread of its own looks every `SLICE` at the
+    /// count of halting signals and, once it is no longer the one the write began with, signals
+    /// the writer, which breaks the write off as a signal it takes itself does.
     mod watch {
         use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
         use std::time::Duration;
