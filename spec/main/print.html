@@ -166232,9 +166232,10 @@ programs on 2026-12-30.</p>
 <h2 id="deviation-311"><a class="header" href="#deviation-311">311. One open file for a change of permissions</a></h2>
 <p>On a Unix-like system, <code>setReadOnly</code> and <code>setWritable</code> of a <code>File</code> read the mode
 of a file and change it on one open file, so that the mode of one file is never
-written to another (<a href="classes/file.html#r-class.file.permissions.owner.deviation.311">rule</a>). On
-systems other than Linux a file that the user may neither read nor write keeps
-its mode there. Ruled by the owner on 2026-12-29. Narrowed for the owner's write
+written to another (<a href="classes/file.html#r-class.file.permissions.owner.deviation.311">rule</a>).
+ooRexx r14451 can give one file another file's mode there (upstream bug 2354).
+On systems other than Linux a file that the user may neither read nor write
+keeps its mode there. Ruled by the owner on 2026-12-29. Narrowed for the owner's write
 permission and the links on 2026-12-30, which are as in ooRexx r14451 (upstream
 bug 2350).</p>
 <p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.permissions.owner.deviation.311"><code>class.file.permissions.owner.deviation.311</code></a>.</p>
@@ -166280,7 +166281,7 @@ a macrospace that holds no macro: SysDropRexxMacro and SysReorderRexxMacro
 answer <code>2</code>, SysSaveRexxMacroSpace and SysLoadRexxMacroSpace answer <code>5</code>,
 SysClearRexxMacroSpace answers <code>0</code>, SysQueryRexxMacro answers the null string,
 and SysAddRexxMacro answers <code>1004</code>, the code for no service
-(<a href="rexxutil/macrospace.html#r-util.macrospace.service.none.deviation.317">rule</a>). ooRexx r14436 answers
+(<a href="rexxutil/macrospace.html#r-util.macrospace.service.none.deviation.317">rule</a>). ooRexx r14451 answers
 <code>1</code>, the code for no storage, for SysAddRexxMacro, SysDropRexxMacro,
 SysReorderRexxMacro, SysSaveRexxMacroSpace and SysClearRexxMacroSpace, where
 with a service it answers <code>0</code>, <code>2</code>, <code>2</code>, <code>5</code> and <code>0</code> for the same calls. Ruled
