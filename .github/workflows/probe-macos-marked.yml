@@ -1,0 +1,23 @@
+# Temporary probe for #2428, on its own side branch only: a macOS host that the system marks as
+# set-user-id but whose ids are the same, run as root on a hosted runner. Not for main.
+name: "probe macOS marked host"
+on:
+  push:
+    branches: [claude/project-thread-56y0ng-ugid-probe2]
+jobs:
+  probe:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - name: Build
+        run: |
+          rmdir third_party/ooRexx third_party || true
+          cargo build -q --locked -p correxxt-capi -p correxxt-rxapi --lib --bins
+      - name: The cases, as root
+        run: probe/run.sh "$GITHUB_WORKSPACE/target/debug"
+      - name: The unit tests of the service's directory and mark
+        if: always()
+        run: cargo test --locked -p correxxt-rxapi --lib
