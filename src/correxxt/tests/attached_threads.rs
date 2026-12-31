@@ -2661,6 +2661,18 @@ fn rexx_start_runs_on_a_thread_with_a_small_stack() {
     }
 }
 
+/// A routine that a host calls through a thread context, on a thread with a stack of 1 MiB, runs a
+/// fragment of 20,000 nested blocks of each kind: their nesting takes no stack.
+// spec: native.threads.attach
+#[test]
+fn a_host_thread_runs_deeply_nested_blocks() {
+    let expected = ("do\nif\nselect\n".to_owned(), String::new(), 0);
+    assert_eq!(run_driver("deepblocks", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("deepblocks", &[], SECONDS), expected);
+    }
+}
+
 /// `RexxStart` returns from a program that a Deviation refuses while a started activity is in a
 /// call of the host's: what is left of the interpreter waits for the call on a thread of its own.
 // spec: conc.halt.deviation.21

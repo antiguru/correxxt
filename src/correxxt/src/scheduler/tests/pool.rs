@@ -1583,7 +1583,7 @@ fn deep_pinned_recursion_on_a_pool_thread_raises_11() {
 }
 
 /// The same recursion on a pool thread of the shipped size runs each level's
-/// callback on that thread's stack, so the stack check ends it, past 3,000
+/// callback on that thread's stack, so the stack check ends it, past 6,000
 /// levels in the optimised test build. The depth bound would stop it within a
 /// few levels of the bound, so stopping well short of it shows that the stack
 /// check fired.
@@ -1594,13 +1594,14 @@ fn callback_recursion_on_a_pool_thread_goes_as_deep_as_its_stack() {
     assert!(ran.stderr().contains("Error 11.1:"), "{}", ran.stderr());
     let levels = ran.stderr().matches("SEND0").count();
     assert!(
-        levels > 3_000 && levels < crate::run::MAX_ACTIVATION_DEPTH * 9 / 10,
+        levels > 6_000 && levels < crate::run::MAX_ACTIVATION_DEPTH * 9 / 10,
         "{levels} levels"
     );
 }
 
 /// Native code that a handler of 11.1 calls at the deepest level of a recursion on a pool thread
-/// has a mebibyte of stack for its own frames, whichever method of the program recurses.
+/// has a mebibyte of stack for its own frames, whichever method of the program recurses. The
+/// handler can also run a fragment of deeply nested blocks there.
 #[test]
 fn native_code_at_the_deepest_level_on_a_pool_thread_has_stack_left() {
     for asked in [
@@ -1620,7 +1621,8 @@ fn native_code_at_the_deepest_level_on_a_pool_thread_has_stack_left() {
                    self~deeper\n  return code\n\
                  ::method deeper\n  expose code\n  signal on syntax\n  {asked}\n  return 1\n\
                    syntax: if code = '' then do\n  code = condition('o')~code\n\
-                   call FILLSTACK\n  end\n  return 1\n\
+                   call FILLSTACK\n  interpret copies('do;', 20000) copies('end;', 20000)\n\
+                   end\n  return 1\n\
                  ::method compare\n  self~deeper\n  return 0\n\
                  ::method makeString\n  self~deeper\n  return ''\n\
                  ::method makeArray\n  self~deeper\n  return .array~new\n\
