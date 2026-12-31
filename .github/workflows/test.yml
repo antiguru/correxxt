@@ -464,6 +464,20 @@ jobs:
         # that is no rule of the specification.
         run: scripts/build-capi-docs.sh "$RUNNER_TEMP/capi" check
 
+      - name: The documentation books build
+        # Build the same static books as the deploy job, without publishing.
+        env:
+          MDBOOK_VERSION: "0.4.40"
+          DOCS_VERSION: main
+        run: |
+          mkdir -p "$RUNNER_TEMP/mdbook-bin"
+          curl -fsSL "https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/mdbook-bin"
+          cargo build --locked -p correxxt-spec --bin mdbook-rexx-spec --bin mdbook-repo-docs
+          export PATH="$RUNNER_TEMP/mdbook-bin:$PWD/target/debug:$PATH"
+          mdbook build spec -d "$RUNNER_TEMP/site/spec/main"
+          mdbook build docs -d "$RUNNER_TEMP/site/docs/main"
+
   # Every publishable crate builds from its packaged tarball, as the release job publishes it:
   # no file read from outside the package, and no versioned dev-dependency cycle.
   packaging:
