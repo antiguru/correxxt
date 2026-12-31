@@ -3839,40 +3839,40 @@
 <a href=#3839 id=3839 data-nosnippet>3839</a>        Suspended::Region(<span class="kw">match </span>outcome {
 <a href=#3840 id=3840 data-nosnippet>3840</a>            ExecOutcome::Done(flow) =&gt; <span class="prelude-val">Ok</span>(RegionEnd::Flowed(flow)),
 <a href=#3841 id=3841 data-nosnippet>3841</a>            ExecOutcome::Proceed =&gt; <span class="kw">return </span>Suspended::Proceed,
-<a href=#3842 id=3842 data-nosnippet>3842</a>            ExecOutcome::Forward(send) =&gt; <span class="kw">return </span><span class="self">self</span>.begin_forward(<span class="kw-2">*</span>send, top),
-<a href=#3843 id=3843 data-nosnippet>3843</a>            ExecOutcome::Interpret(text) =&gt; {
-<a href=#3844 id=3844 data-nosnippet>3844</a>                <span class="macro">debug_assert!</span>(top, <span class="string">"an INTERPRET ran in a value region"</span>);
-<a href=#3845 id=3845 data-nosnippet>3845</a>                <span class="self">self</span>.activity.entering_text = <span class="prelude-val">Some</span>(text);
-<a href=#3846 id=3846 data-nosnippet>3846</a>                <span class="kw">return </span>Suspended::Text;
-<a href=#3847 id=3847 data-nosnippet>3847</a>            }
-<a href=#3848 id=3848 data-nosnippet>3848</a>            ExecOutcome::Park(<span class="kw">_</span>) =&gt; <span class="macro">unreachable!</span>(<span class="string">"the loop above runs every park"</span>),
-<a href=#3849 id=3849 data-nosnippet>3849</a>            ExecOutcome::Split(value, prepared) =&gt; {
-<a href=#3850 id=3850 data-nosnippet>3850</a>                <span class="attr">#[cfg(test)]
-<a href=#3851 id=3851 data-nosnippet>3851</a>                </span>count_exec_split();
-<a href=#3852 id=3852 data-nosnippet>3852</a>                <span class="self">self</span>.activation_mut().replied = <span class="prelude-val">Some</span>(Box::new(<span class="kw">crate</span>::activation::Replied {
-<a href=#3853 id=3853 data-nosnippet>3853</a>                    value,
-<a href=#3854 id=3854 data-nosnippet>3854</a>                    continuation: <span class="prelude-val">None</span>,
-<a href=#3855 id=3855 data-nosnippet>3855</a>                    prepared: <span class="prelude-val">Some</span>(prepared),
-<a href=#3856 id=3856 data-nosnippet>3856</a>                }));
-<a href=#3857 id=3857 data-nosnippet>3857</a>                <span class="self">self</span>.activity.splits_owed += <span class="number">1</span>;
-<a href=#3858 id=3858 data-nosnippet>3858</a>                <span class="self">self</span>.clause_countdown = <span class="number">1</span>;
-<a href=#3859 id=3859 data-nosnippet>3859</a>                <span class="prelude-val">Ok</span>(RegionEnd::Flowed(Flow::Next))
-<a href=#3860 id=3860 data-nosnippet>3860</a>            }
-<a href=#3861 id=3861 data-nosnippet>3861</a>        })
-<a href=#3862 id=3862 data-nosnippet>3862</a>    }
-<a href=#3863 id=3863 data-nosnippet>3863</a>
-<a href=#3864 id=3864 data-nosnippet>3864</a>    <span class="doccomment">/// A `FORWARD`'s send. On a root driver's level (`top`) a Rexx body it
-<a href=#3865 id=3865 data-nosnippet>3865</a>    /// enters runs as this driver's next level, as an [`Op::Send`]'s does,
-<a href=#3866 id=3866 data-nosnippet>3866</a>    /// so a park inside it is not pinned under the forwarding clause; the
-<a href=#3867 id=3867 data-nosnippet>3867</a>    /// forwarding activation stays on the chain below it, marked forwarded,
-<a href=#3868 id=3868 data-nosnippet>3868</a>    /// until [`Interp::settle_forwarded`] takes the answer. Anywhere else
-<a href=#3869 id=3869 data-nosnippet>3869</a>    /// the send runs on this Rust stack.
-<a href=#3870 id=3870 data-nosnippet>3870</a>    </span><span class="attr">#[cold]
-<a href=#3871 id=3871 data-nosnippet>3871</a>    #[inline(never)]
-<a href=#3872 id=3872 data-nosnippet>3872</a>    </span><span class="kw">fn </span>begin_forward(<span class="kw-2">&amp;mut </span><span class="self">self</span>, send: <span class="kw">crate</span>::run::ForwardSend, top: bool) -&gt; Suspended {
-<a href=#3873 id=3873 data-nosnippet>3873</a>        <span class="kw">if </span>!top {
-<a href=#3874 id=3874 data-nosnippet>3874</a>            <span class="kw">return </span>Suspended::Region(<span class="self">self</span>.send_forward_nested(send).map(RegionEnd::Flowed));
-<a href=#3875 id=3875 data-nosnippet>3875</a>        }
+<a href=#3842 id=3842 data-nosnippet>3842</a>            ExecOutcome::Forward(send) =&gt; {
+<a href=#3843 id=3843 data-nosnippet>3843</a>                <span class="macro">debug_assert!</span>(top, <span class="string">"a FORWARD ran in a value region"</span>);
+<a href=#3844 id=3844 data-nosnippet>3844</a>                <span class="kw">return </span><span class="self">self</span>.begin_forward(<span class="kw-2">*</span>send);
+<a href=#3845 id=3845 data-nosnippet>3845</a>            }
+<a href=#3846 id=3846 data-nosnippet>3846</a>            ExecOutcome::Interpret(text) =&gt; {
+<a href=#3847 id=3847 data-nosnippet>3847</a>                <span class="macro">debug_assert!</span>(top, <span class="string">"an INTERPRET ran in a value region"</span>);
+<a href=#3848 id=3848 data-nosnippet>3848</a>                <span class="self">self</span>.activity.entering_text = <span class="prelude-val">Some</span>(text);
+<a href=#3849 id=3849 data-nosnippet>3849</a>                <span class="kw">return </span>Suspended::Text;
+<a href=#3850 id=3850 data-nosnippet>3850</a>            }
+<a href=#3851 id=3851 data-nosnippet>3851</a>            ExecOutcome::Park(<span class="kw">_</span>) =&gt; <span class="macro">unreachable!</span>(<span class="string">"the loop above runs every park"</span>),
+<a href=#3852 id=3852 data-nosnippet>3852</a>            ExecOutcome::Split(value, prepared) =&gt; {
+<a href=#3853 id=3853 data-nosnippet>3853</a>                <span class="attr">#[cfg(test)]
+<a href=#3854 id=3854 data-nosnippet>3854</a>                </span>count_exec_split();
+<a href=#3855 id=3855 data-nosnippet>3855</a>                <span class="self">self</span>.activation_mut().replied = <span class="prelude-val">Some</span>(Box::new(<span class="kw">crate</span>::activation::Replied {
+<a href=#3856 id=3856 data-nosnippet>3856</a>                    value,
+<a href=#3857 id=3857 data-nosnippet>3857</a>                    continuation: <span class="prelude-val">None</span>,
+<a href=#3858 id=3858 data-nosnippet>3858</a>                    prepared: <span class="prelude-val">Some</span>(prepared),
+<a href=#3859 id=3859 data-nosnippet>3859</a>                }));
+<a href=#3860 id=3860 data-nosnippet>3860</a>                <span class="self">self</span>.activity.splits_owed += <span class="number">1</span>;
+<a href=#3861 id=3861 data-nosnippet>3861</a>                <span class="self">self</span>.clause_countdown = <span class="number">1</span>;
+<a href=#3862 id=3862 data-nosnippet>3862</a>                <span class="prelude-val">Ok</span>(RegionEnd::Flowed(Flow::Next))
+<a href=#3863 id=3863 data-nosnippet>3863</a>            }
+<a href=#3864 id=3864 data-nosnippet>3864</a>        })
+<a href=#3865 id=3865 data-nosnippet>3865</a>    }
+<a href=#3866 id=3866 data-nosnippet>3866</a>
+<a href=#3867 id=3867 data-nosnippet>3867</a>    <span class="doccomment">/// A `FORWARD`'s send, on a root driver's level: a value region, the one
+<a href=#3868 id=3868 data-nosnippet>3868</a>    /// place a region runs elsewhere, holds an expression's ops alone. A Rexx
+<a href=#3869 id=3869 data-nosnippet>3869</a>    /// body it enters runs as this driver's next level, as an [`Op::Send`]'s
+<a href=#3870 id=3870 data-nosnippet>3870</a>    /// does, so a park inside it is not pinned under the forwarding clause; the
+<a href=#3871 id=3871 data-nosnippet>3871</a>    /// forwarding activation stays on the chain below it, marked forwarded,
+<a href=#3872 id=3872 data-nosnippet>3872</a>    /// until [`Interp::settle_forwarded`] takes the answer.
+<a href=#3873 id=3873 data-nosnippet>3873</a>    </span><span class="attr">#[cold]
+<a href=#3874 id=3874 data-nosnippet>3874</a>    #[inline(never)]
+<a href=#3875 id=3875 data-nosnippet>3875</a>    </span><span class="kw">fn </span>begin_forward(<span class="kw-2">&amp;mut </span><span class="self">self</span>, send: <span class="kw">crate</span>::run::ForwardSend) -&gt; Suspended {
 <a href=#3876 id=3876 data-nosnippet>3876</a>        <span class="kw">let </span><span class="kw">crate</span>::run::ForwardSend {
 <a href=#3877 id=3877 data-nosnippet>3877</a>            target,
 <a href=#3878 id=3878 data-nosnippet>3878</a>            message,

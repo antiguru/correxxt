@@ -417,6 +417,23 @@ inner:
 Routine 1
 Method 1
 </code></pre>
+<pre><code class="language-rexx">.o~new~m
+.o~c
+.o~d
+exit
+::class meta subclass class
+::method d
+  say (.context~executable == .meta~method('D'))
+::class o metaclass meta
+::method m
+  say (.context~executable == .o~method('M'))
+::method c class
+  say (.context~executable == .o~instanceMethod('C'))
+</code></pre>
+<pre><code class="language-output">1
+1
+1
+</code></pre>
 <div class="rule" id="r-class.rexxcontext.numbers"><a href="#r-class.rexxcontext.numbers">[class.rexxcontext.numbers]</a></div>
 <p><code>interpreter</code>, <code>thread</code> and <code>invocation</code> answer whole numbers that identify the
 run: <code>interpreter</code> the interpreter instance, <code>thread</code> the activity that runs the

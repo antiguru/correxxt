@@ -38637,7 +38637,8 @@ name that is hidden. The search is that of
 then the classes of its order, in upper case, with no access check. The answer
 is the method object that the class holds, so two requests for one method
 answer the same object, and a method object of a class table is the one
-<code>method</code> of <code>Class</code> answers. A name that finds nothing is not an error. The
+<code>method</code> of <code>Class</code> answers, also where the receiver is a class object that
+finds an instance method of its metaclass or of <code>Object</code>. A name that finds nothing is not an error. The
 argument is checked as for <code>hasMethod</code>: none raises <code>SYNTAX 93.903</code>, <code>.nil</code>
 raises <code>88.909</code>, and a second argument raises <code>93.902</code>.</p>
 <pre><code class="language-rexx">a = .box~new
@@ -38689,6 +38690,30 @@ return "own" 1
 a~instanceMethod =&gt; 93.903
 a~instanceMethod(.nil) =&gt; 88.909
 a~instanceMethod("hello", 1) =&gt; 93.902
+</code></pre>
+<pre><code class="language-rexx">m = .box~instanceMethod('hello')
+say (m == .meta~method('hello')) (m == .lid~instanceMethod('hello'))
+say m~annotation('level')
+say (.array~instanceMethod('subclass') == .class~method('subclass')),
+  (.box~instanceMethod('hasMethod') == .object~method('hasMethod'))
+say (.box~instanceMethod('size') == .box~method('size'))
+.meta~define('later', .method~new('later', 'return 1'))
+say .meta~new('tin')~instanceMethod('later')~source[1]
+exit
+::class meta subclass class
+::method hello
+  return 'hello'
+::annotate method hello level 3
+::class box metaclass meta
+::method size
+::method size class
+::class lid metaclass meta
+</code></pre>
+<pre><code class="language-output">1 1
+3
+1 1
+0
+return 1
 </code></pre>
 <div class="rule" id="r-class.object.instancemethods"><a href="classes/object.html#r-class.object.instancemethods">[class.object.instancemethods]</a></div>
 <p><code>instanceMethods</code> answers a supplier whose indexes are method names in upper
@@ -85323,6 +85348,23 @@ inner:
 1
 Routine 1
 Method 1
+</code></pre>
+<pre><code class="language-rexx">.o~new~m
+.o~c
+.o~d
+exit
+::class meta subclass class
+::method d
+  say (.context~executable == .meta~method('D'))
+::class o metaclass meta
+::method m
+  say (.context~executable == .o~method('M'))
+::method c class
+  say (.context~executable == .o~instanceMethod('C'))
+</code></pre>
+<pre><code class="language-output">1
+1
+1
 </code></pre>
 <div class="rule" id="r-class.rexxcontext.numbers"><a href="classes/rexxcontext.html#r-class.rexxcontext.numbers">[class.rexxcontext.numbers]</a></div>
 <p><code>interpreter</code>, <code>thread</code> and <code>invocation</code> answer whole numbers that identify the

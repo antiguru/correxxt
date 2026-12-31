@@ -6,7 +6,7 @@
 <a href=#6 id=6 data-nosnippet>6</a>    collection::{array_of, new_supplier},
 <a href=#7 id=7 data-nosnippet>7</a>};
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span><span class="kw">crate</span>::eval::logical;
-<a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span>correxxt_classes::MethodId;
+<a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span>correxxt_classes::{MethodId, OwnEntry};
 <a href=#10 id=10 data-nosnippet>10</a>
 <a href=#11 id=11 data-nosnippet>11</a><span class="doccomment">/// `Class`'s and `Object`'s introspection readers. Chained into
 <a href=#12 id=12 data-nosnippet>12</a>/// `ObjectModel::build` beside [`super::NATIVE_METHODS`].
@@ -339,14 +339,20 @@
 <a href=#339 id=339 data-nosnippet>339</a>        owns_installed: <span class="bool-val">false</span>,
 <a href=#340 id=340 data-nosnippet>340</a>    };
 <a href=#341 id=341 data-nosnippet>341</a>    <span class="kw">match </span>selection {
-<a href=#342 id=342 data-nosnippet>342</a>        Selection::ClassSide(<span class="kw">_</span>) =&gt; interp.method_object(scope, <span class="bool-val">true</span>, name, scope, record),
-<a href=#343 id=343 data-nosnippet>343</a>        Selection::Behaviour(<span class="kw">_</span>) <span class="kw">if </span>interp.heap.is_class(scope) =&gt; {
-<a href=#344 id=344 data-nosnippet>344</a>            interp.method_object(scope, <span class="bool-val">false</span>, name, scope, record)
-<a href=#345 id=345 data-nosnippet>345</a>        }
-<a href=#346 id=346 data-nosnippet>346</a>        Selection::Behaviour(<span class="kw">_</span>) =&gt; interp.method_object(owner, <span class="bool-val">false</span>, name, scope, record),
-<a href=#347 id=347 data-nosnippet>347</a>    }
-<a href=#348 id=348 data-nosnippet>348</a>}
-<a href=#349 id=349 data-nosnippet>349</a>
-<a href=#350 id=350 data-nosnippet>350</a><span class="attr">#[cfg(test)]
-<a href=#351 id=351 data-nosnippet>351</a></span><span class="kw">mod </span>tests;
+<a href=#342 id=342 data-nosnippet>342</a>        <span class="comment">// A class object finds the instance methods of its metaclass and of the
+<a href=#343 id=343 data-nosnippet>343</a>        // classes behind that, beside class methods.
+<a href=#344 id=344 data-nosnippet>344</a>        </span>Selection::ClassSide(<span class="kw">_</span>) =&gt; {
+<a href=#345 id=345 data-nosnippet>345</a>            <span class="kw">let </span>instance_side =
+<a href=#346 id=346 data-nosnippet>346</a>                interp.classes().own_entry(scope, name) == <span class="prelude-val">Some</span>(OwnEntry::Method(method));
+<a href=#347 id=347 data-nosnippet>347</a>            interp.method_object(scope, !instance_side, name, scope, record)
+<a href=#348 id=348 data-nosnippet>348</a>        }
+<a href=#349 id=349 data-nosnippet>349</a>        Selection::Behaviour(<span class="kw">_</span>) <span class="kw">if </span>interp.heap.is_class(scope) =&gt; {
+<a href=#350 id=350 data-nosnippet>350</a>            interp.method_object(scope, <span class="bool-val">false</span>, name, scope, record)
+<a href=#351 id=351 data-nosnippet>351</a>        }
+<a href=#352 id=352 data-nosnippet>352</a>        Selection::Behaviour(<span class="kw">_</span>) =&gt; interp.method_object(owner, <span class="bool-val">false</span>, name, scope, record),
+<a href=#353 id=353 data-nosnippet>353</a>    }
+<a href=#354 id=354 data-nosnippet>354</a>}
+<a href=#355 id=355 data-nosnippet>355</a>
+<a href=#356 id=356 data-nosnippet>356</a><span class="attr">#[cfg(test)]
+<a href=#357 id=357 data-nosnippet>357</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
