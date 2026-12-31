@@ -221,6 +221,15 @@ RexxRoutine1(CSTRING, FxRaiseNumber, wholenumber_t, number)
     return "returned";
 }
 
+// Raises SYNTAX 88.907 with the substitutions `first` and `second`, each left out where it is
+// omitted, then answers `returned`.
+// Serves r[native.calls.raise.omitted].
+RexxRoutine2(CSTRING, FxRaiseTwo, OPTIONAL_RexxObjectPtr, first, OPTIONAL_RexxObjectPtr, second)
+{
+    context->RaiseException2(Rexx_Error_Invalid_argument_range, first, second);
+    return "returned";
+}
+
 // Raises the condition `name` with the description `description` and the extra object `extra`,
 // then answers `returned`.
 // Serves r[native.calls.condition].
@@ -658,7 +667,25 @@ static RexxObjectPtr RexxEntry fixtureWriter(RexxExitContext *context, RexxStrin
         }
         else if (strncmp(word, "raise=", 6) == 0)
         {
-            context->RaiseCondition(text, NULLOBJECT, NULLOBJECT, NULLOBJECT);
+            // raise=NAME, raise=NAME/DESCRIPTION, raise=NAME//RESULT or raise=NAME/DESCRIPTION/RESULT
+            RexxStringObject description = NULLOBJECT;
+            RexxObjectPtr result = NULLOBJECT;
+            char *slash = strchr(text, '/');
+            if (slash != NULL)
+            {
+                *slash++ = '\0';
+                char *second = strchr(slash, '/');
+                if (second != NULL)
+                {
+                    *second++ = '\0';
+                    result = context->String(second);
+                }
+                if (*slash != '\0')
+                {
+                    description = context->String(slash);
+                }
+            }
+            context->RaiseCondition(text, description, NULLOBJECT, result);
         }
         else if (strcmp(word, "clear") == 0)
         {
@@ -965,6 +992,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxNothing, FxNothing),
     REXX_TYPED_ROUTINE(FxRaise, FxRaise),
     REXX_TYPED_ROUTINE(FxRaiseNumber, FxRaiseNumber),
+    REXX_TYPED_ROUTINE(FxRaiseTwo, FxRaiseTwo),
     REXX_TYPED_ROUTINE(FxCondition, FxCondition),
     REXX_TYPED_ROUTINE(FxConditionObject, FxConditionObject),
     REXX_TYPED_ROUTINE(FxSend, FxSend),

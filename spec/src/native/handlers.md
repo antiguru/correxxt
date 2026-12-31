@@ -1,7 +1,7 @@
 ---
 element: "Command handlers"
 kind: concept
-deviations: [324]
+deviations: [324, 329]
 ---
 
 # Command handlers
@@ -93,6 +93,86 @@ ERROR error 5 5
 after 5
 FAILURE failure 7 7
 after 7
+```
+
+r[native.handlers.escalated]
+Where `::OPTIONS` turns [a condition that a handler
+raises](r:native.handlers.condition) into a SYNTAX error
+([rule](r:dir.options.condition)), the error's `ADDITIONAL` holds the
+objects that the handler gave: the description, and for ERROR and FAILURE the return
+code after it. One that the handler leaves out has an empty place in the array, and is
+a null string in the error's message.
+
+```rexx
+call fxaddwriter 'N5ZQE'
+do command over 'raise=ERROR/told/7', 'raise=ERROR/told', 'raise=ERROR//7', 'raise=ERROR',,
+    'raise=FAILURE/told', 'raise=NOTREADY/told', 'raise=NOTREADY', 'raise=NOSTRING',,
+    'raise=LOSTDIGITS'
+  call one command
+end
+exit
+one:
+  signal on syntax
+  address n5zqe arg(1)
+  return
+syntax:
+  told = condition('o')
+  line = arg(1) '=>' told~code
+  do i = 1 to told~additional~size
+    if told~additional~hasIndex(i) then line = line '['told~additional[i]']'
+    else line = line 'none'
+  end
+  say line
+  return
+::requires 'specfixture' LIBRARY
+::options error syntax failure syntax notready syntax nostring syntax lostdigits syntax
+```
+
+```output
+raise=ERROR/told/7 => 98.970 [told] [7]
+raise=ERROR/told => 98.970 [told] none
+raise=ERROR//7 => 98.970 none [7]
+raise=ERROR => 98.970 none none
+raise=FAILURE/told => 98.971 [told] none
+raise=NOTREADY/told => 98.974 [told]
+raise=NOTREADY => 98.974 none
+raise=NOSTRING => 98.973 none
+raise=LOSTDIGITS => 98.972 none
+```
+
+```rexx
+x = .commandhandler~register('n6zqe', .n6zqe~new)
+signal on syntax
+address n6zqe 'go'
+syntax: say condition('o')~code condition('o')~additional[2]~class~id
+::class n6zqe inherit CommandHandler
+::method command
+  use arg command, context
+  return context~raiseError(.array~of(1))
+::options error syntax
+```
+
+```output
+98.970 Array
+```
+
+r[native.handlers.escalated.deviation.329]
+The `items` of that array counts the objects that are there. ooRexx counts the empty
+places too.
+
+```rexx
+call fxaddwriter 'N7ZQE'
+signal on syntax
+address n7zqe 'raise=ERROR/told'
+syntax:
+  told = condition('o')~additional
+  say told~items told~allItems~items
+::requires 'specfixture' LIBRARY
+::options error syntax
+```
+
+```output
+1 1
 ```
 
 r[native.handlers.context]

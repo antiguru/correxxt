@@ -11,6 +11,7 @@ use correxxt_parse::{Instruction, ProgramSource};
 
 use correxxt_core::{Decoded, ObjRef};
 
+use correxxt_api::callbacks::Surface;
 use correxxt_api::load::CommandHandler;
 use correxxt_api::redirect::Redirector;
 
@@ -1874,7 +1875,9 @@ impl Interp {
 
     /// The `SYNTAX` error the `::OPTIONS` for `condition` makes of a
     /// handler's condition: its description and, for `ERROR` and `FAILURE`
-    /// alone, its `RESULT` as the `RC` substitution.
+    /// alone, its `RESULT` as the `RC` substitution. `ADDITIONAL` holds the
+    /// objects that the handler gave, and an empty place for one that it left
+    /// out (`r[native.handlers.escalated]`).
     fn handler_escalation(&mut self, held: &HandlerCondition, condition: &[u8]) -> Failure {
         let rc = match held.result {
             Some(result) if matches!(condition, b"ERROR" | b"FAILURE") => {
@@ -1885,7 +1888,20 @@ impl Interp {
             }
             _ => Vec::new(),
         };
-        escalated(condition, held.description.as_deref().unwrap_or(b""), &rc).into()
+        let raised = escalated(condition, held.description.as_deref().unwrap_or(b""), &rc);
+        let description = match &held.description {
+            _ if held.description_is_nil => Some(ObjRef::NIL),
+            Some(description) => Some(self.text(description)),
+            None => None,
+        };
+        self.roots
+            .activity_mut()
+            .push_temp(description.unwrap_or(ObjRef::NIL));
+        let given = [description, held.result];
+        let additional = Surface::new_array(self, &given[..raised.additional.len()]);
+        self.roots.activity_mut().push_temp(additional);
+        self.activity.pending_additional = Some(additional);
+        raised.into()
     }
 
     /// Offers a condition a registered handler raised to the traps in force:

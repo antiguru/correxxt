@@ -3329,3 +3329,13 @@ CHARINs of one character do in ooRexx too. In ooRexx a CHARIN of two or more
 characters returns the first one, then one that was never sent, and loses the
 last one that it was asked for. It does so on Linux and on Windows. Ruled by the
 owner on 2026-12-31.
+
+## 329. The items of ADDITIONAL that native code leaves out
+
+`items` of the `ADDITIONAL` array counts only what is there, where native code raises a
+SYNTAX error and leaves a substitution out
+([rule](r:native.calls.raise.omitted.deviation.329)), and where `::OPTIONS` makes a
+SYNTAX error of a command handler's condition that has no description or no return code
+([rule](r:native.handlers.escalated.deviation.329)). ooRexx counts the empty places too,
+though `hasIndex` answers 0 for them and `allItems` leaves them out (upstream bug
+#2364). Ruled by the owner on 2026-12-31.

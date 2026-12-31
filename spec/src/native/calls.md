@@ -1,7 +1,7 @@
 ---
 element: "Native routines and methods"
 kind: concept
-deviations: [95, 173, 297, 324, 327]
+deviations: [95, 173, 297, 324, 327, 329]
 ---
 
 # Native routines and methods
@@ -311,6 +311,55 @@ syntax: o = condition('o')
 2001 => 98.941 2.1
 41001 => 41.1
 101027 => 98.941 101.27
+```
+
+r[native.calls.raise.omitted]
+A substitution that the code leaves out has an empty place in `ADDITIONAL`, as an item
+that the array of `RAISE SYNTAX` leaves out has, and is a null string in the error's
+message.
+
+```rexx
+do k = 1 to 4
+  call one k
+end
+exit
+one:
+  signal on syntax
+  select case arg(1)
+    when 1 then call fxraisetwo 'a', 'b'
+    when 2 then call fxraisetwo 'a'
+    when 3 then call fxraisetwo , 'b'
+    when 4 then call fxraisetwo
+  end
+syntax:
+  told = condition('o')~additional
+  say condition('o')~code told~size told~hasIndex(1) told~hasIndex(2)
+  return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+88.907 2 1 1
+88.907 2 1 0
+88.907 2 0 1
+88.907 2 0 0
+```
+
+r[native.calls.raise.omitted.deviation.329]
+The `items` of that array counts the substitutions that are there. ooRexx counts the
+empty places too.
+
+```rexx
+signal on syntax
+call fxraisetwo 'a'
+syntax:
+  told = condition('o')~additional
+  say told~items told~allItems~items
+::requires 'specfixture' LIBRARY
+```
+
+```output
+1 1
 ```
 
 r[native.calls.condition]
