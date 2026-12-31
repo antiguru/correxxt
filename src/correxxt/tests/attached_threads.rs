@@ -2862,6 +2862,21 @@ fn a_wait_on_the_activitys_own_message_in_an_attached_callback_is_refused() {
     );
 }
 
+/// As above, but the main program is inside a call of the extension until the method waits, so the
+/// wait is refused only while the main program ends: the refusal is reported all the same.
+// spec: conc.activities.deviation.20
+#[test]
+fn a_wait_on_the_activitys_own_message_met_before_the_main_program_ends_is_refused() {
+    assert_eq!(
+        run_up_to_refusal("attach-selfsendcall", "selfsendcall.rex"),
+        (
+            "in run\nmain done\n".to_owned(),
+            UNENDING_WAIT.to_owned(),
+            120
+        )
+    );
+}
+
 /// After the extension's library loaded, a method that has replied waits with `result` and `wait`
 /// on the message whose send ran it: the reply settled the result, so both answer at once. The
 /// oracle agrees under the gate.

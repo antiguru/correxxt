@@ -4516,7 +4516,8 @@ impl Interp {
     /// on once `me` is picked, puts `next`'s in force and hands its thread a
     /// turn, and waits until a thread hands the baton back. Answers whether
     /// `me` was picked to run then; otherwise its loop picks again. Either
-    /// way `me` is running.
+    /// way `me` is running. So does the loop of `next` pick again where it
+    /// waits on a message it runs itself ([`Interp::stuck_strand`]).
     fn take_turn(
         &mut self,
         me: ActivityId,
@@ -4535,7 +4536,7 @@ impl Interp {
         let here = std::mem::replace(&mut self.activities.strand, target.strand);
         let id = self.park_strand(here, std::thread::current().id(), me, None);
         self.stack = self.activities.strand.stack;
-        self.activities.resumed_woken = true;
+        self.activities.resumed_woken = !self.waits_on_a_message_it_runs(next);
         let baton = crate::sync::Arc::clone(&self.baton);
         let _ = baton.hand_turn(target.thread, crate::island::Island::of(self));
         self.turn_back(me, id)
@@ -4779,6 +4780,9 @@ impl Interp {
                 break;
             }
         }
+        // An attached thread's message that ran beside this may have been
+        // refused a wait.
+        failures.extend(self.take_late_failures());
         failures
     }
 
@@ -4839,12 +4843,11 @@ impl Interp {
             let table = &self.activities;
             let me = table.running.index();
             // An attached activity idle between its callbacks does not hold
-            // the end (`r[native.threads.end]`). One running a callback holds
-            // the baton, so the end comes after it.
-            // One parked inside a callback holds it too: the callback's lend
-            // lasts until the callback returns, and this loop goes on only
-            // once the lend has ended, so an attached activity it finds here
-            // is between callbacks.
+            // the end (`r[native.threads.end]`). One inside a callback does:
+            // the callback's lend lasts until it returns, and while one lasts
+            // `run_others` waits for a post rather than answer that nothing
+            // can run, so an attached activity found here is between
+            // callbacks.
             let others = (table.idle.iter().enumerate()).any(|(index, idle)| {
                 index != me
                     && idle.as_ref().is_some_and(|idle| !idle.activity.attached)
@@ -5076,6 +5079,18 @@ impl Interp {
         })
     }
 
+    /// In a loop with nothing left to run: the activity of a strand set aside
+    /// that waits on a message it runs itself, and which may go on
+    /// now. Nothing can end that wait, and its own loop is what refuses it
+    /// (Deviation 20).
+    fn stuck_strand(&self) -> Option<ActivityId> {
+        (self.activities.parked.iter().rev())
+            .map(|parked| parked.resume)
+            .find(|&waiter| {
+                self.waits_on_a_message_it_runs(waiter) && self.resumes_a_strand(waiter)
+            })
+    }
+
     /// Whether `activity` is main whose root driver ended in a loop other than
     /// its own.
     fn root_ended(&self, activity: ActivityId) -> bool {
@@ -5264,6 +5279,14 @@ impl Interp {
                             && !self.waits_for_attaching_threads(level)))
                 {
                     return Ok(None);
+                }
+                // A loop no activity owns has handed on above.
+                if me != NOBODY
+                    && sleeper.is_none()
+                    && self.activities.nothing_held_or_in_flight()
+                    && let Some(stuck) = self.stuck_strand()
+                {
+                    return Ok(Some(stuck));
                 }
                 // A watched wait is reported only once nothing else could
                 // end it, so a sleeper, which may, keeps it unreported. A
