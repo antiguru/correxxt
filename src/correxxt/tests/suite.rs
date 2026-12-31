@@ -539,8 +539,8 @@ fn work_dir(group: &str, side: &str) -> PathBuf {
 }
 
 /// Lays out the copy `run` of `group` with `left_out` renamed out, the
-/// assertions the group's Unspecified rows name guarded, each test's start
-/// marked in [`marker`]'s file, which is emptied, and answers its group file.
+/// assertions that an ooTest group's Unspecified rows name guarded, each test's
+/// start marked in [`marker`]'s file, which is emptied, and answers its group file.
 fn prepare(
     root: &Path,
     run: &Path,
@@ -564,16 +564,19 @@ fn prepare(
         }
     }
     skip(&group_file, group, left_out);
-    let (rows, malformed) = read_rows();
-    assert!(malformed.is_empty(), "the row files: {malformed:#?}");
-    suite_rows::guards::guard_assertions(
-        &group_file,
-        &suite_rows::guards::guarded_assertions(&rows, &path),
-    );
-    suite_rows::guards::guard_conditions(
-        &group_file,
-        &suite_rows::guards::guarded_conditions(&rows, &path),
-    );
+    // The rows name lines of ooTest's files, which a fixture of the same name lacks.
+    if root == groups_root() {
+        let (rows, malformed) = read_rows();
+        assert!(malformed.is_empty(), "the row files: {malformed:#?}");
+        suite_rows::guards::guard_assertions(
+            &group_file,
+            &suite_rows::guards::guarded_assertions(&rows, &path),
+        );
+        suite_rows::guards::guard_conditions(
+            &group_file,
+            &suite_rows::guards::guarded_conditions(&rows, &path),
+        );
+    }
     let marker = marker(run);
     if marker.exists() {
         fs::remove_file(&marker)
