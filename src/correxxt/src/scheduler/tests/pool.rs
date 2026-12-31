@@ -1603,27 +1603,27 @@ fn callback_recursion_on_a_pool_thread_goes_as_deep_as_its_stack() {
 /// has a mebibyte of stack for its own frames, whichever method of the program recurses.
 #[test]
 fn native_code_at_the_deepest_level_on_a_pool_thread_has_stack_left() {
-    for (at, asked) in [
-        "call .array~of(2, 1)~sortWith self",
+    for asked in [
+        "x = .array~of(2, 1)~sortWith(self)",
         "x = '' || self",
         "x = self + 1",
-        "x = .array~new~~append(self)~toString",
+        "do x over self; nop; end",
         "x = .set~of(self)",
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    ] {
+        THREADS.lock().expect("unpoisoned").clear();
         let ran = run(
             &format!(
-                "m = .t~new~start('go')\ncall MEETAGAIN\nsay m~result\n\
+                "m = .t~new~start('idle')\nsay AWAITTHENSEND('.', .k~new, 'GO')\n\
                  ::requires 'pooltest' LIBRARY\n\
-                 ::class t\n::method go\n  expose code\n  code = ''\n  self~deeper\n\
-                   call MEETAGAIN\n  return code\n\
+                 ::class t\n::method idle\n  call SysSleep .1\n\
+                 ::class k\n::method go\n  expose code\n  code = ''\n  call HERE\n\
+                   self~deeper\n  return code\n\
                  ::method deeper\n  expose code\n  signal on syntax\n  {asked}\n  return 1\n\
                    syntax: if code = '' then do\n  code = condition('o')~code\n\
                    call FILLSTACK\n  end\n  return 1\n\
                  ::method compare\n  self~deeper\n  return 0\n\
                  ::method makeString\n  self~deeper\n  return ''\n\
+                 ::method makeArray\n  self~deeper\n  return .array~new\n\
                  ::method hashCode\n  self~deeper\n  return 1\n\
                  ::method '+'\n  self~deeper\n  return 0\n"
             ),
@@ -1631,13 +1631,11 @@ fn native_code_at_the_deepest_level_on_a_pool_thread_has_stack_left() {
         );
         assert_eq!(ran.stdout(), "11.1\n", "{asked}: {}", ran.stderr());
         let threads = THREADS.lock().expect("unpoisoned");
-        let filled = threads.iter().filter(|(name, _)| *name == "fill");
-        assert_eq!(filled.clone().count(), at + 1, "{asked}");
         assert!(
-            filled
-                .last()
-                .is_some_and(|(_, thread)| *thread != ran.thread),
-            "{asked}"
+            matches!(threads[..], [("here", callback), ("fill", deepest)]
+                if callback == deepest && deepest != ran.thread),
+            "{asked}: {threads:?}, the interpreter on {:?}",
+            ran.thread
         );
     }
 }
