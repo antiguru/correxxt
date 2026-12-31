@@ -485,8 +485,8 @@ ooRexx raises `35.1` at the colon.
 ## 40. Buffered standard output
 
 A standard output that is a pipe or a file is buffered and handed over
-before a read, before the program idles, before an ADDRESS command, at 64 KiB
-and at exit. For an instance that an embedding creates, exit is the
+before a read, before the program idles, before an ADDRESS command, once a
+certain amount is buffered, how much is not specified, and at exit. For an instance that an embedding creates, exit is the
 embedding's call to `Terminate`.
 While it is buffered, the order of its text against what native
 code writes to the same descriptor itself, an external routine, a handler, an
