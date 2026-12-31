@@ -122,6 +122,26 @@ extern "C-unwind" fn here(
     std::ptr::null_mut()
 }
 
+/// The threads [`note`] and [`fill_stack`] ran on. Only one test calls these,
+/// so another one in the same process does not write here.
+#[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
+static DEEPEST: Mutex<Vec<(&str, ThreadId)>> = Mutex::new(Vec::new());
+
+/// Notes the thread it runs on.
+extern "C-unwind" fn note(
+    _context: *mut RexxCallContext_,
+    arguments: *mut ValueDescriptor,
+) -> *mut u16 {
+    if arguments.is_null() {
+        return SIGNATURE.as_ptr().cast_mut();
+    }
+    DEEPEST
+        .lock()
+        .expect("unpoisoned")
+        .push(("note", std::thread::current().id()));
+    std::ptr::null_mut()
+}
+
 /// The stack that [`fill_stack`] uses: half of what a pool thread keeps free
 /// ([`crate::scheduler::POOL_STACK_MARGIN`]).
 const FILLED: usize = 1024 * 1024;
@@ -141,7 +161,7 @@ extern "C-unwind" fn fill_stack(
     if arguments.is_null() {
         return SIGNATURE.as_ptr().cast_mut();
     }
-    THREADS
+    DEEPEST
         .lock()
         .expect("unpoisoned")
         .push(("fill", std::thread::current().id()));
@@ -160,6 +180,7 @@ fn library() -> correxxt_api::load::Library {
         ("NAP", nap),
         ("HERE", here),
         ("FILLSTACK", fill_stack),
+        ("NOTE", note),
         ("SENDTHENAWAIT", correxxt_api::load::send_then_await),
         ("AWAITSENDTWICE", correxxt_api::load::await_send_twice),
         ("SIGNALAWAITSEND", correxxt_api::load::signal_await_send),
@@ -1611,13 +1632,13 @@ fn native_code_at_the_deepest_level_on_a_pool_thread_has_stack_left() {
         "do x over self; nop; end",
         "x = .set~of(self)",
     ] {
-        THREADS.lock().expect("unpoisoned").clear();
+        DEEPEST.lock().expect("unpoisoned").clear();
         let ran = run(
             &format!(
                 "m = .t~new~start('idle')\nsay AWAITTHENSEND('.', .k~new, 'GO')\n\
                  ::requires 'pooltest' LIBRARY\n\
                  ::class t\n::method idle\n  call SysSleep .1\n\
-                 ::class k\n::method go\n  expose code\n  code = ''\n  call HERE\n\
+                 ::class k\n::method go\n  expose code\n  code = ''\n  call NOTE\n\
                    self~deeper\n  return code\n\
                  ::method deeper\n  expose code\n  signal on syntax\n  {asked}\n  return 1\n\
                    syntax: if code = '' then do\n  code = condition('o')~code\n\
@@ -1632,9 +1653,9 @@ fn native_code_at_the_deepest_level_on_a_pool_thread_has_stack_left() {
             None,
         );
         assert_eq!(ran.stdout(), "11.1\n", "{asked}: {}", ran.stderr());
-        let threads = THREADS.lock().expect("unpoisoned");
+        let threads = DEEPEST.lock().expect("unpoisoned");
         assert!(
-            matches!(threads[..], [("here", callback), ("fill", deepest)]
+            matches!(threads[..], [("note", callback), ("fill", deepest)]
                 if callback == deepest && deepest != ran.thread),
             "{asked}: {threads:?}, the interpreter on {:?}",
             ran.thread
