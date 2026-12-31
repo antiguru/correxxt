@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `adb83dc61be3140e83f8a2b058be765a054ca544`
+- Correxxt inventory commit `2dc21dee242dfa067484313c5431c9abf4dbf0ec`
 - ooRexx pin `b35c76f5364047a076bf109240a374ab2a56b8b1` from `third_party/ooRexx`
 - ooTest pin r14477
 
@@ -8,9 +8,9 @@
 
 These counts describe recorded coverage and exclusions.
 
-- 1627 programs are listed in `differential.txt`.
+- 1629 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 230 active and 87 withdrawn Deviations.
+- `deviations.tsv` lists 242 active and 88 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Counts describe those shards only. Programs that did not finish are among the no
 
 | Program comparisons reported | Matching | Did not match |
 | --- | --- | --- |
-| 1627 | 1627 | 0 |
+| 1629 | 1629 | 0 |
 
 ### ooTest suite
 
@@ -72,7 +72,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Expressions | ooRexx | 2909 | 2909 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Keywords | correxxt | 2539 | 2533 | 6 | 0 | 0 | 0 | 0 | 0 |
 | Keywords | ooRexx | 2539 | 2539 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Native API | correxxt | 906 | 903 | 3 | 0 | 0 | 0 | 0 | 0 |
+| Native API | correxxt | 906 | 902 | 4 | 0 | 0 | 0 | 0 | 0 |
 | Native API | ooRexx | 906 | 906 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | correxxt | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | ooRexx | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -82,7 +82,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Platform extensions | ooRexx | 32 | 32 | 0 | 0 | 0 | 0 | 166 | 0 |
 | Regressions | correxxt | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Regressions | ooRexx | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
-| RexxUtil | correxxt | 266 | 266 | 0 | 0 | 0 | 0 | 180 | 0 |
+| RexxUtil | correxxt | 266 | 264 | 2 | 0 | 0 | 0 | 180 | 0 |
 | RexxUtil | ooRexx | 266 | 266 | 0 | 0 | 0 | 0 | 180 | 0 |
 | Runtime and source | correxxt | 84 | 80 | 4 | 0 | 0 | 0 | 0 | 0 |
 | Runtime and source | ooRexx | 84 | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
