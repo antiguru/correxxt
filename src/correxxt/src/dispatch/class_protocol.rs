@@ -434,6 +434,7 @@ fn method_from_program(
     parent: Option<ObjRef>,
 ) -> Result<ObjRef, Failure> {
     let parent = executable_parent(interp, &parsed, parent)?;
+    let parsed = crate::loaded::ReadAs::executable(name, false).of(parsed);
     method_in_package(interp, name, parsed, parent)
 }
 
@@ -442,13 +443,12 @@ fn method_from_program(
 pub(crate) fn method_in_package(
     interp: &mut Interp,
     name: &[u8],
-    parsed: correxxt_parse::Program,
+    parsed: crate::loaded::LoadedProgram,
     parent: Option<ObjRef>,
 ) -> Result<ObjRef, Failure> {
     // The method generation installs them as routine generation does; see
     // [`compile_routine_source`].
-    if !parsed.directives.is_empty() {
-        let parsed = crate::loaded::ReadAs::executable(name, false).of(parsed);
+    if parsed.directives.len() > 1 {
         return interp.install_executable(parsed, false, parent, false, |interp, id| {
             interp.compiled_method_names.insert(id, name.into());
         });
@@ -495,6 +495,7 @@ fn routine_from_program(
     // parent is the caller's: `.Routine~new('T', .array~of('::class
     // a1'))~package~classes~hasIndex('A1')` is `1`.
     let parent = executable_parent(interp, &parsed, parent)?;
+    let parsed = crate::loaded::ReadAs::executable(name, true).of(parsed);
     routine_in_package(interp, name, parsed, parent)
 }
 
@@ -502,11 +503,10 @@ fn routine_from_program(
 pub(crate) fn routine_in_package(
     interp: &mut Interp,
     name: &[u8],
-    parsed: correxxt_parse::Program,
+    parsed: crate::loaded::LoadedProgram,
     parent: Option<ObjRef>,
 ) -> Result<ObjRef, Failure> {
-    if !parsed.directives.is_empty() {
-        let parsed = crate::loaded::ReadAs::executable(name, true).of(parsed);
+    if parsed.directives.len() > 1 {
         return interp.install_executable(parsed, true, parent, false, |interp, id| {
             interp.compiled_method_names.insert(id, name.into());
         });

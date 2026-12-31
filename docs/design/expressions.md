@@ -395,6 +395,11 @@ artifacts follow the same boundary:
   three quarters of their caps after insertion, or until one large artifact fits on its own.
   Concurrent first users can duplicate compilation, but the fork-aware cache lock is not held
   while compiling or creating fresh memo state.
+* Native buffer compilation (`NewMethod`, `NewRoutine`, `LoadPackageFromData`) and packages
+  compiled from source lines use the same bounded parse cache. The executable read form includes
+  its name and appends the synthetic directive before retaining the parse. Each creation still
+  installs a fresh package, executable identities and prologues as required; a package already
+  held by that instance's requires cache is answered without parsing again.
 
 ### One evaluator
 
