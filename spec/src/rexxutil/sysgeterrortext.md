@@ -3,6 +3,7 @@ element: "SysGetErrorText"
 kind: function
 syntax: "SysGetErrorText(errornumber)"
 rexxref: "Rexx Utilities (RexxUtil) > SysGetErrorText; Rexx Utilities (RexxUtil) > A Note on Error Codes"
+deviations: [322]
 ---
 
 # SysGetErrorText
@@ -155,3 +156,10 @@ say (result == SysGetErrorText(2))
 2 1
 1
 ```
+
+## Deviations
+
+r[util.sysgeterrortext.deviation.322]
+On Windows a description that has a placeholder, such as `%1`, is answered with
+the placeholder in it (Deviation 322). ooRexx answers the null string for its
+number.

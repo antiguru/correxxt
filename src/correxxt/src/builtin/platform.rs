@@ -853,7 +853,7 @@ mod tests {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub(crate) fn passwd_home(_user: &[u8]) -> Option<Vec<u8>> {
     None
 }

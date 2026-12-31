@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [109, 118, 126, 137, 183, 206, 239, 242, 247, 286, 311]
+deviations: [109, 118, 126, 137, 183, 206, 239, 242, 247, 286, 311, 321]
 ---
 
 # File
@@ -1288,6 +1288,15 @@ junk = .file~new(d)~delete
 1 0 1
 0 0 0 0 0
 ```
+
+r[class.file.renameto.windows]
+On Windows nothing takes the place of another file or directory: `renameTo`
+answers 0 for an argument whose path another one has, an empty directory
+included. For an argument at the receiver's own path it answers 1 and changes
+nothing. That holds in any case of the letters, because the argument's
+[absolute path](r:class.file.windows) has the spelling that the directory
+stores, so that `.file~new('a.txt')~renameTo(.file~new('A.txt'))` answers 1 and
+the name stays `a.txt`.
 
 r[class.file.permissions]
 `setReadOnly` clears the write permission of the file or directory at the
@@ -3313,3 +3322,9 @@ call sysfiledelete f~path
 ```output
 2003-01-15T21:05:06.000000 2003-01-15T21:05:06.000000
 ```
+
+r[class.file.parent.deviation.321]
+On Windows `parent` and `parentFile` answer `.nil` for a file whose [absolute
+path is the name of a device](r:bif.qualify.windows), such as `NUL` or `COM1`.
+In ooRexx the parent of `COM1` to `COM9` is `COM`, and that of `LPT1` to `LPT9`
+is `LPT` (Deviation 321).

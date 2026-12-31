@@ -68,6 +68,11 @@ impl ConsoleInput {
         self.kept.push_back(key);
     }
 
+    /// Keeps the `key` that [`Self::unread`] gave, before the other keys that are kept.
+    pub(crate) fn put_back(&mut self, key: ConsoleKey) {
+        self.kept.push_front(key);
+    }
+
     /// What a call finds without reading the console.
     pub(crate) fn unread(&mut self) -> Option<ConsoleKey> {
         self.kept
@@ -116,6 +121,17 @@ mod tests {
         assert_eq!(input.unread(), Some((Some(b'y'), Vec::new())));
         assert_eq!(input.unread(), Some((Some(b'z'), Vec::new())));
         assert_eq!(input.unread(), None);
+    }
+
+    #[test]
+    fn a_key_that_is_put_back_stays_the_next_one() {
+        let mut input = ConsoleInput::default();
+        input.keep((Some(b'x'), Vec::new()));
+        input.keep((Some(b'y'), Vec::new()));
+        let first = input.unread().unwrap();
+        input.put_back(first);
+        assert_eq!(input.unread(), Some((Some(b'x'), Vec::new())));
+        assert_eq!(input.unread(), Some((Some(b'y'), Vec::new())));
     }
 
     #[test]
