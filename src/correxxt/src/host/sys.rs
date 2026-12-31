@@ -29,6 +29,16 @@ pub(super) fn case_sensitive(path: &std::path::Path) -> Option<bool> {
     (answer >= 0).then_some(answer != 0)
 }
 
+/// Caps the C library's malloc arenas at `arenas`: `mallopt(M_ARENA_MAX,
+/// arenas)`. False where the C library refuses the value.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+pub(super) fn cap_malloc_arenas(arenas: c_int) -> bool {
+    // SAFETY: `mallopt` takes two integers and touches only the allocator's
+    // own settings, which it guards itself; no Rust object holds them. A cap
+    // lower than the arenas already made leaves those in use.
+    unsafe { libc::mallopt(libc::M_ARENA_MAX, arenas) == 1 }
+}
+
 /// The calling thread's `errno`, as the last failed call left it.
 #[cfg(target_vendor = "apple")]
 fn errno() -> nix::errno::Errno {

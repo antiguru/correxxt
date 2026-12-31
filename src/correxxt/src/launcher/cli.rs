@@ -9,6 +9,8 @@ use crate::{Invocation, Outcome};
 /// process's standard streams.
 pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     crate::install_signal_handlers();
+    #[cfg(unix)]
+    crate::host::fit_malloc_to_address_limit();
     let run = match super::read(args) {
         Command::Usage => {
             let _ = std::io::stderr().write_all(&super::with_line_ends(super::USAGE));
