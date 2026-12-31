@@ -232,7 +232,7 @@ impl Writer<'_> {
             1..5 => {
                 let to = self.choices.pick(&VARIABLES);
                 let value = self.expression(DEPTH);
-                format!("{to} = {value}")
+                format!("{to} = {value}; {}", shortened(to))
             }
             5 => format!("say {}", self.expression(DEPTH)),
             6 => {
@@ -268,7 +268,7 @@ impl Writer<'_> {
             9 => {
                 let to = self.choices.pick(&["+", "-", "*", "||"]);
                 let name = self.choices.pick(&VARIABLES);
-                format!("{name} {to}= {}", self.leaf())
+                format!("{name} {to}= {}; {}", self.leaf(), shortened(name))
             }
             10 | 11 => {
                 let test = self.condition(2);
@@ -323,6 +323,13 @@ impl Writer<'_> {
             }
         }
     }
+}
+
+/// The clause that cuts `name` once it is long, right after its assignment. A
+/// cut at another place can reach another element, because `s.b.2` is a
+/// different one after `b` changes.
+fn shortened(name: &str) -> String {
+    format!("if length({name}) > 200 then {name} = left({name}, 30)")
 }
 
 fn clauses(data: &[u8], as_text: bool) -> Vec<String> {
@@ -394,6 +401,13 @@ pub fn exercise_interpret(data: &[u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A loop here makes `s.b.2` eight times as long and then empties `b`, so the
+    /// cut at the start of the next round reaches another element.
+    #[test]
+    fn an_element_whose_tail_changes_stays_short() {
+        exercise_interpret(include_bytes!("../seeds/interpret/changed-tail"));
+    }
 
     #[test]
     fn fixed_inputs_agree() {
