@@ -2,6 +2,8 @@
 
 [Using correxxt](user-guide.md)
 
+[Implementation limits](implementation-limits.md)
+
 # Working on correxxt
 
 - [Developing correxxt](developing.md)
