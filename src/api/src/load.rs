@@ -620,6 +620,8 @@ unsafe extern "C-unwind" fn embedding_wait(
             let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| wait(thread)));
             // On a panic, the root cannot keep admitting callbacks either.
             // Drain the ones already in flight before its context unwinds.
+            // The idle root panic test does not inject a panic with a
+            // callback already in flight.
             if !matches!(waited, Ok(false)) {
                 crate::ffi::close_root(thread);
             }

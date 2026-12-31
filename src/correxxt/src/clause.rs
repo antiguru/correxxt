@@ -542,6 +542,13 @@ impl Interp {
     /// An instance SetTrace request can be delivered while a native CALL is
     /// waiting. Its new mode must not echo that already-open CALL's result.
     pub(crate) fn set_instance_activity_trace(&mut self, on: bool) {
+        // The vacancy server can file a trace request with NOBODY running,
+        // and an idle attachment may likewise have no activation. Such an
+        // activity has no program frame to trace; don't consult the cache
+        // whose mode belongs to a running activation.
+        if self.running_activation().is_none() {
+            return;
+        }
         let had_results = self.trace_mode().results;
         self.set_external_trace(on);
         if on && !had_results && self.trace_mode().results {

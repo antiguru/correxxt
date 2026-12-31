@@ -1326,6 +1326,24 @@ fn an_activity_without_a_native_call_retains_no_thread_context() {
     assert_eq!(kept, 0, "an ended activity's unmade context was kept");
 }
 
+/// An unowned vacancy server files an instance trace request without a
+/// running activation. It still makes subsequent compilation switchable.
+#[test]
+fn an_unowned_strand_files_an_instance_trace_request() {
+    use super::{MAIN, NOBODY};
+    let mut interp = Interp::new();
+    interp.switch_to_nobody(false);
+    assert_eq!(interp.activities.running, NOBODY);
+    assert!(interp.running_activation().is_none());
+    assert!(!interp.trace_switchable);
+    interp.set_external_trace_all(true);
+    assert!(interp.trace_switchable);
+    assert!(!interp.activity.clause_state.instance_trace_started);
+    interp.set_external_trace_all(false);
+    interp.switch_to(MAIN, false);
+    assert!(interp.terminate().is_empty());
+}
+
 /// `Halt` and `SetTrace` through the instance reach the interpreter while it
 /// is live and post nothing once it has terminated, though the kept root
 /// context still holds its requester (`r[native.threads.trace]`).

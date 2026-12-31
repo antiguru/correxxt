@@ -737,6 +737,8 @@ impl Interp {
                 let completion = if ROOT {
                     // In the root wait, unwind only after taking the baton
                     // back. Entered unlinks the live context on that baton.
+                    // The idle root panic test does not cover a panic while
+                    // another strand is serving its vacancy.
                     match vacated.around(|| {
                         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                             held.call(&mut native, contexts)
