@@ -303,8 +303,20 @@ ruled by the owner on 2026-12-30. The LINEIN wait was added by the owner on
 by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's <code>halt</code> ends the other waits, on
 2026-12-26 (#2305); that a <code>halt</code> ends the command, and that it ends a wait for
-the standard input (#2358), on 2026-12-27.</p>
-<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="concurrency/halt.html#r-conc.halt.pending.deviation.10"><code>conc.halt.pending.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.10"><code>util.sysfilecopy.deviation.10</code></a>, <a href="rexxutil/syswait.html#r-util.syswait.deviation.10"><code>util.syswait.deviation.10</code></a>. Cited in <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/charin.html">CHARIN</a>, <a href="builtins/charout.html">CHAROUT</a>, <a href="builtins/chars.html">CHARS</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="#deviation-20">Deviation 20</a>.</p>
+the standard input (#2358), on 2026-12-27.
+A halting signal ends a write to the standard error that waits for room, as it
+ends one to the standard output, where ooRexx r14451 goes on waiting: CHAROUT
+and LINEOUT to <code>STDERR</code>, the methods of <code>.ERROR</code>, trace lines and error reports
+(<a href="builtins/charout.html#r-bif.charout.std.halt">the rule</a>). What the program still writes there
+before it has taken the HALT, or as a HALT that no trap takes ends it, breaks off
+where the standard error takes nothing for half a second, so a program whose
+standard error nobody reads ends on Ctrl-C. A <code>halt</code> sent to the
+message an activity runs, or one that native code asks for, ends that
+activity's SAY, CHAROUT, LINEOUT, method of <code>.OUTPUT</code> or <code>.ERROR</code> or trace line
+that waits for room in the standard output or standard error, as a halting
+signal does, where ooRexx goes on waiting; it does not end an error report that
+waits, since the activity's code has ended by then. This was ruled by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="concurrency/halt.html#r-conc.halt.pending.deviation.10"><code>conc.halt.pending.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.10"><code>util.sysfilecopy.deviation.10</code></a>, <a href="rexxutil/syswait.html#r-util.syswait.deviation.10"><code>util.syswait.deviation.10</code></a>. Cited in <a href="instructions/say.html">SAY</a>, <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/charin.html">CHARIN</a>, <a href="builtins/charout.html">CHAROUT</a>, <a href="builtins/chars.html">CHARS</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="#deviation-20">Deviation 20</a>.</p>
 <h2 id="deviation-11"><a class="header" href="#deviation-11">11. SIGPIPE in a command's child</a></h2>
 <p>A command started by ADDRESS starts with SIGPIPE at its default action. Under
 ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
@@ -380,14 +392,19 @@ megabyte or more or to a pipe or FIFO that has no room
 holds a megabyte or more (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.apart">rule</a>), nor SysWait,
 SysGetKey waiting for a key, and SysFileCopy from or to a named pipe or a device
 such as a terminal (<a href="rexxutil/syswait.html#r-util.syswait.waiting">SysWait</a>,
-<a href="rexxutil/sysgetkey.html#r-util.sysgetkey.terminal">SysGetKey</a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.waiting">SysFileCopy</a>).
+<a href="rexxutil/sysgetkey.html#r-util.sysgetkey.terminal">SysGetKey</a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.waiting">SysFileCopy</a>),
+nor SAY, CHAROUT, LINEOUT and the methods of <code>.OUTPUT</code> and <code>.ERROR</code> that wait for
+room in the program's own standard output or standard error, once they have waited
+10 to 20 ms (<a href="instructions/say.html#r-instr.say.halt">rule</a>, <a href="builtins/charout.html#r-bif.charout.std.halt">rule</a>), nor a trace
+line or an error report that waits there as long.
 SysFileSearch, SysDumpVariables, SysAddRexxMacro and SysLoadRexxMacroSpace on a
 named pipe, and SysFileMove of one to another file system, still hold the others
 up. Narrowed by the
 owner on 2026-12-25, for <code>OPEN</code> and for LINEIN and CHARIN, and on 2026-12-26 for
 streams of records; narrowed on 2026-12-28 for long writes and copies, and on
-2026-12-30 for SysWait, SysGetKey and the copy of a named pipe.</p>
-<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>.</p>
+2026-12-30 for SysWait, SysGetKey and the copy of a named pipe, and for writes to
+the standard streams.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>. Cited in <a href="instructions/say.html">SAY</a>, <a href="builtins/charout.html">CHAROUT</a>.</p>
 <h2 id="deviation-17"><a class="header" href="#deviation-17">17. Withdrawn</a></h2>
 <p>A HALT sent to an activity while others run during its nested wait is taken at
 the activity's next clause, as in ooRexx, except as

@@ -213,7 +213,11 @@ open streams and queues, and goes on with the clause after the call. What either
 one sets later the other does not see, but both use the same files, session
 queue and named queues. <a href="syswait.html">SysWait</a> in the parent waits for the child.
 For a child that ended with EXIT and a whole number from <code>0</code> to <code>255</code> it answers
-256 times that number.</p>
+256 times that number. What the program wrote to its standard output and standard
+error before the call comes before what the child writes there, so the call waits
+where another activity's write there <a href="../instructions/say.html#r-instr.say.halt">waits for room</a>. A halt
+that ends that wait leaves the program without a child, and the call answers <code>-1</code>.
+A test shows this, since the wait needs a reader outside the program.</p>
 <pre><code class="language-rexx">who = 'parent'
 pid = SysFork()
 if pid = 0 then do

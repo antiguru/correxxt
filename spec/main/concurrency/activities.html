@@ -991,8 +991,12 @@ has no room (<a href="../builtins/charout.html#r-bif.charout.apart">the CHAROUT 
 SysFileMove of a file of a megabyte or more (<a href="../rexxutil/sysfilecopy.html#r-util.sysfilecopy.apart">the SysFileCopy
 rule</a>). So do <a href="../rexxutil/syswait.html#r-util.syswait.waiting">SysWait</a>,
 <a href="../rexxutil/sysgetkey.html#r-util.sysgetkey.terminal">SysGetKey waiting for a key</a> and <a href="../rexxutil/sysfilecopy.html#r-util.sysfilecopy.waiting">SysFileCopy from or to a
-named pipe</a>. A test shows this, since
-the wait needs a writer or a reader outside the program.</p>
+named pipe</a>, and SAY, CHAROUT, LINEOUT and the methods of
+<code>.OUTPUT</code> and <code>.ERROR</code> that wait for room in the program's own standard output
+or standard error once they have waited 10 to 20 ms (<a href="../instructions/say.html#r-instr.say.halt">the SAY
+rule</a>, <a href="../builtins/charout.html#r-bif.charout.std.halt">the CHAROUT rule</a>), and so do a
+trace line and an error report. A test shows this,
+since the wait needs a writer or a reader outside the program.</p>
 <div class="rule" id="r-conc.activities.deviation.20"><a href="#r-conc.activities.deviation.20">[conc.activities.deviation.20]</a> <a class="deviation-link" href="../deviations.html#deviation-20">Deviation 20</a></div>
 <p>A wait that no other activity, alarm, ticker or call can end is refused, and
 the program ends with exit code 120. It is, for instance, the wait for the

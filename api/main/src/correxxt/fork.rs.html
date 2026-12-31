@@ -69,105 +69,106 @@
 <a href=#69 id=69 data-nosnippet>69</a>            <span class="self">self</span>.pool.forget_threads();
 <a href=#70 id=70 data-nosnippet>70</a>            <span class="self">self</span>.timer.rejoin();
 <a href=#71 id=71 data-nosnippet>71</a>            <span class="self">self</span>.activities.leave_others();
-<a href=#72 id=72 data-nosnippet>72</a>            <span class="comment">// The rest came from the threads that are gone, or is for the parent.
-<a href=#73 id=73 data-nosnippet>73</a>            </span><span class="kw">let </span><span class="kw-2">mut </span>posted = <span class="self">self</span>.timer.drain();
-<a href=#74 id=74 data-nosnippet>74</a>            posted.retain(|posted| <span class="macro">matches!</span>(posted, Posted::Input(<span class="kw">_</span>)));
-<a href=#75 id=75 data-nosnippet>75</a>            <span class="self">self</span>.input.forget_read(posted.is_empty());
-<a href=#76 id=76 data-nosnippet>76</a>            <span class="self">self</span>.timer.requeue(posted);
-<a href=#77 id=77 data-nosnippet>77</a>        }
-<a href=#78 id=78 data-nosnippet>78</a>        <span class="prelude-val">Ok</span>(pid)
-<a href=#79 id=79 data-nosnippet>79</a>    }
-<a href=#80 id=80 data-nosnippet>80</a>
-<a href=#81 id=81 data-nosnippet>81</a>    <span class="doccomment">/// Runs the rest of the program on this thread and ends the process, for the thread that
-<a href=#82 id=82 data-nosnippet>82</a>    /// forked it without the frames that would. Main has just stopped with `parked`.
-<a href=#83 id=83 data-nosnippet>83</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>end_forked_program(<span class="kw-2">&amp;mut </span><span class="self">self</span>, parked: <span class="prelude-ty">Result</span>&lt;bool, Failure&gt;) -&gt; ! {
-<a href=#84 id=84 data-nosnippet>84</a>        <span class="comment">// This is now the program's own thread.
-<a href=#85 id=85 data-nosnippet>85</a>        </span><span class="self">self</span>.activities.strand.ends_program = <span class="bool-val">false</span>;
-<a href=#86 id=86 data-nosnippet>86</a>        <span class="self">self</span>.activities.strand.unowned = <span class="bool-val">false</span>;
-<a href=#87 id=87 data-nosnippet>87</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(failure) = parked {
-<a href=#88 id=88 data-nosnippet>88</a>            <span class="kw">if </span><span class="self">self</span>.activity.root_end.is_some() {
-<a href=#89 id=89 data-nosnippet>89</a>                <span class="self">self</span>.keep_late_failure(failure);
-<a href=#90 id=90 data-nosnippet>90</a>            } <span class="kw">else </span>{
-<a href=#91 id=91 data-nosnippet>91</a>                <span class="self">self</span>.activities.end_wait_with(failure);
-<a href=#92 id=92 data-nosnippet>92</a>            }
-<a href=#93 id=93 data-nosnippet>93</a>        }
-<a href=#94 id=94 data-nosnippet>94</a>        <span class="kw">let </span>ended = <span class="self">self</span>.await_root_end().map(<span class="kw">crate</span>::run::Ended::value);
-<a href=#95 id=95 data-nosnippet>95</a>        <span class="kw">let </span>ended = <span class="self">self</span>.leave_main(ended, <span class="bool-val">false</span>);
-<a href=#96 id=96 data-nosnippet>96</a>        <span class="kw">let </span>ended = <span class="self">self</span>.trace_refusal.take().map_or(ended, <span class="prelude-val">Err</span>);
-<a href=#97 id=97 data-nosnippet>97</a>        <span class="kw">let </span>path = std::mem::take(<span class="kw-2">&amp;mut </span><span class="self">self</span>.program_path);
-<a href=#98 id=98 data-nosnippet>98</a>        <span class="kw">let </span>outcome = <span class="kw">crate</span>::conclude(<span class="self">self</span>, ended, <span class="kw-2">&amp;</span>path);
-<a href=#99 id=99 data-nosnippet>99</a>        <span class="comment">// As on the thread that ends the program of a process that no fork made.
-<a href=#100 id=100 data-nosnippet>100</a>        </span><span class="kw">crate</span>::signal::block();
-<a href=#101 id=101 data-nosnippet>101</a>        <span class="kw">let </span>end = <span class="self">self</span>.forked_end.expect(<span class="string">"the program could fork"</span>);
-<a href=#102 id=102 data-nosnippet>102</a>        std::process::exit(end(<span class="kw-2">&amp;</span>outcome))
-<a href=#103 id=103 data-nosnippet>103</a>    }
-<a href=#104 id=104 data-nosnippet>104</a>}
-<a href=#105 id=105 data-nosnippet>105</a>
-<a href=#106 id=106 data-nosnippet>106</a><span class="attr">#[cfg(test)]
-<a href=#107 id=107 data-nosnippet>107</a></span><span class="kw">mod </span>tests {
-<a href=#108 id=108 data-nosnippet>108</a>    <span class="doccomment">/// A process that SysFork made ends with the status of a panic, not with 0: on the program's
-<a href=#109 id=109 data-nosnippet>109</a>    /// first thread, and on another one, where main runs while a wait for a FIFO keeps the first.
-<a href=#110 id=110 data-nosnippet>110</a>    </span><span class="attr">#[test]
-<a href=#111 id=111 data-nosnippet>111</a>    </span><span class="kw">fn </span>a_panic_gives_a_forked_process_its_status() {
-<a href=#112 id=112 data-nosnippet>112</a>        <span class="kw">let </span>beside = <span class="string">"address system 'mkfifo' f\n.worker~new~start('reads', f)\n\
-<a href=#113 id=113 data-nosnippet>113</a>             call SysSleep 0.3\n"</span>;
-<a href=#114 id=114 data-nosnippet>114</a>        <span class="kw">for </span>before <span class="kw">in </span>[<span class="string">""</span>, beside] {
-<a href=#115 id=115 data-nosnippet>115</a>            <span class="kw">let </span>source = <span class="macro">format!</span>(
-<a href=#116 id=116 data-nosnippet>116</a>                <span class="string">"f = SysTempFileName('/tmp/fork????')\n{before}\
-<a href=#117 id=117 data-nosnippet>117</a>                 if SysFork() = 0 then exit\n\
-<a href=#118 id=118 data-nosnippet>118</a>                 say SysWait() / 256\n\
-<a href=#119 id=119 data-nosnippet>119</a>                 address system 'test -p' f '&amp;&amp; echo &gt;' f\n\
-<a href=#120 id=120 data-nosnippet>120</a>                 call SysFileDelete f\n\
-<a href=#121 id=121 data-nosnippet>121</a>                 ::class worker\n::method reads\nuse arg f\ncall linein f\n"
-<a href=#122 id=122 data-nosnippet>122</a>            </span>);
-<a href=#123 id=123 data-nosnippet>123</a>            <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program_named(
-<a href=#124 id=124 data-nosnippet>124</a>                <span class="string">b"p"</span>,
-<a href=#125 id=125 data-nosnippet>125</a>                source.into_bytes(),
-<a href=#126 id=126 data-nosnippet>126</a>                <span class="kw">crate</span>::Invocation::none().with_forked_end(|<span class="kw">_</span>| <span class="macro">panic!</span>(<span class="string">"a child's end"</span>)),
-<a href=#127 id=127 data-nosnippet>127</a>            );
-<a href=#128 id=128 data-nosnippet>128</a>            <span class="macro">assert_eq!</span>(
-<a href=#129 id=129 data-nosnippet>129</a>                (
-<a href=#130 id=130 data-nosnippet>130</a>                    String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stdout).as_ref(),
-<a href=#131 id=131 data-nosnippet>131</a>                    outcome.exit_code
-<a href=#132 id=132 data-nosnippet>132</a>                ),
-<a href=#133 id=133 data-nosnippet>133</a>                (<span class="string">"101\n"</span>, <span class="number">0</span>),
-<a href=#134 id=134 data-nosnippet>134</a>                <span class="string">"{before:?} {}"</span>,
-<a href=#135 id=135 data-nosnippet>135</a>                String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr)
-<a href=#136 id=136 data-nosnippet>136</a>            );
-<a href=#137 id=137 data-nosnippet>137</a>        }
-<a href=#138 id=138 data-nosnippet>138</a>    }
-<a href=#139 id=139 data-nosnippet>139</a>
-<a href=#140 id=140 data-nosnippet>140</a>    <span class="doccomment">/// SysFork is refused where main runs above another activity's wait, as it does when no thread
-<a href=#141 id=141 data-nosnippet>141</a>    /// is left: that activity's frames would be the child's. Main goes on, and so does the wait.
-<a href=#142 id=142 data-nosnippet>142</a>    </span><span class="comment">// spec: util.sysfork.deviation.42
-<a href=#143 id=143 data-nosnippet>143</a>    </span><span class="attr">#[test]
-<a href=#144 id=144 data-nosnippet>144</a>    </span><span class="kw">fn </span>main_above_another_activitys_wait_cannot_fork() {
-<a href=#145 id=145 data-nosnippet>145</a>        <span class="kw">let </span>source = <span class="string">"sem = .EventSemaphore~new\n\
-<a href=#146 id=146 data-nosnippet>146</a>             sorts = .sorts~new~start('go', sem)\n\
-<a href=#147 id=147 data-nosnippet>147</a>             call SysSleep 0.1\n\
-<a href=#148 id=148 data-nosnippet>148</a>             signal on syntax\n\
-<a href=#149 id=149 data-nosnippet>149</a>             say 'forked' SysFork()\n\
-<a href=#150 id=150 data-nosnippet>150</a>             exit\n\
-<a href=#151 id=151 data-nosnippet>151</a>             syntax: say condition('o')~message\n\
-<a href=#152 id=152 data-nosnippet>152</a>             sem~post\n\
-<a href=#153 id=153 data-nosnippet>153</a>             say sorts~result SysWait()\n\
-<a href=#154 id=154 data-nosnippet>154</a>             ::class sorts\n::method go\nuse arg sem\n\
-<a href=#155 id=155 data-nosnippet>155</a>             .array~of(2, 1)~sortWith(.waits~new(sem))\nreturn 'sorted'\n\
-<a href=#156 id=156 data-nosnippet>156</a>             ::class waits subclass Comparator\n\
-<a href=#157 id=157 data-nosnippet>157</a>             ::method init\nexpose sem\nuse arg sem\n\
-<a href=#158 id=158 data-nosnippet>158</a>             ::method compare\nexpose sem\nsem~wait\nreturn 1\n"</span>;
-<a href=#159 id=159 data-nosnippet>159</a>        <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program_without_threads(
-<a href=#160 id=160 data-nosnippet>160</a>            source,
-<a href=#161 id=161 data-nosnippet>161</a>            <span class="kw">crate</span>::Invocation::none().with_forked_end(|outcome| outcome.exit_code),
-<a href=#162 id=162 data-nosnippet>162</a>            <span class="kw">crate</span>::INTERPRETER_STACK_BYTES,
-<a href=#163 id=163 data-nosnippet>163</a>        );
-<a href=#164 id=164 data-nosnippet>164</a>        <span class="macro">assert_eq!</span>(
-<a href=#165 id=165 data-nosnippet>165</a>            String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stdout),
-<a href=#166 id=166 data-nosnippet>166</a>            <span class="string">"Failure in system service: SysFork cannot make a child process while another activity \
-<a href=#167 id=167 data-nosnippet>167</a>             waits below it on the same thread.\nsorted -1\n"</span>,
-<a href=#168 id=168 data-nosnippet>168</a>            <span class="string">"{}"</span>,
-<a href=#169 id=169 data-nosnippet>169</a>            String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr)
-<a href=#170 id=170 data-nosnippet>170</a>        );
-<a href=#171 id=171 data-nosnippet>171</a>    }
-<a href=#172 id=172 data-nosnippet>172</a>}
+<a href=#72 id=72 data-nosnippet>72</a>            <span class="self">self</span>.leave_moved_output();
+<a href=#73 id=73 data-nosnippet>73</a>            <span class="comment">// The rest came from the threads that are gone, or is for the parent.
+<a href=#74 id=74 data-nosnippet>74</a>            </span><span class="kw">let </span><span class="kw-2">mut </span>posted = <span class="self">self</span>.timer.drain();
+<a href=#75 id=75 data-nosnippet>75</a>            posted.retain(|posted| <span class="macro">matches!</span>(posted, Posted::Input(<span class="kw">_</span>)));
+<a href=#76 id=76 data-nosnippet>76</a>            <span class="self">self</span>.input.forget_read(posted.is_empty());
+<a href=#77 id=77 data-nosnippet>77</a>            <span class="self">self</span>.timer.requeue(posted);
+<a href=#78 id=78 data-nosnippet>78</a>        }
+<a href=#79 id=79 data-nosnippet>79</a>        <span class="prelude-val">Ok</span>(pid)
+<a href=#80 id=80 data-nosnippet>80</a>    }
+<a href=#81 id=81 data-nosnippet>81</a>
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="doccomment">/// Runs the rest of the program on this thread and ends the process, for the thread that
+<a href=#83 id=83 data-nosnippet>83</a>    /// forked it without the frames that would. Main has just stopped with `parked`.
+<a href=#84 id=84 data-nosnippet>84</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>end_forked_program(<span class="kw-2">&amp;mut </span><span class="self">self</span>, parked: <span class="prelude-ty">Result</span>&lt;bool, Failure&gt;) -&gt; ! {
+<a href=#85 id=85 data-nosnippet>85</a>        <span class="comment">// This is now the program's own thread.
+<a href=#86 id=86 data-nosnippet>86</a>        </span><span class="self">self</span>.activities.strand.ends_program = <span class="bool-val">false</span>;
+<a href=#87 id=87 data-nosnippet>87</a>        <span class="self">self</span>.activities.strand.unowned = <span class="bool-val">false</span>;
+<a href=#88 id=88 data-nosnippet>88</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(failure) = parked {
+<a href=#89 id=89 data-nosnippet>89</a>            <span class="kw">if </span><span class="self">self</span>.activity.root_end.is_some() {
+<a href=#90 id=90 data-nosnippet>90</a>                <span class="self">self</span>.keep_late_failure(failure);
+<a href=#91 id=91 data-nosnippet>91</a>            } <span class="kw">else </span>{
+<a href=#92 id=92 data-nosnippet>92</a>                <span class="self">self</span>.activities.end_wait_with(failure);
+<a href=#93 id=93 data-nosnippet>93</a>            }
+<a href=#94 id=94 data-nosnippet>94</a>        }
+<a href=#95 id=95 data-nosnippet>95</a>        <span class="kw">let </span>ended = <span class="self">self</span>.await_root_end().map(<span class="kw">crate</span>::run::Ended::value);
+<a href=#96 id=96 data-nosnippet>96</a>        <span class="kw">let </span>ended = <span class="self">self</span>.leave_main(ended, <span class="bool-val">false</span>);
+<a href=#97 id=97 data-nosnippet>97</a>        <span class="kw">let </span>ended = <span class="self">self</span>.trace_refusal.take().map_or(ended, <span class="prelude-val">Err</span>);
+<a href=#98 id=98 data-nosnippet>98</a>        <span class="kw">let </span>path = std::mem::take(<span class="kw-2">&amp;mut </span><span class="self">self</span>.program_path);
+<a href=#99 id=99 data-nosnippet>99</a>        <span class="kw">let </span>outcome = <span class="kw">crate</span>::conclude(<span class="self">self</span>, ended, <span class="kw-2">&amp;</span>path);
+<a href=#100 id=100 data-nosnippet>100</a>        <span class="comment">// As on the thread that ends the program of a process that no fork made.
+<a href=#101 id=101 data-nosnippet>101</a>        </span><span class="kw">crate</span>::signal::block();
+<a href=#102 id=102 data-nosnippet>102</a>        <span class="kw">let </span>end = <span class="self">self</span>.forked_end.expect(<span class="string">"the program could fork"</span>);
+<a href=#103 id=103 data-nosnippet>103</a>        std::process::exit(end(<span class="kw-2">&amp;</span>outcome))
+<a href=#104 id=104 data-nosnippet>104</a>    }
+<a href=#105 id=105 data-nosnippet>105</a>}
+<a href=#106 id=106 data-nosnippet>106</a>
+<a href=#107 id=107 data-nosnippet>107</a><span class="attr">#[cfg(test)]
+<a href=#108 id=108 data-nosnippet>108</a></span><span class="kw">mod </span>tests {
+<a href=#109 id=109 data-nosnippet>109</a>    <span class="doccomment">/// A process that SysFork made ends with the status of a panic, not with 0: on the program's
+<a href=#110 id=110 data-nosnippet>110</a>    /// first thread, and on another one, where main runs while a wait for a FIFO keeps the first.
+<a href=#111 id=111 data-nosnippet>111</a>    </span><span class="attr">#[test]
+<a href=#112 id=112 data-nosnippet>112</a>    </span><span class="kw">fn </span>a_panic_gives_a_forked_process_its_status() {
+<a href=#113 id=113 data-nosnippet>113</a>        <span class="kw">let </span>beside = <span class="string">"address system 'mkfifo' f\n.worker~new~start('reads', f)\n\
+<a href=#114 id=114 data-nosnippet>114</a>             call SysSleep 0.3\n"</span>;
+<a href=#115 id=115 data-nosnippet>115</a>        <span class="kw">for </span>before <span class="kw">in </span>[<span class="string">""</span>, beside] {
+<a href=#116 id=116 data-nosnippet>116</a>            <span class="kw">let </span>source = <span class="macro">format!</span>(
+<a href=#117 id=117 data-nosnippet>117</a>                <span class="string">"f = SysTempFileName('/tmp/fork????')\n{before}\
+<a href=#118 id=118 data-nosnippet>118</a>                 if SysFork() = 0 then exit\n\
+<a href=#119 id=119 data-nosnippet>119</a>                 say SysWait() / 256\n\
+<a href=#120 id=120 data-nosnippet>120</a>                 address system 'test -p' f '&amp;&amp; echo &gt;' f\n\
+<a href=#121 id=121 data-nosnippet>121</a>                 call SysFileDelete f\n\
+<a href=#122 id=122 data-nosnippet>122</a>                 ::class worker\n::method reads\nuse arg f\ncall linein f\n"
+<a href=#123 id=123 data-nosnippet>123</a>            </span>);
+<a href=#124 id=124 data-nosnippet>124</a>            <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program_named(
+<a href=#125 id=125 data-nosnippet>125</a>                <span class="string">b"p"</span>,
+<a href=#126 id=126 data-nosnippet>126</a>                source.into_bytes(),
+<a href=#127 id=127 data-nosnippet>127</a>                <span class="kw">crate</span>::Invocation::none().with_forked_end(|<span class="kw">_</span>| <span class="macro">panic!</span>(<span class="string">"a child's end"</span>)),
+<a href=#128 id=128 data-nosnippet>128</a>            );
+<a href=#129 id=129 data-nosnippet>129</a>            <span class="macro">assert_eq!</span>(
+<a href=#130 id=130 data-nosnippet>130</a>                (
+<a href=#131 id=131 data-nosnippet>131</a>                    String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stdout).as_ref(),
+<a href=#132 id=132 data-nosnippet>132</a>                    outcome.exit_code
+<a href=#133 id=133 data-nosnippet>133</a>                ),
+<a href=#134 id=134 data-nosnippet>134</a>                (<span class="string">"101\n"</span>, <span class="number">0</span>),
+<a href=#135 id=135 data-nosnippet>135</a>                <span class="string">"{before:?} {}"</span>,
+<a href=#136 id=136 data-nosnippet>136</a>                String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr)
+<a href=#137 id=137 data-nosnippet>137</a>            );
+<a href=#138 id=138 data-nosnippet>138</a>        }
+<a href=#139 id=139 data-nosnippet>139</a>    }
+<a href=#140 id=140 data-nosnippet>140</a>
+<a href=#141 id=141 data-nosnippet>141</a>    <span class="doccomment">/// SysFork is refused where main runs above another activity's wait, as it does when no thread
+<a href=#142 id=142 data-nosnippet>142</a>    /// is left: that activity's frames would be the child's. Main goes on, and so does the wait.
+<a href=#143 id=143 data-nosnippet>143</a>    </span><span class="comment">// spec: util.sysfork.deviation.42
+<a href=#144 id=144 data-nosnippet>144</a>    </span><span class="attr">#[test]
+<a href=#145 id=145 data-nosnippet>145</a>    </span><span class="kw">fn </span>main_above_another_activitys_wait_cannot_fork() {
+<a href=#146 id=146 data-nosnippet>146</a>        <span class="kw">let </span>source = <span class="string">"sem = .EventSemaphore~new\n\
+<a href=#147 id=147 data-nosnippet>147</a>             sorts = .sorts~new~start('go', sem)\n\
+<a href=#148 id=148 data-nosnippet>148</a>             call SysSleep 0.1\n\
+<a href=#149 id=149 data-nosnippet>149</a>             signal on syntax\n\
+<a href=#150 id=150 data-nosnippet>150</a>             say 'forked' SysFork()\n\
+<a href=#151 id=151 data-nosnippet>151</a>             exit\n\
+<a href=#152 id=152 data-nosnippet>152</a>             syntax: say condition('o')~message\n\
+<a href=#153 id=153 data-nosnippet>153</a>             sem~post\n\
+<a href=#154 id=154 data-nosnippet>154</a>             say sorts~result SysWait()\n\
+<a href=#155 id=155 data-nosnippet>155</a>             ::class sorts\n::method go\nuse arg sem\n\
+<a href=#156 id=156 data-nosnippet>156</a>             .array~of(2, 1)~sortWith(.waits~new(sem))\nreturn 'sorted'\n\
+<a href=#157 id=157 data-nosnippet>157</a>             ::class waits subclass Comparator\n\
+<a href=#158 id=158 data-nosnippet>158</a>             ::method init\nexpose sem\nuse arg sem\n\
+<a href=#159 id=159 data-nosnippet>159</a>             ::method compare\nexpose sem\nsem~wait\nreturn 1\n"</span>;
+<a href=#160 id=160 data-nosnippet>160</a>        <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program_without_threads(
+<a href=#161 id=161 data-nosnippet>161</a>            source,
+<a href=#162 id=162 data-nosnippet>162</a>            <span class="kw">crate</span>::Invocation::none().with_forked_end(|outcome| outcome.exit_code),
+<a href=#163 id=163 data-nosnippet>163</a>            <span class="kw">crate</span>::INTERPRETER_STACK_BYTES,
+<a href=#164 id=164 data-nosnippet>164</a>        );
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="macro">assert_eq!</span>(
+<a href=#166 id=166 data-nosnippet>166</a>            String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stdout),
+<a href=#167 id=167 data-nosnippet>167</a>            <span class="string">"Failure in system service: SysFork cannot make a child process while another activity \
+<a href=#168 id=168 data-nosnippet>168</a>             waits below it on the same thread.\nsorted -1\n"</span>,
+<a href=#169 id=169 data-nosnippet>169</a>            <span class="string">"{}"</span>,
+<a href=#170 id=170 data-nosnippet>170</a>            String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr)
+<a href=#171 id=171 data-nosnippet>171</a>        );
+<a href=#172 id=172 data-nosnippet>172</a>    }
+<a href=#173 id=173 data-nosnippet>173</a>}
 </code></pre></div></section></main></body></html>

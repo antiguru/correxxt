@@ -400,10 +400,26 @@ NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
 for the methods of <code>.OUTPUT</code> too. A write to a stream object named <code>STDOUT</code>,
 such as <code>.STDOUT</code>'s, takes the halt as any other that a clause's wait asks for
 (<a href="../concurrency/halt.html#r-conc.halt.pending.handlers">the rule</a>), as in ooRexx. How many of the characters reached the pipe is
-not specified, and the next write tries the standard output again. A <code>halt</code> of
-the activity's message leaves the write waiting, and so does a halt of any kind
-for a write to the standard error, as in ooRexx. A test shows this, since the
-write needs a reader outside the program.</p>
+not specified, and the next write tries the standard output again. A halting
+signal ends a write to the standard error in the same way, where ooRexx goes on
+waiting (<a href="../deviations.html#deviation-10">Deviation 10</a>): CHAROUT and LINEOUT to <code>STDERR</code>, the methods of
+<code>.ERROR</code>, and the trace lines and error reports that the interpreter writes
+there. A CHAROUT, LINEOUT, method of <code>.OUTPUT</code> or <code>.ERROR</code>, trace line or error
+report that still waits a slice of 10 to 20 ms after its write began lets the
+other activities run while it waits, as in ooRexx (<a href="../deviations.html#deviation-16">Deviation 16</a>), and a <code>halt</code>
+of the activity's message, or one that native code asks for, then ends it as a
+signal does, where ooRexx goes on waiting (<a href="../deviations.html#deviation-10">Deviation 10</a>); a later write of the
+program to the same stream waits for it to end. Only a signal ends an error
+report's wait, since the code that a <code>halt</code> would stop has ended by then. Three kinds
+of write to the standard error break off where it takes nothing for half a
+second, so a program whose standard error nobody reads ends on Ctrl-C, with the
+HALT's code: a write that begins before the activity has taken a HALT that a
+signal, a message's <code>halt</code> or native code asked for, such as the trace line of the clause that takes it; the <code>&lt;I&lt;</code> lines of
+the routines and methods that a HALT leaves which no trap takes; and the error
+report of such a HALT that a signal asked for. The rest of such a report is not
+written. A signal whose HALT the activity has taken, or that another interpreter
+instance of the process took, breaks off no later write. Tests show this, since
+the write needs a reader outside the program.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.charout.deviation.40"><a href="#r-bif.charout.deviation.40">[bif.charout.deviation.40]</a> <a class="deviation-link" href="../deviations.html#deviation-40">Deviation 40</a></div>
 <p>CHAROUT to the standard output writes to the stream that SAY writes to. When that is a
