@@ -7,10 +7,11 @@ use std::thread::{JoinHandle, ThreadId};
 
 use crate::sync::Watch;
 
-/// A pool thread's stack: the interpreter thread's, since a callback runs
-/// Rexx code there, and the translator's and the collector's depth limits
-/// are measured against that size.
-pub(crate) const POOL_STACK_BYTES: usize = crate::INTERPRETER_STACK_BYTES;
+/// A pool thread's stack: a third of the interpreter thread's, so that a
+/// hundred blocked native calls fit in an address space of 8 GB (#2312). The
+/// stack check measures what is left of each thread's own stack, so a callback
+/// runs Rexx code less deep there than on the interpreter thread.
+pub(crate) const POOL_STACK_BYTES: usize = 64 * 1024 * 1024;
 
 /// The most threads an interpreter's pool keeps. A job that finds every
 /// thread busy gets a thread beyond the bound, which ends once the pool is

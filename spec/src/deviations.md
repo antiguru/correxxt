@@ -2316,7 +2316,7 @@ activity goes on as a ready activity does, also where the thread running the
 others is inside a nested construct, such as a method that `run` runs or an
 `UNINIT` method that a collection runs; ooRexx lets it go on at once. At most
 128 callbacks of such calls are under way at a time, 2 on a 32-bit platform, and
-no more than one for each 1.5 GiB of address space that the process may use. One
+no more than one for each 512 MiB of address space that the process may use. One
 more begins once another has returned, or after a second in which none has; one
 that a callback under way waits for, or that belongs to a call it made, begins
 at once. So does one that asks only for a value, such as a new string, an item
@@ -2328,13 +2328,15 @@ system gives no further thread, a call made by a callback is served by the
 thread that waits for the callback. It then goes on only once that thread has
 left each nested construct it entered meanwhile; one there that waits for that
 activity waits until its wait ends some other way, or for ever. Each blocked
-call, and each thread that runs the others, takes 192 MiB of address space, so a
-few calls can use up what the process has: from about eight at once on a 32-bit
-platform, or 24 under a limit of 8 GiB, a call may raise SYNTAX 48.1, and a
-callback's wait for a guard lock may end the program with exit code 120 or last
-for ever. ooRexx begins every callback at once. Ruled by the owner on 2026-12-16
-(#1701). It held every call's activity back until such a construct ended, until
-the redesign that ruling called for narrowed it, and then every call a callback
+call, and each thread that runs the others, takes 64 MiB of address space. Under
+a limit on it, a call that finds no room for another thread waits as said above,
+so that 100 calls that block at once take 7 seconds under a limit of 8 GB, where
+ooRexx takes 4. On a 32-bit platform, whose address space holds fewer such
+threads, a call may raise SYNTAX 48.1 where many block at once, and a callback's
+wait for a guard lock may end the program with exit code 120 or last for ever.
+ooRexx begins every callback at once. Ruled by the owner on 2026-12-16 (#1701).
+It held every call's activity back until such a construct ended, until the
+redesign that ruling called for narrowed it, and then every call a callback
 made, until the owner ruled on 2026-12-24 that those go on too (#2080).
 
 ## 236. Withdrawn
