@@ -3311,6 +3311,15 @@ supplier answer. ooRexx leaves its place in the array empty. The array's `items`
 counts that place, but `hasIndex` answers 0 for it and a DO OVER leaves it out
 (upstream bug #2362). Ruled by the owner on 2026-12-31 (#2311).
 
+## 327. A native request on an object of another class
+
+36 requests of the native API work on an object of one class. An object of
+another class raises `SYNTAX 98.901` in each of them. ooRexx checks the class in
+the ten requests for a string table, a directory and a supplier. In the other 26,
+which work on an array, a stem, a package, a method, a routine or a variable
+reference ([rule](r:native.calls.deviation.327)), it does not, and crashes or
+answers what it finds in the object's memory. Ruled by the owner on 2026-12-31.
+
 ## 328. CHARIN after CHARS on an unbuffered stream
 
 On a transient stream that is opened with `NOBUFFER`, such as a named pipe, a

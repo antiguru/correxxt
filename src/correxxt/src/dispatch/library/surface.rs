@@ -446,11 +446,20 @@ impl Surface for Interp {
         Some(self.served(answered))
     }
 
-    fn store_put(&mut self, table: ObjRef, index: &[u8], item: ObjRef) -> Option<Result<(), ()>> {
+    fn store_put(
+        &mut self,
+        table: ObjRef,
+        index: &[u8],
+        item: Option<ObjRef>,
+    ) -> Option<Result<(), ()>> {
         if !hash::owns(self, table) {
             return None;
         }
-        match hash::native_put(self, table, index, item) {
+        let put = match item {
+            Some(item) => hash::native_put(self, table, index, item),
+            None => Err(Raised::missing_named_argument("item").into()),
+        };
+        match put {
             Ok(()) => Some(Ok(())),
             Err(failure) => {
                 self.hold_native_condition(failure);

@@ -707,6 +707,66 @@ RexxRoutine3(CSTRING, FxConditionPut, CSTRING, name, CSTRING, entry, OPTIONAL_Re
     return "returned";
 }
 
+// Makes the request `name` of the thread interface on `object`, whatever its class is, with the
+// index `A` or 1 where it takes one and `v` as the value to store: its answer, or `done` where it
+// has none. A condition that it raises is left for the caller.
+// Serves r[native.calls.wrong-object].
+RexxRoutine2(RexxObjectPtr, FxRequest, CSTRING, name, RexxObjectPtr, object)
+{
+    RexxThreadContext *thread = context->threadContext;
+    RexxObjectPtr value = context->String("v");
+    RexxObjectPtr answer = NULLOBJECT;
+#define ANSWER(request, call) else if (strcmp(name, request) == 0) answer = call
+#define DO(request, call) else if (strcmp(name, request) == 0) call
+#define COUNT(call) thread->WholeNumberToObject((wholenumber_t)(call))
+    if (strcmp(name, "DirectoryPut") == 0) thread->DirectoryPut((RexxDirectoryObject)object, value, "A");
+    ANSWER("DirectoryAt", thread->DirectoryAt((RexxDirectoryObject)object, "A"));
+    ANSWER("DirectoryRemove", thread->DirectoryRemove((RexxDirectoryObject)object, "A"));
+    DO("StringTablePut", thread->StringTablePut((RexxStringTableObject)object, value, "A"));
+    ANSWER("StringTableAt", thread->StringTableAt((RexxStringTableObject)object, "A"));
+    ANSWER("StringTableRemove", thread->StringTableRemove((RexxStringTableObject)object, "A"));
+    ANSWER("SupplierItem", thread->SupplierItem((RexxSupplierObject)object));
+    ANSWER("SupplierIndex", thread->SupplierIndex((RexxSupplierObject)object));
+    ANSWER("SupplierAvailable", COUNT(thread->SupplierAvailable((RexxSupplierObject)object)));
+    DO("SupplierNext", thread->SupplierNext((RexxSupplierObject)object));
+    DO("ArrayPut", thread->ArrayPut((RexxArrayObject)object, value, 1));
+    ANSWER("ArrayAt", thread->ArrayAt((RexxArrayObject)object, 1));
+    ANSWER("ArrayAppend", COUNT(thread->ArrayAppend((RexxArrayObject)object, value)));
+    ANSWER("ArrayAppendString", COUNT(thread->ArrayAppendString((RexxArrayObject)object, "v", 1)));
+    ANSWER("ArraySize", COUNT(thread->ArraySize((RexxArrayObject)object)));
+    ANSWER("ArrayItems", COUNT(thread->ArrayItems((RexxArrayObject)object)));
+    ANSWER("ArrayDimension", COUNT(thread->ArrayDimension((RexxArrayObject)object)));
+    DO("SetStemElement", thread->SetStemElement((RexxStemObject)object, "A", value));
+    ANSWER("GetStemElement", thread->GetStemElement((RexxStemObject)object, "A"));
+    DO("DropStemElement", thread->DropStemElement((RexxStemObject)object, "A"));
+    DO("SetStemArrayElement", thread->SetStemArrayElement((RexxStemObject)object, 1, value));
+    ANSWER("GetStemArrayElement", thread->GetStemArrayElement((RexxStemObject)object, 1));
+    DO("DropStemArrayElement", thread->DropStemArrayElement((RexxStemObject)object, 1));
+    ANSWER("GetAllStemElements", (RexxObjectPtr)thread->GetAllStemElements((RexxStemObject)object));
+    ANSWER("GetStemValue", thread->GetStemValue((RexxStemObject)object));
+    ANSWER("GetPackageRoutines", (RexxObjectPtr)thread->GetPackageRoutines((RexxPackageObject)object));
+    ANSWER("GetPackagePublicRoutines",
+           (RexxObjectPtr)thread->GetPackagePublicRoutines((RexxPackageObject)object));
+    ANSWER("GetPackageClasses", (RexxObjectPtr)thread->GetPackageClasses((RexxPackageObject)object));
+    ANSWER("GetPackagePublicClasses",
+           (RexxObjectPtr)thread->GetPackagePublicClasses((RexxPackageObject)object));
+    ANSWER("GetPackageMethods", (RexxObjectPtr)thread->GetPackageMethods((RexxPackageObject)object));
+    ANSWER("FindPackageClass",
+           (RexxObjectPtr)thread->FindPackageClass((RexxPackageObject)object, "STRING"));
+    ANSWER("GetRoutinePackage", (RexxObjectPtr)thread->GetRoutinePackage((RexxRoutineObject)object));
+    ANSWER("GetMethodPackage", (RexxObjectPtr)thread->GetMethodPackage((RexxMethodObject)object));
+    ANSWER("VariableReferenceName",
+           (RexxObjectPtr)thread->VariableReferenceName((RexxVariableReferenceObject)object));
+    ANSWER("VariableReferenceValue",
+           thread->VariableReferenceValue((RexxVariableReferenceObject)object));
+    DO("SetVariableReferenceValue",
+       thread->SetVariableReferenceValue((RexxVariableReferenceObject)object, value));
+#undef ANSWER
+#undef DO
+#undef COUNT
+    return answer == NULLOBJECT ? context->String("done") : answer;
+}
+
 // Answers an Array that NewArray makes with `size` slots.
 // Serves r[native.calls.new-array].
 RexxRoutine1(RexxArrayObject, FxNewArray, size_t, size)
@@ -896,6 +956,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
     REXX_TYPED_ROUTINE(FxConditionPut, FxConditionPut),
     REXX_TYPED_ROUTINE(FxNewArray, FxNewArray),
+    REXX_TYPED_ROUTINE(FxRequest, FxRequest),
     REXX_TYPED_ROUTINE(FxCallRoutine, FxCallRoutine),
     REXX_TYPED_ROUTINE(FxStillLives, FxStillLives),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),

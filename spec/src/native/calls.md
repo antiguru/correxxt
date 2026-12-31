@@ -1,7 +1,7 @@
 ---
 element: "Native routines and methods"
 kind: concept
-deviations: [95, 173, 297, 324]
+deviations: [95, 173, 297, 324, 327]
 ---
 
 # Native routines and methods
@@ -1719,6 +1719,117 @@ a = fxnewarray(0); a[2, 2] = 'x'; say a~dimension
 0 0 0 1
 1 3 0
 2
+```
+
+r[native.calls.wrong-object]
+A native routine may ask for an entry of a `StringTable` or a `Directory`, or
+for the state of a `Supplier`. Every request of this kind names the class of
+the object that it works on, an object of a subclass included, and the six
+requests for a `StringTable` or a `Directory` also take the other hashed
+collections. An object of any other class raises `SYNTAX 98.901` in the
+routine, and none of its methods runs.
+
+```rexx
+do name over .array~of('StringTablePut', 'StringTableAt', 'StringTableRemove',,
+    'DirectoryPut', 'DirectoryAt', 'DirectoryRemove', 'SupplierItem',,
+    'SupplierIndex', 'SupplierAvailable', 'SupplierNext')
+  call try name, .n6zqw~new
+end
+call try 'DirectoryAt', .array~of('one')
+call try 'DirectoryPut', .table~new
+call try 'SupplierItem', .array~of('one')~supplier
+exit
+try:
+  signal on syntax
+  say arg(1) fxrequest(arg(1), arg(2))
+  return
+syntax:
+  say arg(1) condition('o')~code
+  return
+::requires 'specfixture' LIBRARY
+::class n6zqw
+::method unknown
+  say 'ran' arg(1)
+```
+
+```output
+StringTablePut 98.901
+StringTableAt 98.901
+StringTableRemove 98.901
+DirectoryPut 98.901
+DirectoryAt 98.901
+DirectoryRemove 98.901
+SupplierItem 98.901
+SupplierIndex 98.901
+SupplierAvailable 98.901
+SupplierNext 98.901
+DirectoryAt 98.901
+DirectoryPut done
+SupplierItem one
+```
+
+r[native.calls.deviation.327]
+The same holds for each request that works on an array, a stem, a package, a
+method, a routine or a variable reference: an object of another class raises
+`SYNTAX 98.901` ([the rule for collections](r:native.calls.wrong-object)). ooRexx
+does not look at the class, and crashes or answers what it finds in the memory
+of the object. The example is not run on ooRexx.
+
+```rexx no-oracle
+do name over .array~of('ArrayPut', 'ArrayAt', 'ArrayAppend',,
+    'ArrayAppendString', 'ArraySize', 'ArrayItems', 'ArrayDimension',,
+    'SetStemElement', 'GetStemElement', 'DropStemElement',,
+    'SetStemArrayElement', 'GetStemArrayElement', 'DropStemArrayElement',,
+    'GetAllStemElements', 'GetStemValue', 'GetPackageRoutines',,
+    'GetPackagePublicRoutines', 'GetPackageClasses', 'GetPackagePublicClasses',,
+    'GetPackageMethods', 'FindPackageClass', 'GetRoutinePackage',,
+    'GetMethodPackage', 'VariableReferenceName', 'VariableReferenceValue',,
+    'SetVariableReferenceValue')
+  call try name, .n7zqw~new
+end
+call try 'ArrayItems', .array~of('one', 'two')
+exit
+try:
+  signal on syntax
+  say arg(1) fxrequest(arg(1), arg(2))
+  return
+syntax:
+  say arg(1) condition('o')~code
+  return
+::requires 'specfixture' LIBRARY
+::class n7zqw
+::method unknown
+  say 'ran' arg(1)
+```
+
+```output
+ArrayPut 98.901
+ArrayAt 98.901
+ArrayAppend 98.901
+ArrayAppendString 98.901
+ArraySize 98.901
+ArrayItems 98.901
+ArrayDimension 98.901
+SetStemElement 98.901
+GetStemElement 98.901
+DropStemElement 98.901
+SetStemArrayElement 98.901
+GetStemArrayElement 98.901
+DropStemArrayElement 98.901
+GetAllStemElements 98.901
+GetStemValue 98.901
+GetPackageRoutines 98.901
+GetPackagePublicRoutines 98.901
+GetPackageClasses 98.901
+GetPackagePublicClasses 98.901
+GetPackageMethods 98.901
+FindPackageClass 98.901
+GetRoutinePackage 98.901
+GetMethodPackage 98.901
+VariableReferenceName 98.901
+VariableReferenceValue 98.901
+SetVariableReferenceValue 98.901
+ArrayItems 2
 ```
 
 r[native.calls.released]
