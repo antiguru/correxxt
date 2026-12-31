@@ -145804,7 +145804,7 @@ str [TRUE] [] String
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="built-in-functions"><a class="header" href="#built-in-functions">Built-in functions</a></h1>
 <p class="references">ANSI: 9.2.1; rexxref: Functions &gt; Built-in Functions</p>
-<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-4">D4</a>, <a href="builtins/../deviations.html#deviation-98">D98</a>, <a href="builtins/../deviations.html#deviation-99">D99</a></p>
+<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-4">D4</a>, <a href="builtins/../deviations.html#deviation-98">D98</a>, <a href="builtins/../deviations.html#deviation-99">D99</a>, <a href="builtins/../deviations.html#deviation-325">D325</a></p>
 <p>This chapter has a page for each builtin function, and each page specifies the
 function call. The rules here hold for every builtin call. The pages link to
 these rules, and to the <a href="builtins/../conventions.html">conventions</a>, instead of restating
@@ -147067,6 +147067,17 @@ d: say condition('o')~code
 93.958
 93.958
 </code></pre>
+<div class="rule" id="r-bif.index.stream.transient.message.deviation.325"><a href="builtins/index.html#r-bif.index.stream.transient.message.deviation.325">[bif.index.stream.transient.message.deviation.325]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-325">Deviation 325</a></div>
+<p>On Windows, the writer of a named pipe can send messages. A program can open the
+pipe by the name of its machine, as <code>\\server\pipe\name</code>, or on that machine as
+<code>\\.\pipe\name</code>. Under both names LINEIN and CHARIN read every character of a
+message, in order, whatever the length of the message and however many
+characters the call takes, and CHARS and LINES answer 1 for a message and take
+nothing from it (<a href="builtins/../deviations.html#deviation-325">Deviation 325</a>). Under the name of the machine, ooRexx's first
+read of a message longer than 4096 bytes fails with <code>ERROR:22</code>, and the 4096
+bytes that it took are lost to the later reads. There CHARS and LINES answer 0
+and lose the start of the message too, and on a stream opened with <code>NOBUFFER</code>
+they do so for a shorter message as well.</p>
 <div class="rule" id="r-bif.index.stream.counted"><a href="builtins/index.html#r-bif.index.stream.counted">[bif.index.stream.counted]</a></div>
 <p>On a standard output that is a file, CHAROUT's start and LINEOUT's line number
 are the write position, as for any file. Where that file is open for writing
@@ -149269,7 +149280,7 @@ say (changestr('x', s, 'y') == s) (changestr('', s, 'y') == 'banana')
 <pre><code>CHARIN([name] [, [start] [, length]])
 </code></pre>
 <p class="references">ANSI: 9.7.1; rexxref: Functions &gt; Built-in Functions &gt; CHARIN (Character Input)</p>
-<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-274">D274</a></p>
+<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-274">D274</a>, <a href="builtins/../deviations.html#deviation-328">D328</a></p>
 <p>CHARIN reads characters from a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> and answers
 them as a string. It reads from the stream's read position, which a <code>start</code>
 argument can set first, and it reads as many characters as <code>length</code> asks
@@ -149522,6 +149533,23 @@ say 'SYNTAX' condition('o')~code
 call sysfiledelete f
 </code></pre>
 <pre><code class="language-output">hello NOTREADY:EOF
+</code></pre>
+<div class="rule" id="r-bif.charin.deviation.328"><a href="builtins/charin.html#r-bif.charin.deviation.328">[bif.charin.deviation.328]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-328">Deviation 328</a></div>
+<p>A character that CHARS or LINES has found on a transient stream is the first one
+that the next CHARIN returns, and the characters after it follow in order,
+whatever the options of the stream and the <code>length</code> (<a href="builtins/../deviations.html#deviation-328">Deviation 328</a>). On a stream
+opened with <code>NOBUFFER</code>, ooRexx's CHARIN with a <code>length</code> of two or more returns
+the character found, then one that was never sent, and then the next ones. The
+last character that belongs to the <code>length</code> is missing, also for later reads.</p>
+<pre><code class="language-rexx">f = 'spec-charin-unbuffered.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(printf abcdef; sleep 1) &gt;' f '&amp;'
+call stream f, 'c', 'open read nobuffer'
+say chars(f) charin(f, , 3) charin(f, , 3)
+call stream f, 'c', 'close'
+address system 'rm -f' f
+</code></pre>
+<pre><code class="language-output">1 abc def
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="charout"><a class="header" href="#charout">CHAROUT</a></h1>
 <pre><code>CHAROUT([name] [, [string] [, start]])
@@ -167177,6 +167205,16 @@ error, though it stays after a <code>define</code>, a <code>delete</code> and a 
 instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
 owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="classes/methods.html#r-class.methods.deviation.323"><code>class.methods.deviation.323</code></a>.</p>
+<h2 id="deviation-325"><a class="header" href="#deviation-325">325. A long message from a pipe on Windows</a></h2>
+<p>On Windows, a stream reads a message of any length whole from a named pipe that
+is opened by the name of a machine, as <code>\\server\pipe\name</code>
+(<a href="builtins/index.html#r-bif.index.stream.transient.message.deviation.325">rule</a>). Both engines read
+the same message whole where the pipe is opened as <code>\\.\pipe\name</code>. In ooRexx
+the first read of a message longer than 4096 bytes fails under the machine's
+name, and the bytes that it took are lost (upstream bug #2360). CHARS and LINES
+answer 0 for such a message and lose its start too, and on a stream opened with
+<code>NOBUFFER</code> for a shorter one as well. Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="builtins/index.html#r-bif.index.stream.transient.message.deviation.325"><code>bif.index.stream.transient.message.deviation.325</code></a>.</p>
 <h2 id="deviation-326"><a class="header" href="#deviation-326">326. The value of a Directory's method that returns nothing</a></h2>
 <p>The array that <code>allItems</code> of a <code>Directory</code> answers holds <code>.nil</code> for a method that
 returns nothing (<a href="classes/directory.html#r-class.directory.makearray.deviation.326">rule</a>), as <code>at</code> and the
@@ -167184,6 +167222,15 @@ supplier answer. ooRexx leaves its place in the array empty. The array's <code>i
 counts that place, but <code>hasIndex</code> answers 0 for it and a DO OVER leaves it out. Ruled
 by the owner on 2026-12-31 (#2311).</p>
 <p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.326"><code>class.directory.makearray.deviation.326</code></a>.</p>
+<h2 id="deviation-328"><a class="header" href="#deviation-328">328. CHARIN after CHARS on an unbuffered stream</a></h2>
+<p>On a transient stream that is opened with <code>NOBUFFER</code>, such as a named pipe, a
+CHARIN after CHARS or LINES returns the characters that were sent, in order
+(<a href="builtins/charin.html#r-bif.charin.deviation.328">rule</a>), as it does on a buffered stream and as
+CHARINs of one character do in ooRexx too. In ooRexx a CHARIN of two or more
+characters returns the first one, then one that was never sent, and loses the
+last one that it was asked for. It does so on Linux and on Windows. Ruled by the
+owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="builtins/charin.html#r-bif.charin.deviation.328"><code>bif.charin.deviation.328</code></a>.</p>
 
                     </main>
 

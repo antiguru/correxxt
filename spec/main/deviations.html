@@ -3006,6 +3006,16 @@ error, though it stays after a <code>define</code>, a <code>delete</code> and a 
 instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
 owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="classes/methods.html#r-class.methods.deviation.323"><code>class.methods.deviation.323</code></a>.</p>
+<h2 id="deviation-325"><a class="header" href="#deviation-325">325. A long message from a pipe on Windows</a></h2>
+<p>On Windows, a stream reads a message of any length whole from a named pipe that
+is opened by the name of a machine, as <code>\\server\pipe\name</code>
+(<a href="builtins/index.html#r-bif.index.stream.transient.message.deviation.325">rule</a>). Both engines read
+the same message whole where the pipe is opened as <code>\\.\pipe\name</code>. In ooRexx
+the first read of a message longer than 4096 bytes fails under the machine's
+name, and the bytes that it took are lost (upstream bug #2360). CHARS and LINES
+answer 0 for such a message and lose its start too, and on a stream opened with
+<code>NOBUFFER</code> for a shorter one as well. Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="builtins/index.html#r-bif.index.stream.transient.message.deviation.325"><code>bif.index.stream.transient.message.deviation.325</code></a>.</p>
 <h2 id="deviation-326"><a class="header" href="#deviation-326">326. The value of a Directory's method that returns nothing</a></h2>
 <p>The array that <code>allItems</code> of a <code>Directory</code> answers holds <code>.nil</code> for a method that
 returns nothing (<a href="classes/directory.html#r-class.directory.makearray.deviation.326">rule</a>), as <code>at</code> and the
@@ -3013,6 +3023,15 @@ supplier answer. ooRexx leaves its place in the array empty. The array's <code>i
 counts that place, but <code>hasIndex</code> answers 0 for it and a DO OVER leaves it out. Ruled
 by the owner on 2026-12-31 (#2311).</p>
 <p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.326"><code>class.directory.makearray.deviation.326</code></a>.</p>
+<h2 id="deviation-328"><a class="header" href="#deviation-328">328. CHARIN after CHARS on an unbuffered stream</a></h2>
+<p>On a transient stream that is opened with <code>NOBUFFER</code>, such as a named pipe, a
+CHARIN after CHARS or LINES returns the characters that were sent, in order
+(<a href="builtins/charin.html#r-bif.charin.deviation.328">rule</a>), as it does on a buffered stream and as
+CHARINs of one character do in ooRexx too. In ooRexx a CHARIN of two or more
+characters returns the first one, then one that was never sent, and loses the
+last one that it was asked for. It does so on Linux and on Windows. Ruled by the
+owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="builtins/charin.html#r-bif.charin.deviation.328"><code>bif.charin.deviation.328</code></a>.</p>
 
                     </main>
 

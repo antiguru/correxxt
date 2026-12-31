@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="built-in-functions"><a class="header" href="#built-in-functions">Built-in functions</a></h1>
 <p class="references">ANSI: 9.2.1; rexxref: Functions &gt; Built-in Functions</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-4">D4</a>, <a href="../deviations.html#deviation-98">D98</a>, <a href="../deviations.html#deviation-99">D99</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-4">D4</a>, <a href="../deviations.html#deviation-98">D98</a>, <a href="../deviations.html#deviation-99">D99</a>, <a href="../deviations.html#deviation-325">D325</a></p>
 <p>This chapter has a page for each builtin function, and each page specifies the
 function call. The rules here hold for every builtin call. The pages link to
 these rules, and to the <a href="../conventions.html">conventions</a>, instead of restating
@@ -1438,6 +1438,17 @@ d: say condition('o')~code
 93.958
 93.958
 </code></pre>
+<div class="rule" id="r-bif.index.stream.transient.message.deviation.325"><a href="#r-bif.index.stream.transient.message.deviation.325">[bif.index.stream.transient.message.deviation.325]</a> <a class="deviation-link" href="../deviations.html#deviation-325">Deviation 325</a></div>
+<p>On Windows, the writer of a named pipe can send messages. A program can open the
+pipe by the name of its machine, as <code>\\server\pipe\name</code>, or on that machine as
+<code>\\.\pipe\name</code>. Under both names LINEIN and CHARIN read every character of a
+message, in order, whatever the length of the message and however many
+characters the call takes, and CHARS and LINES answer 1 for a message and take
+nothing from it (<a href="../deviations.html#deviation-325">Deviation 325</a>). Under the name of the machine, ooRexx's first
+read of a message longer than 4096 bytes fails with <code>ERROR:22</code>, and the 4096
+bytes that it took are lost to the later reads. There CHARS and LINES answer 0
+and lose the start of the message too, and on a stream opened with <code>NOBUFFER</code>
+they do so for a shorter message as well.</p>
 <div class="rule" id="r-bif.index.stream.counted"><a href="#r-bif.index.stream.counted">[bif.index.stream.counted]</a></div>
 <p>On a standard output that is a file, CHAROUT's start and LINEOUT's line number
 are the write position, as for any file. Where that file is open for writing
