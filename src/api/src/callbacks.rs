@@ -13,6 +13,7 @@ use correxxt_core::ObjRef;
 pub(crate) mod fake;
 
 use crate::layout::{CSTRING, POINTER, RexxObjectPtr, refuse};
+use crate::redirect::Written;
 use crate::values::{
     self, ARGUMENT_TERMINATOR, Activation, Conversion, Converting, Numeric, Source, Value,
     is_optional,
@@ -116,6 +117,10 @@ pub trait Surface {
         scope: Option<ObjRef>,
         arguments: &[Option<ObjRef>],
     ) -> Result<Option<ObjRef>, ()>;
+
+    /// Writes `line` to the output target of the command that the running call
+    /// handles, or to its error target where `error` says so.
+    fn write_redirected(&mut self, error: bool, line: &[u8]) -> Written;
 
     /// [`Surface::send`] of the method that the built-in class `id`, or a
     /// subclass of it that the interpreter's own library defines, has for
@@ -1789,6 +1794,16 @@ impl<'a> Activation<'a> {
                 .ok()
                 .flatten()
         })
+    }
+
+    /// Writes `line` to the output target of the command that this call handles,
+    /// or to its error target where `error` says so.
+    pub(crate) fn write_redirected(&self, error: bool, line: &[u8]) -> Written {
+        let mut cx = self.callback();
+        match cx.host.surface() {
+            Some(surface) => surface.write_redirected(error, line),
+            None => Written::Kept,
+        }
     }
 
     /// The items of the array `handle` names, an empty slot omitted, or

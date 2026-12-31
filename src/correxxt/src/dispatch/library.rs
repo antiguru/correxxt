@@ -7,6 +7,7 @@
 
 use correxxt_cast::{CastFrom, CastLossy};
 use std::borrow::Cow;
+use std::rc::Rc;
 
 use correxxt_api::handles::Table;
 use correxxt_api::invoke::{self, Completion, NativeCall};
@@ -25,6 +26,7 @@ use crate::builtin::datatype::{SymbolKind, classify};
 use crate::error::Raised;
 use crate::guards::{CallGuard, GuardKey};
 use crate::island::{InterpBaton, Islanded, Lent};
+use crate::redirect::IoContext;
 use crate::run::Started;
 use crate::scheduler::{
     ActivityId, Asks, Posted, Recall, RecallStack, Recaller, Scheduler, StackBounds,
@@ -945,13 +947,16 @@ impl Interp {
         environment: &[u8],
         command: &[u8],
         redirector: &Redirector,
+        redirection: Option<Rc<IoContext>>,
     ) -> Result<HandledCommand, Failure> {
         let address = self.text(environment);
         self.roots.activity_mut().push_temp(address);
         let issued = self.text(command);
         self.roots.activity_mut().push_temp(issued);
         self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
-        self.native_frame_mut().handler = true;
+        let frame = self.native_frame_mut();
+        frame.handler = true;
+        frame.redirection = redirection;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
@@ -969,10 +974,14 @@ impl Interp {
             (answered, activation.pending())
         };
         drop(reachable);
+        let trapped = self.hold_trapped_write();
         let mut popped = self.pop_native_frame();
         pin_leave!(self);
         if let Some(number) = pending {
             return Err(condition_of(number));
+        }
+        if trapped && let Some(raised) = popped.raise(self) {
+            return Err(raised);
         }
         let value = match answered {
             Ok(value) => value,
@@ -1388,6 +1397,8 @@ impl Interp {
                 lends: 0,
                 base: false,
                 handler: false,
+                redirection: None,
+                trapped: None,
                 temps_floor: 0,
             })
         });
@@ -1407,6 +1418,8 @@ impl Interp {
         frame.lends = self.activities.lends_made();
         frame.base = false;
         frame.handler = false;
+        frame.redirection = None;
+        frame.trapped = None;
         frame.temps_floor = self.roots.activity().temps_len();
         frame.name.extend_from_slice(name);
         frame.arguments.extend_from_slice(args);
@@ -3141,6 +3154,24 @@ impl Interp {
         frame.callee = false;
         frame.levels = Some(levels);
         Condition
+    }
+
+    /// Holds the running command handler's [`TrappedWrite`](crate::TrappedWrite), if it has one, in
+    /// place of any condition the handler holds, and answers whether it had one.
+    fn hold_trapped_write(&mut self) -> bool {
+        let frame = self.native_frame_mut();
+        let Some(trapped) = frame.trapped.take() else {
+            return false;
+        };
+        frame.raised = Some(Failure::Raised(trapped.raised));
+        frame.additional = None;
+        frame.result = None;
+        frame.rc = None;
+        frame.entries = trapped.entries;
+        frame.condition = None;
+        frame.callee = false;
+        frame.levels = Some(trapped.levels);
+        true
     }
 
     /// Holds `raised`, whose condition object is `object`, for the native

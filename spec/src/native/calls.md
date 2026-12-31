@@ -1,7 +1,7 @@
 ---
 element: "Native routines and methods"
 kind: concept
-deviations: [95, 173, 297]
+deviations: [95, 173, 297, 324]
 ---
 
 # Native routines and methods
@@ -1036,6 +1036,42 @@ say 'still running'
 ```output
 fine / no result / condition 40.900
 still running
+```
+
+r[native.calls.send.deviation.324]
+A condition that a message raises is held for the native code also where a SIGNAL
+ON trap of the code that called it takes the condition. The native code runs on to
+its return, so that it can release what it holds, and the trap takes the condition
+that is held then. ooRexx leaves the native code at the message for any condition
+but SYNTAX: nothing after the message runs, and memory or a lock that the code
+holds is not released.
+
+```rexx
+o = .n5zqs~new
+call go
+say o~sent
+exit
+go:
+  signal on halt
+  say o~steps('ss', 'V', o, 'STOP')
+  return
+halt:
+  say condition('c') condition('d')
+  return
+::requires 'specfixture' LIBRARY
+::class n5zqs
+::attribute sent
+::method init
+  self~sent = 0
+::method steps external 'LIBRARY specfixture FxSteps'
+::method stop
+  self~sent += 1
+  raise halt description ('message' self~sent) return
+```
+
+```output
+HALT message 2
+2
 ```
 
 r[native.calls.send.scope]

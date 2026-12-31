@@ -428,6 +428,11 @@ impl Surface for FakeHost {
         Host::cself(self).ok().flatten()
     }
 
+    /// Every line waits for the command's end.
+    fn write_redirected(&mut self, _error: bool, _line: &[u8]) -> crate::redirect::Written {
+        crate::redirect::Written::Kept
+    }
+
     /// `ECHO` answers its first argument and `COUNT` how many it was sent;
     /// anything else fails as an unknown message does.
     fn send(
