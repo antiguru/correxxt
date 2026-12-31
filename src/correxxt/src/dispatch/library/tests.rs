@@ -1683,6 +1683,11 @@ fn native_buffer_compilation_reuses_the_retained_program() {
             b"return 'native cache routine'".as_slice(),
         ),
         (
+            BufferKind::Routine,
+            b"native_cache_plain_routine_second_name".as_slice(),
+            b"return 'native cache routine'".as_slice(),
+        ),
+        (
             BufferKind::Method,
             b"native_cache_plain_method".as_slice(),
             b"return 'native cache method'".as_slice(),
@@ -1724,12 +1729,19 @@ fn native_buffer_compilation_reuses_the_retained_program() {
         let (first_id, first) = compile(&mut left);
         let (second_id, second) = compile(&mut left);
         let (_, third) = compile(&mut right);
-        if tag == b"native_cache_image" {
-            let correxxt_parse::DirectiveKind::Routine(routine) = &third.directives[0].kind else {
-                panic!("the restored executable remains a routine");
-            };
-            assert_eq!(&*routine.name, b"native-cache-image-name");
-            assert!(!third.source.is_traceable());
+        let directive = &third.directives.last().expect("synthetic directive").kind;
+        match directive {
+            correxxt_parse::DirectiveKind::Routine(routine) => {
+                let expected = if tag == b"native_cache_image" {
+                    assert!(!third.source.is_traceable());
+                    b"native-cache-image-name".as_slice()
+                } else {
+                    tag
+                };
+                assert_eq!(&*routine.name, expected);
+            }
+            correxxt_parse::DirectiveKind::Method(method) => assert_eq!(&*method.name, tag),
+            other => panic!("unexpected executable directive {other:?}"),
         }
 
         assert_ne!(first_id, second_id, "fresh instance package identity");
@@ -1739,5 +1751,71 @@ fn native_buffer_compilation_reuses_the_retained_program() {
             "retained immutable parse not reused"
         );
         assert!(!Rc::ptr_eq(&second, &third));
+    }
+}
+
+/// Reloading a required package in the same interpreter would exercise
+/// only its local requires entry. Load the same package in three fresh
+/// interpreters instead, and check the process cache's retained identity.
+fn a_package_reuses_its_retained_parse(restored: bool) {
+    use correxxt_api::callbacks::{BufferKind, Surface};
+    let image = crate::compiled::write_image(
+        b"nop\n::routine native_cache_image_package public\nreturn 17",
+        b"native-cache-package-image-name",
+        false,
+    );
+    let lines = b"nop\n::routine native_cache_line_package public\nreturn 19"
+        .split(|&byte| byte == b'\n')
+        .map(<[u8]>::to_vec)
+        .collect::<Vec<_>>();
+    let name = if restored {
+        b"native_cache_image_package".as_slice()
+    } else {
+        b"native_cache_line_package".as_slice()
+    };
+    let load = || {
+        let mut interp = Interp::new();
+        interp.bootstrap_library().expect("bootstrap");
+        let package = if restored {
+            Surface::compile_buffer(&mut *interp, BufferKind::Package, name, &image, &[])
+                .flatten()
+                .expect("package image compiles")
+        } else {
+            Surface::load_package_source(&mut *interp, name, &lines)
+                .expect("package source compiles")
+        };
+        let program = interp.package_loaded_as(name).expect("requires entry");
+        assert_eq!(interp.program_package(program), Some(package));
+        Rc::clone(interp.programs.get(program).expect("loaded program"))
+    };
+    let first = load();
+    let second = load();
+    let third = load();
+    assert!(!std::ptr::eq(&**first, &**second));
+    assert!(
+        std::ptr::eq(&**second, &**third),
+        "retained package parse not reused (restored={restored})"
+    );
+    assert!(!Rc::ptr_eq(&second, &third), "interpreter-local wrapper");
+}
+
+/// A restored LoadPackageFromData image takes the native buffer cache path.
+#[test]
+fn native_package_image_reuses_the_retained_parse() {
+    if crate::test_process::alone(
+        "dispatch::library::tests::native_package_image_reuses_the_retained_parse",
+    ) {
+        a_package_reuses_its_retained_parse(true);
+    }
+}
+
+/// Plain LoadPackageFromData text takes the same package-from-source path
+/// as Package~new from source lines.
+#[test]
+fn native_package_source_reuses_the_retained_parse() {
+    if crate::test_process::alone(
+        "dispatch::library::tests::native_package_source_reuses_the_retained_parse",
+    ) {
+        a_package_reuses_its_retained_parse(false);
     }
 }

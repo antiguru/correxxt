@@ -98,6 +98,16 @@ return 47)rexx";
         context->ClearCondition();
         auto traced = routine(context, "trace-buffer", "use arg toggle; if toggle then trace r; return 7");
         equal(context, context->CallRoutine(traced, context->ArrayOfOne(context->WholeNumber(i == 2))), "7");
+        // Populate the same exact source under two names before tracing
+        // either. The announced name comes from the parsed synthetic directive.
+        const char *traceSource = "return 11\n::options trace r";
+        auto traceOne = routine(context, "trace-one", traceSource);
+        auto traceTwo = routine(context, "trace-two", traceSource);
+        if (i == 2)
+        {
+            equal(context, context->CallRoutine(traceOne, NULLOBJECT), "11");
+            equal(context, context->CallRoutine(traceTwo, NULLOBJECT), "11");
+        }
         auto changed = routine(context, "buffer-one", "return 'changed'");
         equal(context, context->CallRoutine(changed, NULLOBJECT), "changed");
         instance->Terminate();

@@ -400,6 +400,9 @@ artifacts follow the same boundary:
   its name and appends the synthetic directive before retaining the parse. Each creation still
   installs a fresh package, executable identities and prologues as required; a package already
   held by that instance's requires cache is answered without parsing again.
+  The same 128-entry source cache also remembers buffers seen only once, even if no parse is
+  retained for them. Many distinct one-shot buffers can evict frequently used file parses and
+  their derived compilation artifacts, so workloads of this shape may lose cache hits.
 
 ### One evaluator
 
