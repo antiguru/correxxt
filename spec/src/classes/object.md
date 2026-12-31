@@ -800,7 +800,8 @@ name that is hidden. The search is that of
 then the classes of its order, in upper case, with no access check. The answer
 is the method object that the class holds, so two requests for one method
 answer the same object, and a method object of a class table is the one
-`method` of `Class` answers. A name that finds nothing is not an error. The
+`method` of `Class` answers, also where the receiver is a class object that
+finds an instance method of its metaclass or of `Object`. A name that finds nothing is not an error. The
 argument is checked as for `hasMethod`: none raises `SYNTAX 93.903`, `.nil`
 raises `88.909`, and a second argument raises `93.902`.
 
@@ -856,6 +857,34 @@ return "own" 1
 a~instanceMethod => 93.903
 a~instanceMethod(.nil) => 88.909
 a~instanceMethod("hello", 1) => 93.902
+```
+
+```rexx
+m = .box~instanceMethod('hello')
+say (m == .meta~method('hello')) (m == .lid~instanceMethod('hello'))
+say m~annotation('level')
+say (.array~instanceMethod('subclass') == .class~method('subclass')),
+  (.box~instanceMethod('hasMethod') == .object~method('hasMethod'))
+say (.box~instanceMethod('size') == .box~method('size'))
+.meta~define('later', .method~new('later', 'return 1'))
+say .meta~new('tin')~instanceMethod('later')~source[1]
+exit
+::class meta subclass class
+::method hello
+  return 'hello'
+::annotate method hello level 3
+::class box metaclass meta
+::method size
+::method size class
+::class lid metaclass meta
+```
+
+```output
+1 1
+3
+1 1
+0
+return 1
 ```
 
 r[class.object.instancemethods]

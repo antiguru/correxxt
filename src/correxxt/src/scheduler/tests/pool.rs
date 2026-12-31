@@ -138,6 +138,7 @@ fn library() -> correxxt_api::load::Library {
         ("AWAITFILE", correxxt_api::load::await_file_briefly),
         ("NAPSIGNALAWAIT", correxxt_api::load::nap_signal_await),
         ("AWAITATTACHSEND", correxxt_api::load::await_attach_send),
+        ("NAPASK", correxxt_api::load::nap_ask),
         ("BOOM", boom),
         ("BOOMMARKED", boom_marked),
     ])
@@ -1237,6 +1238,119 @@ fn callbacks_beyond_the_room_for_strands_are_held_back_and_each_gets_its_lock() 
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "calls 6 took 6 hold held\n");
     assert!(ran.held_back > 0, "no callback was held back");
+}
+
+/// #2464: a request for a value is served at once while as many callbacks are under way as may be:
+/// it runs no Rexx code. With two strands, `HOLD` is that many. It waits for main, whose `clause`
+/// calls `NAPASK`, which makes a string.
+fn requests_for_values_are_not_held_back(clause: &str) {
+    let ran = run_shaped(
+        &format!(
+            ".environment~begun = 0\n\
+             .environment~go = 0\n\
+             r = .t~new~start('call', .k~new)\n\
+             do until .environment~begun = 1\n\
+               call syssleep 0.01\n\
+             end\n\
+             do 3\n\
+               {clause}\n\
+             end\n\
+             .environment~go = 1\n\
+             r~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::method asks\n\
+               say NAPASK()\n\
+             ::class k\n\
+             ::method hold\n\
+               .environment~begun = 1\n\
+               do until .environment~go = 1\n\
+                 call syssleep 0.01\n\
+               end\n\
+             ::class t\n\
+             ::method pinned\n\
+               self~run(.methods['ASKS'])\n\
+             ::method call\n\
+               use arg o\n\
+               return SENDTHENAWAIT(o, 'HOLD', '/nonexistent/correxxt-never')\n"
+        ),
+        Shape {
+            strands: Some(2),
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "asked\nasked\nasked\n");
+    assert_eq!(ran.held_back, 0, "a request for a value was held back");
+}
+
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_request_for_a_value_is_not_held_back_for_want_of_room() {
+    requests_for_values_are_not_held_back("say NAPASK()");
+}
+
+/// The call is made by a method that `run` runs, so it runs on the interpreter's own thread with the
+/// baton vacated.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_pinned_calls_request_for_a_value_is_not_held_back_for_want_of_room() {
+    requests_for_values_are_not_held_back(".t~new~pinned");
+}
+
+/// #2464: a callback held back for want of room begins after a second although the program goes on
+/// calling `routine`, whose calls end several times in each second and run no Rexx code. With two
+/// strands, the first of two activities' `HOLD` is as many callbacks as may be under way.
+fn a_held_back_callback_begins_beside_calls_of(routine: &str) {
+    let ran = run_shaped(
+        &format!(
+            ".environment~begun = 0\n\
+             .environment~go = 0\n\
+             a = .array~new\n\
+             do 2\n\
+               a~append(.t~new~start('call', .k~new))\n\
+             end\n\
+             do 60 until .environment~begun = 2\n\
+               call {routine}\n\
+             end\n\
+             say 'begun' .environment~begun\n\
+             .environment~go = 1\n\
+             do r over a\n\
+               r~result\n\
+             end\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method hold\n\
+               .environment~begun = .environment~begun + 1\n\
+               do until .environment~go = 1\n\
+                 call syssleep 0.01\n\
+               end\n\
+             ::class t\n\
+             ::method call\n\
+               use arg o\n\
+               return SENDTHENAWAIT(o, 'HOLD', '/nonexistent/correxxt-never')\n"
+        ),
+        Shape {
+            strands: Some(2),
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "begun 2\n");
+    assert!(ran.held_back > 0, "no callback was held back");
+}
+
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_held_back_callback_begins_beside_calls_that_only_end() {
+    a_held_back_callback_begins_beside_calls_of("NAP");
+}
+
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_held_back_callback_begins_beside_requests_for_values() {
+    a_held_back_callback_begins_beside_calls_of("NAPASK");
 }
 
 /// #1795: a callback of a blocked call that arrives once a pool thread has been freed and handed

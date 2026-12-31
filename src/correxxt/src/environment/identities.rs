@@ -239,16 +239,13 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         let key = (class, class_side, Box::<[u8]>::from(name));
         if let Some(found) = self.method_objects.get(&key).copied() {
-            if self
-                .executable_sources
-                .get(&found)
-                .is_some_and(|held| held.installed == record.installed)
-            {
-                return Ok(found);
-            }
-            // A method `define` has since replaced, which an instance made
-            // before the `define` still runs: the object standing for it.
-            return self.replaced_method_object(class, class_side, name, scope, record);
+            debug_assert!(
+                self.executable_sources
+                    .get(&found)
+                    .is_some_and(|held| held.installed == record.installed),
+                "the Method object kept for a dictionary entry runs another method"
+            );
+            return Ok(found);
         }
         let method_class = self.method_class();
         let object = self.native_instance(method_class);
@@ -265,39 +262,6 @@ impl Interp {
         self.method_objects.insert(key, object);
         // The dictionary entry the caller found, which is what its
         // annotations are keyed by.
-        self.attach_annotations(object, Annotated::Member(class, class_side, name.into()));
-        Ok(object)
-    }
-
-    /// The `Method` object for `record`'s method, which its class's
-    /// dictionary no longer holds: the one already standing for it, or a new
-    /// one that the dictionary's own entry keeps its place beside.
-    #[cold]
-    fn replaced_method_object(
-        &mut self,
-        class: ObjRef,
-        class_side: bool,
-        name: &[u8],
-        scope: ObjRef,
-        record: crate::ExecutableRecord,
-    ) -> Result<ObjRef, Failure> {
-        if let Some(method) = record.installed
-            && let Some(found) = self.executable_objects.get(method).copied()
-        {
-            return Ok(found);
-        }
-        let method_class = self.method_class();
-        let object = self.native_instance(method_class);
-        self.record_executable(object, record)?;
-        if let Some(method) = record.installed {
-            self.executable_objects.insert(method, object);
-        }
-        let held = self.heap.get_mut(object).expect("just allocated");
-        let Body::Native(native) = &mut held.body else {
-            unreachable!("allocated as Body::Native by native_instance")
-        };
-        native.set_scope(scope);
-        self.class_owns(class, object);
         self.attach_annotations(object, Annotated::Member(class, class_side, name.into()));
         Ok(object)
     }
@@ -403,6 +367,20 @@ impl Interp {
                 owns_installed: false,
             };
             return self.method_object(scope, false, name, scope, record);
+        }
+        // A class method, which the scope's own class side finds.
+        if self.heap.is_class(scope)
+            && let Some((found, method)) = self.classes().lookup_class_method(scope, name)
+            && found == scope
+            && runs(self, method)
+        {
+            let record = crate::ExecutableRecord {
+                source: self.installed_executable_source(method),
+                installed: Some(method),
+                routine: None,
+                owns_installed: false,
+            };
+            return self.method_object(scope, true, name, scope, record);
         }
         // A method the receiver's own behaviour holds, as `enhanced` installs
         // one: the object standing for that identity, which `instanceMethod`

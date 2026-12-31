@@ -979,6 +979,14 @@ impl Loud {
         }
     }
 
+    /// An `::ANNOTATE` whose target the installed directives do not hold. No
+    /// program reaches it: the parser refuses such a target with 99.945.
+    fn annotation_target() -> Loud {
+        Loud {
+            message: owned_message("an ::ANNOTATE target that no directive declares"),
+        }
+    }
+
     /// A message that **resolved** to a method no table holds code for. No
     /// program reaches it: the probes behind `refusals.tsv`'s `dispatch.rs`
     /// row sent every documented method with its required arguments, and

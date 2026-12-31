@@ -287,6 +287,27 @@ Routine 1
 Method 1
 ```
 
+```rexx
+.o~new~m
+.o~c
+.o~d
+exit
+::class meta subclass class
+::method d
+  say (.context~executable == .meta~method('D'))
+::class o metaclass meta
+::method m
+  say (.context~executable == .o~method('M'))
+::method c class
+  say (.context~executable == .o~instanceMethod('C'))
+```
+
+```output
+1
+1
+1
+```
+
 r[class.rexxcontext.numbers]
 `interpreter`, `thread` and `invocation` answer whole numbers that identify the
 run: `interpreter` the interpreter instance, `thread` the activity that runs the

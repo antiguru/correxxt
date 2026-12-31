@@ -19,7 +19,7 @@ use crate::layout::{
     wholenumber_t,
 };
 use crate::redirect::Redirector;
-use crate::values::{Activation, Baton, Converted, Host, MAX_WHOLENUMBER, Repr, Value};
+use crate::values::{Activation, Baton, Converted, Host, MAX_WHOLENUMBER, Need, Repr, Value};
 use correxxt_cast::CastFrom;
 use correxxt_forks::{Mutex, OnceLock, Order};
 
@@ -2314,7 +2314,7 @@ enum Addressed<'a> {
 /// `context` is a method or call context a [`Contexts`] handed out, whose
 /// thread context link was written, and the call it was handed to has not
 /// returned.
-unsafe fn addressed<'a, C: CallLinked>(context: *mut C) -> Addressed<'a> {
+unsafe fn addressed<'a, C: CallLinked>(context: *mut C, need: Need) -> Addressed<'a> {
     // SAFETY: the caller guarantees `context` came from a live `Contexts`,
     // whose wrappers `ThreadContext::enter` built with `owner` pointing at the
     // `&'a Activation` it was given. That reference is shared, so forming
@@ -2325,7 +2325,7 @@ unsafe fn addressed<'a, C: CallLinked>(context: *mut C) -> Addressed<'a> {
     // SAFETY: a non-null `CALLING` is a call in flight on this thread.
     let own_erased = std::ptr::from_ref(own).cast::<Activation<'static>>();
     if unsafe { calling.as_ref() }.is_some_and(|calling| calling.activation == own_erased) {
-        let held = own.hold_baton();
+        let held = own.hold_baton(need);
         debug_assert!(!own.is_busy(), "{CALLING_IDLE}");
         let own = Reached::checked(own, held);
         return if own.abandoned {
@@ -2335,7 +2335,7 @@ unsafe fn addressed<'a, C: CallLinked>(context: *mut C) -> Addressed<'a> {
         };
     }
     // SAFETY: the caller guarantees the link to a live thread context.
-    match unsafe { reached(C::thread_of(context), "nested call", None) } {
+    match unsafe { reached(C::thread_of(context), "nested call", need, None) } {
         Addressed::Here(reached, _) => Addressed::Here(reached, own.frame()),
         Addressed::Elsewhere(reached, _) => Addressed::Elsewhere(reached, own.frame()),
         Addressed::Refused => Addressed::Refused,
@@ -2350,7 +2350,25 @@ unsafe fn addressed<'a, C: CallLinked>(context: *mut C) -> Addressed<'a> {
 /// As [`addressed`].
 unsafe fn activation_of<'a, C: CallLinked>(context: *mut C) -> Option<Reached<'a>> {
     // SAFETY: as `addressed`.
-    match unsafe { addressed(context) } {
+    unsafe { activation_for(context, Need::Data) }
+}
+
+/// [`activation_of`] for a member that may run Rexx code or wait.
+///
+/// # Safety
+/// As [`addressed`].
+unsafe fn activation_to_run<'a, C: CallLinked>(context: *mut C) -> Option<Reached<'a>> {
+    // SAFETY: as `addressed`.
+    unsafe { activation_for(context, Need::Run) }
+}
+
+/// What [`activation_of`] and [`activation_to_run`] answer, for `need`.
+///
+/// # Safety
+/// As [`addressed`].
+unsafe fn activation_for<'a, C: CallLinked>(context: *mut C, need: Need) -> Option<Reached<'a>> {
+    // SAFETY: as `addressed`.
+    match unsafe { addressed(context, need) } {
         Addressed::Here(activation, _) => Some(activation),
         Addressed::Elsewhere(running, _) => {
             raise_invalid_thread(&running);
@@ -2372,10 +2390,11 @@ unsafe fn activation_of<'a, C: CallLinked>(context: *mut C) -> Option<Reached<'a
 unsafe fn guarded_activation_of<'a>(
     context: *mut RexxMethodContext_,
     variable: Option<&[u8]>,
+    need: Need,
 ) -> Option<Reached<'a>> {
     loop {
         // SAFETY: as `addressed`.
-        let reached = unsafe { activation_of(context) }?;
+        let reached = unsafe { activation_for(context, need) }?;
         let gives_back = reached.held.took();
         let reserve = (reached.conversion().host).reserve_guard(variable, gives_back);
         match reserve {
@@ -2398,7 +2417,7 @@ unsafe fn guarded_activation_of<'a>(
 /// As [`addressed`].
 unsafe fn variables_of<'a, C: CallLinked>(context: *mut C) -> Option<(Reached<'a>, Option<u64>)> {
     // SAFETY: as `addressed`.
-    match unsafe { addressed(context) } {
+    match unsafe { addressed(context, Need::Data) } {
         Addressed::Here(activation, frame) => Some((activation, frame)),
         Addressed::Elsewhere(running, _) => {
             raise_invalid_thread(&running);
@@ -2431,7 +2450,35 @@ unsafe fn innermost_activation<'a, 'c: 'a>(
     slot: &str,
 ) -> Option<Reached<'a>> {
     // SAFETY: as the caller guarantees.
-    match unsafe { reached(context, slot, Some(room)) } {
+    unsafe { innermost_for(room, context, slot, Need::Data) }
+}
+
+/// [`innermost_activation`] for a member that may run Rexx code, load a
+/// package or library, or wait.
+///
+/// # Safety
+/// As [`innermost_activation`].
+unsafe fn innermost_to_run<'a, 'c: 'a>(
+    room: &'a mut Room<'c, 'a>,
+    context: *mut RexxThreadContext_,
+    slot: &str,
+) -> Option<Reached<'a>> {
+    // SAFETY: as the caller guarantees.
+    unsafe { innermost_for(room, context, slot, Need::Run) }
+}
+
+/// What [`innermost_activation`] and [`innermost_to_run`] answer, for `need`.
+///
+/// # Safety
+/// As [`innermost_activation`].
+unsafe fn innermost_for<'a, 'c: 'a>(
+    room: &'a mut Room<'c, 'a>,
+    context: *mut RexxThreadContext_,
+    slot: &str,
+    need: Need,
+) -> Option<Reached<'a>> {
+    // SAFETY: as the caller guarantees.
+    match unsafe { reached(context, slot, need, Some(room)) } {
         Addressed::Here(innermost, _) => Some(innermost),
         Addressed::Elsewhere(running, _) => {
             raise_invalid_thread(&running);
@@ -2638,6 +2685,7 @@ macro_rules! or_nothing {
 unsafe fn reached<'a, 'c: 'a>(
     context: *mut RexxThreadContext_,
     slot: &str,
+    need: Need,
     room: Option<&'a mut Room<'c, 'a>>,
 ) -> Addressed<'a> {
     // SAFETY: the caller guarantees `context` came from a live
@@ -2670,7 +2718,7 @@ unsafe fn reached<'a, 'c: 'a>(
         Some(calling) => {
             // SAFETY: as for `calling`; the activation is borrowed for as
             // long as its call is in flight.
-            unsafe { &*calling.activation.cast::<Activation<'a>>() }.hold_baton()
+            unsafe { &*calling.activation.cast::<Activation<'a>>() }.hold_baton(need)
         }
         None => match &cell.requester {
             Some(requester) if requester.refuses_foreign() => return Addressed::Refused,
@@ -2897,7 +2945,8 @@ unsafe extern "C" fn set_object_variable(
     // was handed to.
     let name = unsafe { name_of(name) };
     // SAFETY: as above.
-    let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+    let reached =
+        unsafe { guarded_activation_of(context, Some(name.unwrap_or_default()), Need::Data) };
     let (Some(activation), Some(name)) = (reached, name) else {
         return;
     };
@@ -2910,7 +2959,8 @@ unsafe extern "C" fn drop_object_variable(context: *mut RexxMethodContext_, name
     // SAFETY: as `set_object_variable`.
     let name = unsafe { name_of(name) };
     // SAFETY: as `set_object_variable`.
-    let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+    let reached =
+        unsafe { guarded_activation_of(context, Some(name.unwrap_or_default()), Need::Data) };
     let (Some(activation), Some(name)) = (reached, name) else {
         return;
     };
@@ -3028,7 +3078,7 @@ unsafe extern "C" fn get_context_form(context: *mut RexxCallContext_) -> logical
 /// As [`addressed`].
 unsafe fn numeric_of(context: *mut RexxCallContext_) -> crate::values::Numeric {
     // SAFETY: as `addressed`.
-    match unsafe { addressed(context) } {
+    match unsafe { addressed(context, Need::Data) } {
         Addressed::Here(activation, _) => activation.numeric(),
         Addressed::Elsewhere(running, frame) => (!running.is_busy() && !running.abandoned)
             .then(|| running.kept_numeric(frame))
@@ -3340,7 +3390,7 @@ unsafe extern "C" fn get_condition_info(context: *mut RexxThreadContext_) -> Rex
 unsafe extern "C" fn display_condition(context: *mut RexxThreadContext_) -> wholenumber_t {
     let mut room = Room::new();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "DisplayCondition") })
+    or_nothing!(unsafe { innermost_to_run(&mut room, context, "DisplayCondition") })
         .display_condition()
 }
 
@@ -4195,7 +4245,8 @@ unsafe extern "C" fn object_to_cself_scoped(
 /// As [`set_object_variable`].
 unsafe extern "C" fn get_cself(context: *mut RexxMethodContext_) -> POINTER {
     // SAFETY: as `set_object_variable`.
-    let Some(activation) = (unsafe { guarded_activation_of(context, Some(b"CSELF")) }) else {
+    let Some(activation) = (unsafe { guarded_activation_of(context, Some(b"CSELF"), Need::Data) })
+    else {
         return std::ptr::null_mut();
     };
     activation.cself()
@@ -4205,7 +4256,7 @@ unsafe extern "C" fn get_cself(context: *mut RexxMethodContext_) -> POINTER {
 /// callback on the innermost activation; `name` arguments are
 /// NUL-terminated strings the caller keeps for the call.
 mod collections {
-    use super::{Room, innermost_activation, name_of};
+    use super::{Room, innermost_activation, innermost_to_run, name_of};
     use crate::callbacks::Argument;
     use crate::layout::{
         CSTRING, RexxArrayObject, RexxDirectoryObject, RexxObjectPtr, RexxStemObject,
@@ -4225,7 +4276,7 @@ mod collections {
         // SAFETY: as `whole_number_to_object`; the caller guarantees `name`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "DirectoryPut"),
+                innermost_to_run(&mut room, context, "DirectoryPut"),
                 name_of(name).unwrap_or_default(),
             )
         };
@@ -4244,7 +4295,7 @@ mod collections {
         // SAFETY: as `directory_put`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "DirectoryAt"),
+                innermost_to_run(&mut room, context, "DirectoryAt"),
                 name_of(name).unwrap_or_default(),
             )
         };
@@ -4263,7 +4314,7 @@ mod collections {
         // SAFETY: as `directory_put`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "DirectoryRemove"),
+                innermost_to_run(&mut room, context, "DirectoryRemove"),
                 name_of(name).unwrap_or_default(),
             )
         };
@@ -4595,7 +4646,7 @@ mod collections {
     ) -> RexxObjectPtr {
         let mut room = Room::new();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "SupplierItem") })
+        or_nothing!(unsafe { innermost_to_run(&mut room, context, "SupplierItem") })
             .supplier_object("RexxThreadInterface.SupplierItem", supplier.cast(), b"ITEM")
     }
 
@@ -4607,7 +4658,7 @@ mod collections {
     ) -> RexxObjectPtr {
         let mut room = Room::new();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "SupplierIndex") })
+        or_nothing!(unsafe { innermost_to_run(&mut room, context, "SupplierIndex") })
             .supplier_object(
                 "RexxThreadInterface.SupplierIndex",
                 supplier.cast(),
@@ -4624,7 +4675,7 @@ mod collections {
         let mut room = Room::new();
         // SAFETY: as `whole_number_to_object`.
         logical_t::from(
-            or_nothing!(unsafe { innermost_activation(&mut room, context, "SupplierAvailable") })
+            or_nothing!(unsafe { innermost_to_run(&mut room, context, "SupplierAvailable") })
                 .supplier_available(supplier.cast()),
         )
     }
@@ -4637,7 +4688,7 @@ mod collections {
     ) {
         let mut room = Room::new();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "SupplierNext") })
+        or_nothing!(unsafe { innermost_to_run(&mut room, context, "SupplierNext") })
             .supplier_next(supplier.cast());
     }
 
@@ -4858,8 +4909,8 @@ mod collections {
 /// and a `VariableReference` through the thread table.
 mod variables {
     use super::{
-        ContextVariables, Room, activation_of, guarded_activation_of, innermost_activation,
-        name_of, variables_of,
+        ContextVariables, Need, Room, activation_of, activation_to_run, guarded_activation_of,
+        innermost_activation, name_of, variables_of,
     };
     use crate::layout::{
         CSTRING, RexxCallContext_, RexxDirectoryObject, RexxMethodContext_, RexxObjectPtr,
@@ -4966,7 +5017,8 @@ mod variables {
         // SAFETY: as `set_object_variable`.
         let name = unsafe { name_of(name) };
         // SAFETY: as above.
-        let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+        let reached =
+            unsafe { guarded_activation_of(context, Some(name.unwrap_or_default()), Need::Data) };
         let Some(activation) = reached else {
             return std::ptr::null_mut();
         };
@@ -4984,7 +5036,8 @@ mod variables {
         // SAFETY: as `set_object_variable`.
         let name = unsafe { name_of(name) };
         // SAFETY: as above.
-        let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+        let reached =
+            unsafe { guarded_activation_of(context, Some(name.unwrap_or_default()), Need::Data) };
         let Some(activation) = reached else {
             return std::ptr::null_mut();
         };
@@ -5003,7 +5056,7 @@ mod variables {
     /// As [`super::set_object_variable`].
     pub(super) unsafe extern "C" fn set_guard_on(context: *mut RexxMethodContext_) {
         // SAFETY: as `set_object_variable`.
-        if let Some(activation) = unsafe { guarded_activation_of(context, None) } {
+        if let Some(activation) = unsafe { guarded_activation_of(context, None, Need::Run) } {
             activation.set_guard("MethodContextInterface.SetGuardOn", true);
         }
     }
@@ -5012,7 +5065,7 @@ mod variables {
     /// As [`super::set_object_variable`].
     pub(super) unsafe extern "C" fn set_guard_off(context: *mut RexxMethodContext_) {
         // SAFETY: as `set_object_variable`.
-        if let Some(activation) = unsafe { activation_of(context) } {
+        if let Some(activation) = unsafe { activation_to_run(context) } {
             activation.set_guard("MethodContextInterface.SetGuardOff", false);
         }
     }
@@ -5026,7 +5079,8 @@ mod variables {
         // SAFETY: as `set_object_variable`.
         let name = unsafe { name_of(name) };
         // SAFETY: as above.
-        let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+        let reached =
+            unsafe { guarded_activation_of(context, Some(name.unwrap_or_default()), Need::Run) };
         let (Some(activation), Some(name)) = (reached, name) else {
             return std::ptr::null_mut();
         };
@@ -5042,7 +5096,8 @@ mod variables {
         // SAFETY: as `set_object_variable`.
         let name = unsafe { name_of(name) };
         // SAFETY: as above.
-        let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+        let reached =
+            unsafe { guarded_activation_of(context, Some(name.unwrap_or_default()), Need::Run) };
         let (Some(activation), Some(name)) = (reached, name) else {
             return std::ptr::null_mut();
         };
@@ -5119,7 +5174,10 @@ mod variables {
 /// The members that send messages, find classes and describe the running
 /// call: the thread table's, and the method and call contexts' own.
 mod messages {
-    use super::{CallLinked, Room, activation_of, innermost_activation, name_of, retrying};
+    use super::{
+        CallLinked, Room, activation_of, activation_to_run, innermost_activation, innermost_to_run,
+        name_of, retrying,
+    };
     use crate::callbacks::MethodObject;
     use crate::layout::{
         CSTRING, RexxArrayObject, RexxCallContext_, RexxClassObject, RexxDirectoryObject,
@@ -5141,7 +5199,7 @@ mod messages {
             // SAFETY: as `whole_number_to_object`; the caller guarantees `name`.
             let (activation, name) = unsafe {
                 (
-                    innermost_activation(&mut room, context, "SendMessage"),
+                    innermost_to_run(&mut room, context, "SendMessage"),
                     name_of(name),
                 )
             };
@@ -5176,7 +5234,7 @@ mod messages {
             // SAFETY: as `send_message`.
             let (activation, name) = unsafe {
                 (
-                    innermost_activation(&mut room, context, "SendMessageScoped"),
+                    innermost_to_run(&mut room, context, "SendMessageScoped"),
                     name_of(name),
                 )
             };
@@ -5209,7 +5267,7 @@ mod messages {
             // SAFETY: as `send_message`.
             let (activation, name) = unsafe {
                 (
-                    innermost_activation(&mut room, context, "SendMessage0"),
+                    innermost_to_run(&mut room, context, "SendMessage0"),
                     name_of(name),
                 )
             };
@@ -5242,7 +5300,7 @@ mod messages {
             // SAFETY: as `send_message`.
             let (activation, name) = unsafe {
                 (
-                    innermost_activation(&mut room, context, "SendMessage1"),
+                    innermost_to_run(&mut room, context, "SendMessage1"),
                     name_of(name),
                 )
             };
@@ -5277,7 +5335,7 @@ mod messages {
             // SAFETY: as `send_message`.
             let (activation, name) = unsafe {
                 (
-                    innermost_activation(&mut room, context, "SendMessage2"),
+                    innermost_to_run(&mut room, context, "SendMessage2"),
                     name_of(name),
                 )
             };
@@ -5385,7 +5443,7 @@ mod messages {
         // SAFETY: as `send_message`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "FindClass"),
+                innermost_to_run(&mut room, context, "FindClass"),
                 name_of(name),
             )
         };
@@ -5408,7 +5466,7 @@ mod messages {
         // SAFETY: as `send_message`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "FindPackageClass"),
+                innermost_to_run(&mut room, context, "FindPackageClass"),
                 name_of(name),
             )
         };
@@ -5536,9 +5594,9 @@ mod messages {
         arguments: RexxArrayObject,
     ) -> RexxObjectPtr {
         // SAFETY: as `set_object_variable`.
-        let (Some(activation), name) =
-            (unsafe { activation_of(context) }, unsafe { name_of(name) })
-        else {
+        let (Some(activation), name) = (unsafe { activation_to_run(context) }, unsafe {
+            name_of(name)
+        }) else {
             return std::ptr::null_mut();
         };
         activation.forward_message(receiver, name, scope.cast(), arguments.cast())
@@ -5551,9 +5609,9 @@ mod messages {
         name: CSTRING,
     ) -> RexxClassObject {
         // SAFETY: as `set_object_variable`.
-        let (Some(activation), name) =
-            (unsafe { activation_of(context) }, unsafe { name_of(name) })
-        else {
+        let (Some(activation), name) = (unsafe { activation_to_run(context) }, unsafe {
+            name_of(name)
+        }) else {
             return std::ptr::null_mut();
         };
         name.map_or(std::ptr::null_mut(), |name| {
@@ -5606,7 +5664,7 @@ mod messages {
         const SLOT: &str = "CallContextInterface.GetRoutine";
         // SAFETY: as `get_context_digits`; a kept context of another
         // activity's call answers that activity's top frame's executable.
-        match unsafe { super::addressed(context) } {
+        match unsafe { super::addressed(context, super::Need::Data) } {
             super::Addressed::Here(activation, _) => activation.executable(SLOT).cast(),
             super::Addressed::Elsewhere(running, frame) => (!running.is_busy()
                 && !running.abandoned)
@@ -5644,9 +5702,9 @@ mod messages {
         name: CSTRING,
     ) -> RexxClassObject {
         // SAFETY: as `get_context_digits`; the caller guarantees `name`.
-        let (Some(activation), name) =
-            (unsafe { activation_of(context) }, unsafe { name_of(name) })
-        else {
+        let (Some(activation), name) = (unsafe { activation_to_run(context) }, unsafe {
+            name_of(name)
+        }) else {
             return std::ptr::null_mut();
         };
         name.map_or(std::ptr::null_mut(), |name| {
@@ -5669,7 +5727,7 @@ mod messages {
 
 /// The members over packages, libraries, routines and methods.
 mod packages {
-    use super::{Room, bytes_of, innermost_activation, name_of};
+    use super::{Room, bytes_of, innermost_activation, innermost_to_run, name_of};
     use crate::layout::{
         CSTRING, RexxArrayObject, RexxDirectoryObject, RexxMethodObject, RexxObjectPtr,
         RexxPackageObject, RexxRoutineObject, RexxThreadContext_, logical_t,
@@ -5686,7 +5744,7 @@ mod packages {
         // SAFETY: as `whole_number_to_object`; the caller guarantees `name`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "LoadPackage"),
+                innermost_to_run(&mut room, context, "LoadPackage"),
                 name_of(name),
             )
         };
@@ -5709,7 +5767,7 @@ mod packages {
         // SAFETY: as `load_package`; the caller guarantees the range.
         let (activation, name, source) = unsafe {
             (
-                innermost_activation(&mut room, context, "LoadPackageFromData"),
+                innermost_to_run(&mut room, context, "LoadPackageFromData"),
                 name_of(name),
                 bytes_of(data, length),
             )
@@ -5735,7 +5793,7 @@ mod packages {
             // SAFETY: as `load_package`.
             let (activation, name) = unsafe {
                 (
-                    innermost_activation(&mut room, context, "LoadLibrary"),
+                    innermost_to_run(&mut room, context, "LoadLibrary"),
                     name_of(name),
                 )
             };
@@ -5826,7 +5884,7 @@ mod packages {
     ) -> RexxObjectPtr {
         let mut room = Room::new();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "CallRoutine") })
+        or_nothing!(unsafe { innermost_to_run(&mut room, context, "CallRoutine") })
             .call_routine(routine.cast(), arguments.cast())
     }
 
@@ -5841,7 +5899,7 @@ mod packages {
         // SAFETY: as `load_package`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "CallProgram"),
+                innermost_to_run(&mut room, context, "CallProgram"),
                 name_of(name),
             )
         };
@@ -5863,7 +5921,7 @@ mod packages {
         // SAFETY: as `load_package_from_data`.
         let (activation, name, source) = unsafe {
             (
-                innermost_activation(&mut room, context, "NewMethod"),
+                innermost_to_run(&mut room, context, "NewMethod"),
                 name_of(name),
                 bytes_of(source, length),
             )
@@ -5889,7 +5947,7 @@ mod packages {
         // SAFETY: as `load_package_from_data`.
         let (activation, name, source) = unsafe {
             (
-                innermost_activation(&mut room, context, "NewRoutine"),
+                innermost_to_run(&mut room, context, "NewRoutine"),
                 name_of(name),
                 bytes_of(source, length),
             )
@@ -5956,7 +6014,7 @@ unsafe extern "C-unwind" fn register_library(
         // SAFETY: as `whole_number_to_object`; the caller guarantees `name`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "RegisterLibrary"),
+                innermost_to_run(&mut room, context, "RegisterLibrary"),
                 name_of(name),
             )
         };
@@ -6519,7 +6577,7 @@ unsafe extern "C" fn detach_thread(context: *mut RexxThreadContext_) {
     }
     // SAFETY: as `whole_number_to_object`; the call aborts where no native
     // call is in flight on a context no attached activity has.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "DetachThread") });
+    or_nothing!(unsafe { innermost_to_run(&mut room, context, "DetachThread") });
 }
 
 /// Ends the attached activity whose context `cell` is, from the thread that
@@ -6655,7 +6713,7 @@ unsafe extern "C" fn reallocate_object_memory(
 /// The classic API's calls into the running program from a handler it
 /// called: `RexxVariablePool` and `RexxCallBack`.
 pub mod classic {
-    use super::{Activation, CALLING, Entered, Reached, unwind};
+    use super::{Activation, CALLING, Entered, Need, Reached, unwind};
     use crate::callbacks::{CallBack, PoolAnswer, PoolRequest};
     use crate::layout::{CONSTRXSTRING, RXSTRING, RexxReturnCode, SHVBLOCK};
     use std::ffi::c_char;
@@ -6690,7 +6748,7 @@ pub mod classic {
         // SAFETY: the activation is borrowed for as long as its call is in
         // flight; the reference is shared, as in `super::addressed`.
         let activation = unsafe { &*calling.activation.cast::<Activation<'a>>() };
-        let held = activation.hold_baton();
+        let held = activation.hold_baton(Need::Run);
         let reached = Reached::checked(activation, held);
         (!reached.abandoned && reached.variable_pool_open()).then_some(reached)
     }
@@ -6706,7 +6764,7 @@ pub mod classic {
         };
         // SAFETY: as in `calling`.
         let activation = unsafe { &*calling.activation.cast::<Activation<'_>>() };
-        let held = activation.hold_baton();
+        let held = activation.hold_baton(Need::Run);
         let reached = Reached::checked(activation, held);
         if !reached.abandoned {
             reached.share_session_queue();
@@ -6736,7 +6794,7 @@ pub mod classic {
         };
         // SAFETY: as in `calling`.
         let activation = unsafe { &*calling.activation.cast::<Activation<'_>>() };
-        let held = activation.hold_baton();
+        let held = activation.hold_baton(Need::Data);
         let reached = Reached::checked(activation, held);
         if reached.abandoned {
             return false;
