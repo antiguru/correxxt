@@ -82,6 +82,9 @@ pub(crate) fn flush_c_streams() {
 
 // Windows console callbacks run on a separate thread, without POSIX signal masks.
 pub(crate) fn block() {}
+pub(crate) fn blocked<R>(start: impl FnOnce() -> R) -> R {
+    start()
+}
 pub(crate) fn receive() {}
 
 pub(crate) fn unblocked<R>(wait: impl FnOnce() -> R) -> R {

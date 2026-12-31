@@ -53,8 +53,7 @@ impl Watch {
     pub(crate) fn start(bound: Duration) -> Watch {
         let target = crate::signal::Interrupter::here();
         let (stop, stopped) = std::sync::mpsc::channel();
-        let watcher = std::thread::spawn(move || {
-            crate::signal::block();
+        let watcher = crate::threads::spawn(move || {
             let timed_out = matches!(
                 stopped.recv_timeout(bound),
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout)

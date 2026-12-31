@@ -324,13 +324,12 @@ mod epoll {
         ));
         epoll::add(&*epoll, &**wake, EventData::new_u64(WAKE), EventFlags::IN).ok()?;
         let drained = Arc::clone(&wake);
-        correxxt_forks::thread::Builder::new()
+        let thread = correxxt_forks::thread::Builder::new()
             .name("rxsock reactor".into())
             // Its frames are shallow; the default would reserve megabytes
             // of address space for nothing.
-            .stack_size(64 * 1024)
-            .spawn(move || run(&epoll, &drained))
-            .ok()?;
+            .stack_size(64 * 1024);
+        crate::threads::start(thread, move || run(&epoll, &drained)).ok()?;
         Some(Reactor {
             commands: Mutex::from(Vec::new()),
             wake,

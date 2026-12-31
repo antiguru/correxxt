@@ -247,6 +247,7 @@ mod guards;
 mod semaphores;
 
 // The live-interpreter registry, the timer thread and the inbox.
+mod threads;
 mod timer;
 
 // The deterministic simulation mode: seed, streams and the clock seam.
