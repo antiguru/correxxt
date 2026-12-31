@@ -20,7 +20,7 @@ flight, then does nothing and answers its failure value (a routine
 answering through it in a termination <code>UNINIT</code> returns no object).</p>
 </div></details><details class="toggle method-toggle" open><summary><section id="method.ask_retry" class="method"><a class="src rightside" href="../../src/correxxt_api/ffi.rs.html#1896-1909">Source</a><h4 class="code-header">pub fn <a href="#method.ask_retry" class="fn">ask_retry</a>(&amp;self) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.100.1/std/primitive.bool.html">bool</a></h4></section></summary><div class="docblock"><p>Asks the callback in flight on this context, an attached activity’s,
 to give the baton back once its send has failed, and to send again
-(<code>r[native.threads.attach.deviation.178]</code>), answering whether it will.
+(<code>r[conc.locks.deviation.14]</code>), answering whether it will.
 It will only where the member in flight sends through <code>retrying</code>:
 any other member answers its failure, and nothing is asked of it.</p>
 </div></details><details class="toggle method-toggle" open><summary><section id="method.address" class="method"><a class="src rightside" href="../../src/correxxt_api/ffi.rs.html#1913-1915">Source</a><h4 class="code-header">pub fn <a href="#method.address" class="fn">address</a>(&amp;self) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.100.1/std/primitive.usize.html">usize</a></h4></section></summary><div class="docblock"><p>The address an extension is handed, as a number.</p>

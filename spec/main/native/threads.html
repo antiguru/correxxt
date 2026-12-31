@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-19">D19</a>, <a href="../deviations.html#deviation-23">D23</a>, <a href="../deviations.html#deviation-24">D24</a>, <a href="../deviations.html#deviation-166">D166</a>, <a href="../deviations.html#deviation-176">D176</a>, <a href="../deviations.html#deviation-177">D177</a>, <a href="../deviations.html#deviation-178">D178</a>, <a href="../deviations.html#deviation-235">D235</a>, <a href="../deviations.html#deviation-298">D298</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-19">D19</a>, <a href="../deviations.html#deviation-23">D23</a>, <a href="../deviations.html#deviation-24">D24</a>, <a href="../deviations.html#deviation-166">D166</a>, <a href="../deviations.html#deviation-176">D176</a>, <a href="../deviations.html#deviation-177">D177</a>, <a href="../deviations.html#deviation-235">D235</a>, <a href="../deviations.html#deviation-298">D298</a></p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -196,13 +196,15 @@ own. Only a host calls <code>RexxStart</code>, so this rule has no example,
 and its tests run a host instead.</p>
 <div class="rule" id="r-native.threads.attach"><a href="#r-native.threads.attach">[native.threads.attach]</a></div>
 <p>A thread that native code starts may attach to the interpreter. It is then an
-<a href="../concurrency/activities.html">activity</a> of its own, which runs the Rexx code
-of the messages it sends while the program's other activities run as well,
-except the one each message interrupts, which <a href="#r-native.threads.attach.deviation.178">Deviation
-178</a> stops, and it leaves the
-interpreter when it detaches. The fixture's thread posts an
-EventSemaphore that the main program waits on. Another activity joins the
-native thread, and the main program waits for its result before ending.</p>
+<a href="../concurrency/activities.html">activity</a> of its own, which runs the Rexx code of
+the messages it sends while the program's other activities run as well, the
+messages of other attached threads among them, and it leaves the interpreter
+when it detaches. A message may therefore wait for anything another activity
+does, such as the release of a guard lock, and another activity for what it
+does. Where no thread is left for that, <a href="../concurrency/locks.html#r-conc.locks.deviation.14">the rule of Deviation
+14</a> says what happens. The fixture's thread posts an
+EventSemaphore that the main program waits on. Another activity joins the native
+thread, and the main program waits for its result before ending.</p>
 <pre><code class="language-rexx">src = .array~of( -
   "sem = .eventsemaphore~new", -
   "worker = .message~new(.n3zqattachjob~new, 'RUN', 'I', sem)", -
@@ -288,36 +290,6 @@ threads, a call may raise SYNTAX 48.1 where many block at once, and a callback's
 wait for a guard lock may end the program with exit code 120 or last for ever.
 ooRexx begins every callback, and lets each call's activity go on, at once. The
 tests of this rule need a call that blocks, so they run outside this page.</p>
-<div class="rule" id="r-native.threads.attach.deviation.178"><a href="#r-native.threads.attach.deviation.178">[native.threads.attach.deviation.178]</a> <a class="deviation-link" href="../deviations.html#deviation-178">Deviation 178</a></div>
-<p>While a message that an attached thread sends runs, the activity that was
-running when it arrived makes no progress in Rexx clauses (<a href="../deviations.html#deviation-178">Deviation 178</a>). The
-message runs at that activity's next clause boundary, or during its wait or its
-call into a native library that is not built in, and the activity goes on only
-once the message has finished. A message that arrives while another runs is held
-until that one returns, waits or calls into such a library, the earliest first,
-and so is a call back into the interpreter that a routine of such a library
-makes then, among the messages in the order they arrive. So is a call into the
-interpreter that the thread which created the instance makes then. A message
-that arrives while another waits runs on top of it, and the earlier goes on only
-once the later has finished; a routine's call back, or the creating thread's
-call, runs beside it. A message the thread sends with <code>SendMessage</code> or one of
-its variants, whose method needs at its entry a guard lock a stopped activity
-holds, waits for it as in ooRexx, is sent again in the place in the lock's queue
-that its wait took when it began, and <code>TRACE</code> announces the method's entry once.
-A guard lock that a stopped activity acquires after a message began to wait for
-it counts from then as one it holds. Any other wait counts as one of a message
-that has begun, including the wait of a routine the thread calls with
-<code>CallRoutine</code> or of a method another API call sends to, such as the <code>MAKESTRING</code>
-that <code>ObjectToString</code> sends. Once a message has begun, a wait of it for
-something only a stopped activity can give never ends. A wait for a guard lock
-such an activity holds and no other message does, or for the completion of a
-message whose send it runs, is refused at once, and the program ends with exit
-code 120. Any other, such as a <code>GUARD WHEN</code>, goes on for ever, with a line on
-stderr, which says how long it has waited, once it has waited five seconds and
-nothing but a stopped activity is left to end it. In ooRexx the thread's
-messages run alongside the other activities. The tests of this rule need an
-extension of their own that sends messages by name, so they run outside this
-page.</p>
 <div class="rule" id="r-native.threads.attach.deviation.177"><a href="#r-native.threads.attach.deviation.177">[native.threads.attach.deviation.177]</a> <a class="deviation-link" href="../deviations.html#deviation-177">Deviation 177</a></div>
 <p><code>DetachThread</code>, <code>HaltThread</code> and <code>SetThreadTrace</code> called through an attached
 thread's context from any other thread return at once and do nothing, and so
@@ -523,12 +495,11 @@ not asked runs on. An <a href="#r-native.threads.attach">attached thread</a> who
 runs no message when the interpreter is asked to halt every activity is not
 asked: the next message it sends runs unhalted. Nor is the host of an instance
 that runs no program: the next program it runs is halted only by a later
-request. A message that has arrived but is held under <a href="#r-native.threads.attach.deviation.178">Deviation
-178</a> has not begun, so its activity runs
-no message and is not asked either: the message runs to its end once it is let
-go. A call to the instance's <code>Halt</code> after its interpreter has ended does
-nothing. In the examples a second activity loops with a short sleep and records
-whether it was halted.</p>
+request. A message that has arrived but has not begun is not asked either, as
+its activity runs no message yet: the message runs to its end once it begins. A
+call to the instance's <code>Halt</code> after its interpreter has ended does nothing. In
+the examples a second activity loops with a short sleep and records whether it
+was halted.</p>
 <pre><code class="language-rexx">w = .n3zqw~new
 w~start('spin')
 w~ready~wait
