@@ -4,61 +4,61 @@ on:
 permissions:
   contents: read
 jobs:
-  ours:
+  windows:
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        which: [before, after]
+        which: [pin, trunk]
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - if: matrix.which == 'before'
-        shell: bash
-        run: git checkout 1a20d1c88faa3c93b0eb2cd27d55b6e0637c408e -- src/correxxt/src && git status --short
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache: false
-      - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - name: Check that reads of a pipe wait for its data
-        shell: pwsh
-        timeout-minutes: 9
+          submodules: true
+      - id: key
+        shell: bash
+        run: echo "key=oorexx-windows-2025-$(git rev-parse HEAD:third_party/ooRexx)" >> "$GITHUB_OUTPUT"
+      - id: oorexx
+        if: matrix.which == 'pin'
+        uses: actions/cache@v6
+        with:
+          path: third_party/oracle
+          key: ${{ steps.key.outputs.key }}
+      - name: Get the trunk
+        if: matrix.which == 'trunk'
+        shell: bash
         run: |
-          function Test-Reads([string] $mode, [string] $machine) {
-            $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
-            $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, $mode, 'Asynchronous', 4096, 4096)
-            $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\$machine\pipe\$name" -NoNewWindow -PassThru
-            $null = $program.Handle
-            try {
-              if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'The program never opened the pipe' }
-              $requests = [IO.StreamReader]::new($server)
-              while ($true) {
-                $request = $requests.ReadLineAsync()
-                if (-not $request.Wait(20000)) { throw 'The program sent no request' }
-                if ($null -eq $request.Result) { break }
-                Start-Sleep -Milliseconds 500
-                if ($request.Result -eq 'close') { break }
-                if ($request.Result -eq 'count') { $writes = 1..200 | ForEach-Object { "$_/" } }
-                elseif ($request.Result -eq 'quick') { $writes = @('qrs') * 1000 }
-                else { $writes = $request.Result.Substring(5).Split('~') }
-                # The program has ended at a check that failed.
-                try {
-                  foreach ($text in $writes) {
-                    $bytes = [Text.Encoding]::ASCII.GetBytes($text.Replace('/', "`r`n"))
-                    $server.Write($bytes, 0, $bytes.Length)
-                    if ($text -eq '') { Start-Sleep -Milliseconds 500 }
-                    if ($request.Result -eq 'count') { Start-Sleep -Milliseconds 3 }
-                    # At odd times, so that some come just as the program looks for them.
-                    if ($request.Result -eq 'quick') { [Threading.Thread]::SpinWait((Get-Random -Maximum 20000)) }
-                  }
-                } catch { break }
-              }
-            } finally {
-              $server.Dispose()
-              if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
-            }
-            if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the reads of a pipe ($mode, $machine) failed" }
+          git clone -q --depth 1 https://github.com/ooRexx/ooRexx theirs
+          git -C theirs log -1
+          rm -rf third_party/ooRexx third_party/oracle
+          mv theirs third_party/ooRexx
+      - name: Build ooRexx on Windows
+        if: matrix.which == 'trunk' || steps.oorexx.outputs.cache-hit != 'true'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cmake -S third_party\ooRexx -B third_party\oracle -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release > nul || exit /b 1
+          cmake --build third_party\oracle --parallel 4 > nul || exit /b 1
+      - shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $env:PATH = "$PWD\third_party\oracle\bin;$env:PATH"
+          rexx.exe -v
+          function Go($mode, $text, $program, $arguments) {
+            $server = Start-Process pwsh -ArgumentList '-File', 'scripts/trial/look-server.ps1', $mode, $text -NoNewWindow -PassThru
+            Start-Sleep 1
+            echo "-- $mode $text"
+            $p = Start-Process rexx.exe -ArgumentList (@($program) + $arguments) -NoNewWindow -PassThru
+            if (-not $p.WaitForExit(6000)) { $p.Kill(); echo stopped }
+            if (-not $server.WaitForExit(4000)) { $server.Kill() }
           }
-          foreach ($round in 1..3) { foreach ($c in @(@('Byte','.'),@('Message','.'),@('Byte','localhost'),@('Message','localhost'))) { $w = [Diagnostics.Stopwatch]::StartNew(); try { Test-Reads $c[0] $c[1]; echo "race passed $c in $($w.Elapsed)" } catch { echo "race FAILED $c $_" } } }
+          foreach ($mode in 'Byte', 'Message') { Go $mode 'abcdef' 'scripts/trial/look-ticket.rex' @() }
+          $local = '\\.\pipe\demo'; $far = '\\localhost\pipe\demo'
+          foreach ($case in 'read nobuffer, chars, 3 3', 'read, chars, 3 3', 'read nobuffer, none, 3 3', 'read nobuffer, lines, 3 3',
+                            'read nobuffer, chars, 1 5', 'read nobuffer, chars, 2 4', 'both nobuffer, chars, 3 3', 'read nobuffer, chars, 6') {
+            Go 'Byte' 'abcdef' 'scripts/trial/look.rex' @($local, $case) }
+          foreach ($case in 'read nobuffer, chars, l l', 'read nobuffer, none, l l', 'read nobuffer, chars, 1 l') { Go 'Byte' 'abc/def/' 'scripts/trial/look.rex' @($local, $case) }
+          Go 'Byte' 'abcdef' 'scripts/trial/look.rex' @($far, 'read nobuffer, chars, 3 3')
+          Go 'Message' 'abcdef' 'scripts/trial/look.rex' @($far, 'read nobuffer, chars, 3 3')
           exit 0
