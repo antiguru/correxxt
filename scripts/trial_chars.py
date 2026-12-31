@@ -16,7 +16,7 @@ p = .stream~new(name)
 say p~open('both' how)
 call time 'r'
 do i = 1 to tries
-  call p~charout '?'
+  p~charout('?')
   if act == 'LINES' then c = p~lines; else c = p~chars
   if c \\== 1 then do
     say 'MISS: try' i act 'answers' c p~state p~description
