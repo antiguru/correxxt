@@ -4,7 +4,7 @@ kind: builtin
 syntax: "CHARIN([name] [, [start] [, length]])"
 ansi: "9.7.1"
 rexxref: "Functions > Built-in Functions > CHARIN (Character Input)"
-deviations: [274]
+deviations: [274, 328]
 ---
 
 # CHARIN
@@ -314,4 +314,26 @@ call sysfiledelete f
 
 ```output
 hello NOTREADY:EOF
+```
+
+r[bif.charin.deviation.328]
+A character that CHARS or LINES has found on a transient stream is the first one
+that the next CHARIN returns, and the characters after it follow in order,
+whatever the options of the stream and the `length` (Deviation 328). On a stream
+opened with `NOBUFFER`, ooRexx's CHARIN with a `length` of two or more returns
+the character found, then one that was never sent, and then the next ones. The
+last character that belongs to the `length` is missing, also for later reads.
+
+```rexx
+f = 'spec-charin-unbuffered.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(printf abcdef; sleep 1) >' f '&'
+call stream f, 'c', 'open read nobuffer'
+say chars(f) charin(f, , 3) charin(f, , 3)
+call stream f, 'c', 'close'
+address system 'rm -f' f
+```
+
+```output
+1 abc def
 ```

@@ -3279,6 +3279,17 @@ error, though it stays after a `define`, a `delete` and a `subclass`, and an
 instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
 owner on 2026-12-30.
 
+## 325. A long message from a pipe on Windows
+
+On Windows, a stream reads a message of any length whole from a named pipe that
+is opened by the name of a machine, as `\\server\pipe\name`
+([rule](r:bif.index.stream.transient.message.deviation.325)). Both engines read
+the same message whole where the pipe is opened as `\\.\pipe\name`. In ooRexx
+the first read of a message longer than 4096 bytes fails under the machine's
+name, and the bytes that it took are lost (upstream bug #2360). CHARS and LINES
+answer 0 for such a message and lose its start too, and on a stream opened with
+`NOBUFFER` for a shorter one as well. Ruled by the owner on 2026-12-31.
+
 ## 326. The value of a Directory's method that returns nothing
 
 The array that `allItems` of a `Directory` answers holds `.nil` for a method that
@@ -3286,3 +3297,13 @@ returns nothing ([rule](r:class.directory.makearray.deviation.326)), as `at` and
 supplier answer. ooRexx leaves its place in the array empty. The array's `items`
 counts that place, but `hasIndex` answers 0 for it and a DO OVER leaves it out. Ruled
 by the owner on 2026-12-31 (#2311).
+
+## 328. CHARIN after CHARS on an unbuffered stream
+
+On a transient stream that is opened with `NOBUFFER`, such as a named pipe, a
+CHARIN after CHARS or LINES returns the characters that were sent, in order
+([rule](r:bif.charin.deviation.328)), as it does on a buffered stream and as
+CHARINs of one character do in ooRexx too. In ooRexx a CHARIN of two or more
+characters returns the first one, then one that was never sent, and loses the
+last one that it was asked for. It does so on Linux and on Windows. Ruled by the
+owner on 2026-12-31.
