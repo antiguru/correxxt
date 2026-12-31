@@ -27913,6 +27913,29 @@ e: say condition('o')~code
 <pre><code class="language-output">43.1
 a routine
 </code></pre>
+<div class="rule" id="r-dir.constant.expression.halt"><a href="directives/constant.html#r-dir.constant.expression.halt">[dir.constant.expression.halt]</a></div>
+<p>A HALT that a signal or a message's <code>halt</code> asks for while an expression is
+evaluated is raised as the evaluation ends, after the trace line of its value,
+at the directive's line. The expressions after it are not evaluated. No HALT trap of the program applies
+there, so the HALT is an untrapped one: at the start of a program it ends the
+program before its first clause, and where the program makes the package, its
+SYNTAX trap takes the error <code>4.1</code>.</p>
+<pre><code class="language-rexx">.local~m = .message~new(.loads~new, 'load')
+.m~start
+say .m~result
+::class loads
+::method load
+  signal on halt name halted
+  signal on syntax name failed
+  p = .package~new('spec-dir-constant-halt', .array~of('::class c', -
+    '::constant a (.m~~halt~class~id)', -
+    '::constant b (.output~~say("not here")~class)'))
+  return 'loaded'
+halted: return 'halted'
+failed: return 'failed' condition('o')~code condition('o')~position
+</code></pre>
+<pre><code class="language-output">failed 4.1 2
+</code></pre>
 <div class="rule" id="r-dir.constant.expression.shared"><a href="directives/constant.html#r-dir.constant.expression.shared">[dir.constant.expression.shared]</a></div>
 <p>The expressions of one class run in one activation, which starts at the
 class's first expression and ends after its last. A variable that one
