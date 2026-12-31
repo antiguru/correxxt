@@ -370,6 +370,10 @@ impl Surface for FakeHost {
         false
     }
 
+    fn is_instance(&mut self, _object: ObjRef, _id: &str) -> bool {
+        false
+    }
+
     fn is_string(&mut self, object: ObjRef) -> bool {
         matches!(
             self.heap.get(object).map(|held| &held.body),

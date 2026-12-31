@@ -112,7 +112,13 @@ pub(crate) struct Pool {
     stack: usize,
     /// [`strand_bound`] of the stack.
     strands: usize,
+    /// [`ROOM_WAIT`], but for a test.
+    room_wait: std::time::Duration,
 }
+
+/// How long a call's callback waits for another to return where as many are
+/// under way as strands may be set aside ([`crate::Interp::holds_back`]).
+const ROOM_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 struct Shared {
     state: Mutex<State>,
@@ -206,6 +212,7 @@ impl Pool {
             }),
             stack,
             strands: strand_bound(stack),
+            room_wait: ROOM_WAIT,
         };
         #[cfg(test)]
         LAST_POOL.with_borrow_mut(|last| *last = Some(Arc::downgrade(&pool.shared)));
@@ -224,6 +231,7 @@ impl Pool {
         let bound = lock(&self.shared.state).bound;
         let mut forked = Pool::new(self.stack, bound);
         forked.strands = self.strands;
+        forked.room_wait = self.room_wait;
         std::mem::forget(std::mem::replace(self, forked));
     }
 
@@ -236,6 +244,17 @@ impl Pool {
     #[cfg(test)]
     pub(crate) fn bound_strands(&mut self, strands: usize) {
         self.strands = strands;
+    }
+
+    /// How long a callback is held back for want of room where none returns.
+    pub(crate) fn room_wait(&self) -> std::time::Duration {
+        self.room_wait
+    }
+
+    /// Has [`Pool::room_wait`] answer `wait`.
+    #[cfg(test)]
+    pub(crate) fn set_room_wait(&mut self, wait: std::time::Duration) {
+        self.room_wait = wait;
     }
 
     /// The stack each thread gets.

@@ -929,10 +929,6 @@ impl StackBounds {
     }
 }
 
-/// How long a call's callback waits for another to return where as many are
-/// under way as strands may be set aside ([`Interp::holds_back`]).
-const ROOM_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
-
 /// The memory that must be free, past the new activity's first frames, for a
 /// start to go ahead ([`room_to_run`]).
 const START_HEADROOM: usize = 16 * 1024 * 1024;
@@ -3190,7 +3186,7 @@ impl Interp {
     /// One that a callback under way is part of or waits for is not held back,
     /// nor is a call's end or a request for values, which wait for nothing and
     /// so give the baton straight back. Any other waits no longer
-    /// than [`ROOM_WAIT`] with none returning, since the ones under way may
+    /// than [`Pool::room_wait`] with none returning, since the ones under way may
     /// wait for what it does in a way that no wait records.
     fn holds_back(&self, recall: &Recall) -> bool {
         let bound = self.pool.strand_bound().div_ceil(2);
@@ -3218,7 +3214,7 @@ impl Interp {
             && (self.activities.held.iter())
                 .any(|(recall, waited)| waited.is_none() && self.holds_back(recall))
         {
-            self.activities.room_by = Some(self.now() + ROOM_WAIT);
+            self.activities.room_by = Some(self.now() + self.pool.room_wait());
             #[cfg(test)]
             {
                 self.activities.held_back += 1;

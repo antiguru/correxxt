@@ -446,6 +446,9 @@ fn new_pool() -> crate::scheduler::Pool {
     if let Some(strands) = POOL_STRANDS.with(std::cell::Cell::get) {
         pool.bound_strands(strands);
     }
+    if let Some(wait) = POOL_ROOM_WAIT.with(std::cell::Cell::get) {
+        pool.set_room_wait(wait);
+    }
     pool
 }
 
@@ -488,6 +491,21 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn set_pool_strands(strands: usize) {
     POOL_STRANDS.with(|bound| bound.set(Some(strands)));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How long a callback is held back for want of room in interpreters this
+    /// thread makes, where not as long as [`scheduler::Pool::room_wait`] says
+    /// of its own.
+    static POOL_ROOM_WAIT: std::cell::Cell<Option<std::time::Duration>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Has interpreters this thread makes hold a callback back for `wait`.
+#[cfg(test)]
+pub(crate) fn set_pool_room_wait(wait: std::time::Duration) {
+    POOL_ROOM_WAIT.with(|held| held.set(Some(wait)));
 }
 
 /// Gives the pool threads of interpreters this thread makes `bytes` of stack.

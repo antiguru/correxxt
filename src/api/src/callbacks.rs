@@ -64,6 +64,10 @@ pub trait Surface {
     /// Whether `object`'s class is exactly the class `id` names.
     fn is_of_class(&mut self, object: ObjRef, id: &str) -> bool;
 
+    /// Whether `object` is an instance of the class `id` names or of a subclass
+    /// of it: what [`Surface::send_own`] asks of its receiver.
+    fn is_instance(&mut self, object: ObjRef, id: &str) -> bool;
+
     /// Whether `object` is an instance of `String` that is not a number.
     fn is_string(&mut self, object: ObjRef) -> bool;
 
@@ -911,6 +915,15 @@ impl<'a> Activation<'a> {
                     .is_string(object)
             },
         )
+    }
+
+    /// Whether `handle` names an object that is not an instance of the
+    /// built-in class `id`. A handle this activation does not hold names none.
+    pub(crate) fn is_other_than(&self, handle: RexxObjectPtr, id: &'static str) -> bool {
+        self.resolve(handle).is_some_and(|object| {
+            let mut cx = self.callback();
+            (cx.host.surface()).is_some_and(|surface| !surface.is_instance(object, id))
+        })
     }
 
     /// `IsDirectory`, `IsStringTable`, `IsArray`, `IsStem`, `IsBuffer`,

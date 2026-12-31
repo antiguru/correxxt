@@ -215,6 +215,11 @@ impl Surface for Interp {
         self.class_of_value(object) == Some(class)
     }
 
+    fn is_instance(&mut self, object: ObjRef, id: &str) -> bool {
+        self.native_class(id)
+            .is_some_and(|class| self.receiver_has_scope(object, class))
+    }
+
     fn is_string(&mut self, object: ObjRef) -> bool {
         // r[native.calls.isstring]: an instance of String itself, whatever
         // holds it, a number an operator made included (Deviation 173).

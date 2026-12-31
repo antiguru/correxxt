@@ -188,6 +188,7 @@ fn library() -> correxxt_api::load::Library {
         ("NAPSIGNALAWAIT", correxxt_api::load::nap_signal_await),
         ("AWAITATTACHSEND", correxxt_api::load::await_attach_send),
         ("NAPASK", correxxt_api::load::nap_ask),
+        ("REQUEST", correxxt_api::load::request),
         ("BOOM", boom),
         ("BOOMMARKED", boom_marked),
     ])
@@ -228,6 +229,8 @@ pub(super) struct Shape {
     pub(super) refusals: usize,
     /// How many strands may be set aside, where not the pool's own bound.
     pub(super) strands: Option<usize>,
+    /// How long a callback is held back for want of room, where not the pool's own time.
+    pub(super) room_wait: Option<Duration>,
     pub(super) deadline: Duration,
     pub(super) library: (&'static [u8], fn() -> correxxt_api::load::Library),
     pub(super) interpreter_stack: usize,
@@ -246,6 +249,7 @@ pub(super) const SHAPE: Shape = Shape {
     fixed: false,
     refusals: 0,
     strands: None,
+    room_wait: None,
     deadline: Duration::from_secs(60),
     library: (b"pooltest", library),
     interpreter_stack: crate::INTERPRETER_STACK_BYTES,
@@ -341,6 +345,9 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
             crate::set_pool_refusals(shape.refusals);
             if let Some(strands) = shape.strands {
                 crate::set_pool_strands(strands);
+            }
+            if let Some(wait) = shape.room_wait {
+                crate::set_pool_room_wait(wait);
             }
             if let Some(path) = shape.panic_at_call_end {
                 crate::set_panic_at_call_end(path);
@@ -1345,6 +1352,183 @@ fn a_request_for_a_value_is_not_held_back_for_want_of_room() {
 #[test]
 fn a_pinned_calls_request_for_a_value_is_not_held_back_for_want_of_room() {
     requests_for_values_are_not_held_back(".t~new~pinned");
+}
+
+/// The members that work on an object of one class, by an object of it.
+const REQUESTS_OF_A_CLASS: &[(&str, &[&str])] = &[
+    (
+        ".stringtable~new",
+        &["StringTablePut", "StringTableAt", "StringTableRemove"],
+    ),
+    (
+        ".array~of(1)",
+        &[
+            "ArrayAt",
+            "ArrayPut",
+            "ArrayAppend",
+            "ArrayAppendString",
+            "ArraySize",
+            "ArrayItems",
+            "ArrayDimension",
+        ],
+    ),
+    (
+        "stem.",
+        &[
+            "SetStemElement",
+            "GetStemElement",
+            "DropStemElement",
+            "SetStemArrayElement",
+            "GetStemArrayElement",
+            "DropStemArrayElement",
+            "GetAllStemElements",
+            "GetStemValue",
+        ],
+    ),
+    (
+        ">v",
+        &[
+            "VariableReferenceName",
+            "VariableReferenceValue",
+            "SetVariableReferenceValue",
+        ],
+    ),
+    (".routine~new('r', 'return')", &["GetRoutinePackage"]),
+    (".method~new('m', 'return')", &["GetMethodPackage"]),
+    (
+        ".context~package",
+        &[
+            "GetPackageRoutines",
+            "GetPackagePublicRoutines",
+            "GetPackageClasses",
+            "GetPackagePublicClasses",
+            "GetPackageMethods",
+        ],
+    ),
+];
+
+/// The other members that can run Rexx code and that `REQUEST` calls.
+const REQUESTS_THAT_RUN: &[&str] = &[
+    "NewSupplier",
+    "IsOfType",
+    "GetLocalEnvironment",
+    "GetGlobalEnvironment",
+    "DecodeConditionInfo",
+    "RaiseException1",
+    "RaiseException2",
+    "RaiseException",
+    "RaiseConditionObject",
+    "ThrowObject",
+    "ResolveStemVariable",
+    "GetContextVariable",
+    "ThrowException1",
+    "ThrowException2",
+    "ThrowException",
+    "Throw",
+];
+
+/// `REQUEST` made of each of `requests`, a member's name and the object it is given, while as many
+/// callbacks are under way as may be: the lines the program said, and how many requests were held
+/// back. With two strands, `HOLD` is that many, and it waits for main, which makes the requests.
+/// Each one held back begins after a fiftieth of a second, since no callback returns before it.
+fn requests_beside_a_full_room(requests: &[(&str, &str)]) -> (String, u64) {
+    let clauses: String = (requests.iter())
+        .map(|(member, object)| format!("call ask '{member}', {object}\n"))
+        .collect();
+    let ran = run_shaped(
+        &format!(
+            ".environment~begun = 0\n\
+             .environment~go = 0\n\
+             r = .t~new~start('call', .k~new)\n\
+             do until .environment~begun = 1\n\
+               call syssleep 0.01\n\
+             end\n\
+             stem. = 1\n\
+             v = 1\n\
+             {clauses}\
+             .environment~go = 1\n\
+             r~result\n\
+             exit\n\
+             ask: procedure\n\
+               signal on any\n\
+               call REQUEST arg(1), arg(2), .n~new\n\
+             any: return\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class n\n\
+             ::method objectname\n\
+               say 'ran'\n\
+               return 'n'\n\
+             ::class k\n\
+             ::method hold\n\
+               .environment~begun = 1\n\
+               do until .environment~go = 1\n\
+                 call syssleep 0.01\n\
+               end\n\
+             ::class t\n\
+             ::method call\n\
+               use arg o\n\
+               return SENDTHENAWAIT(o, 'HOLD', '/nonexistent/correxxt-never')\n"
+        ),
+        Shape {
+            strands: Some(2),
+            room_wait: Some(Duration::from_millis(20)),
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    (ran.stdout(), ran.held_back)
+}
+
+/// A request that works on an object of one class, made of an object of another class, is held back
+/// for want of room, as a message is: the error it raises names the object by its `OBJECTNAME`
+/// method, which is Rexx code.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_request_of_a_wrong_object_is_held_back_for_want_of_room() {
+    let requests: Vec<_> = (REQUESTS_OF_A_CLASS.iter())
+        .flat_map(|(_, members)| members.iter().map(|member| (*member, ".n~new")))
+        .collect();
+    let (said, held_back) = requests_beside_a_full_room(&requests);
+    assert_eq!(said, "ran\n".repeat(requests.len()));
+    assert_eq!(usize::try_from(held_back), Ok(requests.len()));
+}
+
+/// The same requests made of an object of the class they work on run no Rexx code, and none is held
+/// back.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_request_of_an_object_of_its_class_is_not_held_back_for_want_of_room() {
+    let requests: Vec<_> = (REQUESTS_OF_A_CLASS.iter())
+        .flat_map(|(object, members)| members.iter().map(|member| (*member, *object)))
+        .collect();
+    assert_eq!(requests_beside_a_full_room(&requests), (String::new(), 0));
+}
+
+/// A `Directory` given for a `StringTable` runs the method set in it under the name asked for.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_string_table_request_of_a_directory_is_held_back_for_want_of_room() {
+    let directory = ".directory~new~~setMethod('X', 'say \"ran\"; return 1')";
+    let requests = [
+        ("StringTableAt", directory),
+        ("StringTableRemove", directory),
+    ];
+    assert_eq!(
+        requests_beside_a_full_room(&requests),
+        ("ran\nran\n".to_owned(), 2)
+    );
+}
+
+/// The members that can run Rexx code whatever object they are given are held back for want of room.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_request_that_can_run_rexx_code_is_held_back_for_want_of_room() {
+    let requests: Vec<_> = (REQUESTS_THAT_RUN.iter())
+        .map(|member| (*member, ".n~new"))
+        .collect();
+    let (_, held_back) = requests_beside_a_full_room(&requests);
+    assert_eq!(usize::try_from(held_back), Ok(requests.len()));
 }
 
 /// #2464: a callback held back for want of room begins after a second although the program goes on
