@@ -93,21 +93,77 @@ fn the_book_has_every_page() {
     assert_eq!(once, pages(), "docs/SUMMARY.md lists the pages under docs/");
 }
 
+/// The anchors that GitHub gives the headings of `markdown`: the text of each
+/// in lower case, blanks as `-` and other punctuation left out, with `-1`,
+/// `-2` and so on after one that came before.
+fn anchors(markdown: &str) -> BTreeSet<String> {
+    let mut anchors = BTreeSet::new();
+    let mut fence = None;
+    for line in markdown.lines() {
+        let line = line.trim_start();
+        let ticks = line.bytes().take_while(|b| *b == b'`').count();
+        match fence {
+            Some(open) if ticks >= open => fence = None,
+            None if ticks >= 3 => fence = Some(ticks),
+            None => {
+                let text = line.trim_start_matches('#');
+                if text.len() == line.len() || !text.starts_with(' ') {
+                    continue;
+                }
+                // A link's target is no part of the heading's text.
+                let mut heading = text.trim().to_string();
+                for link in doc_links(text.trim()).into_iter().rev() {
+                    heading.replace_range(link.at, "");
+                }
+                let anchor: String = (heading.to_lowercase().chars())
+                    .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+                    .map(|c| if c == ' ' { '-' } else { c })
+                    .collect();
+                let again = (1..).map(|n| format!("{anchor}-{n}"));
+                let free = std::iter::once(anchor.clone())
+                    .chain(again)
+                    .find(|a| !anchors.contains(a));
+                anchors.extend(free);
+            }
+            Some(_) => {}
+        }
+    }
+    anchors
+}
+
 #[test]
-fn every_link_of_a_page_leads_to_a_file() {
+fn a_heading_has_the_anchor_that_github_gives_it() {
+    let text = "# A `b_c`, and D's e-f\n```sh\n# no heading\n```\n## [Link](x.md) 1.0\n## Same\n## Same\n#1 no\n";
+    let expected = ["a-b_c-and-ds-e-f", "link-10", "same", "same-1"].map(String::from);
+    assert_eq!(anchors(text), expected.into());
+}
+
+#[test]
+fn every_link_of_a_page_leads_to_a_file_and_a_heading() {
     let mut broken = Vec::new();
-    let mut files = 0;
+    let (mut files, mut headings) = (0, 0);
     for page in pages() {
-        for link in doc_links(&text(&page)) {
-            let Some(file) = link.file(&page) else {
-                continue;
+        let markdown = text(&page);
+        for link in doc_links(&markdown) {
+            let anchor = link.target.split_once('#').map(|(_, anchor)| anchor);
+            let target = match link.file(&page) {
+                Some(file) => repository().join(file),
+                // A place on the page itself, or a web address.
+                None if link.target.starts_with('#') => repository().join("docs").join(&page),
+                None => continue,
             };
             files += 1;
-            if !repository().join(&file).exists() {
+            let leads = target.exists()
+                && anchor.is_none_or(|anchor| {
+                    headings += 1;
+                    let text = std::fs::read_to_string(&target).expect("a readable page");
+                    anchors(&text).contains(anchor)
+                });
+            if !leads {
                 broken.push(format!("{}: {}", page.display(), link.target));
             }
         }
     }
-    assert!(files > 0, "no page links to a file");
+    assert!(files > 0 && headings > 0, "no page links to a heading");
     assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
