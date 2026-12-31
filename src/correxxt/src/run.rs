@@ -3996,7 +3996,7 @@ impl Interp {
     }
 
     /// Whether the `WHILE`/`UNTIL` condition of the loop at `do_index` holds,
-    /// run from [`crate::ir::Chunk::conditions`]. Only a condition that reads
+    /// run from [`crate::ir::ChunkCode::conditions`]. Only a condition that reads
     /// values and is never a comma list is kept there, and only where its
     /// clause echoes no values; every other one is the loop's test region,
     /// which never comes here. A frame that runs a chunk compiled before

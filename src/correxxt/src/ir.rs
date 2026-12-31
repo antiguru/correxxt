@@ -3,8 +3,9 @@
 
 use correxxt_cast::CastFrom;
 use std::cell::Cell;
+use std::sync::Arc;
 
-use correxxt_core::ObjRef;
+use correxxt_core::{CarriedText, ObjRef};
 use correxxt_parse::{ExprId, Operator, PrefixOp, SymbolId};
 
 use crate::error::Raised;
@@ -247,11 +248,11 @@ pub(crate) enum Op {
     /// which is [`Op::EnterWhen`]'s counterpart for the branch no `WHEN`
     /// owns.
     EnterOtherwise { select: u32 },
-    /// Opens the guard of the block whose CATCH clauses [`Chunk::guards`]
+    /// Opens the guard of the block whose CATCH clauses [`crate::ir::ChunkCode::guards`]
     /// entry `guard` describes, ahead of the block's own clause, so that its
     /// header is covered too (`r[instr.catch.covers]`).
     GuardEnter { guard: u32 },
-    /// Loads constant `konst` of [`Chunk::consts`] into register `dst`.
+    /// Loads constant `konst` of [`crate::ir::ChunkCode::consts`] into register `dst`.
     Const { dst: u16, konst: u32 },
     /// Loads the value of the constant symbol `symbol` into register `dst`:
     /// its own upcased spelling, which is observable rather than incidental --
@@ -283,7 +284,7 @@ pub(crate) enum Op {
         op: Operator,
         /// This site's own slot in [`Chunk::hints`] -- **not** a position in
         /// the op stream. The table is dense over the ops that can specialise,
-        /// keyed off the op the way [`Chunk::consts`] is, so a stream carries
+        /// keyed off the op the way [`crate::ir::ChunkCode::consts`] is, so a stream carries
         /// no entry for the ops that never quicken and the driver's own loop
         /// needs no counter walking beside it to find one.
         hint: u32,
@@ -364,7 +365,7 @@ pub(crate) enum Op {
     /// checked that the clause doesn't owe parse trace lines.
     ParseStore {
         slot: u32,
-        value: ObjRef,
+        value: CarriedText,
         scratch: u16,
     },
     /// Walks template entries `from..to` of the `PARSE` at `index` on from
@@ -660,31 +661,45 @@ struct Hints {
     /// One slot per arithmetic op, or **empty** when [`QUICKENING`] is off.
     slots: Vec<PatchSlot>,
     /// How many arithmetic ops have taken a slot.
+    #[cfg(test)]
     next: usize,
 }
 
-impl Hints {
-    fn new() -> Hints {
-        Hints {
-            slots: Vec::new(),
-            next: 0,
-        }
-    }
+/// The count of arithmetic sites, independent of their quickening state.
+#[derive(Default)]
+struct HintLayout(usize);
 
-    /// Reserves the slot for one arithmetic op, answering the index it
-    /// carries. It never fails: `compile` compares the count with
-    /// [`Widths::arithmetic_sites`] once the body is compiled, and a site past
-    /// `u32` answers `u32::MAX`, in a chunk that check refuses.
+impl HintLayout {
+    fn new() -> Self {
+        Self::default()
+    }
     fn reserve(&mut self) -> u32 {
-        let at = self.next;
-        self.next += 1;
-        if QUICKENING {
-            self.slots.push(PatchSlot::new());
-        }
+        let at = self.0;
+        self.0 += 1;
         u32::try_from(at).unwrap_or(u32::MAX)
     }
+    fn len(&self) -> usize {
+        self.0
+    }
+}
 
-    /// How many arithmetic ops have taken a slot.
+impl Hints {
+    fn from_layout(layout: &HintLayout) -> Self {
+        let slots = if QUICKENING {
+            std::iter::repeat_with(PatchSlot::new)
+                .take(layout.0)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Self {
+            slots,
+            #[cfg(test)]
+            next: layout.0,
+        }
+    }
+
+    #[cfg(test)]
     fn len(&self) -> usize {
         self.next
     }
@@ -764,7 +779,7 @@ impl CallSite {
 /// One [`Op::Send`]'s message name, and the method the site last resolved
 /// it to.
 struct SendSite {
-    name: Box<[u8]>,
+    name: Arc<[u8]>,
     memo: Cell<Option<crate::dispatch::SendMemo>>,
 }
 
@@ -779,58 +794,70 @@ struct Calls {
     environments: Vec<Cell<Option<crate::environment::EnvMemo>>>,
     /// How many call ops have taken a slot, kept separately from `slots.len()`
     /// so that the indices the ops carry are the same whether or not the table
-    /// exists -- [`Hints::next`]'s own reason, so that a golden op stream reads
+    /// exists -- `HintLayout::len`'s own reason, so that a golden op stream reads
     /// identically under either setting.
+    #[cfg(test)]
     next: usize,
 }
 
-impl Calls {
-    fn new() -> Calls {
-        Calls {
-            slots: Vec::new(),
-            sends: Vec::new(),
-            environments: Vec::new(),
-            next: 0,
-        }
-    }
+/// Indices and send spellings fixed when the chunk is compiled. In
+/// particular no resolution or reference into an interpreter lives here.
+#[derive(Default)]
+struct CallLayout {
+    send_names: Vec<Arc<[u8]>>,
+    environments: usize,
+    next: usize,
+}
 
-    /// Files one send's message name, answering the site it has. It never
-    /// fails: `compile` compares the count with [`Widths::send_sites`] once the
-    /// body is compiled, and a site past `u32` answers `u32::MAX`, in a chunk
-    /// that check refuses.
-    fn reserve_send(&mut self, name: Box<[u8]>) -> u32 {
-        let at = u32::try_from(self.sends.len()).unwrap_or(u32::MAX);
-        self.sends.push(SendSite {
-            name,
-            memo: Cell::new(None),
-        });
+impl CallLayout {
+    fn new() -> Self {
+        Self::default()
+    }
+    fn reserve_send(&mut self, name: &[u8]) -> u32 {
+        let at = u32::try_from(self.send_names.len()).unwrap_or(u32::MAX);
+        self.send_names.push(Arc::from(name));
         at
     }
-
-    /// Files one `.NAME` read's memo, answering the site its load carries.
     fn reserve_environment(&mut self) -> PlanSlot {
-        let at = PlanSlot::of(self.environments.len());
+        let at = PlanSlot::of(self.environments);
         if at != PlanSlot::UNRESOLVED {
-            self.environments.push(Cell::new(None));
+            self.environments += 1;
         }
         at
     }
-
-    /// Reserves the slot for one call op, answering the index it carries. It
-    /// never fails: a call op past the `u16` indices answers [`UNCACHED_CALL`]
-    /// and takes no slot, so it resolves its target at each call, as with
-    /// [`CALL_SITE_CACHE`] off.
     fn reserve(&mut self) -> u16 {
         let at = self.next;
         self.next += 1;
-        let site = u16::try_from(at).unwrap_or(UNCACHED_CALL);
-        if CALL_SITE_CACHE && site != UNCACHED_CALL {
-            self.slots.push(CallSite::new());
+        u16::try_from(at).unwrap_or(UNCACHED_CALL)
+    }
+}
+
+impl Calls {
+    fn from_layout(layout: &CallLayout) -> Self {
+        let slots = if CALL_SITE_CACHE {
+            std::iter::repeat_with(CallSite::new)
+                .take(layout.next.min(usize::from(UNCACHED_CALL)))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let sends = layout
+            .send_names
+            .iter()
+            .map(|name| SendSite {
+                name: Arc::clone(name),
+                memo: Cell::new(None),
+            })
+            .collect();
+        Self {
+            slots,
+            sends,
+            environments: vec![Cell::new(None); layout.environments],
+            #[cfg(test)]
+            next: layout.next,
         }
-        site
     }
 
-    /// How many call ops have reserved a site.
     #[cfg(test)]
     fn len(&self) -> usize {
         self.next
@@ -914,7 +941,7 @@ pub(crate) struct LoopTestOps {
 }
 
 /// Where a loop's `WHILE` or `UNTIL` condition sits in
-/// [`Chunk::conditions`]: the ops of `[start, end)` leave its value in
+/// [`crate::ir::ChunkCode::conditions`]: the ops of `[start, end)` leave its value in
 /// register `dst`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ConditionOps {
@@ -933,7 +960,7 @@ pub(crate) struct ValueRegion {
     pub(crate) end: u32,
 }
 
-pub(crate) struct Chunk {
+pub(crate) struct ChunkCode {
     /// The trace setting this stream's ops were emitted for, which is half of
     /// the key it is cached under and the thing the driver compares the
     /// setting in force against.
@@ -963,27 +990,22 @@ pub(crate) struct Chunk {
     /// per field, so opening a clause pays for one bounds check and one base
     /// pointer.
     openings: Box<[ClauseOpening]>,
-    /// What [`Chunk::plain_at`] answers, per instruction.
-    plain: Box<[Cell<drive::plain::Plain>]>,
+    /// Initial plain-clause classification, copied into each runtime chunk.
+    plain_initial: Box<[drive::plain::Plain]>,
     /// The literal values [`Op::Const`] loads, **one entry per distinct
     /// literal** rather than one per occurrence.
     consts: Vec<Box<[u8]>>,
-    /// The value each entry of [`Chunk::consts`] was interned to, or
-    /// [`ObjRef::NIL`] for one not built yet.
-    interned: Vec<Cell<ObjRef>>,
-    /// The same for [`Op::LoadConstant`], indexed by the constant symbol's own
-    /// `SymbolId` rather than by a slot `compile` assigned.
-    interned_symbols: Vec<Cell<ObjRef>>,
+    /// Width of the per-interpreter constant-symbol memo table.
+    symbol_slots: usize,
     /// What `trace_flow::analyse` answered for each instruction, kept only
     /// where `debug_assert` is compiled in: the driver checks a `Known`
     /// answer against the setting actually in force at that clause, which is
     /// what makes the analysis checked rather than argued.
     #[cfg(debug_assertions)]
     settings: Box<[trace_flow::Setting]>,
-    /// The quickening hints [`Op::Arith`] reads, one per such op.
-    hints: Hints,
-    /// The resolutions the call ops read and write, one per such op.
-    calls: Calls,
+    /// Layout of the independent runtime hints and resolution tables.
+    hint_layout: HintLayout,
+    call_layout: CallLayout,
     /// **The `WHILE`/`UNTIL` conditions, outside the stream.** A loop's
     /// condition is evaluated inside its header's own clause, which the flat
     /// loop opens and closes around it, so it is not a region the driver
@@ -991,19 +1013,13 @@ pub(crate) struct Chunk {
     /// -- loads, constants and operators -- and no trace op, so a condition
     /// is run from here only while `TRACE` shows no intermediates.
     conditions: valid::ValidOps,
-    /// Instruction index -> the range of [`Chunk::conditions`] its loop's
+    /// Instruction index -> the range of [`crate::ir::ChunkCode::conditions`] its loop's
     /// condition compiled to, for a `DO`/`LOOP` whose condition did.
     condition_of: Box<[Option<ConditionOps>]>,
     /// Instruction index -> the header test region of a `DO`/`LOOP` whose
-    /// condition calls or sends, which [`Chunk::conditions`] cannot hold
+    /// condition calls or sends, which [`crate::ir::ChunkCode::conditions`] cannot hold
     /// because a call op parks the region it is in.
     loop_test_of: Box<[Option<LoopTestOps>]>,
-    /// Which of this chunk's loops run compiled (`crate::jit`). Boxed: held
-    /// in place it makes the chunk two words wider than the build without
-    /// the feature, and the driver's loop compiles worse around a chunk of
-    /// that shape (#849).
-    #[cfg(feature = "jit")]
-    pub(crate) jit: Box<drive::jit_host::Loops>,
     /// The blocks with CATCH clauses, which [`Op::GuardEnter`] indexes.
     /// `None` for the chunk of a body that has none, which is nearly every
     /// one. The slice is boxed again so that the field is one word, as the
@@ -1015,8 +1031,78 @@ pub(crate) struct Chunk {
     /// compiles to a region of its own after the body's last op, where no op
     /// of the body jumps or falls through, and the step function runs it by
     /// the slot's root ([`Chunk::value_region`]). Boxed twice, as
-    /// [`Chunk::guards`] is, so that the field is one word.
+    /// [`crate::ir::ChunkCode::guards`] is, so that the field is one word.
     value_regions: ValueRegions,
+}
+
+/// One interpreter's execution state, over immutable, validated code. Only
+/// this wrapper may contain GC roots, quickening hints, cached resolutions,
+/// holds on loaded programs, or JIT code.
+pub(crate) struct Chunk {
+    code: Arc<ChunkCode>,
+    /// The value each entry of [`crate::ir::ChunkCode::consts`] was interned to, or
+    /// [`ObjRef::NIL`] for one not built yet.
+    interned: Vec<Cell<ObjRef>>,
+    /// The same for [`Op::LoadConstant`], indexed by the constant symbol's own
+    /// `SymbolId` rather than by a slot `compile` assigned.
+    interned_symbols: Vec<Cell<ObjRef>>,
+    plain: Box<[Cell<drive::plain::Plain>]>,
+    hints: Hints,
+    calls: Calls,
+    /// Which of this chunk's loops run compiled (`crate::jit`). Boxed: held
+    /// in place it makes the chunk two words wider than the build without
+    /// the feature, and the driver's loop compiles worse around a chunk of
+    /// that shape (#849).
+    #[cfg(feature = "jit")]
+    pub(crate) jit: Box<drive::jit_host::Loops>,
+}
+
+impl std::ops::Deref for Chunk {
+    type Target = ChunkCode;
+
+    #[inline(always)]
+    fn deref(&self) -> &ChunkCode {
+        &self.code
+    }
+}
+
+impl ChunkCode {
+    /// Cache-retained allocation estimate, bounding even a large derived
+    /// table from a small source. Runtime memo state is deliberately absent.
+    pub(crate) fn cache_bytes(&self) -> usize {
+        let mut bytes = size_of::<Self>()
+            + self.ops.cache_bytes()
+            + self.conditions.cache_bytes()
+            + self.op_of.capacity() * size_of::<u32>()
+            + self.openings.len() * size_of::<ClauseOpening>()
+            + self.plain_initial.len() * size_of::<drive::plain::Plain>()
+            + self.consts.capacity() * size_of::<Box<[u8]>>()
+            + self.condition_of.len() * size_of::<Option<ConditionOps>>()
+            + self.loop_test_of.len() * size_of::<Option<LoopTestOps>>()
+            + self.call_layout.send_names.capacity() * size_of::<Arc<[u8]>>();
+        bytes += self.consts.iter().map(|name| name.len()).sum::<usize>();
+        bytes += self
+            .call_layout
+            .send_names
+            .iter()
+            .map(|name| name.len() + 2 * size_of::<usize>())
+            .sum::<usize>();
+        if let Some(guards) = &self.guards {
+            bytes += size_of::<Box<[Arc<drive::GuardInfo>]>>()
+                + guards.len() * size_of::<Arc<drive::GuardInfo>>();
+            for guard in guards.iter() {
+                bytes += guard.cache_bytes();
+            }
+        }
+        if let Some(regions) = &self.value_regions {
+            bytes += size_of::<Box<[ValueRegion]>>() + regions.len() * size_of::<ValueRegion>();
+        }
+        #[cfg(debug_assertions)]
+        {
+            bytes += self.settings.len() * size_of::<trace_flow::Setting>();
+        }
+        bytes
+    }
 }
 
 /// [`Chunk::value_regions`]' type, one word wide.
@@ -1024,12 +1110,30 @@ type ValueRegions = Option<Box<Box<[ValueRegion]>>>;
 
 const _: () = assert!(size_of::<ValueRegions>() == size_of::<usize>());
 
-/// [`Chunk::guards`]' type, one word wide.
-type GuardTable = Option<Box<Box<[std::rc::Rc<drive::GuardInfo>]>>>;
+/// [`crate::ir::ChunkCode::guards`]' type, one word wide.
+type GuardTable = Option<Box<Box<[Arc<drive::GuardInfo>]>>>;
 
 const _: () = assert!(size_of::<GuardTable>() == size_of::<usize>());
 
 impl Chunk {
+    pub(crate) fn from_code(code: Arc<ChunkCode>) -> Chunk {
+        let plain = code.plain_initial.iter().copied().map(Cell::new).collect();
+        Chunk {
+            interned: vec![Cell::new(ObjRef::NIL); code.consts.len()],
+            interned_symbols: vec![Cell::new(ObjRef::NIL); code.symbol_slots],
+            plain,
+            hints: Hints::from_layout(&code.hint_layout),
+            calls: Calls::from_layout(&code.call_layout),
+            #[cfg(feature = "jit")]
+            jit: Box::new(drive::jit_host::Loops::new(code.op_of.len())),
+            code,
+        }
+    }
+
+    pub(crate) fn immutable_code(&self) -> Arc<ChunkCode> {
+        Arc::clone(&self.code)
+    }
+
     /// The length of each body-wide table: the constants, the arithmetic
     /// hints, the send sites, the call sites and the `.NAME` memos.
     #[cfg(test)]
@@ -1106,7 +1210,7 @@ impl Chunk {
     }
 
     /// The guard [`Op::GuardEnter`] entry `guard` opens.
-    pub(crate) fn guard(&self, guard: u32) -> Option<&std::rc::Rc<drive::GuardInfo>> {
+    pub(crate) fn guard(&self, guard: u32) -> Option<&Arc<drive::GuardInfo>> {
         self.guards.as_deref()?.get(usize::cast_from(guard))
     }
 
@@ -1133,7 +1237,7 @@ impl Chunk {
     }
 
     /// The compiled condition of the loop at instruction `index`, if it
-    /// compiled to [`Chunk::conditions`].
+    /// compiled to [`crate::ir::ChunkCode::conditions`].
     pub(crate) fn condition_at(&self, index: usize) -> Option<ConditionOps> {
         self.condition_of.get(index).copied().flatten()
     }
@@ -1145,7 +1249,7 @@ impl Chunk {
     }
 
     /// The ops of `condition`, or `None` when its range is not one of
-    /// [`Chunk::conditions`].
+    /// [`crate::ir::ChunkCode::conditions`].
     #[inline]
     pub(crate) fn condition_ops(&self, condition: ConditionOps) -> Option<&[Op]> {
         self.conditions

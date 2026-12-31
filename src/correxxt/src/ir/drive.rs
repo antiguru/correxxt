@@ -1354,7 +1354,11 @@ impl Interp {
                                 }
                                 Op::ParseStore { slot, value, .. } => {
                                     let frame = self.activation().frame;
-                                    self.set_variable(frame, usize::cast_from(*slot), *value);
+                                    self.set_variable(
+                                        frame,
+                                        usize::cast_from(*slot),
+                                        value.object(),
+                                    );
                                 }
                                 Op::ParseRun {
                                     index,
@@ -3508,7 +3512,7 @@ impl Interp {
     }
 
     /// Runs the compiled `WHILE`/`UNTIL` condition `condition` of
-    /// [`Chunk::conditions`] and answers its value, which it leaves in its
+    /// [`crate::ir::ChunkCode::conditions`] and answers its value, which it leaves in its
     /// register too. **The same ops, run the same way, as the region arms of
     /// the same names**: a condition holds nothing else, which `compile`
     /// checks as it emits one, and nothing here echoes, because a condition

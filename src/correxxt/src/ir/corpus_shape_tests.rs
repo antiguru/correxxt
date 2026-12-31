@@ -301,7 +301,7 @@ struct Seen {
     /// checked.
     native_header_values: usize,
     /// How many `WHILE`/`UNTIL` conditions compiled to a test region in the
-    /// stream, and how many to [`Chunk::conditions`].
+    /// stream, and how many to [`crate::ir::ChunkCode::conditions`].
     loop_tests: usize,
     side_conditions: usize,
     /// How many plain value-only conditions their clause's echoes moved out

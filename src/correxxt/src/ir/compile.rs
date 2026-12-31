@@ -12,9 +12,9 @@ use correxxt_parse::{
 
 use super::drive::GuardInfo;
 use super::{
-    Calls, Chunk, ClauseOpening, ClausePosition, ConditionKeyword, ConditionOps, Hints,
-    LoopTestOps, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, ValueRegion, Width,
-    Widths,
+    CallLayout, Chunk, ChunkCode, ClauseOpening, ClausePosition, ConditionKeyword, ConditionOps,
+    HintLayout, LoopTestOps, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, ValueRegion,
+    Width, Widths,
 };
 use crate::eval::{SymbolRead, is_arithmetic, is_concatenation, is_native_binary};
 use crate::plan::Plan;
@@ -42,7 +42,7 @@ struct Registers {
     next: u16,
     /// How many registers may be live at once ([`Widths::registers`]).
     width: u16,
-    /// The largest `next` ever reached, which is what [`Chunk::registers`]
+    /// The largest `next` ever reached, which is what [`crate::ir::ChunkCode::registers`]
     /// records -- the size of the region the driver has to reserve for a run
     /// of this chunk to address every register it names.
     high_water: u16,
@@ -93,7 +93,7 @@ impl Registers {
 /// **interned**: a literal written twice gets one entry.
 struct Constants<'a> {
     /// One entry per distinct literal, in the order they were first seen,
-    /// which is what [`Chunk::consts`] becomes.
+    /// which is what [`crate::ir::ChunkCode::consts`] becomes.
     values: Vec<Box<[u8]>>,
     /// Which entry a literal's bytes already have.
     index: FxHashMap<&'a [u8], u32>,
@@ -450,8 +450,8 @@ fn compile_attempt(
     let mut op_of = Vec::with_capacity(len + 1);
     let mut registers = Registers::new(widths.registers);
     let mut consts = Constants::new();
-    let mut hints = Hints::new();
-    let mut calls = Calls::new();
+    let mut hints = HintLayout::new();
+    let mut calls = CallLayout::new();
     let mut patches: Vec<Patch> = Vec::new();
     // The pending-operand stack every slot's [`compile_slot`] uses in turn,
     // with the capacity an earlier compile on this thread left it.
@@ -499,7 +499,7 @@ fn compile_attempt(
     // ([`Chunk::register_tops`]).
     let mut register_tops: Vec<u16> = Vec::with_capacity(len);
 
-    // The loop conditions [`Chunk::conditions`] holds, and which loop each
+    // The loop conditions [`crate::ir::ChunkCode::conditions`] holds, and which loop each
     // belongs to.
     let mut conditions: Vec<Op> = Vec::new();
     let mut condition_of: Vec<Option<ConditionOps>> = vec![None; len];
@@ -1445,7 +1445,7 @@ fn compile_attempt(
                         Call::Qualified { args, .. } => (args, true),
                         _ => unreachable!("the guard above admits only named or qualified calls"),
                     };
-                    let reserve_site = |calls: &mut Calls| {
+                    let reserve_site = |calls: &mut CallLayout| {
                         if qualified {
                             super::UNCACHED_CALL
                         } else {
@@ -1635,7 +1635,7 @@ fn compile_attempt(
                         None if cascade => (name.to_vec(), SendForm::CascadeClause),
                         None => (name.to_vec(), SendForm::Clause),
                     };
-                    let site = calls.reserve_send(name.into_boxed_slice());
+                    let site = calls.reserve_send(&name);
                     let plain = scope == Op::NO_SCOPE && form != SendForm::CascadeClause;
                     ops.push(if plain {
                         Op::Send {
@@ -2372,8 +2372,8 @@ struct Finished<'a> {
     registers: Registers,
     openings: Box<[super::ClauseOpening]>,
     consts: Constants<'a>,
-    hints: Hints,
-    calls: Calls,
+    hints: HintLayout,
+    calls: CallLayout,
     conditions: Vec<Op>,
     condition_of: Vec<Option<ConditionOps>>,
     loop_test_of: Vec<Option<LoopTestOps>>,
@@ -2420,7 +2420,7 @@ fn finish_chunk(
         (ops.len() + conditions.len(), widths.ops, Width::Ops),
         (consts.values.len(), widths.constants, Width::Constants),
         (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
-        (calls.sends.len(), widths.send_sites, Width::SendSites),
+        (calls.send_names.len(), widths.send_sites, Width::SendSites),
     ])?;
 
     assert_trace_ops_open_a_clause_region(&ops);
@@ -2462,34 +2462,28 @@ fn finish_chunk(
         &openings,
         clauses.map(|body| &body.instructions[..]),
     );
-    Ok(Chunk {
+    Ok(Chunk::from_code(std::sync::Arc::new(ChunkCode {
         trace,
         settled,
         #[cfg(debug_assertions)]
         settings,
         ops: super::valid::ValidOps::new(ops, registers)?,
-        #[cfg(feature = "jit")]
-        jit: Box::new(super::drive::jit_host::Loops::new(op_of.len())),
         op_of,
         registers,
-        plain,
+        plain_initial: plain,
         openings,
-        interned: vec![std::cell::Cell::new(correxxt_core::ObjRef::NIL); consts.len()],
-        interned_symbols: vec![
-            std::cell::Cell::new(correxxt_core::ObjRef::NIL);
-            widest_constant_symbol.map_or(0, |widest| widest + 1)
-        ],
+        symbol_slots: widest_constant_symbol.map_or(0, |widest| widest + 1),
         consts,
-        hints,
-        calls,
+        hint_layout: hints,
+        call_layout: calls,
         conditions: super::valid::ValidOps::new(conditions, registers)?,
         condition_of: condition_of.into_boxed_slice(),
         loop_test_of: loop_test_of.into_boxed_slice(),
         guards: (!guards.is_empty())
-            .then(|| Box::new(guards.into_iter().map(std::rc::Rc::new).collect())),
+            .then(|| Box::new(guards.into_iter().map(std::sync::Arc::new).collect())),
         value_regions: (!value_regions.is_empty())
             .then(|| Box::new(value_regions.into_boxed_slice())),
-    })
+    })))
 }
 
 /// That no label lies inside the branches the `IF` or listed `WHEN` at
@@ -2570,8 +2564,8 @@ pub(crate) fn compile_value(
     let mut value_regions = Vec::new();
     let mut consts = Constants::new();
     let mut registers = Registers::new(widths.registers);
-    let mut hints = Hints::new();
-    let mut calls = Calls::new();
+    let mut hints = HintLayout::new();
+    let mut calls = CallLayout::new();
     let mut stack = PendingStack::take();
     let echoes_values = !settled || trace.intermediates();
     compile_value_region(
@@ -2634,8 +2628,8 @@ fn compile_value_region<'a>(
     echoes_values: bool,
     consts: &mut Constants<'a>,
     registers: &mut Registers,
-    hints: &mut Hints,
-    calls: &mut Calls,
+    hints: &mut HintLayout,
+    calls: &mut CallLayout,
     stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
@@ -2691,8 +2685,8 @@ fn push_target_assignment<'a>(
     echoes_results: bool,
     consts: &mut Constants<'a>,
     registers: &mut Registers,
-    hints: &mut Hints,
-    calls: &mut Calls,
+    hints: &mut HintLayout,
+    calls: &mut CallLayout,
     stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
@@ -2746,7 +2740,7 @@ fn push_target_assignment<'a>(
         )?
         .checked_add(1)
         .ok_or(Width::CallArguments)?;
-        let site = calls.reserve_send([&name[..], b"="].concat().into_boxed_slice());
+        let site = calls.reserve_send(&[&name[..], b"="].concat());
         ops.push(Op::Send {
             site,
             recv,
@@ -2805,7 +2799,7 @@ fn push_target_assignment<'a>(
 }
 
 /// Whether the slot rooted at `root` is built from reads, literals and
-/// operators alone, which is what [`Chunk::conditions`] may hold: no call,
+/// operators alone, which is what [`crate::ir::ChunkCode::conditions`] may hold: no call,
 /// which would have to park the driver, and no comma list, whose elements are
 /// judged one by one.
 fn value_only(exprs: &Exprs, root: ExprId) -> bool {
@@ -2835,8 +2829,8 @@ fn push_condition<'a>(
     echoes_values: bool,
     consts: &mut Constants<'a>,
     registers: &mut Registers,
-    hints: &mut Hints,
-    calls: &mut Calls,
+    hints: &mut HintLayout,
+    calls: &mut CallLayout,
     stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
@@ -2903,8 +2897,8 @@ fn push_list_value<'a>(
     echoes_values: bool,
     consts: &mut Constants<'a>,
     registers: &mut Registers,
-    hints: &mut Hints,
-    calls: &mut Calls,
+    hints: &mut HintLayout,
+    calls: &mut CallLayout,
     stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
@@ -3035,8 +3029,8 @@ fn push_template<'a>(
     ops: &mut Vec<Op>,
     consts: &mut Constants<'a>,
     registers: &mut Registers,
-    hints: &mut Hints,
-    calls: &mut Calls,
+    hints: &mut HintLayout,
+    calls: &mut CallLayout,
     stack: &mut Vec<Pending>,
     plan: &Plan,
     parse: &'a correxxt_parse::Parse,
@@ -3198,8 +3192,8 @@ fn push_arguments<'a>(
     echoes_values: bool,
     consts: &mut Constants<'a>,
     registers: &mut Registers,
-    hints: &mut Hints,
-    calls: &mut Calls,
+    hints: &mut HintLayout,
+    calls: &mut CallLayout,
     stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
@@ -3250,8 +3244,8 @@ fn push_scope<'a>(
     echoes_values: bool,
     consts: &mut Constants<'a>,
     registers: &mut Registers,
-    hints: &mut Hints,
-    calls: &mut Calls,
+    hints: &mut HintLayout,
+    calls: &mut CallLayout,
     stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
@@ -3397,8 +3391,8 @@ fn compile_slot<'a>(
     echoes_values: bool,
     consts: &mut Constants<'a>,
     registers: &mut Registers,
-    hints: &mut Hints,
-    calls: &mut Calls,
+    hints: &mut HintLayout,
+    calls: &mut CallLayout,
     stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
@@ -3604,7 +3598,7 @@ fn compile_slot<'a>(
                 let argc = u16::try_from(message_argc(operands.len(), *scoped))
                     .map_err(|_| Width::CallArguments)?;
                 let scope = if *scoped { operand(1) } else { Op::NO_SCOPE };
-                let site = calls.reserve_send(Box::from(&name[..]));
+                let site = calls.reserve_send(name);
                 ops.push(if !scoped && !cascade {
                     Op::Send {
                         site,

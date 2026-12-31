@@ -367,6 +367,32 @@ only non-leaf work in `note` (a call that names `TRACE`) sets a flag and does no
 looks only at a node and its direct children, and `share_tail_key` at the target node and
 `calls_nothing`'s answer for the value.
 
+### Reusing immutable compiler artifacts
+
+An interpreter keeps its own variable bindings, objects and runtime memo state. A retained parsed
+program, on the other hand, is immutable and carries no object from any interpreter. Its compiler
+artifacts follow the same boundary:
+
+* `PlanShape` holds the variable numbering, source positions, compound decomposition and trace
+  analysis inputs. `Plan` owns the pool hints, exposed-name and USE LOCAL memo cells and last
+  chunk. INTERPRET's fragment is built and remapped against its enclosing frame, not shared.
+* `ChunkCode` holds the validated instruction stream, register count, clause openings, constants,
+  and the layout of runtime memo tables. It contains neither a heap reference nor a mutable
+  memo. Prepared PARSE literals are typed carried text values. `Chunk` owns the per-instance
+  interned values, resolved calls and sends, quickening hints, plain-clause state, program holds,
+  and JIT state. Each entry creates fresh runtime tables even when it reuses code.
+* The process cache keys these immutable shapes by the identity of the retained parse and body
+  ordinal. Code is also keyed by chunk trace setting and whether external trace changes were
+  settled. An externally switchable trace retires only the interpreter's own chunks; it asks for
+  the other immutable variant. The compiler's reduced-width tests bypass the code cache.
+* Only the built-in library and parses admitted to the existing process source cache can leave
+  artifacts behind; a source evicted from that cache loses its artifact entries. A weak identity
+  does not retain the parse. A changed source or a different read form receives a different
+  identity. The two artifact caches each allow at most 2,048 entries and an estimated 8 MiB of
+  owned table allocations (in addition to bounded entry bookkeeping). Oversize artifacts run
+  normally without being retained. Concurrent first users can duplicate compilation, but the
+  fork-aware cache lock is not held while compiling or creating fresh memo state.
+
 ### One evaluator
 
 There is no tree-walking evaluator: `eval.rs` holds the operators over values the compiled ops hand

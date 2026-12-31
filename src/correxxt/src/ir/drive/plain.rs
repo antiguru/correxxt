@@ -19,6 +19,7 @@
 //! The driver then runs that clause from its start. The run's ops up to there
 //! left nothing but dead registers behind, which that clause's opening clears.
 
+#[cfg(test)]
 use std::cell::Cell;
 
 use correxxt_cast::CastFrom;
@@ -46,10 +47,10 @@ pub(crate) fn plain_clauses(
     ops: &[Op],
     openings: &[ClauseOpening],
     body: Option<&[Instruction]>,
-) -> Box<[Cell<Plain>]> {
-    let plain = vec![Cell::new(Plain::No); openings.len()].into_boxed_slice();
+) -> Box<[Plain]> {
+    let mut plain = vec![Plain::No; openings.len()].into_boxed_slice();
     // The last clause that joins, and the op after it.
-    let mut before: Option<(&Cell<Plain>, usize)> = None;
+    let mut before: Option<(usize, usize)> = None;
     let mut at = 0;
     while let Some(op) = ops.get(at) {
         let (Op::Clause { index, end } | Op::CallingClause { index, end }) = op else {
@@ -68,13 +69,13 @@ pub(crate) fn plain_clauses(
                         .any(|op| matches!(op, Op::Store { .. } | Op::ConditionJump { .. }))
             })
         {
-            plain[index].set(Plain::Joins);
+            plain[index] = Plain::Joins;
             if let Some((clause, after)) = before
                 && after == at
             {
-                clause.set(Plain::Starts);
+                plain[clause] = Plain::Starts;
             }
-            before = Some((&plain[index], end));
+            before = Some((index, end));
         }
         at = end.max(at + 1);
     }

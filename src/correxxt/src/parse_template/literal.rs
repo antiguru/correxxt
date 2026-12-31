@@ -1,6 +1,7 @@
 use super::trigger::numeric_step;
 use super::*;
-use crate::plan::Plan;
+use crate::plan::PlanShape;
+use correxxt_core::CarriedText;
 use correxxt_parse::{CodeBody, NodeKind, SymbolTable};
 
 /// The slot writes for a literal source and a template whose positions and
@@ -8,9 +9,9 @@ use correxxt_parse::{CodeBody, NodeKind, SymbolTable};
 pub(crate) fn literal_writes(
     body: &CodeBody,
     parse: &Parse,
-    plan: &Plan,
+    plan: &PlanShape,
     symbols: &SymbolTable,
-) -> Option<Vec<(u32, ObjRef)>> {
+) -> Option<Vec<(u32, CarriedText)>> {
     let ParseSource::Value(Some(expression)) = &parse.source else {
         return None;
     };
@@ -57,7 +58,7 @@ pub(crate) fn literal_writes(
             let id = body.expr(*target).variable()?;
             let slot = u32::try_from(plan.slot_for_symbol(id)?).ok()?;
             // Inline pieces can live in the plan without adding GC roots.
-            writes.push((slot, ObjRef::inline_text(&bytes[piece])?));
+            writes.push((slot, CarriedText::new(&bytes[piece])?));
         }
     }
     (!writes.is_empty()).then_some(writes)
