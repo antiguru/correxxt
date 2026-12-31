@@ -4,76 +4,51 @@ on:
 permissions:
   contents: read
 jobs:
-  reads:
+  ours:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [before, after]
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
+      - if: matrix.which == 'before'
+        shell: bash
+        run: git checkout 1a20d1c88faa3c93b0eb2cd27d55b6e0637c408e -- src && git status --short
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
       - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - name: Check that reads of a pipe wait for its data
-        shell: pwsh
-        timeout-minutes: 5
+      - run: python -u scripts/trial_chars.py target/debug/rexx.exe 12 3000
+        timeout-minutes: 12
+  theirs:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - id: key
+        shell: bash
+        run: echo "key=oorexx-windows-2025-$(git rev-parse HEAD:third_party/ooRexx)" >> "$GITHUB_OUTPUT"
+      - id: oorexx
+        uses: actions/cache@v6
+        with:
+          path: third_party/oracle
+          key: ${{ steps.key.outputs.key }}
+      - name: Build ooRexx on Windows
+        if: steps.oorexx.outputs.cache-hit != 'true'
+        shell: cmd
         run: |
-          function Test-Reads([string] $mode, [string] $machine) {
-            $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
-            $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, $mode, 'Asynchronous', 4096, 4096)
-            $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\$machine\pipe\$name" -NoNewWindow -PassThru
-            $null = $program.Handle
-            try {
-              if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'The program never opened the pipe' }
-              $requests = [IO.StreamReader]::new($server)
-              while ($true) {
-                $request = $requests.ReadLineAsync()
-                if (-not $request.Wait(20000)) { throw 'The program sent no request' }
-                if ($null -eq $request.Result) { break }
-                Start-Sleep -Milliseconds 500
-                if ($request.Result -eq 'close') { break }
-                if ($request.Result -eq 'count') { $writes = 1..200 | ForEach-Object { "$_/" } }
-                else { $writes = $request.Result.Substring(5).Split('~') }
-                # The program has ended at a check that failed.
-                try {
-                  foreach ($text in $writes) {
-                    $bytes = [Text.Encoding]::ASCII.GetBytes($text.Replace('/', "`r`n"))
-                    $server.Write($bytes, 0, $bytes.Length)
-                    if ($text -eq '') { Start-Sleep -Milliseconds 500 }
-                    if ($request.Result -eq 'count') { Start-Sleep -Milliseconds 3 }
-                  }
-                } catch { break }
-              }
-            } finally {
-              $server.Dispose()
-              if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
-            }
-            if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the reads of a pipe ($mode, $machine) failed" }
-          }
-          foreach ($c in @(@('Byte','.'),@('Message','.'),@('Byte','localhost'),@('Message','localhost'))) { $w = [Diagnostics.Stopwatch]::StartNew(); try { Test-Reads $c[0] $c[1]; echo "passed $c in $($w.Elapsed)" } catch { echo "FAILED $c $_" } }
-          # Through the file server, as a pipe of another machine.
-
-      - name: Check the counts of a piped standard input
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cmake -S third_party\ooRexx -B third_party\oracle -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release || exit /b 1
+          cmake --build third_party\oracle --parallel 4 || exit /b 1
+      - run: |
+          $env:PATH = "$PWD\third_party\oracle\bin;$env:PATH"
+          rexx.exe -v
+          python -u scripts/trial_chars.py third_party/oracle/bin/rexx.exe 12 3000
         shell: pwsh
-        timeout-minutes: 2
-        run: |
-          $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path ./target/debug/rexx.exe), 'src/correxxt/tests/windows-piped-input.rex')
-          $start.RedirectStandardInput = $true
-          $start.RedirectStandardOutput = $true
-          $program = [Diagnostics.Process]::Start($start)
-          try {
-            foreach ($step in 'send', 'close') {
-              $request = $program.StandardOutput.ReadLineAsync()
-              if (-not $request.Wait(20000)) { throw "The program waited before '$step'" }
-              if ($request.Result -ne $step) { break }
-              Start-Sleep -Milliseconds 500
-              if ($step -eq 'send') { $program.StandardInput.Write("abc`r`n"); $program.StandardInput.Flush() }
-            }
-          } finally {
-            $program.StandardInput.Dispose()
-            if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
-          }
-          if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the piped standard input failed" }
-      - run: python -u scripts/trial_share.py ours=target/debug/rexx.exe
-        if: always()
-        timeout-minutes: 6
+        timeout-minutes: 12
