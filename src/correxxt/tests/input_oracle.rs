@@ -4,6 +4,8 @@
 #[path = "support/ruled_corpus.rs"]
 mod ruled_corpus;
 mod support;
+#[path = "support/system_name.rs"]
+mod system_name;
 #[path = "support/unfiled.rs"]
 mod unfiled;
 
@@ -844,7 +846,8 @@ fn the_first_seek_of_an_unopened_transient_stream_is_refused() {
 /// The `corpus/unfiled.txt` programs whose oracle answer a ruling departs
 /// from, each run from a copy in a fresh directory with its `.stdin` sidecar,
 /// or `/dev/null`, as standard input. The case file holds this crate's
-/// answers, with the run directory written as `<dir>` in either output stream.
+/// answers, with the run directory written as `<dir>` in either output stream
+/// and Linux's name for the system.
 #[test]
 fn the_unfiled_ruled_programs_answer_as_this_crate_rules() {
     let mut programs = BTreeSet::new();
@@ -870,7 +873,7 @@ fn the_unfiled_ruled_programs_answer_as_this_crate_rules() {
             for line in String::from_utf8_lossy(&rust.stderr).lines() {
                 rendered.push_str(&format!("err> {}\n", line.replace(&shown, "<dir>")));
             }
-            rendered
+            system_name::as_recorded(&rendered)
         });
     });
     assert!(!programs.is_empty(), "tests/input_oracle ran no case");

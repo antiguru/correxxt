@@ -3059,6 +3059,14 @@ code page 1252 that names a file with `ü` finds the file in ooRexx and not in
 correxxt; saved in UTF-8, it is the other way round. Ruled by the owner on
 2026-12-27 (#2362).
 
+## 306. Files equal but for case hash alike
+
+Where file names don't count their case, two `File` objects that `=` finds
+equal have the same hash code, so that a `Set` or a `Table` finds one by the
+other ([rule](r:class.file.deviation.306)). ooRexx hashes the absolute path as
+it is spelled, on Windows and on macOS, against its own rule that objects equal
+by `==` hash alike. Ruled by the owner on 2026-12-30.
+
 ## 307. A colon after more than one character in FILESPEC on Windows
 
 On Windows `FILESPEC` takes a drive only as one character and a colon at the

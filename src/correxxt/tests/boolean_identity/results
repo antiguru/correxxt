@@ -123,11 +123,18 @@ other
 
 # rexx_info.rs: RexxInfo.
 eval
-.rexxinfo~caseSensitiveFiles
 .rexxinfo~debug
 ----
-true
 false
+
+# rexx_info.rs: RexxInfo, an answer that differs between systems.
+program
+h=.rexxinfo~caseSensitiveFiles~identityHash; say (h==.true~identityHash | h==.false~identityHash)
+----
+rc 0
+[stdout]
+1
+[stderr]
 
 # platform.rs: SETLOCAL(), ENDLOCAL().
 eval
