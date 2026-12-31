@@ -6,6 +6,7 @@
 // from another thread, as native code can. With a third argument `own`, the host first
 // installs a handler of its own for the signal that breaks off a waiting write (SIGRTMIN+3, or
 // SIGURG on Apple's hosts), and `restart` installs it with SA_RESTART; `none` installs nothing.
+// `error` installs nothing either and puts the pipe on the standard error too.
 // With a fourth argument
 // `full`, the pipe is filled before the program runs, so the SAY's write has written nothing
 // when the signal comes. What the program answered, and whether the host's handler ran, go to the
@@ -76,6 +77,10 @@ int main(int argc, char **argv)
     int report = dup(1);
     int full[2];
     if (report < 0 || pipe(full) != 0 || dup2(full[1], 1) < 0)
+    {
+        return 2;
+    }
+    if (argc > 3 && strcmp(argv[3], "error") == 0 && dup2(full[1], 2) < 0)
     {
         return 2;
     }

@@ -6610,11 +6610,11 @@ fn halt_owes_a_wait(activity: &Activity) -> bool {
         .any(|pending| pending.request && pending.wakes && pending.activation == here)
 }
 
-/// Whether a halting signal's request is queued for `activity`'s code, which has yet to take the
-/// HALT.
-pub(crate) fn owes_a_signals_halt(activity: &Activity) -> bool {
+/// Whether a halt request, by a signal, a message or native code, is queued for `activity`'s code,
+/// which has yet to take the HALT.
+pub(crate) fn owes_a_halt(activity: &Activity) -> bool {
     activity.pending_traps.iter().any(|pending| {
-        !pending.signals.is_empty()
+        pending.request
             && (activity.running.iter().chain(activity.suspended.iter()))
                 .any(|frame| frame.id == pending.activation)
     })

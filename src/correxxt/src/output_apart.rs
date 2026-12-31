@@ -5,10 +5,10 @@
 //! stream then takes nothing for half a second: a halting signal, a message's `halt` and one that
 //! native code asks for (`r[instr.say.halt]`, `r[bif.charout.std.halt]`).
 //!
-//! A SAY, and a CHAROUT, LINEOUT or method of `.OUTPUT`, `.ERROR`, `STDOUT` or `STDERR`, write in
-//! this way ([`Interp::moving_output`]). Trace lines, error reports, and what the interpreter writes
-//! before a command or before it idles still wait on the interpreter's thread, so that nothing they
-//! leave behind is written out of turn. While a moved write lasts, a later write of the program to
+//! A SAY, a CHAROUT, LINEOUT or method of `.OUTPUT`, `.ERROR`, `STDOUT` or `STDERR`, a trace line
+//! and an error report write in this way ([`Interp::moving_output`]). What the interpreter writes
+//! before a command or before it idles still waits on the interpreter's thread, so that nothing it
+//! leaves behind is written out of turn. While a moved write lasts, a later write of the program to
 //! the same stream waits for it to end, so the bytes of each stream stay in the order the program
 //! wrote them; a write that may not wait leaves its bytes in the buffer for the next one.
 
@@ -152,6 +152,10 @@ impl Interp {
         deadline: Option<std::time::Instant>,
         mark: Arc<EndMark>,
     ) -> Result<bool, Failure> {
+        #[cfg(test)]
+        if tests::FAIL_WAIT.take() {
+            return Err(crate::Raised::insufficient_stack().into());
+        }
         let writing = self.output_moves.writing.take();
         let waited = wait_external_pinned(
             self,
@@ -262,3 +266,6 @@ fn end_moved_write(moved: &Moved, halting: &mut Halting) -> std::io::Result<()> 
         std::thread::sleep(pause);
     }
 }
+
+#[cfg(test)]
+mod tests;

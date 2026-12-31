@@ -160,10 +160,10 @@ before it has taken the HALT, or as a HALT that no trap takes ends it, breaks of
 where the standard error takes nothing for half a second, so a program whose
 standard error nobody reads ends on Ctrl-C. A `halt` sent to the
 message an activity runs, or one that native code asks for, ends that
-activity's SAY, CHAROUT, LINEOUT or method of `.OUTPUT` or `.ERROR` that waits
-for room in the standard output or standard error, as a halting signal does,
-where ooRexx goes on waiting; it does not end a trace line or an error report
-that waits. This was ruled by the owner on 2026-12-30.
+activity's SAY, CHAROUT, LINEOUT, method of `.OUTPUT` or `.ERROR` or trace line
+that waits for room in the standard output or standard error, as a halting
+signal does, where ooRexx goes on waiting; it does not end an error report that
+waits, since the activity's code has ended by then. This was ruled by the owner on 2026-12-30.
 
 ## 11. SIGPIPE in a command's child
 
@@ -252,8 +252,8 @@ such as a terminal ([SysWait](r:util.syswait.waiting),
 [SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)),
 nor SAY, CHAROUT, LINEOUT and the methods of `.OUTPUT` and `.ERROR` that wait for
 room in the program's own standard output or standard error, once they have waited
-10 to 20 ms ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)); a trace
-line or an error report that waits still holds them.
+10 to 20 ms ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)), nor a trace
+line or an error report that waits there as long.
 SysFileSearch, SysDumpVariables, SysAddRexxMacro and SysLoadRexxMacroSpace on a
 named pipe, and SysFileMove of one to another file system, still hold the others
 up. Narrowed by the

@@ -864,6 +864,92 @@ fn a_message_s_halt_ends_a_write_that_waits_while_the_others_run() {
     }
 }
 
+/// **The other activities run while a trace line or an error report waits for room**: the main
+/// activity or one that it started writes it to a full pipe, and the other one counts and then
+/// makes the file `begun`. The first SIGINT, sent only then, ends the program, whose trace or
+/// report nobody reads. In ooRexx the other threads run too.
+// spec: conc.activities.deviation.16 bif.charout.std.halt
+#[test]
+fn the_others_run_while_a_trace_line_or_a_report_waits() {
+    let counts = "do i = 1 to 10; call syssleep 0.02; end\n\
+                  call lineout 'begun', 'counted' i - 1; call lineout 'begun'\n";
+    for (name, write) in [
+        ("trace", "trace c; address system 'true'\n"),
+        ("report", "x = 1 / 0\n"),
+    ] {
+        for (by, program) in [
+            (
+                "main",
+                format!(
+                    "call syssleep 0; w = .w~new\nw~go\n{write}::class w\n::method go\nreply\n{counts}"
+                ),
+            ),
+            (
+                "started",
+                format!("w = .w~new\nw~go\n{counts}exit\n::class w\n::method go\nreply\n{write}"),
+            ),
+        ] {
+            let dir = fixture(&format!("beside-{name}-{by}"), &program);
+            let ended = signalled(&dir, rustix::process::Signal::INT, true);
+            let begun = std::fs::read_to_string(dir.join("begun")).unwrap_or_default();
+            let _ = std::fs::remove_dir_all(&dir);
+            assert_eq!(
+                (begun.as_str(), ended.sent, ended.code.is_some()),
+                ("counted 10\n", 1, true),
+                "{name} {by}: {:?}",
+                ended.code
+            );
+        }
+    }
+}
+
+/// **A message's `halt` ends a trace line that waits for room**: the traced command's line waits,
+/// the main activity halts the message, and the command's clause takes the HALT. The handler has
+/// no command, so nothing else of it is traced.
+// spec: bif.charout.std.halt conc.activities.deviation.16
+#[test]
+fn a_message_s_halt_ends_a_trace_line_that_waits() {
+    let dir = fixture(
+        "message-halt-trace",
+        "m = .message~new(.w~new, 'go')\n\
+         m~start\n\
+         call syssleep 0.5\n\
+         m~halt\n\
+         call lineout 'log', 'result' m~result; call lineout 'log'\n\
+         exit\n\
+         ::class w\n\
+         ::method go\n\
+         \x20 signal on halt name h\n\
+         \x20 trace c\n\
+         \x20 address system 'true'\n\
+         \x20 return 'ended'\n\
+         h: return 'halted'\n",
+    );
+    let (kept, full) = full_pipe();
+    let mut owned = Owned::new(
+        std::process::Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::from(full))
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let deadline = Instant::now() + BOUND;
+    let status = loop {
+        if let Some(status) = owned.child().try_wait().expect("the program waited for") {
+            break status;
+        }
+        assert!(Instant::now() < deadline, "the program did not end");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    drop(kept);
+    let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((status.code(), log.as_str()), (Some(0), "result halted\n"));
+}
+
 /// **What the interpreter writes before a command doesn't wait for another activity's write**: an
 /// activity's SAY waits for room, and the main activity leaves a line in the buffer of standard
 /// output and runs a command. The line stays in the buffer, the command runs, and the main
