@@ -1514,9 +1514,12 @@ On Windows, the writer of a named pipe can send messages. A program can open the
 pipe by the name of its machine, as `\\server\pipe\name`, or on that machine as
 `\\.\pipe\name`. Under both names LINEIN and CHARIN read every character of a
 message, in order, whatever the length of the message and however many
-characters the call takes (Deviation 325). Under the name of the machine,
-ooRexx's first read of a message longer than 4096 bytes fails with `ERROR:22`,
-and the 4096 bytes that it took are lost to the later reads.
+characters the call takes, and CHARS and LINES answer 1 for a message and take
+nothing from it (Deviation 325). Under the name of the machine, ooRexx's first
+read of a message longer than 4096 bytes fails with `ERROR:22`, and the 4096
+bytes that it took are lost to the later reads. There CHARS and LINES answer 0
+and lose the start of the message too, and on a stream opened with `NOBUFFER`
+they do so for a shorter message as well.
 
 r[bif.index.stream.counted]
 On a standard output that is a file, CHAROUT's start and LINEOUT's line number
