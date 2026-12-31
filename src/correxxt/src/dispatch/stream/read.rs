@@ -423,6 +423,12 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     use crate::host::PipeState;
     use correxxt_core::Lookahead;
     use std::io::Read as _;
+    // `None` for a pipe that is empty and can still get data.
+    let look = |file: &std::fs::File| match crate::host::pipe_state(file) {
+        None => Some(true),
+        Some(PipeState::Ended) => Some(false),
+        Some(PipeState::Holds(bytes)) => (bytes > 0).then_some(true),
+    };
     if open.has_unread() {
         return true;
     }
@@ -431,14 +437,16 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
         Lookahead::Interrupted => return false,
         Lookahead::Nothing => {}
     }
-    match crate::host::pipe_state(open.file()) {
-        None => return true,
-        Some(PipeState::Ended) => return false,
-        Some(PipeState::Holds(bytes)) if bytes > 0 => return true,
-        Some(PipeState::Holds(_)) => {}
+    if let Some(waiting) = look(open.file()) {
+        return waiting;
     }
     if would_wait(open.flushed(), &mut None) {
         return false;
+    }
+    // Data that has come since stays in the pipe: a byte cannot be taken from a message
+    // ([`read_at`]).
+    if let Some(waiting) = look(open.file()) {
+        return waiting;
     }
     // The read waits here where it cannot park.
     let mut byte = [0u8];
