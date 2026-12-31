@@ -64,6 +64,8 @@
 //   through the instance the call's thread context links, prints `late attach` with what it
 //   answered, detaches where it attached, and counts itself finished.
 // * `AtPause(milliseconds)` blocks for `milliseconds` and answers 1, starting no thread.
+// * `AtGather(count)` blocks until `count` calls of it are in progress at once, or for 60 seconds,
+//   and answers how many there were at most, starting no thread.
 // * `AtPauseCall(milliseconds, routine)` blocks for `milliseconds`, then calls `routine` with no
 //   arguments through `CallRoutine` on its own call's thread context, and answers what it
 //   answered, or the null string where it answered nothing. It starts no thread.
@@ -107,6 +109,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include "oorexxapi.h"
 
@@ -629,6 +632,30 @@ RexxRoutine1(int, AtPause, positive_wholenumber_t, milliseconds)
 {
     usleep((useconds_t)(milliseconds * 1000));
     return 1;
+}
+
+RexxRoutine1(int, AtGather, positive_wholenumber_t, count)
+{
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    static pthread_cond_t arrived = PTHREAD_COND_INITIALIZER;
+    static int inside = 0, most = 0;
+    struct timespec end;
+    clock_gettime(CLOCK_REALTIME, &end);
+    end.tv_sec += 60;
+    pthread_mutex_lock(&lock);
+    inside++;
+    if (inside > most)
+    {
+        most = inside;
+        pthread_cond_broadcast(&arrived);
+    }
+    while (most < (int)count && pthread_cond_timedwait(&arrived, &lock, &end) == 0)
+    {
+    }
+    inside--;
+    int answer = most;
+    pthread_mutex_unlock(&lock);
+    return answer;
 }
 
 RexxRoutine2(RexxObjectPtr, AtPauseCall, positive_wholenumber_t, milliseconds, RexxObjectPtr,
@@ -1250,6 +1277,7 @@ static RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(AtSend, AtSend),
     REXX_TYPED_ROUTINE(AtSendAfter, AtSendAfter),
     REXX_TYPED_ROUTINE(AtPause, AtPause),
+    REXX_TYPED_ROUTINE(AtGather, AtGather),
     REXX_TYPED_ROUTINE(AtPauseCall, AtPauseCall),
     REXX_TYPED_ROUTINE(AtSendJoin, AtSendJoin),
     REXX_TYPED_ROUTINE(AtTickJoin, AtTickJoin),

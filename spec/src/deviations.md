@@ -2316,7 +2316,7 @@ activity goes on as a ready activity does, also where the thread running the
 others is inside a nested construct, such as a method that `run` runs or an
 `UNINIT` method that a collection runs; ooRexx lets it go on at once. At most
 128 callbacks of such calls are under way at a time, 2 on a 32-bit platform, and
-no more than one for each 1.5 GiB of address space that the process may use. One
+no more than one for each 512 MiB of address space that the process may use. One
 more begins once another has returned, or after a second in which none has; one
 that a callback under way waits for, or that belongs to a call it made, begins
 at once. So does one that asks only for a value, such as a new string, an item

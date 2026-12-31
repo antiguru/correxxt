@@ -107,7 +107,7 @@ call. Once the blocked call has returned, its activity goes on as a ready
 activity does, also where the activity running on that thread is inside a nested
 construct, such as INTERPRET, a method that `run` runs or an `UNINIT` method
 that a collection runs. At most 128 callbacks of calls are under way at a time,
-2 on a 32-bit platform, and no more than one for each 1.5 GiB of address space
+2 on a 32-bit platform, and no more than one for each 512 MiB of address space
 that the process may use. One more begins once another has returned, or after a
 second in which none has; one that a callback under way waits for, or that
 belongs to a call it made, begins at once. So does one that asks only for a

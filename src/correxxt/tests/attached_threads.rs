@@ -1049,7 +1049,7 @@ fn a_callback_served_with_one_of_the_lock_holders_own_waits_for_the_lock() {
     );
 }
 
-/// Eight activities call a library whose callbacks need the lock that sixteen others take: more of
+/// Twelve activities call a library whose callbacks need the lock that 36 others take: more of
 /// the callbacks want it at once than strands may be set aside under [`MEMORY_LIMIT_KIB`], so that
 /// some are held back until others have returned, and each still gets the lock. The oracle runs
 /// under the same limit, since under its usual one it cannot start the program's threads.
@@ -1058,7 +1058,18 @@ fn a_callback_served_with_one_of_the_lock_holders_own_waits_for_the_lock() {
 fn more_callbacks_than_strands_get_a_lock_in_turn() {
     assert_eq!(
         run("attach-callbackmany", "callbackmany.rex"),
-        ("total 2880\n".to_owned(), String::new(), 0)
+        ("total 5760\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// Forty library calls block at once under [`MEMORY_LIMIT_KIB`], each on a thread of its own: the
+/// threads' stacks and the arenas that the C library's allocator keeps for them fit.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn forty_blocked_calls_fit_in_a_limited_address_space() {
+    assert_eq!(
+        run("attach-gather", "gather.rex"),
+        ("40 at once\n".to_owned(), String::new(), 0)
     );
 }
 
@@ -1067,10 +1078,9 @@ fn more_callbacks_than_strands_get_a_lock_in_turn() {
 // spec: native.threads.blocking.deviation.235
 #[test]
 fn a_callback_held_back_begins_after_a_second() {
-    assert_eq!(
-        run("attach-callbackspin", "callbackspin.rex"),
-        ("done\n".to_owned(), String::new(), 0)
-    );
+    let (answer, took) = run_timed("attach-callbackspin", "callbackspin.rex");
+    assert_eq!(answer, ("done\n".to_owned(), String::new(), 0));
+    assert!(took > std::time::Duration::from_secs(1), "{took:?}");
 }
 
 /// A callback is not held back where the ones under way wait for a lock that its call's activity
