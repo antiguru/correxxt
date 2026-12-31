@@ -1,6 +1,6 @@
 /* An attached thread's message waits with GUARD OFF WHEN for a flag that the main program sets
    once the message is about to wait.
-   spec: native.threads.attach.deviation.178 */
+   spec: native.threads.attach */
 .environment~waits = 0
 t = .ticks~new
 t~flag = 0

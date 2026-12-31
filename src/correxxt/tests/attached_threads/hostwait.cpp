@@ -262,9 +262,7 @@ static void call_self_waiter_then_post(RexxInstance *instance, RexxObjectPtr sem
         return;
     }
     // The creating thread's routine posts `entered` as it begins, so the call below arrives
-    // inside that routine, never before it: a call that arrived first would run that routine on
-    // top of this call's wait, and the routine's wait for the post below would never end
-    // (`r[native.threads.attach.deviation.178]`).
+    // inside that routine, never before it.
     if (!await_posted(context, entered))
     {
         printf("the routine did not begin\n");

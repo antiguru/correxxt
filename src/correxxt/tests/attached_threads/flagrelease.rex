@@ -1,21 +1,25 @@
 /* flagpinned.rex where a second message, fifteen seconds in, posts the semaphore the
    started activity's pinned wait waits on. The callback's wait for the flag has been reported by
    then, and the pinned wait ending does not report it again.
-   spec: native.threads.attach.deviation.178, conc.locks.deviation.14 */
-.environment~go = .eventsemaphore~new
-.environment~never = .eventsemaphore~new
-.environment~waiting = 0
-b = .pinner~new~start('go')
-do until .waiting = 1
-  call SysSleep 0.05
-end
-f = .flagged~new
-call AtSendAfter f, 'AWAITFLAG', 500
-call AtSendAfter f, 'RELEASE', 15000
-call SysSleep 3600
-f~flag = 1
-say 'done'
+   No thread is left for a wait and the main program is in a comparator, so the message stops it.
+   spec: conc.locks.deviation.14 */
+call crowded .routines~body
+::requires 'crowd.cls'
 ::requires 'attach' LIBRARY
+::routine body
+  .environment~go = .eventsemaphore~new
+  .environment~never = .eventsemaphore~new
+  .environment~waiting = 0
+  b = .pinner~new~start('go')
+  do until .waiting = 1
+    call SysSleep 0.05
+  end
+  f = .flagged~new
+  call AtSendAfter f, 'AWAITFLAG', 500
+  call AtSendAfter f, 'RELEASE', 15000
+  call SysSleep 3600
+  f~flag = 1
+  say 'done'
 ::class pinner
 ::method go
   .environment~waiting = 1

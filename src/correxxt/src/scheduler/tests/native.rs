@@ -786,7 +786,7 @@ fn only_a_timed_out_native_watch_refuses_a_completed_call() {
 /// A native call's wait for its method's guard lock, on its own thread, ends
 /// where the lock goes to an activity that runs on only once the call's
 /// callback has ended: the call gives its place up and asks again.
-// spec: native.threads.attach.deviation.178
+// spec: conc.locks.deviation.14
 #[test]
 fn a_lock_granted_to_a_stopped_activity_ends_a_native_calls_wait() {
     use crate::guards::{CallGuard, GuardKey};

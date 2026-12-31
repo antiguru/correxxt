@@ -382,34 +382,34 @@ that thread, and for the thread an instance runs on, the lineage of the thread
 that created the instance too, so the lineage passes through every instance
 created in turn. An [attached](r:native.threads.attach) thread does not take on
 the lineage of the thread that created its instance. While a loader or an
-unloader runs, the instance running it is in a call into a native library, in
-the sense of [Deviation 178](r:native.threads.attach.deviation.178): a message
-that an attached thread sends to that instance meanwhile runs without waiting
-for the hook to return. A hook may therefore wait for a thread that calls into
-the instance running it, for instance through a load that waits for the loader
-another thread runs. A loader that loads, with the thread context it is handed,
-the library whose loader it is finds the library loaded: the load completes at
-once and runs no loader. A loader or an unloader that loads another library, or
-creates an instance that loads a library, gets that load and that creation
-without waiting. Where the load is the first of the library in the process, the
-library's own loader runs inside the hook that asked for it. Where the library
-is already loading on a thread of the loading thread's lineage, the load finds
-it and runs no second loader. An instance a hook creates is created without
-waiting, and is a live instance like any other. An instance that an unloader of
-the last instance creates shares the libraries that instance holds, as the last
-instance is still live: a library it loads that the process holds runs no
-loader, and its termination, while that instance is live, is not the last and
-runs no unloader. Where it is still live once that instance's termination has
-ended, it is the last live instance, but its own termination runs none of the
-unloaders that termination ran a second time, and an instance created after it
-loads those libraries afresh. A load does not wait for a loader where the thread
-running that loader waits, directly or through other such waits, for a thread of
-the loading thread's lineage: the load finds the library loaded and runs no
-loader. Two loaders that each load the other's library therefore do not wait for
-each other. In the same way, an instance created while the last instance's
-unloaders run is not made to wait for them where the thread running them waits
-so: it shares the libraries, as an instance an unloader creates does. Only the
-waits these rules make count here. A loader must not wait in any other way for a
+unloader runs, the instance running it is in [a call into a native
+library](r:native.threads.blocking): a message that an attached thread sends to
+that instance meanwhile runs without waiting for the hook to return. A hook may
+therefore wait for a thread that calls into the instance running it, for
+instance through a load that waits for the loader another thread runs. A loader
+that loads, with the thread context it is handed, the library whose loader it is
+finds the library loaded: the load completes at once and runs no loader. A
+loader or an unloader that loads another library, or creates an instance that
+loads a library, gets that load and that creation without waiting. Where the
+load is the first of the library in the process, the library's own loader runs
+inside the hook that asked for it. Where the library is already loading on a
+thread of the loading thread's lineage, the load finds it and runs no second
+loader. An instance a hook creates is created without waiting, and is a live
+instance like any other. An instance that an unloader of the last instance
+creates shares the libraries that instance holds, as the last instance is still
+live: a library it loads that the process holds runs no loader, and its
+termination, while that instance is live, is not the last and runs no unloader.
+Where it is still live once that instance's termination has ended, it is the
+last live instance, but its own termination runs none of the unloaders that
+termination ran a second time, and an instance created after it loads those
+libraries afresh. A load does not wait for a loader where the thread running
+that loader waits, directly or through other such waits, for a thread of the
+loading thread's lineage: the load finds the library loaded and runs no loader.
+Two loaders that each load the other's library therefore do not wait for each
+other. In the same way, an instance created while the last instance's unloaders
+run is not made to wait for them where the thread running them waits so: it
+shares the libraries, as an instance an unloader creates does. Only the waits
+these rules make count here. A loader must not wait in any other way for a
 thread outside its lineage that loads the loader's own library before the loader
 returns, and an unloader of the last instance must not wait so for a thread that
 creates an instance: the rules above make such a thread wait for the hook, and

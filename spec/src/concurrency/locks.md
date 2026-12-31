@@ -921,16 +921,19 @@ err 98.905
 r[conc.locks.deviation.14]
 While an activity waits inside a nested construct, such as the comparator of a
 sort, a method that [`run`](r:class.object.run) runs, a package's prologue or
-the installation of a `::REQUIRES`, the other activities go on
-([the waits](r:conc.activities.waiting)), on a thread that the interpreter
-gives them. At most 256 such waits get a thread at a time, 4 on a 32-bit
-platform and fewer where the process may use little address space. At a wait
-beyond these, where the system gives no further thread, and at
-a wait in a callback ([Deviation
-178](r:native.threads.attach.deviation.178)), the other activities run above
-the wait, and those suspended beneath it go on only once it has ended. A wait
-for something, such as a lock, a result, the change of a variable, a line of a
-queue ([rule](r:class.rexxqueue.linein)) or the end of a package's prologue
+the installation of a `::REQUIRES`, the other activities go on ([the
+waits](r:conc.activities.waiting)), on a thread that the interpreter gives them.
+At most 256 such waits get a thread at a time, 4 on a 32-bit platform and fewer
+where the process may use little address space. At a wait beyond these, or where
+the system gives no further thread, the other activities run above the wait, and
+those suspended beneath it go on only once it has ended. A message that an
+attached thread sends is such a construct too where no thread is left: it runs
+above the activity it interrupts, where that one is itself inside a nested
+construct, and that activity goes on only once the message has ended. One that
+arrives while another callback runs Rexx clauses is then held until that one
+returns, waits or calls into a native library that is not built in. A wait for
+something, such as a lock, a result, the change of a variable, a line of a queue
+([rule](r:class.rexxqueue.linein)) or the end of a package's prologue
 ([rule](r:env.search.required)), that only an activity suspended so can provide
 is refused, and the program ends with exit code 120. ooRexx runs each activity
 on a thread of its own, so the activity that waits is not in the way of the one
@@ -939,43 +942,41 @@ else can run, and only where the wait provably never ends: while no native code
 from outside the interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. One
-wait is refused at once even then: where no thread is left, a wait in a callback
-of a library's call that only the activity which the callback stopped can end
-([rule](r:native.threads.blocking)). A
-wait that another process may end always goes on: one for a line of a queue that
-the API service holds, a named queue or the session queue once a command has
-started, as another process may add the line; one for a command's end, as
-another process may do what the command waits for; and one for sockets without
-a timeout, as another process may make them ready. Once it has waited five
-seconds and nothing else is left to run, a line on stderr says so and names the
-activity that the wait keeps from running. Apart from that line the program
-runs as it would without it, and a HALT the host asks for ends the wait where
-[the host's request](r:conc.halt.signal) ends such a wait. A wait for a lock,
-a result or the end of a package's prologue, which that request does not end by
-itself ([the signal rule](r:conc.halt.deviation.10)), it ends too once nothing
-else is left to run, as elsewhere the activity beneath would take its own HALT
-and so end what the wait is for: the HALT is taken in the clause that waits.
-A `CALL ON HALT` trap would run its call only at the end of that clause, which
-comes only once the wait has ended, so under such a trap the HALT is raised as
-an untrapped one is, with its request left queued, and the program ends with
-exit code 252 unless a trap or CATCH clause for SYNTAX takes the error. In
-ooRexx the program ends that way where the activity beneath ends in the error
-its own HALT raises; where that activity goes on instead, the wait ends and the
-trap's call runs.
-A `SIGNAL ON HALT` trap takes the HALT in the clause that waits, so the trap's
+wait is refused at once even then: where no thread is left, a wait for a guard
+lock or for a message's completion, in a callback of a library's call or in a
+message an attached thread sends, that only the activity which it stopped can
+end ([rule](r:native.threads.blocking)). A wait that another process may end
+always goes on: one for a line of a queue that the API service holds, a named
+queue or the session queue once a command has started, as another process may
+add the line; one for a command's end, as another process may do what the
+command waits for; and one for sockets without a timeout, as another process may
+make them ready. Once it has waited five seconds and nothing else is left to
+run, a line on stderr says so and names the activity that the wait keeps from
+running. Apart from that line the program runs as it would without it, and a
+HALT the host asks for ends the wait where [the host's
+request](r:conc.halt.signal) ends such a wait. A wait for a lock, a result or
+the end of a package's prologue, which that request does not end by itself ([the
+signal rule](r:conc.halt.deviation.10)), it ends too once nothing else is left
+to run, as elsewhere the activity beneath would take its own HALT and so end
+what the wait is for: the HALT is taken in the clause that waits. A `CALL ON
+HALT` trap would run its call only at the end of that clause, which comes only
+once the wait has ended, so under such a trap the HALT is raised as an untrapped
+one is, with its request left queued, and the program ends with exit code 252
+unless a trap or CATCH clause for SYNTAX takes the error. In ooRexx the program
+ends that way where the activity beneath ends in the error its own HALT raises;
+where that activity goes on instead, the wait ends and the trap's call runs. A
+`SIGNAL ON HALT` trap takes the HALT in the clause that waits, so the trap's
 handler runs. Where the wait is not pinned, and in ooRexx, a wait for a result
 ends first in the error the activity beneath ends in: with no trap or CATCH
-clause for SYNTAX, the handler does not run, and the program ends with exit
-code 252.
-A HALT sent to an activity suspended so is taken only once the wait has ended,
-where ooRexx takes it at the activity's next clause. Two activities that
+clause for SYNTAX, the handler does not run, and the program ends with exit code
+252. A HALT sent to an activity suspended so is taken only once the wait has
+ended, where ooRexx takes it at the activity's next clause. Two activities that
 busy-wait on each other so, each for a variable that only the other sets, never
-end, where ooRexx preempts both and they complete.
-In the example 300 methods wait, each in the comparator of a sort, for a message
-that the program sends at its end, more than get a thread. Of the two messages
-started after them the first waits so until a flag is set; the second sets the
-flag and then waits so for the first one's result. With 3 in place of 300 the
-program ends normally.
+end, where ooRexx preempts both and they complete. In the example 300 methods
+wait, each in the comparator of a sort, for a message that the program sends at
+its end, more than get a thread. Of the two messages started after them the
+first waits so until a flag is set; the second sets the flag and then waits so
+for the first one's result. With 3 in place of 300 the program ends normally.
 
 ```rexx
 say 'start'

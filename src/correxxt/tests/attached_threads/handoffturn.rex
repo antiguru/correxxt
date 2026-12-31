@@ -3,14 +3,18 @@
    POKE, which needs the guard too, has run or each has taken the guard five hundred times. POKE,
    sent again from its place in the queue, gets its turn while they take theirs, so each loop ends
    because POKE ran.
-   spec: native.threads.attach.deviation.178 */
-o = .contended~new
-call AtSendAfter o, 'POKE', 200
-a = o~start('SPIN')
-b = o~start('SPIN')
-say a~result
-say b~result
+   With CROWD=1 no thread is left for a wait and the main program is in a comparator.
+   spec: native.threads.attach */
+call either .routines~body
+::requires 'crowd.cls'
 ::requires 'attach' LIBRARY
+::routine body
+  o = .contended~new
+  call AtSendAfter o, 'POKE', 200
+  a = o~start('SPIN')
+  b = o~start('SPIN')
+  say a~result
+  say b~result
 ::class contended
 ::method init
   expose poked
