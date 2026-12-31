@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="search"><a class="header" href="#search">Search</a></h1>
 <p class="references">rexxref: Functions &gt; Search Order; Functions &gt; Search Order &gt; Locating External Rexx Files; Directives &gt; ::REQUIRES</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-236">D236</a>, <a href="../deviations.html#deviation-238">D238</a>, <a href="../deviations.html#deviation-303">D303</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-238">D238</a>, <a href="../deviations.html#deviation-303">D303</a></p>
 <p>A program names code that lives outside it in four ways: a call of a routine
 that the program does not define, a <code>::REQUIRES</code> directive, a program name on
 the command line, and a library name. This page specifies how each is found:
@@ -590,14 +590,12 @@ finds, is answered first, and no macro is looked for. Looking for a macro lets
 other activities run (<a href="../native/threads.html#r-native.threads.blocking">rule</a>), and a load that
 another activity makes of the name or of the file meanwhile is answered in the
 same way, so that two activities that load one name at once install one package
-and run its prologue once (<a href="#r-env.search.required.deviation.236">the rule of Deviation
-236</a>). While an activity installs a package
-and runs its prologue, a load of that package in another activity, by <code>new</code>,
-<code>loadPackage</code> or the installation of a <code>::REQUIRES</code>, waits until the prologue
-has ended, whether it returned or raised
-(<a href="../concurrency/activities.html#r-conc.activities.waiting">the waits</a>), and then answers the package, which
-is not run again; a subclass of <code>Package</code> makes the package its instance and
-sends it <code>INIT</code> after the wait. A load of the package from inside its own
+and run its prologue once. While an activity installs a package and runs its
+prologue, a load of that package in another activity, by <code>new</code>, <code>loadPackage</code>
+or the installation of a <code>::REQUIRES</code>, waits until the prologue has ended,
+whether it returned or raised (<a href="../concurrency/activities.html#r-conc.activities.waiting">the waits</a>), and then
+answers the package, which is not run again; a subclass of <code>Package</code> makes the
+package its instance and sends it <code>INIT</code> after the wait. A load of the package from inside its own
 prologue, in the activity that runs it, is answered at once.
 A load of the package that native code makes through the interface's
 <code>LoadPackage</code> or <code>LoadPackageFromData</code> does not wait either: it answers the
@@ -1033,15 +1031,6 @@ ZQ4 1
 zq4 0
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-env.search.required.deviation.236"><a href="#r-env.search.required.deviation.236">[env.search.required.deviation.236]</a> <a class="deviation-link" href="../deviations.html#deviation-236">Deviation 236</a></div>
-<p>When the loads of one macro by <a href="#r-env.search.required">the required rule</a> in
-two activities overlap, so that each has looked for the package and waits for
-the macrospace before either has installed it, one package is installed, its
-prologue runs once, and both loads answer that package (<a href="../deviations.html#deviation-236">Deviation
-236</a>).
-ooRexx installs a package for each load, so that the loads answer different
-packages, and runs the prologue of one of them or of both. The tests of this
-rule need an API service that does not answer, so they run outside this page.</p>
 <div class="rule" id="r-env.search.required.deviation.238"><a href="#r-env.search.required.deviation.238">[env.search.required.deviation.238]</a> <a class="deviation-link" href="../deviations.html#deviation-238">Deviation 238</a></div>
 <p>A load of a package that native code makes through the interface's
 <code>LoadPackage</code> or <code>LoadPackageFromData</code> while another activity runs the
