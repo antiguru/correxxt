@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-126">D126</a>, <a href="../deviations.html#deviation-137">D137</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a>, <a href="../deviations.html#deviation-242">D242</a>, <a href="../deviations.html#deviation-247">D247</a>, <a href="../deviations.html#deviation-286">D286</a>, <a href="../deviations.html#deviation-311">D311</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-126">D126</a>, <a href="../deviations.html#deviation-137">D137</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a>, <a href="../deviations.html#deviation-242">D242</a>, <a href="../deviations.html#deviation-247">D247</a>, <a href="../deviations.html#deviation-286">D286</a>, <a href="../deviations.html#deviation-311">D311</a>, <a href="../deviations.html#deviation-321">D321</a></p>
 <p>A <code>File</code> holds a path, and its methods ask about or change the file or
 directory that the path names. The path may name something that does not
 exist: the methods look at the file system when they are called.
@@ -1332,6 +1332,14 @@ junk = .file~new(d)~delete
 <pre><code class="language-output">1 0 1
 0 0 0 0 0
 </code></pre>
+<div class="rule" id="r-class.file.renameto.windows"><a href="#r-class.file.renameto.windows">[class.file.renameto.windows]</a></div>
+<p>On Windows nothing takes the place of another file or directory: <code>renameTo</code>
+answers 0 for an argument whose path another one has, an empty directory
+included. For an argument at the receiver's own path it answers 1 and changes
+nothing. That holds in any case of the letters, because the argument's
+<a href="#r-class.file.windows">absolute path</a> has the spelling that the directory
+stores, so that <code>.file~new('a.txt')~renameTo(.file~new('A.txt'))</code> answers 1 and
+the name stays <code>a.txt</code>.</p>
 <div class="rule" id="r-class.file.permissions"><a href="#r-class.file.permissions">[class.file.permissions]</a></div>
 <p><code>setReadOnly</code> clears the write permission of the file or directory at the
 absolute path for its owner, its group and everybody else, and <code>setWritable</code>
@@ -3159,6 +3167,11 @@ call sysfiledelete f~path
 </code></pre>
 <pre><code class="language-output">2003-01-15T21:05:06.000000 2003-01-15T21:05:06.000000
 </code></pre>
+<div class="rule" id="r-class.file.parent.deviation.321"><a href="#r-class.file.parent.deviation.321">[class.file.parent.deviation.321]</a> <a class="deviation-link" href="../deviations.html#deviation-321">Deviation 321</a></div>
+<p>On Windows <code>parent</code> and <code>parentFile</code> answer <code>.nil</code> for a file whose <a href="../builtins/qualify.html#r-bif.qualify.windows">absolute
+path is the name of a device</a>, such as <code>NUL</code> or <code>COM1</code>.
+In ooRexx the parent of <code>COM1</code> to <code>COM9</code> is <code>COM</code>, and that of <code>LPT1</code> to <code>LPT9</code>
+is <code>LPT</code> (<a href="../deviations.html#deviation-321">Deviation 321</a>).</p>
 
                     </main>
 

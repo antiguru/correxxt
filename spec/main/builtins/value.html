@@ -478,6 +478,13 @@ call value 'T14R_N', .nil, e
 <pre><code class="language-output">[v] [v]
 [v]
 </code></pre>
+<div class="rule" id="r-bif.value.os.windows"><a href="#r-bif.value.os.windows">[bif.value.os.windows]</a></div>
+<p>On Windows the name of an environment variable is found in any case of its
+letters, so that <code>VALUE('path', , 'ENVIRONMENT')</code> answers the value of <code>Path</code>,
+and a variable that has a value keeps the case it was first given. The
+directory that a drive keeps (<a href="../environment/commands.html#r-env.commands.windows.cd">the <code>cd</code>
+rule</a>) is the value of the variable whose name is
+<code>=</code> and the letter with its colon, such as <code>=D:</code>.</p>
 <div class="rule" id="r-bif.value.os.command"><a href="#r-bif.value.os.command">[bif.value.os.command]</a></div>
 <p>A command that the program starts sees the environment variables as VALUE has
 left them: a variable it gave a value has that value, one that it removed with

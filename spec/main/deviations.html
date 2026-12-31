@@ -2950,6 +2950,23 @@ that returns nothing (<a href="classes/directory.html#r-class.directory.makearra
 answers, where ooRexx leaves a gap that <code>items</code> counts. Ruled by the owner on
 2026-12-30 (#2311).</p>
 <p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.319"><code>class.directory.makearray.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-native.deviation.319"><code>class.object.borrowed-native.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319"><code>class.object.borrowed-set-operations.deviation.319</code></a>, <a href="classes/object.html#r-class.object.new.own-kind.deviation.319"><code>class.object.new.own-kind.deviation.319</code></a>.</p>
+<h2 id="deviation-321"><a class="header" href="#deviation-321">321. The parent of a device on Windows</a></h2>
+<p>On Windows the absolute path of a file whose name is that of a device is that
+name alone, so it has no parent: <code>parent</code> and <code>parentFile</code> answer <code>.nil</code> for
+every device (<a href="classes/file.html#r-class.file.parent.deviation.321">rule</a>). ooRexx answers so for
+<code>NUL</code>, <code>CON</code>, <code>PRN</code> and <code>AUX</code>, but takes the last character off the name of a
+numbered port, so that the parent of <code>COM1</code> is <code>COM</code> and its <code>parentFile</code> is a
+file <code>COM</code> in the current directory (upstream bug #2356). Ruled by the owner on
+2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.parent.deviation.321"><code>class.file.parent.deviation.321</code></a>.</p>
+<h2 id="deviation-322"><a class="header" href="#deviation-322">322. The text of a system error that has a placeholder</a></h2>
+<p>On Windows SysGetErrorText answers the description that Windows gives for a
+number as it stands, also where it has a placeholder, such as the <code>%1</code> of
+<code>Insert the diskette for drive %1.</code>
+(<a href="rexxutil/sysgeterrortext.html#r-util.sysgeterrortext.deviation.322">rule</a>). ooRexx answers the null string
+for each such number, 34, 106 and 129 among them, as it does for a number that
+has no description (upstream bug #2357). Ruled by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/sysgeterrortext.html#r-util.sysgeterrortext.deviation.322"><code>util.sysgeterrortext.deviation.322</code></a>.</p>
 
                     </main>
 

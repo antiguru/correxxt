@@ -177,6 +177,7 @@
 <pre><code>SysGetErrorText(errornumber)
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysGetErrorText; Rexx Utilities (RexxUtil) &gt; A Note on Error Codes</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-322">D322</a></p>
 <p>SysGetErrorText answers the description that the system has for an error
 number, such as one of the numbers that SysMkDir or SysFileDelete answers
 (<a href="index.html#r-util.index.codes">the answer rule</a>). The words of a description are the
@@ -303,6 +304,11 @@ say (result == SysGetErrorText(2))
 2 1
 1
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-util.sysgeterrortext.deviation.322"><a href="#r-util.sysgeterrortext.deviation.322">[util.sysgeterrortext.deviation.322]</a> <a class="deviation-link" href="../deviations.html#deviation-322">Deviation 322</a></div>
+<p>On Windows a description that has a placeholder, such as <code>%1</code>, is answered with
+the placeholder in it (<a href="../deviations.html#deviation-322">Deviation 322</a>). ooRexx answers the null string for its
+number.</p>
 
                     </main>
 

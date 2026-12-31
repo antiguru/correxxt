@@ -12,7 +12,7 @@
 <a href=#12 id=12 data-nosnippet>12</a>
 <a href=#13 id=13 data-nosnippet>13</a><span class="kw">use super</span>::{
 <a href=#14 id=14 data-nosnippet>14</a>    Block, Child, CommandOutcome, Handler, HandlerCondition, ReturnStatus, Supplied, handler_for,
-<a href=#15 id=15 data-nosnippet>15</a>    run_internally, start, whole_value,
+<a href=#15 id=15 data-nosnippet>15</a>    start, whole_value,
 <a href=#16 id=16 data-nosnippet>16</a>};
 <a href=#17 id=17 data-nosnippet>17</a><span class="kw">use </span><span class="kw">crate</span>::activation::ActivationId;
 <a href=#18 id=18 data-nosnippet>18</a><span class="kw">use </span><span class="kw">crate</span>::dispatch::{new_identity, subclass_text};
@@ -961,81 +961,89 @@
 <a href=#961 id=961 data-nosnippet>961</a>        command: <span class="kw-2">&amp;</span>[u8],
 <a href=#962 id=962 data-nosnippet>962</a>        io: <span class="prelude-ty">Option</span>&lt;Rc&lt;IoContext&gt;&gt;,
 <a href=#963 id=963 data-nosnippet>963</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;CommandOutcome, Failure&gt; {
-<a href=#964 id=964 data-nosnippet>964</a>        <span class="kw">if </span>io.is_none()
-<a href=#965 id=965 data-nosnippet>965</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(outcome) = run_internally(<span class="self">self</span>, command)
-<a href=#966 id=966 data-nosnippet>966</a>        {
-<a href=#967 id=967 data-nosnippet>967</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(outcome);
-<a href=#968 id=968 data-nosnippet>968</a>        }
-<a href=#969 id=969 data-nosnippet>969</a>        <span class="self">self</span>.share_session_queue()<span class="question-mark">?</span>;
-<a href=#970 id=970 data-nosnippet>970</a>        <span class="self">self</span>.hand_over_output();
-<a href=#971 id=971 data-nosnippet>971</a>        <span class="kw">let </span>switch_mode = <span class="self">self</span>.child_switch_mode();
-<a href=#972 id=972 data-nosnippet>972</a>        <span class="kw">let </span>redirects = [
-<a href=#973 id=973 data-nosnippet>973</a>            io.as_ref().is_some_and(|io| io.redirects_output()),
-<a href=#974 id=974 data-nosnippet>974</a>            io.as_ref().is_some_and(|io| io.redirects_error()),
-<a href=#975 id=975 data-nosnippet>975</a>        ];
-<a href=#976 id=976 data-nosnippet>976</a>        <span class="kw">let </span>started = start(<span class="self">self</span>, handler, command, io.as_deref(), switch_mode)<span class="question-mark">?</span>;
-<a href=#977 id=977 data-nosnippet>977</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="kw-2">&amp;</span>io {
-<a href=#978 id=978 data-nosnippet>978</a>            io.hand_on_input();
-<a href=#979 id=979 data-nosnippet>979</a>        }
-<a href=#980 id=980 data-nosnippet>980</a>        <span class="kw">let </span>shared = io.as_ref().is_some_and(|io| io.shares_one_target());
-<a href=#981 id=981 data-nosnippet>981</a>        <span class="kw">let </span>waited = <span class="kw">match </span>started {
-<a href=#982 id=982 data-nosnippet>982</a>            Child::Ran(waited) =&gt; waited,
-<a href=#983 id=983 data-nosnippet>983</a>            Child::Running {
-<a href=#984 id=984 data-nosnippet>984</a>                worker: <span class="prelude-val">Some</span>(worker),
-<a href=#985 id=985 data-nosnippet>985</a>                running,
-<a href=#986 id=986 data-nosnippet>986</a>                input,
-<a href=#987 id=987 data-nosnippet>987</a>                merged,
-<a href=#988 id=988 data-nosnippet>988</a>            } =&gt; {
-<a href=#989 id=989 data-nosnippet>989</a>                <span class="kw">let </span>block = Block::new(running, input, merged, io.as_deref());
-<a href=#990 id=990 data-nosnippet>990</a>                <span class="self">self</span>.wait_for_forwarded(block, worker, io)<span class="question-mark">?
-<a href=#991 id=991 data-nosnippet>991</a>            </span>}
-<a href=#992 id=992 data-nosnippet>992</a>            Child::Running {
-<a href=#993 id=993 data-nosnippet>993</a>                worker: <span class="prelude-val">None</span>,
-<a href=#994 id=994 data-nosnippet>994</a>                running,
-<a href=#995 id=995 data-nosnippet>995</a>                input,
-<a href=#996 id=996 data-nosnippet>996</a>                merged,
-<a href=#997 id=997 data-nosnippet>997</a>            } =&gt; <span class="kw">match </span><span class="self">self</span>.sim_halt_ends_command(running) {
-<a href=#998 id=998 data-nosnippet>998</a>                <span class="prelude-val">Ok</span>(halted) =&gt; halted,
-<a href=#999 id=999 data-nosnippet>999</a>                <span class="prelude-val">Err</span>(running) =&gt; {
-<a href=#1000 id=1000 data-nosnippet>1000</a>                    <span class="self">self</span>.collect_on_baton(running, input, merged, [!redirects[<span class="number">0</span>], !redirects[<span class="number">1</span>]])<span class="question-mark">?
-<a href=#1001 id=1001 data-nosnippet>1001</a>                </span>}
-<a href=#1002 id=1002 data-nosnippet>1002</a>            },
-<a href=#1003 id=1003 data-nosnippet>1003</a>        };
-<a href=#1004 id=1004 data-nosnippet>1004</a>        <span class="self">self</span>.adopt_input_offset();
-<a href=#1005 id=1005 data-nosnippet>1005</a>        <span class="kw">if </span>!redirects[<span class="number">0</span>] {
-<a href=#1006 id=1006 data-nosnippet>1006</a>            <span class="self">self</span>.write_out(<span class="kw-2">&amp;</span>waited.out);
-<a href=#1007 id=1007 data-nosnippet>1007</a>        }
-<a href=#1008 id=1008 data-nosnippet>1008</a>        <span class="kw">if </span>!redirects[<span class="number">1</span>] {
-<a href=#1009 id=1009 data-nosnippet>1009</a>            <span class="self">self</span>.write_err(<span class="kw-2">&amp;</span>waited.err);
-<a href=#1010 id=1010 data-nosnippet>1010</a>        }
-<a href=#1011 id=1011 data-nosnippet>1011</a>        <span class="kw">let </span>written = |redirected: bool, bytes: <span class="kw-2">&amp;</span>[u8]| <span class="kw">match </span>redirected {
-<a href=#1012 id=1012 data-nosnippet>1012</a>            <span class="bool-val">true </span>=&gt; split_lines(bytes),
-<a href=#1013 id=1013 data-nosnippet>1013</a>            <span class="bool-val">false </span>=&gt; Vec::new(),
-<a href=#1014 id=1014 data-nosnippet>1014</a>        };
-<a href=#1015 id=1015 data-nosnippet>1015</a>        <span class="kw">let </span>out = written(redirects[<span class="number">0</span>], <span class="kw-2">&amp;</span>waited.out);
-<a href=#1016 id=1016 data-nosnippet>1016</a>        <span class="kw">let </span>err = written(redirects[<span class="number">1</span>] &amp;&amp; !shared, <span class="kw-2">&amp;</span>waited.err);
-<a href=#1017 id=1017 data-nosnippet>1017</a>        <span class="self">self</span>.forwarded_lines(cself, out, err)<span class="question-mark">?</span>;
-<a href=#1018 id=1018 data-nosnippet>1018</a>        <span class="prelude-val">Ok</span>(waited.outcome())
-<a href=#1019 id=1019 data-nosnippet>1019</a>    }
-<a href=#1020 id=1020 data-nosnippet>1020</a>
-<a href=#1021 id=1021 data-nosnippet>1021</a>    <span class="doccomment">/// Writes what a forwarded command wrote, `out` to the output of the running command `cself`
-<a href=#1022 id=1022 data-nosnippet>1022</a>    /// and then `err` to its error. A condition that the output's target raises on a line is held
-<a href=#1023 id=1023 data-nosnippet>1023</a>    /// while the error is written, and one that the error's target raises replaces it, as for a
-<a href=#1024 id=1024 data-nosnippet>1024</a>    /// command that is not forwarded.
-<a href=#1025 id=1025 data-nosnippet>1025</a>    </span><span class="kw">fn </span>forwarded_lines(
-<a href=#1026 id=1026 data-nosnippet>1026</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#1027 id=1027 data-nosnippet>1027</a>        cself: ObjRef,
-<a href=#1028 id=1028 data-nosnippet>1028</a>        out: Vec&lt;Vec&lt;u8&gt;&gt;,
-<a href=#1029 id=1029 data-nosnippet>1029</a>        err: Vec&lt;Vec&lt;u8&gt;&gt;,
-<a href=#1030 id=1030 data-nosnippet>1030</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#1031 id=1031 data-nosnippet>1031</a>        <span class="kw">let </span><span class="kw-2">mut </span>held = <span class="prelude-val">None</span>;
-<a href=#1032 id=1032 data-nosnippet>1032</a>        <span class="self">self</span>.write_holding_last(<span class="kw-2">&amp;mut </span>held, |interp| {
-<a href=#1033 id=1033 data-nosnippet>1033</a>            interp.command_write_lines(cself, <span class="bool-val">false</span>, out)
-<a href=#1034 id=1034 data-nosnippet>1034</a>        })<span class="question-mark">?</span>;
-<a href=#1035 id=1035 data-nosnippet>1035</a>        <span class="self">self</span>.write_holding_last(<span class="kw-2">&amp;mut </span>held, |interp| {
-<a href=#1036 id=1036 data-nosnippet>1036</a>            interp.command_write_lines(cself, <span class="bool-val">true</span>, err)
-<a href=#1037 id=1037 data-nosnippet>1037</a>        })<span class="question-mark">?</span>;
-<a href=#1038 id=1038 data-nosnippet>1038</a>        held.map_or(<span class="prelude-val">Ok</span>(()), <span class="prelude-val">Err</span>)
-<a href=#1039 id=1039 data-nosnippet>1039</a>    }
-<a href=#1040 id=1040 data-nosnippet>1040</a>}
+<a href=#964 id=964 data-nosnippet>964</a>        <span class="attr">#[cfg(windows)]
+<a href=#965 id=965 data-nosnippet>965</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(act) = <span class="kw">super</span>::internal_windows::act_of(<span class="self">self</span>, handler, command) {
+<a href=#966 id=966 data-nosnippet>966</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="kw-2">&amp;</span>io {
+<a href=#967 id=967 data-nosnippet>967</a>                io.hand_on_input();
+<a href=#968 id=968 data-nosnippet>968</a>            }
+<a href=#969 id=969 data-nosnippet>969</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(CommandOutcome::of(<span class="kw">super</span>::internal_windows::run(<span class="self">self</span>, act)));
+<a href=#970 id=970 data-nosnippet>970</a>        }
+<a href=#971 id=971 data-nosnippet>971</a>        <span class="attr">#[cfg(not(windows))]
+<a href=#972 id=972 data-nosnippet>972</a>        </span><span class="kw">if </span>io.is_none()
+<a href=#973 id=973 data-nosnippet>973</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(outcome) = <span class="kw">super</span>::run_internally(<span class="self">self</span>, command)
+<a href=#974 id=974 data-nosnippet>974</a>        {
+<a href=#975 id=975 data-nosnippet>975</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(outcome);
+<a href=#976 id=976 data-nosnippet>976</a>        }
+<a href=#977 id=977 data-nosnippet>977</a>        <span class="self">self</span>.share_session_queue()<span class="question-mark">?</span>;
+<a href=#978 id=978 data-nosnippet>978</a>        <span class="self">self</span>.hand_over_output();
+<a href=#979 id=979 data-nosnippet>979</a>        <span class="kw">let </span>switch_mode = <span class="self">self</span>.child_switch_mode();
+<a href=#980 id=980 data-nosnippet>980</a>        <span class="kw">let </span>redirects = [
+<a href=#981 id=981 data-nosnippet>981</a>            io.as_ref().is_some_and(|io| io.redirects_output()),
+<a href=#982 id=982 data-nosnippet>982</a>            io.as_ref().is_some_and(|io| io.redirects_error()),
+<a href=#983 id=983 data-nosnippet>983</a>        ];
+<a href=#984 id=984 data-nosnippet>984</a>        <span class="kw">let </span>started = start(<span class="self">self</span>, handler, command, io.as_deref(), switch_mode)<span class="question-mark">?</span>;
+<a href=#985 id=985 data-nosnippet>985</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="kw-2">&amp;</span>io {
+<a href=#986 id=986 data-nosnippet>986</a>            io.hand_on_input();
+<a href=#987 id=987 data-nosnippet>987</a>        }
+<a href=#988 id=988 data-nosnippet>988</a>        <span class="kw">let </span>shared = io.as_ref().is_some_and(|io| io.shares_one_target());
+<a href=#989 id=989 data-nosnippet>989</a>        <span class="kw">let </span>waited = <span class="kw">match </span>started {
+<a href=#990 id=990 data-nosnippet>990</a>            Child::Ran(waited) =&gt; waited,
+<a href=#991 id=991 data-nosnippet>991</a>            Child::Running {
+<a href=#992 id=992 data-nosnippet>992</a>                worker: <span class="prelude-val">Some</span>(worker),
+<a href=#993 id=993 data-nosnippet>993</a>                running,
+<a href=#994 id=994 data-nosnippet>994</a>                input,
+<a href=#995 id=995 data-nosnippet>995</a>                merged,
+<a href=#996 id=996 data-nosnippet>996</a>            } =&gt; {
+<a href=#997 id=997 data-nosnippet>997</a>                <span class="kw">let </span>block = Block::new(running, input, merged, io.as_deref());
+<a href=#998 id=998 data-nosnippet>998</a>                <span class="self">self</span>.wait_for_forwarded(block, worker, io)<span class="question-mark">?
+<a href=#999 id=999 data-nosnippet>999</a>            </span>}
+<a href=#1000 id=1000 data-nosnippet>1000</a>            Child::Running {
+<a href=#1001 id=1001 data-nosnippet>1001</a>                worker: <span class="prelude-val">None</span>,
+<a href=#1002 id=1002 data-nosnippet>1002</a>                running,
+<a href=#1003 id=1003 data-nosnippet>1003</a>                input,
+<a href=#1004 id=1004 data-nosnippet>1004</a>                merged,
+<a href=#1005 id=1005 data-nosnippet>1005</a>            } =&gt; <span class="kw">match </span><span class="self">self</span>.sim_halt_ends_command(running) {
+<a href=#1006 id=1006 data-nosnippet>1006</a>                <span class="prelude-val">Ok</span>(halted) =&gt; halted,
+<a href=#1007 id=1007 data-nosnippet>1007</a>                <span class="prelude-val">Err</span>(running) =&gt; {
+<a href=#1008 id=1008 data-nosnippet>1008</a>                    <span class="self">self</span>.collect_on_baton(running, input, merged, [!redirects[<span class="number">0</span>], !redirects[<span class="number">1</span>]])<span class="question-mark">?
+<a href=#1009 id=1009 data-nosnippet>1009</a>                </span>}
+<a href=#1010 id=1010 data-nosnippet>1010</a>            },
+<a href=#1011 id=1011 data-nosnippet>1011</a>        };
+<a href=#1012 id=1012 data-nosnippet>1012</a>        <span class="self">self</span>.adopt_input_offset();
+<a href=#1013 id=1013 data-nosnippet>1013</a>        <span class="kw">if </span>!redirects[<span class="number">0</span>] {
+<a href=#1014 id=1014 data-nosnippet>1014</a>            <span class="self">self</span>.write_out(<span class="kw-2">&amp;</span>waited.out);
+<a href=#1015 id=1015 data-nosnippet>1015</a>        }
+<a href=#1016 id=1016 data-nosnippet>1016</a>        <span class="kw">if </span>!redirects[<span class="number">1</span>] {
+<a href=#1017 id=1017 data-nosnippet>1017</a>            <span class="self">self</span>.write_err(<span class="kw-2">&amp;</span>waited.err);
+<a href=#1018 id=1018 data-nosnippet>1018</a>        }
+<a href=#1019 id=1019 data-nosnippet>1019</a>        <span class="kw">let </span>written = |redirected: bool, bytes: <span class="kw-2">&amp;</span>[u8]| <span class="kw">match </span>redirected {
+<a href=#1020 id=1020 data-nosnippet>1020</a>            <span class="bool-val">true </span>=&gt; split_lines(bytes),
+<a href=#1021 id=1021 data-nosnippet>1021</a>            <span class="bool-val">false </span>=&gt; Vec::new(),
+<a href=#1022 id=1022 data-nosnippet>1022</a>        };
+<a href=#1023 id=1023 data-nosnippet>1023</a>        <span class="kw">let </span>out = written(redirects[<span class="number">0</span>], <span class="kw-2">&amp;</span>waited.out);
+<a href=#1024 id=1024 data-nosnippet>1024</a>        <span class="kw">let </span>err = written(redirects[<span class="number">1</span>] &amp;&amp; !shared, <span class="kw-2">&amp;</span>waited.err);
+<a href=#1025 id=1025 data-nosnippet>1025</a>        <span class="self">self</span>.forwarded_lines(cself, out, err)<span class="question-mark">?</span>;
+<a href=#1026 id=1026 data-nosnippet>1026</a>        <span class="prelude-val">Ok</span>(waited.outcome())
+<a href=#1027 id=1027 data-nosnippet>1027</a>    }
+<a href=#1028 id=1028 data-nosnippet>1028</a>
+<a href=#1029 id=1029 data-nosnippet>1029</a>    <span class="doccomment">/// Writes what a forwarded command wrote, `out` to the output of the running command `cself`
+<a href=#1030 id=1030 data-nosnippet>1030</a>    /// and then `err` to its error. A condition that the output's target raises on a line is held
+<a href=#1031 id=1031 data-nosnippet>1031</a>    /// while the error is written, and one that the error's target raises replaces it, as for a
+<a href=#1032 id=1032 data-nosnippet>1032</a>    /// command that is not forwarded.
+<a href=#1033 id=1033 data-nosnippet>1033</a>    </span><span class="kw">fn </span>forwarded_lines(
+<a href=#1034 id=1034 data-nosnippet>1034</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#1035 id=1035 data-nosnippet>1035</a>        cself: ObjRef,
+<a href=#1036 id=1036 data-nosnippet>1036</a>        out: Vec&lt;Vec&lt;u8&gt;&gt;,
+<a href=#1037 id=1037 data-nosnippet>1037</a>        err: Vec&lt;Vec&lt;u8&gt;&gt;,
+<a href=#1038 id=1038 data-nosnippet>1038</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#1039 id=1039 data-nosnippet>1039</a>        <span class="kw">let </span><span class="kw-2">mut </span>held = <span class="prelude-val">None</span>;
+<a href=#1040 id=1040 data-nosnippet>1040</a>        <span class="self">self</span>.write_holding_last(<span class="kw-2">&amp;mut </span>held, |interp| {
+<a href=#1041 id=1041 data-nosnippet>1041</a>            interp.command_write_lines(cself, <span class="bool-val">false</span>, out)
+<a href=#1042 id=1042 data-nosnippet>1042</a>        })<span class="question-mark">?</span>;
+<a href=#1043 id=1043 data-nosnippet>1043</a>        <span class="self">self</span>.write_holding_last(<span class="kw-2">&amp;mut </span>held, |interp| {
+<a href=#1044 id=1044 data-nosnippet>1044</a>            interp.command_write_lines(cself, <span class="bool-val">true</span>, err)
+<a href=#1045 id=1045 data-nosnippet>1045</a>        })<span class="question-mark">?</span>;
+<a href=#1046 id=1046 data-nosnippet>1046</a>        held.map_or(<span class="prelude-val">Ok</span>(()), <span class="prelude-val">Err</span>)
+<a href=#1047 id=1047 data-nosnippet>1047</a>    }
+<a href=#1048 id=1048 data-nosnippet>1048</a>}
 </code></pre></div></section></main></body></html>

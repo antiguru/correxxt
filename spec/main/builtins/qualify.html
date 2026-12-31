@@ -284,8 +284,11 @@ upper case, and the dots and blanks at the end of the last part go, so that
 <code>qualify('c:\a\b.txt.')</code> is <code>C:\a\b.txt</code>. A name relative to another drive,
 as <code>D:b</code>, is relative to that drive's own directory where the environment
 variable <code>=D:</code> names one, and else to its root. A name in the form <code>\\?\</code> or
-<code>\\.\</code> is only spelled, and the name of a device, such as <code>NUL</code> or
-<code>C:\a\NUL</code>, is the device's name alone. Each part that names an entry that
+<code>\\.\</code> is only spelled. The name of a device is the device's name alone,
+without the dots, blanks and colons after it. These are <code>NUL</code>, in every
+directory, so that <code>C:\a\NUL</code> gives <code>NUL</code>, and <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>CONIN$</code>,
+<code>CONOUT$</code>, <code>COM1</code> to <code>COM9</code> and <code>LPT1</code> to <code>LPT9</code> with no directory before them,
+so that <code>C:\a\COM1</code> is the name of a file. Each part that names an entry that
 exists, up to the first that doesn't, is spelled as its directory stores it,
 so that <code>qualify('SUB/B.TXT')</code> gives <code>Sub\b.txt</code> after the current directory
 where the directory holds <code>Sub\b.txt</code>, and a short name such as <code>ALONGF~1.TXT</code>

@@ -569,6 +569,38 @@ program started without <code>cmd.exe</code> sees <code>%</code>, <code>^</code>
 to have the shell read them, since it names <code>cmd.exe</code> as the program. The
 environment <code>PATH</code> runs no shell for any command, as <a href="#r-env.commands.path">its
 rule</a> says.</p>
+<h2 id="commands-the-interpreter-does-itself-on-windows"><a class="header" href="#commands-the-interpreter-does-itself-on-windows">Commands the interpreter does itself on Windows</a></h2>
+<div class="rule" id="r-env.commands.windows.inprocess"><a href="#r-env.commands.windows.inprocess">[env.commands.windows.inprocess]</a></div>
+<p>On Windows the interpreter does the commands <code>cd</code>, <code>chdir</code> and <code>set</code> in the
+program instead, and the letter of a drive with its colon, when they are sent
+to <code>CMD</code>, <code>COMMAND</code>, <code>SYSTEM</code> or the null string, with or without a
+redirection. The word is in any case, after an <code>@</code> that may start the string
+and any blanks, and a blank follows it. A string that holds <code>|</code>, <code>&lt;</code>, <code>&gt;</code> or
+<code>&amp;</code> outside double quotes is run as <a href="#r-env.commands.windows.program">any other</a>,
+and so are the words without an argument, <code>cd</code> followed by anything but a
+blank, such as <code>cd..</code>, and <code>set</code> with no <code>=</code> or no name before it. The
+environment <code>PATH</code> does none of these. Their return code is 0 where the rules
+below name no other.</p>
+<div class="rule" id="r-env.commands.windows.cd"><a href="#r-env.commands.windows.cd">[env.commands.windows.cd]</a></div>
+<p><code>cd</code> and <code>chdir</code> make the directory current that the rest of the string names,
+without its double quotes. Everything else is part of the name, so that <code>%</code>
+and <code>~</code> stand for themselves and <code>cd /d x</code> names a directory <code>/d x</code>. A letter
+with a colon, alone or before a blank, makes the directory current that its
+drive keeps, which is the one that <code>cd</code> last made current there, or the root
+where it made none. The letter of the current drive changes nothing. The return
+code of a directory that cannot be made current is the number that Windows
+gives the error: <code>2</code> where the name is not there, <code>3</code> where its parent is not
+there either, or no drive has the letter, <code>267</code> where it is a file, <code>123</code> for
+no name at all or one that Windows does not allow, such as <code>/d C:\</code> or <code>a*</code>,
+and <code>15</code> for a character before the colon that is no letter.</p>
+<div class="rule" id="r-env.commands.windows.set"><a href="#r-env.commands.windows.set">[env.commands.windows.set]</a></div>
+<p><code>set</code> gives an environment variable of the program the text after the first
+<code>=</code>, blanks and double quotes included. The name is the text before it as it
+stands, so that <code>set X =1</code> sets a variable whose name ends in a blank. In the
+value a name between two <code>%</code> that has a value is replaced by it, and what it
+is replaced by is not read again. A <code>%</code> that starts no such reference stays,
+and the next one may start one, so that with <code>Y</code> set to <code>why</code> and <code>NO</code> not set,
+<code>%NO%Y%</code> is <code>%NOwhy</code>. <code>set X=</code> gives the variable the null string.</p>
 <h2 id="what-a-command-starts-with"><a class="header" href="#what-a-command-starts-with">What a command starts with</a></h2>
 <div class="rule" id="r-env.commands.start"><a href="#r-env.commands.start">[env.commands.start]</a></div>
 <p>A command starts in the current directory of the program as
@@ -651,7 +683,9 @@ the word, a capital letter, or a <code>;</code> sends the string that way. A com
 the interpreter does itself writes nothing, and its return code is set as the
 rules of the four commands say. An ERROR or FAILURE condition it raises names
 it, in <code>CONDITION('D')</code>, without the blanks and tabs before its word, where a
-command that a shell runs keeps them.</p>
+command that a shell runs keeps them. This and the rules of the four commands
+hold on a Unix-like system; <a href="#r-env.commands.windows.inprocess">another rule</a>
+says which commands the interpreter does itself on Windows.</p>
 <pre><code class="language-rexx">call directory '/'
 address system
 'cd /usr'
