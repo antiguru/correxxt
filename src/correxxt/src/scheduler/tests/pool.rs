@@ -2099,3 +2099,75 @@ fn a_halt_ends_a_command_waited_for_on_the_baton() {
     assert_eq!(ran.stdout(), "rc -4\nwent on 0\n");
     assert_eq!(ran.spawned, 0);
 }
+
+/// Run on a host stack with a controlled strand budget. HERE runs inside a
+/// comparator, so dispatching the native call cannot itself change threads.
+fn on_host(wait: bool, strands: usize, refusals: usize) -> (Outcome, usize) {
+    std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            crate::install::offer_library(b"pooltest", library);
+            crate::set_pool_strands(strands);
+            crate::set_pool_refusals(refusals);
+            let collect = if wait { "say m~result" } else { "exit" };
+            let source = format!(
+                "call HERE\nm = .t~new~start('work')\n{collect}\n\
+                 ::requires 'pooltest' LIBRARY\n::class t\n::method work unguarded\n\
+                 .array~of(2, 1)~sortWith(self)\nreturn 'done'\n\
+                 ::method compare\ncall HERE\nsay 'compared'\nreturn 1\n"
+            );
+            let outcome = crate::run_program_here(
+                b"host.rex",
+                source.into_bytes(),
+                Invocation::none().with_deadline(super::RUN_DEADLINE),
+            );
+            let host = std::thread::current().id();
+            let calls = THREADS
+                .lock()
+                .expect("unpoisoned")
+                .iter()
+                .filter(|&&(name, thread)| name == "here" && thread == host)
+                .count();
+            (outcome, calls)
+        })
+        .expect("host thread")
+        .join()
+        .expect("host run")
+}
+
+// spec: native.threads.start
+#[test]
+fn host_affinity_without_optional_strands() {
+    let (outcome, calls) = on_host(true, 0, 0);
+    assert_eq!(outcome.exit_code, 0, "{}", super::stderr(&outcome));
+    assert_eq!(outcome.stdout, b"compared\ndone\n");
+    assert_eq!(calls, 1, "only main may call HERE on the host");
+}
+
+// spec: native.threads.start
+#[test]
+fn host_affinity_while_finishing_other_activities() {
+    let (outcome, calls) = on_host(false, 1, 0);
+    assert_eq!(outcome.exit_code, 0, "{}", super::stderr(&outcome));
+    assert_eq!(outcome.stdout, b"compared\n");
+    assert_eq!(calls, 1, "only main may call HERE on the host");
+}
+
+// spec: native.threads.start
+#[test]
+fn host_affinity_when_the_system_refuses_a_worker() {
+    let (outcome, calls) = on_host(true, 1, usize::MAX);
+    assert_eq!(calls, 1, "only main may call HERE on the host");
+    assert_eq!(outcome.error, Some(48), "{}", super::stderr(&outcome));
+    assert!(outcome.stdout.is_empty());
+}
+
+// spec: native.threads.start
+#[test]
+fn host_affinity_when_finishing_without_a_worker() {
+    let (outcome, calls) = on_host(false, 1, usize::MAX);
+    assert_eq!(calls, 1, "only main may call HERE on the host");
+    assert!(outcome.stdout.is_empty());
+    assert_eq!(outcome.exit_code, crate::NOT_IMPLEMENTED_EXIT);
+    assert!(super::stderr(&outcome).contains("worker thread"));
+}

@@ -18,10 +18,17 @@ r[native.threads.start]
 `RexxStart` runs the program's main activity on the thread that called it. The
 handlers of the system exits, the registered functions, the command handlers
 and the native routines and methods that the main activity calls run on that
-thread, so a host may keep what they need in the thread's own storage. This
-holds also while activities that `REPLY` or `start` began run; what those call
-runs on other threads. A method that the interpreter itself calls, such as the
-compare method of a sort, nests on that thread's stack, so where a recursion
+thread, so a host may keep what they need in the thread's own storage. The
+native calls of activities begun by `REPLY` or `start` run on other threads, even
+when the main program has returned and the interpreter waits for them to
+finish. Even at the limit on nested waits in
+[Deviation 14](r:conc.locks.deviation.14), the interpreter asks for a worker
+to run them. If the system cannot supply one, the wait raises `SYNTAX 48.1`.
+If main has already returned, the interpreter reports that it cannot finish
+the activity and gives the host 120 as the program's return code.
+
+A method the interpreter calls on behalf of main, such as the compare
+method of a sort, nests on the caller's stack, so where a recursion
 through it ends in `SYNTAX 11.1` depends on the stack that the host gave the
 thread (Deviation 23). A thread with less than about half a mebibyte of stack
 left has no room for a program: `RexxStart` then runs it on a thread of its
