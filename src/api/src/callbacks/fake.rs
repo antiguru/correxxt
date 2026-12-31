@@ -469,7 +469,7 @@ impl Surface for FakeHost {
         &mut self,
         _table: ObjRef,
         _index: &[u8],
-        _item: ObjRef,
+        _item: Option<ObjRef>,
     ) -> Option<Result<(), ()>> {
         None
     }
