@@ -10,6 +10,7 @@ mod oracle_runtime;
 mod process_tree;
 
 use correxxt_inventory::errors::expand;
+use correxxt_oracle::private_service::{PrivateService, Side};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -80,6 +81,12 @@ impl Service {
         bounded::ended_on_its_own(self.command(program).output().expect("rexx runs"), "rexx")
     }
 
+    /// Writes `service.sh`, a script for the programs run here that prints the process id of their
+    /// service, into the program directory.
+    fn write_service_script(&self, script: &str) {
+        std::fs::write(self.root.join("work/service.sh"), script).expect("the script is written");
+    }
+
     /// Whether a daemon is listening in this service's directory.
     fn has_socket(&self) -> bool {
         std::fs::read_dir(self.api()).is_ok_and(|entries| {
@@ -98,6 +105,11 @@ impl Drop for Service {
             .output();
         let _ = std::fs::remove_dir_all(&self.root);
     }
+}
+
+/// Whether the tests compare with the oracle.
+fn gate_mode() -> bool {
+    std::env::var("REXX_CORPUS_GATE").is_ok_and(|value| !value.is_empty() && value != "0")
 }
 
 fn stdout(output: &Output) -> String {
@@ -385,19 +397,19 @@ fn other_activities_run_while_a_macro_call_waits_for_its_image() {
 
 /// Two activities load the macro `HELDPKG`, added with `order`, by `load` while the daemon is
 /// stopped for two seconds, so that each waits for the macrospace before either installs the
-/// package. Answers how many times the package's prologue ran and whether both loads answered
-/// the same package.
-fn load_a_macro_twice_at_once(order: &str, load: &str) -> String {
-    let service = Service::new();
-    let output = service.run(&format!(
+/// package. Asserts that the package's prologue runs once and that both loads answer the same
+/// package, and that the oracle prints the same in gate mode.
+fn assert_a_macro_loaded_twice_at_once_is_installed_once(order: &str, load: &str) {
+    let program = format!(
         "'true'\n\
          call lineout 'heldpkg.txt', '.local~prologues = .local~prologues + 1'\n\
          call lineout 'heldpkg.txt'\n\
          call SysAddRexxMacro 'HELDPKG', 'heldpkg.txt', '{order}'\n\
          call SysFileDelete 'heldpkg.txt'\n\
          .local~prologues = 0\n\
-         'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
-         '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+         'kill -STOP $(sh ./service.sh)'\n\
+         say 'stopped' (rc = 0)\n\
+         '(sleep 2; kill -CONT $(sh ./service.sh)) >/dev/null 2>&1 &'\n\
          t = .loader~new~start('load')\n\
          p = .loader~new~load\n\
          say 'prologues' .local~prologues 'same' (p == t~result)\n\
@@ -405,30 +417,57 @@ fn load_a_macro_twice_at_once(order: &str, load: &str) -> String {
          ::class loader\n\
          ::method load\n\
            return {load}\n",
-    ));
+    );
+    let expected = "stopped 1\nprologues 1 same 1\n";
+    let service = Service::new();
+    service.write_service_script("cat \"$REXX_API_DIR\"/rxapi.*.lock\n");
+    let output = service.run(&program);
+    assert_eq!(stdout(&output), expected, "{}", stderr(&output));
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
-    stdout(&output)
+    if !gate_mode() {
+        return;
+    }
+    let root = Path::new(env!("REXX_ORACLE_ROOT"));
+    let runtime =
+        PrivateService::new(Side::Oracle, None).expect("a runtime directory for the oracle");
+    service.write_service_script(
+        "for p in /proc/[0-9]*; do\n\
+           [ \"$(cat \"$p/comm\" 2>/dev/null)\" = rxapi ] || continue\n\
+           tr '\\0' '\\n' < \"$p/environ\" 2>/dev/null \\\n\
+             | grep -qxF \"XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR\" && echo \"${p#/proc/}\"\n\
+         done\n",
+    );
+    let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
+    command
+        .args(["-k", "5", "30"])
+        .arg(root.join("bin/rexx"))
+        .arg(service.root.join("work/program.rex"))
+        .current_dir(service.root.join("work"))
+        .env("LD_LIBRARY_PATH", root.join("lib"))
+        .stdin(Stdio::null());
+    runtime.configure(&mut command);
+    let output = command.output().expect("the oracle runs");
+    let output = bounded::ended_on_its_own(output, "the oracle");
+    assert_eq!(stdout(&output), expected, "the oracle: {}", stderr(&output));
 }
 
 /// A macro of the order `B` that two activities load by `new` of `Package` while both wait for
 /// the macrospace is installed once: the load that installs second answers the first's package.
-// spec: env.search.required, env.search.required.deviation.236, native.threads.blocking
+// spec: env.search.required, native.threads.blocking
 #[test]
 fn a_macro_loaded_by_two_activities_at_once_runs_its_prologue_once() {
-    let answer = load_a_macro_twice_at_once("B", ".Package~new('HELDPKG')");
-    assert_eq!(answer, "prologues 1 same 1\n");
+    assert_a_macro_loaded_twice_at_once_is_installed_once("B", ".Package~new('HELDPKG')");
 }
 
 /// As above for a macro of the order `A`, which is looked for once no file is found, required by
 /// a `::REQUIRES` of a package each activity makes from source.
-// spec: env.search.required, env.search.required.deviation.236, native.threads.blocking
+// spec: env.search.required, native.threads.blocking
 #[test]
 fn a_macro_required_by_two_activities_at_once_runs_its_prologue_once() {
-    let answer = load_a_macro_twice_at_once(
+    assert_a_macro_loaded_twice_at_once_is_installed_once(
         "A",
         ".Package~new('requirer', .array~of('::requires \"HELDPKG\"'))~importedPackages[1]",
     );
-    assert_eq!(answer, "prologues 1 same 1\n");
 }
 
 /// The first example of `conc.halt.uninit.runs` with the service connected, so that each of
