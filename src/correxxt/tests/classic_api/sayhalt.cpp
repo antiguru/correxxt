@@ -2,7 +2,8 @@
 // The driver puts a pipe that nobody reads on its standard output, runs the program in its first
 // argument with RexxStart, and sends SIGINT after half a second to the thread its second
 // argument names: `host`, an idle thread of its own that leaves the signal unblocked, or
-// `caller`, the thread that called RexxStart. With a third argument `own`, the host first
+// `caller`, the thread that called RexxStart; `sethalt` instead halts the program with RexxSetHalt
+// from another thread, as native code can. With a third argument `own`, the host first
 // installs a handler of its own for the signal that breaks off a waiting write (SIGRTMIN+3, or
 // SIGURG on Apple's hosts), and `restart` installs it with SA_RESTART; `none` installs nothing.
 // With a fourth argument
@@ -21,6 +22,7 @@
 #include <rexx.h>
 
 static pthread_t target;
+static int native = 0;
 static volatile sig_atomic_t taken = 0;
 
 static void own(int)
@@ -40,7 +42,14 @@ static void *idle(void *)
 static void *halter(void *)
 {
     usleep(500000);
-    pthread_kill(target, SIGINT);
+    if (native)
+    {
+        RexxSetHalt(getpid(), (thread_id_t)target);
+    }
+    else
+    {
+        pthread_kill(target, SIGINT);
+    }
     return NULL;
 }
 
@@ -86,6 +95,7 @@ int main(int argc, char **argv)
     }
     pthread_t host;
     pthread_create(&host, NULL, idle, NULL);
+    native = strcmp(argv[2], "sethalt") == 0;
     target = strcmp(argv[2], "host") == 0 ? host : pthread_self();
     pthread_t sender;
     pthread_create(&sender, NULL, halter, NULL);

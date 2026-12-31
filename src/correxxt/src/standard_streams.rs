@@ -53,6 +53,86 @@ mod own {
         static COUNTED_FROM: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
     }
 
+    pub(super) fn write_output_movable(bytes: &[u8]) -> io::Result<()> {
+        let _turn = turn(&OUTPUT);
+        write_since(io::stdout().as_fd(), crate::signal::halts(), bytes, true)
+    }
+
+    pub(super) fn write_error_movable(bytes: &[u8]) -> io::Result<()> {
+        let begun = COUNTED_FROM
+            .with(std::cell::Cell::get)
+            .unwrap_or_else(crate::signal::halts);
+        let _turn = turn(&ERROR);
+        write_since(io::stderr().as_fd(), begun, bytes, true)
+    }
+
+    pub(super) fn write_rest(error: bool, begun: u32, bytes: &[u8]) -> io::Result<()> {
+        if error {
+            write_error_since(begun, bytes)
+        } else {
+            write_output_since(begun, bytes)
+        }
+    }
+
+    pub(super) fn write_moved(
+        error: bool,
+        begun: u32,
+        bytes: &[u8],
+        told: &dyn Fn() -> bool,
+    ) -> io::Result<()> {
+        if error {
+            let _turn = turn(&ERROR);
+            write_when_room(io::stderr().as_fd(), begun, bytes, told)
+        } else {
+            let _turn = turn(&OUTPUT);
+            write_when_room(io::stdout().as_fd(), begun, bytes, told)
+        }
+    }
+
+    /// Writes `bytes` to `fd` a part at a time, each once `fd` has room for it, so that the thread
+    /// waits for room in `poll`, which a signal breaks off whatever its handler's flags, and never
+    /// in a write: a host's own handler of the signal that the watch sends, installed to restart
+    /// calls, would restart a write. Once a halting signal has come since `begun`, or
+    /// `told` answers true, the write breaks off where `fd` takes nothing for half a second.
+    fn write_when_room(
+        fd: BorrowedFd<'_>,
+        begun: u32,
+        bytes: &[u8],
+        told: &dyn Fn() -> bool,
+    ) -> io::Result<()> {
+        let halted = || crate::signal::halts() != begun || told();
+        let mut rest = bytes;
+        while !rest.is_empty() {
+            if halted() {
+                if !takes_soon_signalled(fd) {
+                    return Err(io::Error::from_raw_os_error(libc::EINTR));
+                }
+            } else {
+                let mut ready = [rustix::event::PollFd::new(
+                    &fd,
+                    rustix::event::PollFlags::OUT,
+                )];
+                let polled = {
+                    let _watched = watch::Watched::start(begun, false);
+                    rustix::event::poll(&mut ready, None)
+                };
+                match polled {
+                    Ok(_) => {}
+                    Err(rustix::io::Errno::INTR) => continue,
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            match rustix::io::write(fd, at_once(rest)) {
+                Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+                Ok(written) => rest = &rest[written..],
+                Err(rustix::io::Errno::INTR) => {}
+                Err(rustix::io::Errno::BADF) => return Ok(()),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn counting_from<R>(since: u32, write: impl FnOnce() -> R) -> R {
         // An outer scope's count stays.
         let outer = COUNTED_FROM.with(|cell| {
@@ -118,6 +198,39 @@ mod own {
         matches!(rustix::event::poll(&mut ready, Some(wait)), Ok(1))
     }
 
+    /// [`takes_soon`] for a moved write, whose thread the halt's signals reach while it waits: they
+    /// do not shorten the wait.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a pool thread's wait for room after a halt, not a wait of the program"
+    )]
+    fn takes_soon_signalled(fd: BorrowedFd<'_>) -> bool {
+        let deadline = std::time::Instant::now()
+            + std::time::Duration::new(
+                ROOM_AFTER_A_HALT.tv_sec.unsigned_abs(),
+                ROOM_AFTER_A_HALT
+                    .tv_nsec
+                    .unsigned_abs()
+                    .try_into()
+                    .unwrap_or(0),
+            );
+        loop {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            let Ok(timeout) = rustix::time::Timespec::try_from(left) else {
+                return false;
+            };
+            let mut ready = [rustix::event::PollFd::new(
+                &fd,
+                rustix::event::PollFlags::OUT,
+            )];
+            match rustix::event::poll(&mut ready, Some(&timeout)) {
+                Ok(found) => return found > 0,
+                Err(rustix::io::Errno::INTR) if !left.is_zero() => {}
+                Err(_) => return false,
+            }
+        }
+    }
+
     /// The start of `bytes` that a descriptor that [`takes_soon`] takes without waiting: a pipe
     /// reported ready for output has room for `PIPE_BUF` bytes, and a file does not wait.
     fn at_once(bytes: &[u8]) -> &[u8] {
@@ -128,34 +241,44 @@ mod own {
     /// longer `begun`.
     fn write_output_since(begun: u32, bytes: &[u8]) -> io::Result<()> {
         let _turn = turn(&OUTPUT);
-        write_since(io::stdout().as_fd(), begun, bytes)
+        write_since(io::stdout().as_fd(), begun, bytes, false)
     }
 
     /// [`write_output_since`] for standard error.
     fn write_error_since(begun: u32, bytes: &[u8]) -> io::Result<()> {
         let _turn = turn(&ERROR);
-        write_since(io::stderr().as_fd(), begun, bytes)
+        write_since(io::stderr().as_fd(), begun, bytes, false)
     }
 
     /// Writes all of `bytes` to `fd`, or breaks off where `fd` takes nothing in time once the
     /// count of halting signals is no longer `begun`. A closed `fd` takes everything.
-    pub(super) fn write_since(fd: BorrowedFd<'_>, begun: u32, bytes: &[u8]) -> io::Result<()> {
+    ///
+    /// A `movable` write that the watch finds still waiting a slice after it began answers
+    /// [`super::Moved`] with what it had written.
+    pub(super) fn write_since(
+        fd: BorrowedFd<'_>,
+        begun: u32,
+        bytes: &[u8],
+        movable: bool,
+    ) -> io::Result<()> {
+        let halted = || crate::signal::halts() != begun;
         let mut rest = bytes;
         while !rest.is_empty() {
             // Once a signal has come, the write goes on only as long as the output makes room: a
             // signal taken before a write that waits leaves nothing to interrupt it.
-            let part = if crate::signal::halts() == begun {
+            let part = if !halted() {
                 rest
             } else if takes_soon(fd) {
                 at_once(rest)
             } else {
                 return Err(io::Error::from_raw_os_error(libc::EINTR));
             };
-            let written = if crate::signal::halts() == begun {
-                let _watched = watch::Watched::start(begun);
-                rustix::io::write(fd, part)
+            let (written, moved) = if halted() {
+                (rustix::io::write(fd, part), false)
             } else {
-                rustix::io::write(fd, part)
+                let watched = watch::Watched::start(begun, movable);
+                let written = rustix::io::write(fd, part);
+                (written, watched.is_some_and(watch::Watched::end))
             };
             match written {
                 Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
@@ -163,6 +286,17 @@ mod own {
                 Err(rustix::io::Errno::INTR) => {}
                 Err(rustix::io::Errno::BADF) => return Ok(()),
                 Err(error) => return Err(error.into()),
+            }
+            // The watch broke off a write that waits for room, so that its thread can let the
+            // program's other activities run while another thread writes the rest.
+            if moved && !rest.is_empty() && !halted() {
+                return Err(io::Error::new(
+                    io::ErrorKind::WouldBlock,
+                    super::Moved {
+                        written: bytes.len() - rest.len(),
+                        begun,
+                    },
+                ));
             }
         }
         Ok(())
@@ -199,6 +333,13 @@ mod own {
             thread: Interrupter,
             begun: u32,
             tries: u32,
+            /// Whether the write may be moved to another thread once it waits
+            /// ([`super::super::write_output_movable`]), and whether the watch has broken it off for
+            /// that.
+            movable: bool,
+            moved: bool,
+            /// How often the watch has looked at the write.
+            seen: u32,
         }
 
         #[derive(Default)]
@@ -227,7 +368,8 @@ mod own {
         impl Watched {
             /// Puts this thread's write, begun with `begun` halting signals, under the watch;
             /// `None` where the watch's thread cannot be started, and the write runs unwatched.
-            pub(super) fn start(begun: u32) -> Option<Watched> {
+            #[inline]
+            pub(super) fn start(begun: u32, movable: bool) -> Option<Watched> {
                 let mut state = state();
                 if !state.started {
                     correxxt_forks::thread::Builder::new()
@@ -243,11 +385,27 @@ mod own {
                     thread: Interrupter::here(),
                     begun,
                     tries: 0,
+                    movable,
+                    moved: false,
+                    seen: 0,
                 });
                 if state.idle {
                     WATCH.get().1.notify_one();
                 }
                 Some(Watched(mark))
+            }
+        }
+
+        impl Watched {
+            /// Ends the write's watch, answering whether the watch broke the write off for its
+            /// rest to be written by another thread.
+            #[inline]
+            pub(super) fn end(self) -> bool {
+                let mark = self.0;
+                std::mem::forget(self);
+                let mut state = state();
+                let at = state.writers.iter().position(|writer| writer.mark == mark);
+                at.is_some_and(|at| state.writers.swap_remove(at).moved)
             }
         }
 
@@ -281,9 +439,17 @@ mod own {
                         .filter(|writer| writer.tries < TRIES)
                     {
                         looks = true;
-                        if halts != writer.begun {
+                        if halts != writer.begun || writer.moved {
                             writer.thread.interrupt();
                             writer.tries += 1;
+                        } else if writer.movable {
+                            // A write that the watch finds at two looks in a row has waited at
+                            // least a slice.
+                            if writer.seen > 0 {
+                                writer.moved = true;
+                                writer.thread.interrupt();
+                            }
+                            writer.seen += 1;
                         }
                     }
                     looks
@@ -352,6 +518,81 @@ pub(crate) fn halts() -> u32 {
     return crate::signal::halts();
     #[cfg(not(unix))]
     return 0;
+}
+
+/// How far a write that waited for room had gone when the watch broke it off, so that the rest
+/// is written apart ([`write_output_movable`]): the error that such a write answers carries it.
+#[cfg(unix)]
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Moved {
+    /// The bytes written.
+    pub(crate) written: usize,
+    /// The count of halting signals the write began with ([`halts`]).
+    pub(crate) begun: u32,
+}
+
+#[cfg(unix)]
+impl std::fmt::Display for Moved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "a write that waits was moved after {} bytes",
+            self.written
+        )
+    }
+}
+
+#[cfg(unix)]
+impl std::error::Error for Moved {}
+
+/// What `error` says of a write that was moved ([`Moved`]).
+#[cfg(unix)]
+pub(crate) fn moved(error: &io::Error) -> Option<Moved> {
+    error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<Moved>())
+        .copied()
+}
+
+/// [`write_output_until_halted`], for the sink of the program's own output: a write that still
+/// waits for room a slice after it began is broken off and answers [`Moved`], so that its caller
+/// can have a thread of the pool write the rest while the program's other activities run
+/// ([`write_moved`]), or write it itself ([`write_rest`]). Off Unix the write is whole.
+pub(crate) fn write_output_movable(bytes: &[u8]) -> io::Result<()> {
+    #[cfg(unix)]
+    return own::write_output_movable(bytes);
+    #[cfg(not(unix))]
+    return own::write_output(bytes);
+}
+
+/// [`write_output_movable`] for standard error, as [`write_error_until_halted`] is for
+/// [`write_output_until_halted`].
+pub(crate) fn write_error_movable(bytes: &[u8]) -> io::Result<()> {
+    #[cfg(unix)]
+    return own::write_error_movable(bytes);
+    #[cfg(not(unix))]
+    return own::write_error(bytes);
+}
+
+/// Writes the rest of a write that was moved ([`Moved`]) on this thread: to standard error where
+/// `error`, else to standard output, breaking off as the write began with `begun` would.
+#[cfg(unix)]
+pub(crate) fn write_rest(error: bool, begun: u32, bytes: &[u8]) -> io::Result<()> {
+    own::write_rest(error, begun, bytes)
+}
+
+/// Writes the rest of a write that was moved ([`Moved`]), on a thread of the pool: to standard error
+/// where `error`, else to standard output. It breaks off as the write began would, after a halting
+/// signal since `begun`, and also once `told` answers true, where the stream takes nothing for half a
+/// second.
+#[cfg(unix)]
+pub(crate) fn write_moved(
+    error: bool,
+    begun: u32,
+    bytes: &[u8],
+    told: &dyn Fn() -> bool,
+) -> io::Result<()> {
+    own::write_moved(error, begun, bytes, told)
 }
 
 /// Reads what standard input has into `buffer`, waiting for the first byte: 0 at its end.
@@ -439,7 +680,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("cx-halt-file-{}", std::process::id()));
         let file = std::fs::File::create(&path).expect("the file");
         let bytes = vec![b'x'; 200_000];
-        super::own::write_since(file.as_fd(), halted_since(), &bytes).expect("written");
+        super::own::write_since(file.as_fd(), halted_since(), &bytes, false).expect("written");
         drop(file);
         let written = std::fs::read(&path).expect("read back");
         let _ = std::fs::remove_file(&path);
@@ -460,7 +701,7 @@ mod tests {
             all
         });
         let bytes = vec![b'x'; 1_000_000];
-        super::own::write_since(write.as_fd(), halted_since(), &bytes).expect("written");
+        super::own::write_since(write.as_fd(), halted_since(), &bytes, false).expect("written");
         drop(write);
         assert_eq!(reader.join().expect("the reader").len(), bytes.len());
     }
@@ -474,7 +715,7 @@ mod tests {
         rustix::fs::fcntl_setfl(&write, flags | rustix::fs::OFlags::NONBLOCK).expect("nonblocking");
         while rustix::io::write(&write, &[0; 4096]).is_ok() {}
         rustix::fs::fcntl_setfl(&write, flags).expect("blocking");
-        let error = super::own::write_since(write.as_fd(), halted_since(), b"more")
+        let error = super::own::write_since(write.as_fd(), halted_since(), b"more", false)
             .expect_err("broken off");
         assert_eq!(error.kind(), std::io::ErrorKind::Interrupted);
     }

@@ -3115,7 +3115,8 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
 /// which then answers what it wrote, but not one that has written nothing yet, which the system
 /// restarts: that SAY keeps waiting, as in ooRexx, and the driver's alarm ends it. Buffered output
 /// that waits for room once the program has ended is broken off by the signal too, which no
-/// program then takes, so the host's own action for it applies.
+/// program then takes, so the host's own action for it applies. A halt that the host asks for
+/// with `RexxSetHalt` from another thread ends the SAY too.
 // spec: instr.say.halt
 #[test]
 fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
@@ -3136,6 +3137,12 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
         ),
         (
             &["say.rex", "caller"][..],
+            Some("halted, own handler not set\n"),
+        ),
+        // Native code's halt ends the write too: a thread of the pool makes it while the
+        // activity waits off the baton for it, or for a halt.
+        (
+            &["say.rex", "sethalt"][..],
             Some("halted, own handler not set\n"),
         ),
         (

@@ -158,8 +158,12 @@ and LINEOUT to `STDERR`, the methods of `.ERROR`, trace lines and error reports
 ([the rule](r:bif.charout.std.halt)). What the program still writes there
 before it has taken the HALT, or as a HALT that no trap takes ends it, breaks off
 where the standard error takes nothing for half a second, so a program whose
-standard error nobody reads ends on Ctrl-C. This was ruled by the owner on
-2026-12-30.
+standard error nobody reads ends on Ctrl-C. A `halt` sent to the
+message an activity runs, or one that native code asks for, ends that
+activity's SAY, CHAROUT, LINEOUT or method of `.OUTPUT` or `.ERROR` that waits
+for room in the standard output or standard error, as a halting signal does,
+where ooRexx goes on waiting; it does not end a trace line or an error report
+that waits. This was ruled by the owner on 2026-12-30.
 
 ## 11. SIGPIPE in a command's child
 
@@ -245,13 +249,18 @@ megabyte or more or to a pipe or FIFO that has no room
 holds a megabyte or more ([rule](r:util.sysfilecopy.apart)), nor SysWait,
 SysGetKey waiting for a key, and SysFileCopy from or to a named pipe or a device
 such as a terminal ([SysWait](r:util.syswait.waiting),
-[SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)).
+[SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)),
+nor SAY, CHAROUT, LINEOUT and the methods of `.OUTPUT` and `.ERROR` that wait for
+room in the program's own standard output or standard error, once they have waited
+10 to 20 ms ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)); a trace
+line or an error report that waits still holds them.
 SysFileSearch, SysDumpVariables, SysAddRexxMacro and SysLoadRexxMacroSpace on a
 named pipe, and SysFileMove of one to another file system, still hold the others
 up. Narrowed by the
 owner on 2026-12-25, for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for
 streams of records; narrowed on 2026-12-28 for long writes and copies, and on
-2026-12-30 for SysWait, SysGetKey and the copy of a named pipe.
+2026-12-30 for SysWait, SysGetKey and the copy of a named pipe, and for writes to
+the standard streams.
 
 ## 17. Withdrawn
 

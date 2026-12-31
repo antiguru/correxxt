@@ -51,7 +51,11 @@ open streams and queues, and goes on with the clause after the call. What either
 one sets later the other does not see, but both use the same files, session
 queue and named queues. [SysWait](syswait.md) in the parent waits for the child.
 For a child that ended with EXIT and a whole number from `0` to `255` it answers
-256 times that number.
+256 times that number. What the program wrote to its standard output and standard
+error before the call comes before what the child writes there, so the call waits
+where another activity's write there [waits for room](r:instr.say.halt). A halt
+that ends that wait leaves the program without a child, and the call answers `-1`.
+A test shows this, since the wait needs a reader outside the program.
 
 ```rexx
 who = 'parent'

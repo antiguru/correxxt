@@ -69,6 +69,7 @@ impl Interp {
             self.pool.forget_threads();
             self.timer.rejoin();
             self.activities.leave_others();
+            self.leave_moved_output();
             // The rest came from the threads that are gone, or is for the parent.
             let mut posted = self.timer.drain();
             posted.retain(|posted| matches!(posted, Posted::Input(_)));

@@ -314,6 +314,9 @@ mod environment;
 // directives leave on its own package, and which every activation of that
 // package's code starts from.
 mod options;
+/// Writes to the program's standard streams that wait for room, made by a thread of the pool.
+#[cfg(unix)]
+mod output_apart;
 mod output_lines;
 use options::PackageOptions;
 
@@ -2246,6 +2249,10 @@ struct Interp {
     /// began: that of a later one is still to come, so a write to standard error does not wait for
     /// room then ([`Interp::hand_over_stderr`]).
     pub(crate) halts_given: u32,
+    /// The writes to the standard streams that a thread of the pool makes, while they wait for
+    /// room.
+    #[cfg(unix)]
+    pub(crate) output_moves: output_apart::Moves,
     /// Where the two output buffers go before a read that would wait on a
     /// live standard input, or `None` for an embedding that reads them out of
     /// the `Outcome` at the end. See [`crate::Sinks`].
@@ -3160,6 +3167,8 @@ impl Interp {
             standard_transient: [true; 3],
             sink_errors: [None; 2],
             halts_given: standard_streams::halts(),
+            #[cfg(unix)]
+            output_moves: output_apart::Moves::default(),
             sinks: None,
             command_words: Vec::new(),
             command_words_base: Some(1),
@@ -4469,6 +4478,8 @@ impl Interp {
             standard_transient: _,
             sink_errors: _,
             halts_given: _,
+            #[cfg(unix)]
+                output_moves: _,
             command_words: _,
             hash_seed_named: _,
             command_words_base: _,
@@ -5997,11 +6008,11 @@ pub(crate) fn run_instance(
     interp.sinks = Some(Sinks {
         stdout: Box::new(|bytes| {
             signal::flush_c_streams();
-            standard_streams::write_output_until_halted(bytes)
+            standard_streams::write_output_movable(bytes)
         }),
         stderr: Box::new(|bytes| {
             signal::flush_c_streams();
-            standard_streams::write_error_until_halted(bytes)
+            standard_streams::write_error_movable(bytes)
         }),
         stdout_terminal,
         unbuffered,
