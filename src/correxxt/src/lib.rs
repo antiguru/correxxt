@@ -2782,18 +2782,20 @@ struct NativeFrame {
     /// the CATCH clauses (`r[instr.catch.options]`).
     handler: bool,
     /// The redirection of the command that a registered handler's frame runs,
-    /// whose targets get the handler's lines as it writes them.
+    /// whose source gives each line as the handler reads it, and whose targets
+    /// get its lines as it writes them.
     redirection: Option<Rc<crate::redirect::IoContext>>,
     /// The condition that ended the handler's redirection.
-    trapped: Option<Box<TrappedWrite>>,
+    trapped: Option<Box<TrappedLine>>,
     /// The temporaries' length when the call began, below which
     /// `register_local` pops nothing.
     temps_floor: usize,
 }
 
-/// A condition that a target raised at a registered handler's write and that a
-/// trap of the code that sent the command takes once the handler has returned.
-struct TrappedWrite {
+/// A condition that a source raised at a registered handler's read, or a target
+/// at its write, and that a trap of the code that sent the command takes once
+/// the handler has returned.
+struct TrappedLine {
     raised: Box<Raised>,
     /// [`NativeFrame::entries`] of it.
     entries: Option<ObjRef>,

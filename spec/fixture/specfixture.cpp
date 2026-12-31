@@ -625,8 +625,9 @@ RexxRoutine1(RexxObjectPtr, FxAddHandler, CSTRING, name)
     return NULLOBJECT;
 }
 
-// Writes to the output and the error of the command that it runs, one word of the command after the
-// other, and answers 5.
+// Reads the input and writes to the output and the error of the command that it runs, one word of
+// the command after the other, and answers 5. `in` and `rest` write what they read to the output, a
+// line end as `/`.
 static RexxObjectPtr RexxEntry fixtureWriter(RexxExitContext *context, RexxStringObject,
                                              RexxStringObject command,
                                              RexxIORedirectorContext *redirector)
@@ -663,6 +664,28 @@ static RexxObjectPtr RexxEntry fixtureWriter(RexxExitContext *context, RexxStrin
         {
             context->ClearCondition();
         }
+        else if (strcmp(word, "in") == 0 || strcmp(word, "rest") == 0)
+        {
+            CSTRING read = NULL;
+            size_t count = 0;
+            if (strcmp(word, "in") == 0)
+            {
+                redirector->ReadInput(&read, &count);
+            }
+            else
+            {
+                redirector->ReadInputBuffer(&read, &count);
+            }
+            char shown[128];
+            snprintf(shown, sizeof shown, "%s=%s", word, read == NULL ? "nothing" : read);
+            for (char *end = strchr(shown, '\n'); end != NULL; end = strchr(end, '\n'))
+            {
+                char *returned = end > shown && end[-1] == '\r' ? end - 1 : end;
+                memmove(returned + 1, end + 1, strlen(end));
+                *returned = '/';
+            }
+            redirector->WriteOutput(shown, strlen(shown));
+        }
         else if (strcmp(word, "see") == 0)
         {
             RexxObjectPtr target = context->DirectoryAt(context->GetLocalEnvironment(), "TARGET");
@@ -672,7 +695,7 @@ static RexxObjectPtr RexxEntry fixtureWriter(RexxExitContext *context, RexxStrin
     return context->WholeNumber(5);
 }
 
-// Serves r[native.handlers.redirected].
+// Serves r[native.handlers.redirected] and r[native.handlers.input].
 // Adds the command handler above as the environment `name`.
 RexxRoutine1(RexxObjectPtr, FxAddWriter, CSTRING, name)
 {

@@ -10,6 +10,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use correxxt_api::callbacks::Surface;
 use correxxt_core::{Body, Decoded, HeldBytes, ObjRef};
 use correxxt_parse::{
     AddressIo, ExprId, Fragment, Instruction, InstructionKind, OutputOption, ProgramSource,
@@ -182,8 +183,6 @@ impl Streams {
         };
         IoContext {
             input: RefCell::new(self.input),
-            read: Cell::new(0),
-            handed_on: Cell::new(false),
             output: self.output,
             error: self.error,
             deferred,
@@ -228,17 +227,10 @@ impl Stream {
 
 /// One command's resolved redirection.
 pub(crate) struct IoContext {
-    /// Every line the command reads, gathered **before it starts**
-    /// ([`IoContext::begin`]), and that is what lets one object be a command's
-    /// input and its output at once: the doc's `sort` example reads the array
-    /// before the target empties it.
+    /// Where the command's lines come from. A handler reads each when it asks
+    /// for it, and every reader of one command goes on where the last one
+    /// stopped (`r[class.commandinput.forwarded]`).
     input: RefCell<Input>,
-    /// How many of those lines a handler written in Rexx has read itself.
-    /// Every command it forwards reads the ones after them.
-    read: Cell<usize>,
-    /// Whether the handler has forwarded a command, which leaves none of the
-    /// input for the handler itself.
-    handed_on: Cell<bool>,
     output: Option<Target>,
     error: Option<Target>,
     /// The output target that is also the input source, which is buffered: it
@@ -252,14 +244,69 @@ pub(crate) struct IoContext {
     carry: RefCell<Vec<u8>>,
 }
 
-/// A command's redirected input: what it names until the lines are read, and
-/// the lines once they are.
+/// A command's redirected input.
 enum Input {
     /// No input is redirected.
     None,
-    /// The source's object or name, resolved but not yet read.
+    /// The source's object or name, resolved and not touched yet.
     Pending(Pending),
-    Ready(Vec<Vec<u8>>),
+    /// The source from [`IoContext::begin`] on. Its objects are temporaries of
+    /// the command's clause, which outlasts every read.
+    Open {
+        lines: Lines,
+        /// What [`IoContext::read_rest`] answered, which it answers again.
+        rest: Option<Rc<Vec<Vec<u8>>>>,
+    },
+}
+
+/// The lines of an input source that are not read yet.
+enum Lines {
+    End,
+    /// A string, which is one line.
+    One(ObjRef),
+    /// The stem's tails from `next` to `last`, the `stem.0` that the command
+    /// began with.
+    Stem {
+        object: ObjRef,
+        next: usize,
+        last: usize,
+    },
+    /// The collection's items as the command began, from the index `next` on.
+    Items {
+        items: Vec<ObjRef>,
+        next: usize,
+    },
+    /// One `LINEIN` a line, until `ended`. `opened` marks a stream that the
+    /// redirection opened, which it closes.
+    Stream {
+        object: ObjRef,
+        opened: bool,
+        ended: bool,
+    },
+}
+
+/// What the next line of an input is made from.
+enum NextLine {
+    Tail(ObjRef, usize),
+    Value(ObjRef),
+    LineIn(ObjRef),
+}
+
+/// The lines that [`IoContext::read_rest`] answers.
+pub(crate) struct Rest {
+    pub(crate) lines: Rc<Vec<Vec<u8>>>,
+    /// The condition that ended them.
+    pub(crate) raised: Option<Failure>,
+}
+
+/// `lines` as one text, each with the system's line end.
+pub(crate) fn joined_lines(lines: &[Vec<u8>]) -> Vec<u8> {
+    let mut text = Vec::new();
+    for line in lines {
+        text.extend_from_slice(line);
+        text.extend_from_slice(crate::version::LINE_END);
+    }
+    text
 }
 
 /// An input source resolved at issue time and read later.
@@ -400,82 +447,200 @@ impl IoContext {
         }
     }
 
-    /// The next line of the input for a handler written in Rexx, `None` at
-    /// its end or with none.
-    pub(crate) fn read_line(&self) -> Option<Vec<u8>> {
-        if self.handed_on.get() {
-            return None;
-        }
-        let line = match &*self.input.borrow() {
-            Input::Ready(lines) => lines.get(self.read.get())?.clone(),
-            _ => return None,
-        };
-        self.read.set(self.read.get() + 1);
-        Some(line)
-    }
-
-    /// Notes that the handler forwards a command, which takes the rest of the
-    /// input, whether it reads it or not.
-    pub(crate) fn hand_on_input(&self) {
-        self.handed_on.set(true);
-    }
-
     pub(crate) fn redirects_input(&self) -> bool {
-        matches!(&*self.input.borrow(), Input::Ready(_))
+        !matches!(&*self.input.borrow(), Input::None)
     }
 
-    /// What a child reads on standard input: every line not read yet, each
-    /// with the system's line end, the last one included -- measured, `'cat -A' with input using 'x'`
-    /// prints `x$` (`env.objects.line-end.windows`).
-    pub(crate) fn input_bytes(&self) -> Option<Vec<u8>> {
-        let input = self.input.borrow();
-        let Input::Ready(lines) = &*input else {
-            return None;
-        };
-        let mut buffer = Vec::new();
-        for line in lines.iter().skip(self.read.get()) {
-            buffer.extend_from_slice(line);
-            buffer.extend_from_slice(crate::version::LINE_END);
-        }
-        Some(buffer)
-    }
-
-    /// Every input line not read yet, gathered before the command started, or
-    /// `None` with no input redirected.
-    fn input_lines(&self) -> Option<Vec<Vec<u8>>> {
-        match &*self.input.borrow() {
-            Input::Ready(lines) => Some(lines.iter().skip(self.read.get()).cloned().collect()),
-            _ => None,
-        }
-    }
-
-    /// Reads the input source, once.
-    fn gather_input(&self, interp: &mut Interp) -> Result<(), Failure> {
+    /// Makes the input source ready to read: a named file is opened, a stem's
+    /// `stem.0` is read, and a collection's items are copied. No line is read.
+    fn open_input(&self, interp: &mut Interp) -> Result<(), Failure> {
         let pending = match &*self.input.borrow() {
             Input::Pending(pending) => pending.clone(),
-            _ => return Ok(()),
+            Input::None | Input::Open { .. } => return Ok(()),
         };
         let lines = match pending {
-            Pending::Empty => Vec::new(),
-            Pending::Stem(object) => interp.stem_input_lines(object)?,
-            Pending::Using(object) => interp.using_input_lines(object)?,
-            Pending::Array(object) => interp.array_input_lines(object)?,
+            Pending::Empty => Lines::End,
+            Pending::Stem(object) => interp.stem_input(object)?,
+            Pending::Using(object) if is_string(interp, object) => Lines::One(object),
+            Pending::Using(object) if interp.is_stem_object(object) => interp.stem_input(object)?,
+            Pending::Using(object) => Lines::Stream {
+                object,
+                opened: false,
+                ended: false,
+            },
+            Pending::Array(object) => {
+                let slots = interp.array_slots_of(object).unwrap_or_default();
+                let items: Vec<ObjRef> = slots.iter().copied().flatten().collect();
+                // The handler can empty the collection, so an array holds them.
+                let copy = Surface::new_array(interp, &slots);
+                interp.roots.activity_mut().push_temp(copy);
+                Lines::Items { items, next: 0 }
+            }
             Pending::Stream(name) => {
-                let stream = interp.open_named_stream(&name, b"READ", true)?;
-                let lines = interp.read_stream_lines(stream)?;
-                let caller = interp.caller();
-                interp.send_message(stream, b"CLOSE", None, &[], caller)?;
-                lines
+                let object = interp.open_named_stream(&name, b"READ", true)?;
+                interp.roots.activity_mut().push_temp(object);
+                Lines::Stream {
+                    object,
+                    opened: true,
+                    ended: false,
+                }
             }
         };
-        *self.input.borrow_mut() = Input::Ready(lines);
+        *self.input.borrow_mut() = Input::Open { lines, rest: None };
         Ok(())
+    }
+
+    /// What the next line is made from, which is then behind the reading, or
+    /// `None` at the end.
+    fn advance(&self) -> Option<NextLine> {
+        let mut input = self.input.borrow_mut();
+        let Input::Open { lines, .. } = &mut *input else {
+            return None;
+        };
+        match lines {
+            Lines::End => None,
+            Lines::One(object) => {
+                let object = *object;
+                *lines = Lines::End;
+                Some(NextLine::Value(object))
+            }
+            Lines::Stem { object, next, last } => (*next <= *last).then(|| {
+                *next += 1;
+                NextLine::Tail(*object, *next - 1)
+            }),
+            Lines::Items { items, next } => {
+                let item = items.get(*next).copied()?;
+                *next += 1;
+                Some(NextLine::Value(item))
+            }
+            Lines::Stream { object, ended, .. } => (!*ended).then_some(NextLine::LineIn(*object)),
+        }
+    }
+
+    /// The next line of the input, `None` at its end or with none. A `LINEIN`
+    /// that answers nothing gives no line either, and does not end the input.
+    ///
+    /// **An item that is not a string follows the string argument rule**:
+    /// `REQUEST('STRING')` (so `MAKESTRING`) first, then `STRING`. A tail with
+    /// no value of its own contributes the stem's **default**, and with no
+    /// default its own derived name -- measured, a stem holding `IN.1` and
+    /// `IN.3` with `IN.0 = 3` feeds `one`, `IN.` and `three`, as an ordinary
+    /// read of the tail does.
+    pub(crate) fn read_line(&self, interp: &mut Interp) -> Result<Option<Vec<u8>>, Failure> {
+        let value = match self.advance() {
+            None => return Ok(None),
+            Some(NextLine::Tail(stem, index)) => {
+                interp.stem_object_read(stem, index.to_string().as_bytes())
+            }
+            Some(NextLine::Value(value)) => value,
+            Some(NextLine::LineIn(stream)) => {
+                let (answered, ended) = interp.stream_line(stream);
+                if ended
+                    && let Input::Open { lines, .. } = &mut *self.input.borrow_mut()
+                    && let Lines::Stream { ended, .. } = lines
+                {
+                    *ended = true;
+                }
+                return answered;
+            }
+        };
+        let line = interp.required_string_value(value)?;
+        interp.string_value_text(line).map(Some)
+    }
+
+    /// Every line of the input that is not read yet, or what the last call
+    /// answered, and the condition a stream raised that ended them, which is
+    /// raised once they are used (`r[instr.throw.propagation]`). `None` with no
+    /// input redirected. A condition that the conversion of a line raises is
+    /// the error.
+    pub(crate) fn read_rest(&self, interp: &mut Interp) -> Result<Option<Rest>, Failure> {
+        let left = match &*self.input.borrow() {
+            Input::None | Input::Pending(_) => return Ok(None),
+            Input::Open {
+                rest: Some(rest), ..
+            } => {
+                return Ok(Some(Rest {
+                    lines: Rc::clone(rest),
+                    raised: None,
+                }));
+            }
+            Input::Open {
+                lines: Lines::Stem { next, last, .. },
+                ..
+            } => (last + 1).saturating_sub(*next),
+            Input::Open { .. } => 0,
+        };
+        let mut lines = Vec::new();
+        lines
+            .try_reserve_exact(left)
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
+        let raised = loop {
+            match self.read_line(interp) {
+                Ok(Some(line)) => lines.push(line),
+                Ok(None) => break None,
+                Err(failure @ Failure::Raised(_)) if self.stream_ended() => break Some(failure),
+                Err(failure) => return Err(failure),
+            }
+        };
+        let lines = Rc::new(lines);
+        if let Input::Open { rest, .. } = &mut *self.input.borrow_mut() {
+            *rest = Some(Rc::clone(&lines));
+        }
+        self.close_input(interp)?;
+        Ok(Some(Rest { lines, raised }))
+    }
+
+    /// Whether the input is a stream that a `LINEIN` ended.
+    fn stream_ended(&self) -> bool {
+        matches!(
+            &*self.input.borrow(),
+            Input::Open {
+                lines: Lines::Stream { ended: true, .. },
+                ..
+            }
+        )
+    }
+
+    /// Closes the file that the redirection opened to read, which has no more
+    /// lines from then on.
+    fn close_input(&self, interp: &mut Interp) -> Result<(), Failure> {
+        let object = match &mut *self.input.borrow_mut() {
+            Input::Open { lines, .. } => match *lines {
+                Lines::Stream {
+                    object,
+                    opened: true,
+                    ..
+                } => {
+                    *lines = Lines::End;
+                    object
+                }
+                _ => return Ok(()),
+            },
+            _ => return Ok(()),
+        };
+        interp.roots.activity_mut().push_temp(object);
+        let caller = interp.caller();
+        interp.send_message(object, b"CLOSE", None, &[], caller)?;
+        Ok(())
+    }
+
+    /// What a child reads on standard input: the lines that
+    /// [`IoContext::read_rest`] read, each with the system's line end, the last
+    /// one included -- measured, `'cat -A' with input using 'x'` prints `x$`
+    /// (`env.objects.line-end.windows`).
+    pub(crate) fn input_bytes(&self) -> Option<Vec<u8>> {
+        match &*self.input.borrow() {
+            Input::Open {
+                rest: Some(rest), ..
+            } => Some(joined_lines(rest)),
+            _ => None,
+        }
     }
 
     /// The streams a redirecting command handler reads and writes.
     pub(crate) fn redirector(&self) -> correxxt_api::redirect::Redirector {
         correxxt_api::redirect::Redirector::new(
-            self.input_lines(),
+            self.redirects_input(),
             self.output.is_some(),
             self.error.is_some(),
             self.shares_one_target(),
@@ -502,7 +667,7 @@ impl IoContext {
     }
 
     /// Before a handler that takes the redirection runs the command: the
-    /// input is read, and then the output's target and the error's are made
+    /// input's source and then the output's target and the error's are made
     /// ready in turn. A named file is opened, a `REPLACE` stem is emptied with
     /// `stem.0` set to 0, an `APPEND` one reads its `stem.0`, and a `REPLACE`
     /// collection is sent `EMPTY`. A deferred target and an error target
@@ -512,7 +677,31 @@ impl IoContext {
     /// no handler takes, or one that takes no redirection, or a security
     /// manager or an exit does, leaves it all as it is.
     pub(crate) fn begin(&self, interp: &mut Interp) -> Result<(), Failure> {
-        self.gather_input(interp)?;
+        self.open_input(interp)?;
+        let begun = self.begin_targets(interp);
+        if let Err(Failure::Raised(_)) = &begun {
+            interp.behind_condition(|interp| self.close_input(interp))?;
+        }
+        begun
+    }
+
+    /// [`IoContext::begin`] for a command that a child runs. Every line it reads
+    /// is gathered **before a target is touched**, and that is what lets one
+    /// object be a command's input and its output at once: the doc's `sort`
+    /// example reads the array before the target empties it.
+    pub(crate) fn begin_child(&self, interp: &mut Interp) -> Result<(), Failure> {
+        self.open_input(interp)?;
+        if let Some(Rest {
+            raised: Some(raised),
+            ..
+        }) = self.read_rest(interp)?
+        {
+            interp.activity.input_dispatch_syntax = Some(raised);
+        }
+        self.begin_targets(interp)
+    }
+
+    fn begin_targets(&self, interp: &mut Interp) -> Result<(), Failure> {
         if let Some(target) = &self.output {
             interp.open_named_target(target, false)?;
             if self.deferred != Some(Stream::Output) {
@@ -695,11 +884,12 @@ impl IoContext {
         self.write_lines(interp, error, 0, lines)
     }
 
-    /// Closes each named stream this redirection opened, an error target
-    /// that shares the output's file among them, which is a stream of its own,
-    /// and raises the one `NOTREADY` that a stream gets for all the lines it
+    /// Closes each named stream this redirection opened, the input's and an
+    /// error target that shares the output's file among them, which is a stream
+    /// of its own, and raises the one `NOTREADY` that a stream gets for all the lines it
     /// could not write (`r[instr.address.with.stream.refused]`).
     pub(crate) fn end_targets(&self, interp: &mut Interp) -> Result<(), Failure> {
+        let input = self.close_input(interp);
         let mut told = Vec::new();
         for target in self.output.iter().chain(&self.error) {
             match target {
@@ -741,6 +931,7 @@ impl IoContext {
             }
         }
         // Every stream is closed before the first condition can leave.
+        input?;
         for write in told {
             interp.raise_notready(&write.name, write.stream, write.result)?;
         }
@@ -1266,27 +1457,18 @@ impl Interp {
     }
 
     /// A stem read as input: `stem.1` through `stem.<stem.0>`.
-    ///
-    /// A tail with no value of its own contributes the stem's **default**,
-    /// and with no default its own derived name -- measured, a stem holding
-    /// `IN.1` and `IN.3` with `IN.0 = 3` feeds `one`, `IN.` and `three`,
-    /// as an ordinary read of the tail does.
-    fn stem_input_lines(&mut self, object: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
-        let Some(count) = self.redirect_stem_count(object)? else {
-            let name = self.stem_object_name(object);
-            return Err(Raised::stem_without_a_size(&name).into());
-        };
-        let mut lines = Vec::new();
-        lines
-            .try_reserve_exact(count)
-            .map_err(|_| Failure::from(Raised::system_resources()))?;
-        for index in 1..=count {
-            let key = index.to_string().into_bytes();
-            let value = self.stem_object_read(object, &key);
-            let line = self.required_string_value(value)?;
-            lines.push(self.string_value_text(line)?);
+    fn stem_input(&mut self, object: ObjRef) -> Result<Lines, Failure> {
+        match self.redirect_stem_count(object)? {
+            Some(last) => Ok(Lines::Stem {
+                object,
+                next: 1,
+                last,
+            }),
+            None => {
+                let name = self.stem_object_name(object);
+                Err(Raised::stem_without_a_size(&name).into())
+            }
         }
-        Ok(lines)
     }
 
     /// `WITH INPUT USING expr`, whose object decides what it means.
@@ -1328,30 +1510,6 @@ impl Interp {
             return Err(Raised::address_input_source(&shown).into());
         }
         Ok((Pending::Array(array), Origin::Other))
-    }
-
-    /// The lines of the string, stem or stream `object` of `WITH INPUT USING`.
-    fn using_input_lines(&mut self, object: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
-        if is_string(self, object) {
-            return Ok(vec![self.string_value_text(object)?]);
-        }
-        if self.is_stem_object(object) {
-            return self.stem_input_lines(object);
-        }
-        self.read_stream_lines(object)
-    }
-
-    /// The lines of the array `array` of `WITH INPUT USING`, one an item.
-    fn array_input_lines(&mut self, array: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
-        let slots = self.array_slots_of(array).unwrap_or_default();
-        let mut lines = Vec::new();
-        // **An item that is not a string follows the string argument rule**:
-        // `REQUEST('STRING')` (so `MAKESTRING`) first, then `STRING`.
-        for item in slots.into_iter().flatten() {
-            let converted = self.required_string_value(item)?;
-            lines.push(self.string_value_text(converted)?);
-        }
-        Ok(lines)
     }
 
     /// `WITH OUTPUT`/`ERROR`, whose target is resolved but not yet written.
@@ -1730,39 +1888,30 @@ impl Interp {
         Ok(object)
     }
 
-    /// Every line a stream still holds, read
-    /// by `LINEIN` until a send of it raises a condition, `NOTREADY` at
-    /// the end of a stream.
+    /// One `LINEIN` of the input stream `stream`: the line, `None` where it
+    /// answers nothing, and whether it ended the input.
+    ///
+    /// A condition the send raises ends the input, `NOTREADY` at the end of a
+    /// stream, and the line it answered with is not one. A SYNTAX or thrown
+    /// condition is the error, any other one goes no further.
     ///
     /// **The condition decides, not the answer.** A blank line answers `''`
     /// and so does the read past the end -- measured over a file of `l1`,
     /// `l2`, an empty line and `l4`, four reads answer with `state` `READY`
     /// throughout and only the fifth is `NOTREADY`, so stopping on an empty
     /// answer would swallow every line after a blank one.
-    fn read_stream_lines(&mut self, stream: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
-        let mut lines = Vec::new();
-        loop {
-            let caller = self.caller();
-            let (answered, trapped) = self
-                .dispatching(|interp| interp.send_message(stream, b"LINEIN", None, &[], caller));
-            let value = match answered {
-                Ok(Some(value)) => value,
-                // The input ends at a `LINEIN` that answers nothing.
-                Ok(None) => return Ok(lines),
-                // A SYNTAX or thrown condition ends the input, and is raised
-                // once the command has run (`r[instr.throw.propagation]`).
-                Err(Failure::Raised(raised)) if raised.travels() => {
-                    self.activity.input_dispatch_syntax = Some(Failure::Raised(raised));
-                    return Ok(lines);
-                }
-                Err(failure) => return Err(failure),
-            };
-            // A condition the send raised ends the input, and the line it
-            // answered with is not one.
-            if trapped {
-                return Ok(lines);
+    fn stream_line(&mut self, stream: ObjRef) -> (Result<Option<Vec<u8>>, Failure>, bool) {
+        let caller = self.caller();
+        let (answered, trapped) =
+            self.dispatching(|interp| interp.send_message(stream, b"LINEIN", None, &[], caller));
+        match answered {
+            Ok(_) if trapped => (Ok(None), true),
+            Ok(None) => (Ok(None), false),
+            Ok(Some(value)) => (self.string_value_text(value).map(Some), false),
+            Err(failure) => {
+                let ended = matches!(&failure, Failure::Raised(raised) if raised.travels());
+                (Err(failure), ended)
             }
-            lines.push(self.string_value_text(value)?);
         }
     }
 

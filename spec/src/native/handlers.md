@@ -172,6 +172,127 @@ say .seen~makestring('l', ' ')
 out:1 err:2 out:3 out:4 err:5 out:6
 ```
 
+r[native.handlers.input]
+A handler that takes redirections reads the input a line at a time, or all lines
+that are left as one buffer in which each ends with the line end of the system. The
+interpreter reads a line from the source only when the handler asks for it, so that
+a stream which the handler leaves early stands at the line after the last one read.
+What the source is, is settled before the handler runs: a collection gives the items
+that it had then, and a stem the tails up to the `stem.0` of that moment, each with
+the value that it has when it is read.
+
+```rexx
+call fxaddwriter 'N4ZQI'
+src = .n4zqs~new
+address n4zqi 'out=start in in out=stop' with input using (src) output using (src)
+address n4zqi 'rest in' with input using (src) output using (src)
+s.0 = 2; s.1 = 'c'; s.2 = 'd'
+.local~list = .array~of('a', 'b')
+.local~stem = .stem~new
+.local~target = .n4zqt~new
+address n4zqi 'in see in in' with input using (.local~list) output using (.local~target)
+.local~stem = s.
+address n4zqi 'in see in in' with input stem s. output using (.local~target)
+::class n4zqs inherit InputOutputStream
+::method init
+  expose n
+  n = 0
+::method lineIn
+  expose n
+  n = n + 1
+  say 'asked' n
+  if n > 4 then raise notready return ''
+  return 'line' n
+::method lineOut
+  say arg(1)
+  return 0
+::class n4zqt inherit OutputStream
+::method lineOut
+  say arg(1)
+  return 0
+::method see
+  .local~list[2] = 'changed'
+  .local~list~append('more')
+  .local~stem[2] = 'changed'
+  .local~stem[0] = 3
+::requires 'specfixture' LIBRARY
+```
+
+```output
+asked 1
+asked 2
+start
+in=line 1
+in=line 2
+stop
+asked 3
+asked 4
+asked 5
+rest=line 3/line 4/
+in=nothing
+in=a
+in=b
+in=nothing
+in=c
+in=changed
+in=nothing
+```
+
+r[native.handlers.input.condition]
+A SYNTAX that the source raises for a line is held for the handler like one that
+[a message it sends](r:native.calls.send) raises, and the read answers no line. A
+condition that a stream raises ends the input; a SYNTAX among them is held, and
+the others, NOTREADY at the end of the stream among them, are not told. An item of
+a collection that has no string raises its SYNTAX for that item alone, and a read of
+all lines then answers none.
+
+```rexx
+call fxaddwriter 'N4ZQJ'
+call one 'in in in', .n4zqb~new('SYNTAX')
+call one 'in in clear in', .n4zqb~new('SYNTAX')
+call one 'rest', .n4zqb~new('SYNTAX')
+call one 'in in in', .n4zqb~new('HALT')
+call one 'in in in', .array~of('a', .n4zqo~new, 'c')
+call one 'rest clear in', .array~of('a', .n4zqo~new, 'c')
+exit
+one:
+  signal on syntax
+  read = .array~new
+  rc = 'none'
+  address n4zqj arg(1) with input using (arg(2)) output using (read)
+  say arg(1) '=>' read~makestring('l', ' ') 'rc' rc
+  return
+syntax:
+  say arg(1) '=>' read~makestring('l', ' ') condition('o')~code
+  return
+::class n4zqb inherit InputStream
+::method init
+  expose kind n
+  use arg kind
+  n = 0
+::method lineIn
+  expose kind n
+  n = n + 1
+  if n = 2 then do
+    if kind = 'SYNTAX' then raise syntax 93.900 array('bad line')
+    raise halt return 'lost'
+  end
+  return 'line' n
+::class n4zqo
+::method makeString
+  raise syntax 93.901 array(1)
+::requires 'specfixture' LIBRARY
+```
+
+```output
+in in in => in=line 1 in=nothing in=nothing 93.900
+in in clear in => in=line 1 in=nothing in=nothing rc 5
+rest => rest=line 1/ 93.900
+in in in => in=line 1 in=nothing in=nothing rc 5
+in in in => in=a in=nothing in=c 93.901
+rest clear in => rest=nothing in=c rc 5
+```
+
 r[native.handlers.redirected.condition]
 A SYNTAX that a target raises for a line is held for the handler like one that
 [a message it sends](r:native.calls.send) raises. The handler can clear it, a
@@ -227,7 +348,7 @@ A condition that a handler raises stays raised when the handler then reads or
 writes a line of the redirections: the trap or the report of the code that sent the
 command gets it once the handler has returned. ooRexx drops it at the read or the
 write, unless it is a SYNTAX, and nothing tells the program or the handler. A
-condition that a trap takes at a write ([the condition
+condition that a trap takes at a read or a write ([the condition
 rule](r:native.handlers.redirected.condition)) lets the handler run to its return,
 as [one that a message raises](r:native.calls.send.deviation.324) does, where ooRexx
 leaves the handler at once.
@@ -235,14 +356,16 @@ leaves the handler at once.
 ```rexx
 call fxaddwriter 'N5ZQW'
 .local~target = .n5zqt~new
-do command over 'raise=HALT out=x', 'raise=USER_X err=x', 'raise=HALT buffer=x', 'out=user see'
+do command over 'raise=HALT out=x', 'raise=USER_X err=x', 'raise=HALT buffer=x', 'out=user see',,
+    'in see'
   call one command
 end
 exit
 one:
   signal on any
   rc = 'none'
-  address n5zqw arg(1) with output using (.local~target) error using (.array~new)
+  address n5zqw arg(1) with input using (.array~of(.object)),
+    output using (.local~target) error using (.array~new)
   say arg(1) '=>' rc
   return
 any:
@@ -263,4 +386,6 @@ raise=USER_X err=x => USER_X 5
 raise=HALT buffer=x => HALT 5
 seen
 out=user see => USER FULL none
+seen
+in see => NOSTRING none
 ```

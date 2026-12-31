@@ -3281,8 +3281,8 @@ owner on 2026-12-30.
 
 ## 324. A condition while native code runs
 
-Native code that sends a message or writes a line of a redirection runs on to its
-return when that raises a condition other than SYNTAX which a SIGNAL ON trap of the
+Native code that sends a message, or reads or writes a line of a redirection, runs on
+to its return when that raises a condition other than SYNTAX which a SIGNAL ON trap of the
 calling code takes ([rule](r:native.calls.send.deviation.324)). It can release what
 it holds, and the trap takes the condition afterwards. ooRexx leaves the native code
 at once. A condition other than SYNTAX that a command handler raises stays raised

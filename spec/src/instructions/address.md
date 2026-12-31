@@ -798,10 +798,9 @@ file is made, opened or emptied. The expressions of the redirections are
 evaluated for these commands too, and an object that `USING` does not take
 raises its error: `SYNTAX 98.924` for an input, for which an object that has a
 `MAKEARRAY` method is sent that message, and `SYNTAX 98.996` for an output or
-error. An environment that takes the redirections reads the input first and
-then makes the output and the error ready in that order, so of several that
-cannot be used the first raises its error, and what comes after it is left as
-it was.
+error. An environment that takes the redirections makes the input, the output
+and the error ready in that order, so of several that cannot be used the first
+raises its error, and what comes after it is left as it was.
 
 ```rexx
 f = 'spec-address-untaken.tmp'

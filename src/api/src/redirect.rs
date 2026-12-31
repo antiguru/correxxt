@@ -1,11 +1,9 @@
 //! What a redirecting command handler reads and writes through its
-//! `RexxIORedirectorContext`: the command's input, gathered before the call,
-//! and the lines it writes, each handed to its target at the write.
+//! `RexxIORedirectorContext`: the command's input, each line read when the
+//! handler asks for it, and the lines it writes, each handed to its target at
+//! the write.
 
 use std::cell::{Cell, OnceCell, RefCell};
-
-/// What ends each line of a handler's buffered input.
-const LINE_END: &[u8] = if cfg!(windows) { b"\r\n" } else { b"\n" };
 
 /// One command's redirected streams, as a handler sees them.
 ///
@@ -21,7 +19,7 @@ pub struct Redirector {
     /// Output and error resolved to one target, so an error write lands in
     /// the output's lines, in the order the handler wrote them.
     shared: bool,
-    /// Whether a write was [`Written::Trapped`].
+    /// Whether a write was [`Written::Trapped`] or a read [`Taken::Trapped`].
     trapped: Cell<bool>,
 }
 
@@ -40,15 +38,38 @@ pub enum Written {
     Trapped,
 }
 
+/// What a handler's read of the input got.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Taken {
+    /// A line, or the text of the rest of the lines.
+    Text(Vec<u8>),
+    /// Nothing: the input is at its end, or its source raised a condition,
+    /// which the host holds for the call.
+    Nothing,
+    /// The source raised a condition that a trap of the code that sent the
+    /// command takes, so the handler reads and writes nothing more.
+    Trapped,
+}
+
+/// Reads the next line of the input, or where it is told so the rest of the
+/// lines, each with the system's line end.
+pub(crate) type Take<'a> = &'a mut dyn FnMut(bool) -> Taken;
+
 /// Writes one line to the output, or to the error where it is told so.
 type Give<'a> = &'a mut dyn FnMut(bool, &[u8]) -> Written;
 
-/// The input's lines, each NUL-terminated, and how far the handler has read.
+/// What the handler has read of the input, NUL-terminated.
+#[derive(Default)]
 struct Input {
-    lines: Vec<Box<[u8]>>,
-    next: Cell<usize>,
-    /// The buffer of all the lines, made once and answered again after.
+    lines: RefCell<Vec<Box<[u8]>>>,
+    /// The buffer of the rest of the lines, made once and answered again after.
     buffer: OnceCell<Box<[u8]>>,
+}
+
+/// `text` with the NUL that a C string ends with.
+fn terminated(mut text: Vec<u8>) -> Box<[u8]> {
+    text.push(0);
+    text.into_boxed_slice()
 }
 
 /// The lines of one output stream that the command's end writes to the target,
@@ -136,22 +157,14 @@ impl Redirector {
         }
     }
 
-    /// The context of a command whose input, where redirected, is `input`,
-    /// and which redirects output and error as `output` and `error` say;
-    /// `shared` where both resolved to one target.
+    /// The context of a command which redirects input, output and error as
+    /// `input`, `output` and `error` say; `shared` where the last two resolved
+    /// to one target.
     #[must_use]
-    pub fn new(input: Option<Vec<Vec<u8>>>, output: bool, error: bool, shared: bool) -> Redirector {
-        let terminated = |mut line: Vec<u8>| {
-            line.push(0);
-            line.into_boxed_slice()
-        };
+    pub fn new(input: bool, output: bool, error: bool, shared: bool) -> Redirector {
         Redirector {
             requested: true,
-            input: input.map(|lines| Input {
-                lines: lines.into_iter().map(terminated).collect(),
-                next: Cell::new(0),
-                buffer: OnceCell::new(),
-            }),
+            input: input.then(Input::default),
             output: output.then(RefCell::default),
             error: (error && !shared).then(RefCell::default),
             shared: output && error && shared,
@@ -184,30 +197,43 @@ impl Redirector {
         self.shared
     }
 
+    /// What `take` reads, `None` for nothing or with no input.
+    fn taken(&self, take: Take<'_>, rest: bool) -> Option<Box<[u8]>> {
+        if self.trapped.get() {
+            return None;
+        }
+        match take(rest) {
+            Taken::Text(text) => Some(terminated(text)),
+            Taken::Nothing => None,
+            Taken::Trapped => {
+                self.trapped.set(true);
+                None
+            }
+        }
+    }
+
     /// The next input line's NUL-terminated bytes and its length, or `None`
     /// past the last line or with no input.
-    pub(crate) fn read_line(&self) -> Option<(*const u8, usize)> {
+    pub(crate) fn read_line(&self, take: Take<'_>) -> Option<(*const u8, usize)> {
         let input = self.input.as_ref()?;
-        let line = input.lines.get(input.next.get())?;
-        input.next.set(input.next.get() + 1);
-        Some((line.as_ptr(), line.len() - 1))
+        let line = self.taken(take, false)?;
+        let answer = (line.as_ptr(), line.len() - 1);
+        input.lines.borrow_mut().push(line);
+        Some(answer)
     }
 
     /// Every input line not yet read, each with the system's line end, as one
     /// NUL-terminated buffer, the same one on every call; `None` with no
     /// input.
-    pub(crate) fn read_buffer(&self) -> Option<(*const u8, usize)> {
+    pub(crate) fn read_buffer(&self, take: Take<'_>) -> Option<(*const u8, usize)> {
         let input = self.input.as_ref()?;
-        let buffer = input.buffer.get_or_init(|| {
-            let mut buffer = Vec::new();
-            for line in &input.lines[input.next.get()..] {
-                buffer.extend_from_slice(&line[..line.len() - 1]);
-                buffer.extend_from_slice(LINE_END);
+        let buffer = match input.buffer.get() {
+            Some(buffer) => buffer,
+            None => {
+                let rest = self.taken(take, true)?;
+                input.buffer.get_or_init(|| rest)
             }
-            input.next.set(input.lines.len());
-            buffer.push(0);
-            buffer.into_boxed_slice()
-        });
+        };
         Some((buffer.as_ptr(), buffer.len() - 1))
     }
 
@@ -299,7 +325,7 @@ mod tests {
     }
 
     fn written(buffers: &[&[u8]]) -> Vec<Vec<u8>> {
-        let redirector = Redirector::new(None, true, false, false);
+        let redirector = Redirector::new(false, true, false, false);
         for buffer in buffers {
             redirector.write_buffer(false, buffer, &mut kept);
         }
@@ -339,7 +365,7 @@ mod tests {
     /// one target lands among the output lines.
     #[test]
     fn a_line_write_flushes_the_tail_and_one_target_interleaves() {
-        let redirector = Redirector::new(None, true, true, true);
+        let redirector = Redirector::new(false, true, true, true);
         redirector.write_buffer(true, b"a\r", &mut kept);
         redirector.write(true, b"b", &mut kept);
         redirector.write_buffer(false, b"c\nd", &mut kept);
@@ -362,20 +388,17 @@ mod tests {
     /// is the same allocation when asked again.
     #[test]
     fn the_input_buffer_holds_the_unread_lines_once() {
-        let redirector = Redirector::new(
-            Some(vec![b"l1".to_vec(), b"l2".to_vec()]),
-            false,
-            false,
-            false,
-        );
-        let (first, length) = redirector.read_line().expect("a first line");
+        let mut left = vec![b"l2\n".to_vec(), b"l1".to_vec()];
+        let mut take = |_| left.pop().map_or(Taken::Nothing, Taken::Text);
+        let redirector = Redirector::new(true, false, false, false);
+        let (first, length) = redirector.read_line(&mut take).expect("a first line");
         assert_eq!(length, 2);
-        let (buffer, length) = redirector.read_buffer().expect("input is redirected");
+        let (buffer, length) = redirector.read_buffer(&mut take).expect("the rest");
         assert_eq!(length, 3);
         assert_ne!(first, buffer);
-        assert!(redirector.read_line().is_none());
-        assert_eq!(redirector.read_buffer(), Some((buffer, 3)));
-        assert!(Redirector::unrequested().read_buffer().is_none());
+        assert!(redirector.read_line(&mut take).is_none());
+        assert_eq!(redirector.read_buffer(&mut take), Some((buffer, 3)));
+        assert!(Redirector::unrequested().read_buffer(&mut take).is_none());
     }
 
     /// A target gets each whole line at the write. Where it raises for the line that ends the
@@ -393,7 +416,7 @@ mod tests {
                 _ => Written::Taken,
             }
         };
-        let redirector = Redirector::new(None, true, true, false);
+        let redirector = Redirector::new(false, true, true, false);
         redirector.write_buffer(false, b"a\nba", &mut give);
         redirector.write_buffer(false, b"d\nb\nc", &mut give);
         redirector.write_buffer(true, b"tail", &mut give);
