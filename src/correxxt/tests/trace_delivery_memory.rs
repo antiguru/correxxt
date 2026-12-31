@@ -5,13 +5,10 @@
 //! either (`corpus/oracle-crashes.txt` entries 51, 52 and 14, dropped); on the
 //! first it ends the program at rc 214 with the same 42.3.
 
-#![expect(clippy::disallowed_methods, reason = "this harness bounds a real run")]
-
 mod support;
 
 use correxxt_inventory::errors::expand;
 use std::fs;
-use std::path::Path;
 use support::memory_cap::run_under_memory_cap;
 use support::oracle::ORACLE_MEMORY_LIMIT_KIB;
 
@@ -53,13 +50,7 @@ fn a_destination_failing_deep_for_every_report_line_runs_under_the_oracles_memor
          \x20 if k = 0 then return 1/0\n\
          \x20 call spin k - 1\n"
     );
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("trace-delivery-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a probe directory of this run's own");
+    let dir = support::run_dir::fresh("trace-delivery");
     let file = dir.join("main.rex");
     fs::write(&file, source).expect("the program is writable");
     let output = run_under_memory_cap(
@@ -116,13 +107,7 @@ say 'after'
   return 0
 spin: call spin
 ";
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("trace-stack-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a probe directory of this run's own");
+    let dir = support::run_dir::fresh("trace-stack");
     let file = dir.join("main.rex");
     fs::write(&file, source).expect("the program is writable");
     let output = run_under_memory_cap(
@@ -175,13 +160,7 @@ fn a_destination_whose_own_clauses_are_traced_delivers_none_of_them() {
          \x20 expose count\n\
          \x20 count = count + 1\n\
          \x20 return 0\n";
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("trace-own-lines-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a probe directory of this run's own");
+    let dir = support::run_dir::fresh("trace-own-lines");
     let file = dir.join("main.rex");
     fs::write(&file, source).expect("the program is writable");
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_bounded-run"))

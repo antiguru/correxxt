@@ -1,0 +1,52 @@
+name: Install Ubuntu packages
+description: Install from current signed APT indexes, reusing verified package downloads.
+inputs:
+  packages:
+    description: Space-separated APT package names.
+    required: true
+  i386:
+    description: Enable the i386 architecture before refreshing the package indexes.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        I386: ${{ inputs.i386 }}
+      run: |
+        # Refresh keys periodically even if the runner image stays unchanged.
+        # Package versions can change since the runner image was built.
+        source /etc/os-release
+        base="apt-debs-v1-${ID}-${VERSION_CODENAME}-${ImageOS}-${ImageVersion}-${RUNNER_ARCH}-${I386}-"
+        prefix="$base$(printf '%s' "$PACKAGES" | sha256sum | cut -c1-16)-"
+        echo "key=$prefix$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+        echo "base=$base" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6
+      id: downloads
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/correxxt-apt-debs
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: |
+          ${{ steps.key.outputs.prefix }}
+          ${{ steps.key.outputs.base }}
+    - shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        I386: ${{ inputs.i386 }}
+        APT_DEB_CACHE: ${{ runner.temp }}/correxxt-apt-debs
+      run: |
+        if [ "$I386" = true ]; then
+          sudo dpkg --add-architecture i386
+        fi
+        read -r -a packages <<< "$PACKAGES"
+        scripts/apt-install.sh "${packages[@]}"
+    - uses: actions/cache/save@v6
+      if: steps.downloads.outputs.cache-hit != 'true'
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/correxxt-apt-debs
+        key: ${{ steps.key.outputs.key }}

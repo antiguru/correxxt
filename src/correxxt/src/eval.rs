@@ -170,7 +170,7 @@ impl Interp {
                 self.echo_symbol_read(code, id, value)?;
             }
             // `.NIL`/`.TRUE`/`.FALSE` -- `>E>`. The other `DotVariable` names all fail loudly
-            // before reaching here (`environment_symbol`), so this is
+            // before reaching here (`load_environment`), so this is
             // exhaustive over what can arrive.
             NodeKind::DotVariable(id) => self.echo_environment_symbol(code, id, value)?,
             // `>P>`, not `>O>` -- a prefix operator's line is its own, which
@@ -356,21 +356,12 @@ impl Interp {
             }
             SymbolRead::Environment => match chunk {
                 Some(chunk) => self.load_environment(code, chunk, id, at),
-                None => self.environment_symbol(code, id),
+                None => Err(Loud::op_not_driven("a `.NAME` read with no chunk").into()),
             },
         }
     }
 
-    /// An environment symbol's value.
-    fn environment_symbol(&mut self, code: &Code<'_>, id: SymbolId) -> Result<ObjRef, Failure> {
-        let name = code.symbols.name(id);
-        match constant_environment_symbol(name) {
-            Some(value) => Ok(value),
-            None => self.dot_variable(name.as_bytes()),
-        }
-    }
-
-    /// [`Interp::environment_symbol`] for a compiled read, whose class
+    /// An environment symbol's value for a compiled read, whose class
     /// answer the memo at `chunk`'s site `at` keeps: see
     /// [`Interp::dot_variable_memoized`]. Out of line, so the op loop pays
     /// one call for it as it did for [`Interp::read_symbol`].
@@ -383,7 +374,7 @@ impl Interp {
         at: Option<usize>,
     ) -> Result<ObjRef, Failure> {
         let Some(memo) = at.and_then(|site| chunk.environment_site(site)) else {
-            return self.environment_symbol(code, id);
+            return Err(Loud::op_not_driven("a `.NAME` read with no memo site").into());
         };
         let name = code.symbols.name(id);
         match constant_environment_symbol(name) {
@@ -1515,11 +1506,15 @@ impl Interp {
         if is_concatenation(op) && self.is_acyclic_stem(left) {
             return self.concat_reference(op, left, right);
         }
+        // The receiver's truth value is checked before the argument is asked for
+        // its string (r[class.string.operators.order]).
+        if is_logical(op) {
+            return self.logical_values(op, left, right);
+        }
         let right = self.required_string_value(right)?;
         match op {
             Operator::Concatenate | Operator::Abuttal => self.concat_values(left, right, None),
             Operator::Blank => self.concat_values(left, right, Some(b' ')),
-            Operator::And | Operator::Or | Operator::Xor => self.logical_values(op, left, right),
             op => Err(Loud::binary_operator(op).into()),
         }
     }

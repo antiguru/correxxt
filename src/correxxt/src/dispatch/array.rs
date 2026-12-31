@@ -678,19 +678,8 @@ fn array_reshape(
 }
 
 /// `Array~at(index)` and `Array~[index]`: the item at `index`, or `.nil` for
-/// an empty slot and for a subscript past the end.
-pub(super) fn native_array_at(
-    interp: &mut Interp,
-    cleared: Cleared,
-    receiver: ObjRef,
-    args: &[Option<ObjRef>],
-) -> Result<Option<ObjRef>, Failure> {
-    native_array_at_for(interp, cleared, receiver, args)
-}
-
-/// [`native_array_at`] against a named store, which is what `Queue`'s own row
-/// needs: its slots live in an `Array` the instance holds rather than in the
-/// receiver.
+/// an empty slot and for a subscript past the end. `receiver` is the array that
+/// holds the slots, which for a `Queue` is the one that the instance holds.
 pub(super) fn native_array_at_for(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -888,17 +877,6 @@ pub(super) fn native_array_size(
 ) -> Result<Option<ObjRef>, Failure> {
     let size = array_slots(interp, receiver)?.len();
     Ok(Some(interp.counted(size)))
-}
-
-/// `Array~items`: how many slots hold an object.
-pub(super) fn native_array_items(
-    interp: &mut Interp,
-    _cleared: Cleared,
-    receiver: ObjRef,
-    _args: &[Option<ObjRef>],
-) -> Result<Option<ObjRef>, Failure> {
-    let items = array_item_count(interp, receiver)?;
-    Ok(Some(interp.counted(items)))
 }
 
 /// `Array~makeString(format, separator)` and `Array~toString(format,

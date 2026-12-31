@@ -514,13 +514,9 @@ fn extensions() -> &'static Path {
 
 /// The ootest checkout's svn revision, asserted equal to [`REVISION_FILE`]'s.
 pub fn suite_revision() -> String {
-    let output = Command::new("svn")
-        .args(["info", "--show-item", "revision"])
-        .arg(worktree().join("ootest"))
-        .output()
-        .expect("cannot run svn");
-    assert!(output.status.success(), "svn info: {output:?}");
-    let revision = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let revision = correxxt_extract::docs::svn_revision(&worktree().join("ootest"))
+        .expect("the revision of ootest");
+    let revision = revision.trim_start_matches('r').to_string();
     let recorded =
         fs::read_to_string(worktree().join(REVISION_FILE)).expect("the recorded suite revision");
     assert_eq!(

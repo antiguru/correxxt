@@ -2,7 +2,7 @@
 element: "Object"
 kind: class
 rexxref: "Builtin Classes > Fundamental Classes > Object Class; Builtin Classes > Fundamental Classes > Object Class > new (Class Method); Builtin Classes > Fundamental Classes > Object Class > Comparison Methods; Builtin Classes > Fundamental Classes > Object Class > Concatenation Methods; Builtin Classes > Fundamental Classes > Object Class > class; Builtin Classes > Fundamental Classes > Object Class > copy; Builtin Classes > Fundamental Classes > Object Class > defaultName; Builtin Classes > Fundamental Classes > Object Class > hashCode; Builtin Classes > Fundamental Classes > Object Class > hasMethod; Builtin Classes > Fundamental Classes > Object Class > identityHash; Builtin Classes > Fundamental Classes > Object Class > init; Builtin Classes > Fundamental Classes > Object Class > instanceMethod; Builtin Classes > Fundamental Classes > Object Class > instanceMethods; Builtin Classes > Fundamental Classes > Object Class > isA; Builtin Classes > Fundamental Classes > Object Class > isInstanceOf; Builtin Classes > Fundamental Classes > Object Class > isNil; Builtin Classes > Fundamental Classes > Object Class > objectName; Builtin Classes > Fundamental Classes > Object Class > objectName=; Builtin Classes > Fundamental Classes > Object Class > request; Builtin Classes > Fundamental Classes > Object Class > run (Private Method); Builtin Classes > Fundamental Classes > Object Class > send; Builtin Classes > Fundamental Classes > Object Class > sendWith; Builtin Classes > Fundamental Classes > Object Class > setMethod (Private Method); Builtin Classes > Fundamental Classes > Object Class > start; Builtin Classes > Fundamental Classes > Object Class > startWith; Builtin Classes > Fundamental Classes > Object Class > string; Builtin Classes > Fundamental Classes > Object Class > unsetMethod (Private Method)"
-deviations: [4, 28, 32, 33, 36, 105, 107, 109, 110, 118, 183, 206]
+deviations: [4, 28, 32, 33, 36, 105, 107, 109, 110, 118, 183, 206, 319]
 ---
 
 # Object
@@ -314,8 +314,10 @@ string value of the receiver, then (for the blank method) one blank, then the
 string value of the argument. The string value of the receiver is found as [the
 string rule](r:class.index.string) says, and the same goes for
 the argument; `.nil` has the string value `The NIL object`. The three methods
-take one argument: none raises `SYNTAX 93.903` and two raise `93.902`. They
-are the messages that the concatenation operators send ([the operator
+take one argument: none raises `SYNTAX 93.903` and two raise `93.902`. The
+receiver is read before a missing argument is found, so a receiver that is no
+string offers [NOSTRING](r:cond.nostring.raise) first. They are the messages
+that the concatenation operators send ([the operator
 rule](r:expr.messages.operator)), and a class that declares one of them
 changes only that operator.
 
@@ -363,6 +365,43 @@ a~"||" => 93.903
 a~" " => 93.903
 a~"" => 93.903
 a~"||"(1, 2) => 93.902
+```
+
+```rexx
+a = .object~new
+call try a, .array~new
+call try a, .array~of('b')
+call try a, .array~of('b', 'c')
+call try 'x', .array~new
+exit
+try: procedure
+  use arg receiver, args
+  do name over .array~of('||', ' ', '')
+    say attempt(receiver, name, args)
+  end
+  return
+attempt: procedure
+  use arg receiver, name, args
+  signal on syntax name bad
+  signal on nostring name ns
+  return receiver~sendWith(name, args)
+bad: return condition('o')~code
+ns: return 'NOSTRING' condition('d')
+```
+
+```output
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+93.902
+93.902
+93.902
+93.903
+93.903
+93.903
 ```
 
 ### Class, names and strings
@@ -761,7 +800,8 @@ name that is hidden. The search is that of
 then the classes of its order, in upper case, with no access check. The answer
 is the method object that the class holds, so two requests for one method
 answer the same object, and a method object of a class table is the one
-`method` of `Class` answers. A name that finds nothing is not an error. The
+`method` of `Class` answers, also where the receiver is a class object that
+finds an instance method of its metaclass or of `Object`. A name that finds nothing is not an error. The
 argument is checked as for `hasMethod`: none raises `SYNTAX 93.903`, `.nil`
 raises `88.909`, and a second argument raises `93.902`.
 
@@ -817,6 +857,34 @@ return "own" 1
 a~instanceMethod => 93.903
 a~instanceMethod(.nil) => 88.909
 a~instanceMethod("hello", 1) => 93.902
+```
+
+```rexx
+m = .box~instanceMethod('hello')
+say (m == .meta~method('hello')) (m == .lid~instanceMethod('hello'))
+say m~annotation('level')
+say (.array~instanceMethod('subclass') == .class~method('subclass')),
+  (.box~instanceMethod('hasMethod') == .object~method('hasMethod'))
+say (.box~instanceMethod('size') == .box~method('size'))
+.meta~define('later', .method~new('later', 'return 1'))
+say .meta~new('tin')~instanceMethod('later')~source[1]
+exit
+::class meta subclass class
+::method hello
+  return 'hello'
+::annotate method hello level 3
+::class box metaclass meta
+::method size
+::method size class
+::class lid metaclass meta
+```
+
+```output
+1 1
+3
+1 1
+0
+return 1
 ```
 
 r[class.object.instancemethods]
@@ -2258,6 +2326,50 @@ Set Object OBJECTNAME a B
 List Class ID 98.901
 ```
 
+r[class.object.borrowed-set-operations]
+The set operations that `Set` and `Bag` declare themselves, such as
+[`union`](r:class.set.union) and [`subset`](r:class.bag.subset), work on an
+object of any class that understands the messages that their rules send to the
+receiver and to its copy, such as `copy`, `hasIndex`, `put` with one argument
+and `remove`. A `Table`, a `Relation` or a `StringTable` answers a borrowed
+`subset`, and a borrowed `union` whose members are all indexes that it has. A
+`union` with another member raises the error of the class's own `put` without an
+index, `SYNTAX 88.901`.
+
+```rexx
+do class over .table, .relation, .stringTable
+  call try class, .set, 'UNION', 'a'
+  call try class, .bag, 'SUBSET', 'a'
+  call try class, .set, 'UNION', 'b'
+end
+exit
+try: procedure
+  use arg class, from, name, member
+  c = class~subclass('C')
+  c~define('BORROWED', from~method(name))
+  o = c~new
+  o['a'] = 1
+  signal on syntax name bad
+  answer = o~borrowed(.array~of(member))
+  if name == 'UNION' then answer = answer~items (answer \== o)
+  say class~id name member '=>' answer
+  return
+bad: say class~id name member '=>' condition('o')~code
+  return
+```
+
+```output
+Table UNION a => 1 1
+Table SUBSET a => 1
+Table UNION b => 88.901
+Relation UNION a => 1 1
+Relation SUBSET a => 1
+Relation UNION b => 88.901
+StringTable UNION a => 1 1
+StringTable SUBSET a => 1
+StringTable UNION b => 88.901
+```
+
 r[class.object.deviation.206]
 An instance method of a class that the interpreter's library writes in Rexx,
 and that uses its object's state, raises `SYNTAX 98.907` before it does
@@ -2378,6 +2490,100 @@ bad: say 'SYNTAX' condition('o')~code
 /tmp
 2
 2024
+```
+
+r[class.object.borrowed-set-operations.deviation.319]
+A receiver that lacks a message which [a borrowed set
+operation](r:class.object.borrowed-set-operations) sends it raises `SYNTAX
+97.1`, the error of the message (Deviation 319). ooRexx raises `SYNTAX 93.948`,
+which says that argument 1 is not a collection, though it is one.
+
+```rexx
+do class over .object, .mutableBuffer
+  c = class~subclass('C')
+  c~define('BORROWED', .set~method('UNION'))
+  call try class, c~new
+end
+exit
+try: procedure
+  use arg class, o
+  signal on syntax name bad
+  say class~id o~borrowed(.array~of('b'))
+  return
+bad: say class~id condition('o')~code
+  return
+```
+
+```output
+Object 97.1
+MutableBuffer 97.1
+```
+
+r[class.object.new.own-kind.deviation.319]
+The `new` of `Object` raises `SYNTAX 93.967` for [every built-in class whose
+instances are of a kind of their own](r:class.object.new.own-kind), `Method`,
+`Package`, `MutableBuffer` and `Routine` among them (Deviation 319). ooRexx
+raises `SYNTAX 97.1` for these four, though not for their subclasses.
+
+```rexx
+do class over .method, .package, .mutableBuffer, .routine, .table
+  call try class
+end
+exit
+try: procedure
+  use arg class
+  signal on syntax name bad
+  say class~id class~new:.object
+  return
+bad: say class~id condition('o')~code
+  return
+```
+
+```output
+Method 93.967
+Package 93.967
+MutableBuffer 93.967
+Routine 93.967
+Table 93.967
+```
+
+r[class.object.borrowed-native.deviation.319]
+A borrowed native method answers for a receiver that lacks what it reads as it
+does for one of its own class (Deviation 319). `Array`'s `delete` answers `.nil`
+for an entry that is not there, on an empty `Queue` as on an `Array`, where
+ooRexx raises `SYNTAX 93.966` for the queue. `Object`'s `||` raises `NOSTRING`
+for a `Stem`, as [any other use of a stem as a string](r:cond.nostring.stem)
+does, where ooRexx raises no condition. `Supplier`'s `allItems` and `allIndexes`
+raise `SYNTAX 97.1` on a `StringTable` or a `Directory`, as on a `Table`; ooRexx
+answers the strings `ITEMS` and `INDEXES`.
+
+```rexx
+call try 'queue delete', .queue, .array~method('DELETE'), 1
+call try 'directory allItems', .directory, .supplier~method('ALLITEMS')
+call try 'table allItems', .table, .supplier~method('ALLITEMS')
+call try 'stem ||', .stem, .object~method('||'), 'c'
+exit
+try: procedure
+  use arg text, class, method
+  c = class~subclass('C')
+  c~define('BORROWED', method)
+  signal on syntax name bad
+  signal on nostring
+  if arg() = 4 then answer = c~new~borrowed(arg(4))
+  else answer = c~new~borrowed
+  say text '=>' answer~string
+  return
+bad: say text '=>' condition('o')~code
+  return
+nostring: say text '=> NOSTRING'
+  return
+```
+
+```output
+queue delete => The NIL object
+directory allItems => 97.1
+table allItems => 97.1
+stem || => NOSTRING
 ```
 
 r[class.object.library-scope]

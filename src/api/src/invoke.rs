@@ -31,7 +31,7 @@ pub const MAX_NATIVE_ARGUMENTS: usize = 16;
 /// raised is left on `cx` for the caller to raise once the call has returned,
 /// which is where it is raised.
 ///
-/// The halves are [`prepare`], [`call_method`] and [`finish`], with
+/// The halves are [`prepare`], [`call_held_method`] and [`finish`], with
 /// [`Host::between_halves`](crate::values::Host::between_halves) run between
 /// each where [`Activation::between_halves`] says so.
 ///
@@ -317,16 +317,6 @@ pub fn prepare(
         return Err(Failure::TooManyArguments { expected: input });
     }
     Ok(())
-}
-
-/// `call` for the native method `entry`.
-#[inline(always)]
-pub fn call_method(
-    native: &mut NativeCall,
-    entry: &NativeMethodEntry,
-    context: &MethodContext<'_>,
-) -> Completion {
-    call_held_method(native, &entry.held(), context)
 }
 
 /// `call` for the native routine `entry`.

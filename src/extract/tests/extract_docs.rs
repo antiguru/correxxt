@@ -23,8 +23,8 @@ fn oodocs() -> Option<PathBuf> {
     }
     assert!(
         std::env::var_os(DOCS_LESS).is_some(),
-        "{} is absent. It is a git-ignored SVN working copy, not checked-in test data:\n  \
-         svn checkout https://svn.code.sf.net/p/oorexx/code-0/docs/branches/5.3.0/trunk/rexxref oodocs/rexxref\n\
+        "{} is absent. It is a git-ignored checkout, not checked-in test data:\n  \
+         scripts/setup-third-party.sh --standalone\n\
          Set {DOCS_LESS}=1 to run the rest of the suite without it -- deliberately, and having \
          read that the row sets under corpus/docs/ are then unchecked",
         root.display()
@@ -34,7 +34,7 @@ fn oodocs() -> Option<PathBuf> {
 
 fn derived() -> Option<Vec<(&'static str, docs::RowSet)>> {
     let root = oodocs()?;
-    let revision = docs::svn_revision(&root.join("rexxref")).expect("svn info oodocs/rexxref");
+    let revision = docs::svn_revision(&root).expect("the revision of oodocs");
     Some(
         docs::derive(
             &root,
@@ -85,12 +85,12 @@ fn every_row_set_is_exactly_what_its_extractor_derives_today() {
 }
 
 /// The revision stamp. `oodocs/` is git-ignored, so nothing in the checkout records
-/// what it held; the stamp and `svn info` are the only pair that can say
+/// what it held; the stamp and the checkout's commit are the only pair that can say
 /// whether a committed row set is stale.
 #[test]
 fn every_row_set_is_stamped_with_the_revision_the_checkout_is_at() {
     let Some(root) = oodocs() else { return };
-    let revision = docs::svn_revision(&root.join("rexxref")).expect("svn info oodocs/rexxref");
+    let revision = docs::svn_revision(&root).expect("the revision of oodocs");
     let expected = format!("# {}", docs::stamp_line(&revision));
     for name in docs::FILES {
         let text = committed(name);
@@ -98,7 +98,7 @@ fn every_row_set_is_stamped_with_the_revision_the_checkout_is_at() {
         assert_eq!(
             stamps,
             [expected.as_str()],
-            "{name}'s revision stamp is not the checkout's. `svn info oodocs/rexxref` reads \
+            "{name}'s revision stamp is not the checkout's. `oodocs` is at \
              {revision}; re-derive and re-commit rather than editing the stamp"
         );
     }

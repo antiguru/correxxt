@@ -33,13 +33,10 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
 
-    let revision = match docs::svn_revision(&oodocs.join("rexxref")) {
+    let revision = match docs::svn_revision(&oodocs) {
         Ok(revision) => revision,
         Err(e) => {
-            eprintln!(
-                "cannot read the revision of {}: {e}",
-                oodocs.join("rexxref").display()
-            );
+            eprintln!("cannot read the revision of {}: {e}", oodocs.display());
             return ExitCode::from(2);
         }
     };

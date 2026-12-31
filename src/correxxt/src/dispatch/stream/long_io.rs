@@ -13,14 +13,14 @@
 //! until it has stopped, as a halted FIFO open's helper is, and the write fails as an interrupted
 //! call does (`r[bif.charout.apart]`). A write to a file is not broken off: it ends on its own.
 
-#[cfg(unix)]
-use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(any(unix, windows))]
 use std::sync::{Arc, Mutex, PoisonError};
 
 use correxxt_core::{ObjRef, OpenFile};
 
 use super::{StreamStatus, notready, position_after, require_mut, write_open};
+#[cfg(unix)]
+use crate::builtin::apart::Halting;
 #[cfg(any(unix, windows))]
 use crate::builtin::rxsock::{EndMark, park_external, park_external_native, take_external};
 use crate::dispatch::NativeStarted;
@@ -90,17 +90,6 @@ struct Apart {
     halting: Option<Halting>,
 }
 
-/// What a halt of a write to a pipe or FIFO needs: the flag that has the write stop, and the
-/// thread that writes, to signal while it writes.
-#[cfg(unix)]
-struct Halting {
-    stop: Arc<AtomicBool>,
-    writer: Arc<Mutex<Option<crate::signal::Interrupter>>>,
-    /// How often a halt has signalled the writer without the write's having ended; 0 where no
-    /// halt is being served.
-    tries: u32,
-}
-
 /// Writes `bytes` at `at` (1-based) with `open`, which the caller has taken off the stream
 /// `receiver`, on a pool thread while the activity waits off the baton; then puts `open` back and
 /// answers `0`, or `failed` with `NOTREADY` raised where the write failed. Where no pool thread
@@ -139,32 +128,23 @@ fn run_apart(
     let len = bytes.len();
     let (posted, ended) = (Arc::clone(&done), Arc::clone(&mark));
     #[cfg(unix)]
-    let halting = open.transient.then(|| Halting {
-        stop: Arc::new(AtomicBool::new(false)),
-        writer: Arc::new(Mutex::from(None)),
-        tries: 0,
-    });
+    let halting = open.transient.then(Halting::default);
     #[cfg(unix)]
-    let signalled = halting
-        .as_ref()
-        .map(|halting| (Arc::clone(&halting.stop), Arc::clone(&halting.writer)));
+    let signalled = halting.as_ref().map(Halting::worker);
     worker.run(Box::new(move || {
         let mut open = open;
         #[cfg(unix)]
-        if let Some((stop, writer)) = &signalled {
-            *writer.lock().unwrap_or_else(PoisonError::into_inner) =
-                Some(crate::signal::Interrupter::here());
-            let stop = Arc::clone(stop);
+        if let Some(halted) = &signalled {
+            halted.begin();
+            let halted = Arc::clone(halted);
             open.stop_writes_on(Some(correxxt_core::WriteStop(Arc::new(move |file| {
-                stop.load(Ordering::SeqCst) && !takes_soon(file)
+                halted.told() && !takes_soon(file)
             }))));
         }
         let result = write_open(&mut open, at, &bytes);
-        // Once the writer is taken back under its lock no signal reaches this thread, which
-        // goes on to the pool's next work; one sent before is taken before the lock is.
         #[cfg(unix)]
-        if let Some((_, writer)) = &signalled {
-            *writer.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        if let Some(halted) = &signalled {
+            halted.end();
             open.stop_writes_on(None);
         }
         *posted.lock().unwrap_or_else(PoisonError::into_inner) = Some((open, result));
@@ -194,7 +174,7 @@ fn run_apart(
 /// written, after which the stream's guard lock is released. A halt that wakes the activity first
 /// is raised once the write has answered; on a pipe or FIFO it signals the writer, after each
 /// pause off the baton, until the write has ended, so that a write that waits for room fails as
-/// interrupted ([`signal_writer`]).
+/// interrupted ([`Halting::signal`]).
 #[cfg(any(unix, windows))]
 fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
     let Some((ended, held)) = take_external(interp) else {
@@ -220,7 +200,7 @@ fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Fail
         }
         #[cfg(unix)]
         let pause = (apart.halting.as_mut())
-            .and_then(|halting| signal_writer(halting, halted))
+            .and_then(|halting| halting.signal(halted))
             .map(|pause| interp.now() + pause);
         #[cfg(not(unix))]
         let pause = None;
@@ -256,46 +236,6 @@ fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Fail
     }
     answered
 }
-
-/// Signals the thread that writes to a pipe or FIFO where a halt is being served, `halted` saying
-/// that one has just come: the pause until the next signal, or `None` where no halt is served.
-/// The signals go on until the write has ended: every [`super::FIFO_HALT_PAUSE`] at first, and
-/// every [`SLOW_HALT_PAUSE`] once [`super::FIFO_HALT_TRIES`] have not ended it, as where the
-/// process restarts the write after the signal or blocks it. The write stays told to stop, so
-/// that it stops where the pipe then takes nothing for [`ROOM_AFTER_A_HALT`], also where a reader
-/// drains the pipe for a while after the halt and then stops.
-#[cfg(unix)]
-fn signal_writer(halting: &mut Halting, halted: bool) -> Option<std::time::Duration> {
-    if halted {
-        halting.tries = halting.tries.max(1);
-    }
-    if halting.tries == 0 {
-        return None;
-    }
-    // The flag first, so that a write the signal ends, or one that it finds just ended short,
-    // stops; a signal that comes before the write has begun to wait is sent again.
-    halting.stop.store(true, Ordering::SeqCst);
-    if let Some(writer) = halting
-        .writer
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .as_ref()
-    {
-        writer.interrupt();
-    }
-    let pause = if halting.tries > super::FIFO_HALT_TRIES {
-        SLOW_HALT_PAUSE
-    } else {
-        super::FIFO_HALT_PAUSE
-    };
-    halting.tries = halting.tries.saturating_add(1);
-    Some(pause)
-}
-
-/// The pause between two signals to a halted write that [`super::FIFO_HALT_TRIES`] signals have
-/// not ended.
-#[cfg(unix)]
-const SLOW_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// How long a halted write to a pipe or FIFO goes on waiting for room: a reader that reads makes
 /// room within it, and one that reads nothing leaves the write to stop, as a halted write to the

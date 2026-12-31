@@ -92,15 +92,12 @@ pub(super) struct OffBaton {
     before: bool,
 }
 
-/// The descriptor that a read which would have waited waits on instead, and the descriptor that
-/// it is, where the read made one for the wait, which must stay open while the wait polls it.
+/// The descriptor that a read which would have waited waits on instead, or on Windows the pipe,
+/// and the descriptor that it is, where the read made one for the wait, which must stay open while
+/// the wait polls it.
 pub(super) struct Waiting {
-    #[cfg_attr(
-        not(unix),
-        expect(dead_code, reason = "only a Unix read waits off the baton")
-    )]
-    pub descriptor: i32,
-    // Only a Unix read waits off the baton ([`would_wait`]).
+    #[cfg(any(unix, windows))]
+    pub source: crate::builtin::rxsock::DataSource,
     #[cfg(unix)]
     pub watch: Option<std::os::fd::OwnedFd>,
 }
@@ -200,14 +197,30 @@ fn would_wait(file: &std::fs::File, taken: &mut Option<u8>) -> bool {
     let watch: Option<std::os::fd::OwnedFd> = None;
     #[cfg(not(target_vendor = "apple"))]
     let _ = &taken;
-    let descriptor = watch
+    let source = watch
         .as_ref()
         .map_or_else(|| file.as_raw_fd(), std::os::fd::AsRawFd::as_raw_fd);
-    WAITS_ON.set(Some(Waiting { descriptor, watch }));
+    WAITS_ON.set(Some(Waiting { source, watch }));
     true
 }
 
-#[cfg(not(unix))]
+/// [`would_wait`] for a pipe, the one transient stream of Windows whose state can be asked.
+#[cfg(windows)]
+fn would_wait(file: &std::fs::File, _taken: &mut Option<u8>) -> bool {
+    if !OFF_BATON.get() || !crate::host::pipe_is_empty(file) {
+        return false;
+    }
+    // The wait has a handle of its own, since the stream's file goes back to the stream.
+    let Ok(source) = file.try_clone() else {
+        return false;
+    };
+    WAITS_ON.set(Some(Waiting {
+        source: std::sync::Arc::new(source),
+    }));
+    true
+}
+
+#[cfg(not(any(unix, windows)))]
 fn would_wait(_file: &std::fs::File, _taken: &mut Option<u8>) -> bool {
     false
 }
@@ -384,10 +397,43 @@ fn read_line_chunks(
     }
 }
 
+/// Whether data waits on a transient stream. A pipe waits until a byte arrives or its input ends,
+/// as on a Unix-like system (`r[bif.chars.transient]`), and one that a halt ended answers 0
+/// until the next read. Anything else, such as a console, is asked as it stands.
+#[cfg(windows)]
+pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
+    use crate::host::PipeState;
+    use correxxt_core::Lookahead;
+    use std::io::Read as _;
+    if open.has_unread() {
+        return true;
+    }
+    match open.lookahead {
+        Lookahead::Byte(_) => return true,
+        Lookahead::Interrupted => return false,
+        Lookahead::Nothing => {}
+    }
+    match crate::host::pipe_state(open.file()) {
+        None => return true,
+        Some(PipeState::Ended) => return false,
+        Some(PipeState::Holds(bytes)) if bytes > 0 => return true,
+        Some(PipeState::Holds(_)) => {}
+    }
+    if would_wait(open.flushed(), &mut None) {
+        return false;
+    }
+    // The read waits here where it cannot park.
+    let mut byte = [0u8];
+    let read = open.flushed().read(&mut byte);
+    if matches!(read, Ok(1)) {
+        open.lookahead = Lookahead::Byte(byte[0]);
+    }
+    matches!(read, Ok(1))
+}
+
 /// Whether data waits on a transient stream, from the count the host
-/// reports, without waiting: `r[bif.chars.transient]` specifies the wait of
-/// a pipe for a Unix-like system only.
-#[cfg(not(unix))]
+/// reports, without waiting.
+#[cfg(not(any(unix, windows)))]
 pub(super) fn transient_has_data(open: &correxxt_core::OpenFile) -> bool {
     open.has_unread()
         || matches!(open.lookahead, correxxt_core::Lookahead::Byte(_))

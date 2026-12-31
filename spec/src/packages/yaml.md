@@ -232,7 +232,8 @@ r[pkg.yaml.read.anchors]
 An anchor can be in front of any node but an alias, and a tag before or after it. An
 alias answers the object of the last anchor of its name, so a collection is
 then in two places. The attribute `anchorMap` is an `IdentityTable` of the last
-text read, from each object with an anchor to its name. `.nil` has no entry.
+text read, from each object with an anchor to its name. `.nil` has no entry. A
+scalar with an anchor has the class that it has without one.
 
 ```rexx
 parser = .Yaml~new
@@ -244,6 +245,8 @@ do text over '- &a [x, y]', '- &a {k: 1}', '- &a !t [x]', '- !t &a [x]'
   value = parser~parseString(.Array~of(text, '- *a'))
   say value[1]~class~id (value[1] == value[2])
 end
+text = parser~parseString('&a x')
+say text~class~id text~class~defaultName text~defaultName parser~anchorMap[text]
 ::requires "yaml.cls"
 ```
 
@@ -253,6 +256,7 @@ Array 1
 Table 1
 Array 1
 Array 1
+String The String class a String a
 ```
 
 r[pkg.yaml.read.merge]

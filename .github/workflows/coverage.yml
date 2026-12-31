@@ -46,9 +46,8 @@ jobs:
             ootest
             oodocs
           key: ${{ steps.key.outputs.key }}
-      - name: Install svn and the oracle's build dependencies
-        # The extractor tests ask the oodocs working copy for its revision.
-        run: scripts/apt-install.sh cmake subversion libxml2-dev libncurses-dev
+      - name: Install the oracle's build dependencies
+        run: scripts/apt-install.sh cmake libxml2-dev libncurses-dev
       - name: Build third-party trees
         if: steps.cache.outputs.cache-hit != 'true'
         run: scripts/setup-third-party.sh

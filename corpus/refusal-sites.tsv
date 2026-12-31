@@ -78,6 +78,7 @@ Raised	abstract_metaclass	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	abstract_method	send	src/correxxt/src/error.rs	agrees	yes	93.965	.K~new~m over ::method m abstract
 Raised	address_input_source	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	address_output_target	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Loud	annotation_target	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	argument_must_not_contain	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	argument_needs_a_string_value	body+send	src/correxxt/src/error.rs	agrees	yes	88.909	o~hasMethod(o)
 Raised	argument_not_a_class	send	src/correxxt/src/error.rs	agrees	yes	88.914	o~isA(5)
@@ -204,7 +205,6 @@ Raised	method_source_not_all_strings	send	src/correxxt/src/error.rs	agrees	yes	9
 Raised	method_target_not_a_number	send	src/correxxt/src/error.rs	agrees	yes	93.943	'abc'~sign
 Raised	method_target_not_whole	send	src/correxxt/src/error.rs	agrees	yes	93.940	'1.5'~modulo(3)
 Raised	misplaced_whitespace	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
-Raised	missing_annotation_target	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	missing_argument	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	missing_argument_named	send	src/correxxt/src/error.rs	agrees	yes	93.903	s~seek('write') over a stream opened read
 Raised	missing_array_element	send	src/correxxt/src/error.rs	agrees	yes	98.975	a=.Array~new;a[1]='c';a[3]='a';a~sort
@@ -369,7 +369,6 @@ Loud	unrecorded_executable	send	src/correxxt/src/lib.rs	agrees	no	no route: ever
 Loud	unresolved_call	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Loud	unsatisfiable_wait	body+send	src/correxxt/src/lib.rs	recorded	yes	a wait that nothing left to run can end	say .RexxQueue~new~lineIn with no other activity: the oracle blocks for ever, recorded as Deviation 20 (dispatch/tests.rs a_line_in_nothing_can_satisfy_is_an_unsatisfiable_wait)
 Raised	unsupported_new_method	send	src/correxxt/src/error.rs	agrees	yes	93.967	.Pointer~new
-Raised	use_local_not_first	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	use_local_outside_method	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	value_region_missing	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	variable_reference_not_uninitialised	body	src/correxxt/src/error.rs	off-send-surface	-	-	-

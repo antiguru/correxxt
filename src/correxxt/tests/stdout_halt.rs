@@ -203,12 +203,14 @@ fn a_signal_ends_a_say_after_a_reply() {
          \x20 do forever\n\
          \x20   say x\n\
          \x20 end\n\
-         h: call lineout 'log', 'reply halt'\n\
+         h: call lineout 'rlog', 'reply halt'\n\
          \x20 return\n",
     );
     let ended = run(&dir, None);
+    // The two activities run at once after the halt, so each writes a file of its own.
+    let replied = std::fs::read_to_string(dir.join("rlog")).unwrap_or_default();
     let _ = std::fs::remove_dir_all(&dir);
-    let mut lines: Vec<&str> = ended.log.lines().collect();
+    let mut lines: Vec<&str> = ended.log.lines().chain(replied.lines()).collect();
     lines.sort_unstable();
     assert_eq!(
         (ended.code, lines),
@@ -706,4 +708,580 @@ fn a_write_goes_on_while_a_slow_reader_makes_room() {
             "{name}"
         );
     }
+}
+
+/// The writes to standard error that SIGINT ends with a halt, each with what it answers then.
+const ERROR_WRITES: [(&str, &str, &str); 3] = [
+    ("charout", "r = charout('STDERR', x)", "1000"),
+    ("lineout", "r = lineout('STDERR', x)", "1"),
+    ("method", "r = .error~charout(x)", "1000"),
+];
+
+/// **SIGINT ends a write to standard error that waits for room**, as it ends one to standard
+/// output (Deviation 10): the writing clause takes the HALT, a `CALL ON HALT` handler runs as it
+/// ends, ahead of the NOTREADY handler, and the write fails with the state `ERROR:4`. ooRexx goes
+/// on waiting.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_write_to_standard_error_that_waits_for_room() {
+    for (name, write, answer) in ERROR_WRITES {
+        let dir = fixture(
+            &format!("error-{name}"),
+            &format!(
+                "call on halt name h; call on notready name n\n\
+                 call lineout 'begun', 'x'; call lineout 'begun'\n\
+                 x = copies('x', 1000)\n\
+                 do until halted = 1\n\
+                 \x20 {write}\n\
+                 end\n\
+                 call lineout 'log', 'answer' r 'state' stream('STDERR', 'd')\n\
+                 exit 3\n\
+                 h: call lineout 'log', 'halt at' sigl; halted = 1; return\n\
+                 n: call lineout 'log', 'notready at' sigl; return\n"
+            ),
+        );
+        let ended = run(&dir, None);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (ended.code, ended.log.as_str()),
+            (
+                Some(3),
+                format!(
+                    "halt at 5\nnotready at 5\nanswer {answer} state ERROR:4 Interrupted system \
+                     call\n"
+                )
+                .as_str()
+            ),
+            "{name}"
+        );
+    }
+}
+
+/// **SIGINT ends a program whose trace lines wait for room in standard error**: the program ends
+/// with `Error 4.1`, whose report nobody reads either, so the run ends without it.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_program_whose_trace_waits_for_room() {
+    let dir = fixture(
+        "error-trace",
+        "call lineout 'begun', 'x'; call lineout 'begun'\n\
+         trace r\n\
+         do i = 1 to 100000000; x = i; end\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+}
+
+/// **The report of an error that SIGINT raised does not keep the program waiting**: standard
+/// error is full when the HALT ends the program, so its `Error 4.1` report is left out where
+/// nobody reads it, and the run ends with the HALT's code.
+// spec: bif.charout.std.halt
+#[test]
+fn the_report_of_a_halt_that_nobody_reads_does_not_wait() {
+    let dir = fixture(
+        "error-report",
+        "call lineout 'begun', 'x'; call lineout 'begun'\n\
+         call lineout 'STDERR', copies('y', 200000)\n\
+         say 'not here'\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+    assert!(!ended.stderr.contains("Error 4.1"), "{}", ended.stderr);
+}
+
+/// The writes of the activity that a message's `halt` ends, to standard output and to standard
+/// error.
+const WAITING_WRITES: [(&str, &str); 6] = [
+    ("say", "say x"),
+    ("charout", "call charout , x"),
+    ("lineout", "call lineout , x"),
+    ("output", ".output~lineout(x)"),
+    ("stderr", "call charout 'STDERR', x"),
+    ("error", ".error~charout(x)"),
+];
+
+/// **The other activities run while a write to a standard stream waits for room, and the
+/// program's `halt` of the writing activity ends it** (Deviations 16 and 10): an activity writes
+/// to a pipe that nobody reads, the main activity counts while it waits, then halts its message,
+/// and the writing clause takes the HALT. The pipes are read only once the program has ended,
+/// which it must do within [`BOUND`]. In ooRexx too the other threads run, and the write goes on
+/// waiting.
+// spec: conc.activities.deviation.16 instr.say.halt bif.charout.std.halt
+#[test]
+fn a_message_s_halt_ends_a_write_that_waits_while_the_others_run() {
+    for (name, write) in WAITING_WRITES {
+        let dir = fixture(
+            &format!("message-halt-{name}"),
+            &format!(
+                "m = .message~new(.w~new, 'go')\n\
+                 m~start\n\
+                 do i = 1 to 10; call syssleep 0.05; end\n\
+                 call lineout 'log', 'counted' i - 1\n\
+                 m~halt\n\
+                 call lineout 'log', 'result' m~result\n\
+                 exit\n\
+                 ::class w\n\
+                 ::method go\n\
+                 \x20 signal on halt name h\n\
+                 \x20 x = copies('x', 1000)\n\
+                 \x20 do i = 1 to 2000\n\
+                 \x20   {write}\n\
+                 \x20 end\n\
+                 \x20 return 'ended'\n\
+                 h: return 'halted' (i > 1)\n"
+            ),
+        );
+        let mut owned = Owned::new(
+            std::process::Command::new(env!("CARGO_BIN_EXE_rexx"))
+                .arg("p.rex")
+                .current_dir(&dir)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .expect("rexx starts"),
+        );
+        // Both pipes stay open and unread until the program has ended.
+        let (kept_out, kept_err) = (owned.child().stdout.take(), owned.child().stderr.take());
+        let deadline = Instant::now() + BOUND;
+        let status = loop {
+            if let Some(status) = owned.child().try_wait().expect("the program waited for") {
+                break status;
+            }
+            assert!(Instant::now() < deadline, "{name}: the program did not end");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        drop((kept_out, kept_err));
+        let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (status.code(), log.as_str()),
+            (Some(0), "counted 10\nresult halted 1\n"),
+            "{name}"
+        );
+    }
+}
+
+/// **The other activities run while a trace line or an error report waits for room**: the main
+/// activity or one that it started writes it to a full pipe, and the other one counts and then
+/// makes the file `begun`. The first SIGINT, sent only then, ends the program, whose trace or
+/// report nobody reads. In ooRexx the other threads run too.
+// spec: conc.activities.deviation.16 bif.charout.std.halt
+#[test]
+fn the_others_run_while_a_trace_line_or_a_report_waits() {
+    let counts = "do i = 1 to 10; call syssleep 0.02; end\n\
+                  call lineout 'begun', 'counted' i - 1; call lineout 'begun'\n";
+    for (name, write) in [
+        ("trace", "trace c; address system 'true'\n"),
+        ("report", "x = 1 / 0\n"),
+    ] {
+        for (by, program) in [
+            (
+                "main",
+                format!(
+                    "call syssleep 0; w = .w~new\nw~go\n{write}::class w\n::method go\nreply\n{counts}"
+                ),
+            ),
+            (
+                "started",
+                format!("w = .w~new\nw~go\n{counts}exit\n::class w\n::method go\nreply\n{write}"),
+            ),
+        ] {
+            let dir = fixture(&format!("beside-{name}-{by}"), &program);
+            let ended = signalled(&dir, rustix::process::Signal::INT, true);
+            let begun = std::fs::read_to_string(dir.join("begun")).unwrap_or_default();
+            let _ = std::fs::remove_dir_all(&dir);
+            assert_eq!(
+                (begun.as_str(), ended.sent, ended.code.is_some()),
+                ("counted 10\n", 1, true),
+                "{name} {by}: {:?}",
+                ended.code
+            );
+        }
+    }
+}
+
+/// **A message's `halt` ends a trace line that waits for room**: the traced command's line waits,
+/// the main activity halts the message, and the command's clause takes the HALT. The handler has
+/// no command, so nothing else of it is traced.
+// spec: bif.charout.std.halt conc.activities.deviation.16
+#[test]
+fn a_message_s_halt_ends_a_trace_line_that_waits() {
+    let dir = fixture(
+        "message-halt-trace",
+        "m = .message~new(.w~new, 'go')\n\
+         m~start\n\
+         call syssleep 0.5\n\
+         m~halt\n\
+         call lineout 'log', 'result' m~result; call lineout 'log'\n\
+         exit\n\
+         ::class w\n\
+         ::method go\n\
+         \x20 signal on halt name h\n\
+         \x20 trace c\n\
+         \x20 address system 'true'\n\
+         \x20 return 'ended'\n\
+         h: return 'halted'\n",
+    );
+    let (kept, full) = full_pipe();
+    let mut owned = Owned::new(
+        std::process::Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::from(full))
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let deadline = Instant::now() + BOUND;
+    let status = loop {
+        if let Some(status) = owned.child().try_wait().expect("the program waited for") {
+            break status;
+        }
+        assert!(Instant::now() < deadline, "the program did not end");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    drop(kept);
+    let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((status.code(), log.as_str()), (Some(0), "result halted\n"));
+}
+
+/// **What the interpreter writes before a command doesn't wait for another activity's write**: an
+/// activity's SAY waits for room, and the main activity leaves a line in the buffer of standard
+/// output and runs a command. The line stays in the buffer, the command runs, and the main
+/// activity goes on to halt the message. The pipe is read only then, since the line that is left
+/// is written as the program ends.
+// spec: conc.activities.deviation.16
+#[test]
+fn a_command_runs_while_another_activity_s_say_waits() {
+    let dir = fixture(
+        "command-beside",
+        "m = .message~new(.w~new, 'go')\n\
+         m~start\n\
+         call syssleep 0.5\n\
+         say 'small'\n\
+         address system 'echo ran > command'\n\
+         m~halt\n\
+         call lineout 'log', 'result' m~result; call lineout 'log'\n\
+         call lineout 'done', ''; call lineout 'done'\n\
+         exit\n\
+         ::class w\n\
+         ::method go\n\
+         \x20 signal on halt name h\n\
+         \x20 do i = 1 to 2000\n\
+         \x20   say copies('x', 1000)\n\
+         \x20 end\n\
+         \x20 return 'ended'\n\
+         h: return 'halted' (i > 1)\n",
+    );
+    let (code, log, written) = read_once_done(&dir);
+    let command = std::fs::read_to_string(dir.join("command")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (code, log.as_str(), command.as_str()),
+        (Some(0), "result halted 1\n", "ran\n")
+    );
+    assert!(written.ends_with("small\n"));
+}
+
+/// Runs the program in `dir`, whose standard output nobody reads until it has made the file `done`,
+/// and answers its exit code, its log and what it wrote.
+fn read_once_done(dir: &Path) -> (Option<i32>, String, String) {
+    let mut owned = Owned::new(
+        std::process::Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let mut output = owned.child().stdout.take().expect("the piped output");
+    let deadline = Instant::now() + BOUND;
+    while !dir.join("done").exists() {
+        assert!(Instant::now() < deadline, "the main activity did not go on");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let mut written = String::new();
+    std::io::Read::read_to_string(&mut output, &mut written).expect("the output read");
+    let status = owned.child().wait().expect("the program waited for");
+    let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+    (status.code(), log, written)
+}
+
+/// **A halt of a write that waits behind another fails its own write alone**: one activity's
+/// CHAROUT, or SAY, waits for room, and the halt of a second activity's SAY behind it ends the
+/// second. The first is then read whole, answers so, and leaves its stream ready.
+// spec: bif.charout.std.halt
+#[test]
+fn the_halt_of_a_write_behind_another_leaves_the_other_s_answer() {
+    for (name, write) in [
+        ("charout", "r = charout(, copies('a', 200000))"),
+        ("say", "say copies('a', 200000); r = 0"),
+    ] {
+        let dir = fixture(
+            &format!("halt-behind-{name}"),
+            &format!(
+                "a = .message~new(.w~new, 'first')\n\
+                 b = .message~new(.w~new, 'second')\n\
+                 a~start\n\
+                 call syssleep 0.3\n\
+                 b~start\n\
+                 call syssleep 0.3\n\
+                 b~halt\n\
+                 call lineout 'log', 'second' b~result; call lineout 'log'\n\
+                 call lineout 'done', ''; call lineout 'done'\n\
+                 call lineout 'log', 'first' a~result; call lineout 'log'\n\
+                 exit\n\
+                 ::class w\n\
+                 ::method first\n\
+                 \x20 signal on notready name n\n\
+                 \x20 signal on halt name h\n\
+                 \x20 {write}\n\
+                 \x20 return r stream('STDOUT', 'd')\n\
+                 n: return 'notready'\n\
+                 h: return 'halted'\n\
+                 ::method second\n\
+                 \x20 signal on halt name h\n\
+                 \x20 say copies('b', 200000)\n\
+                 \x20 return 'ended'\n\
+                 h: return 'halted'\n"
+            ),
+        );
+        let (code, log, written) = read_once_done(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (code, log.as_str()),
+            (Some(0), "second halted\nfirst 0 READY:\n"),
+            "{name}"
+        );
+        assert_eq!(written.matches('a').count(), 200_000, "{name}");
+        assert!(!written.contains('b'), "{name}");
+    }
+}
+
+/// **A process forks while another activity's SAY waits for room**: what the program said before
+/// the call is written once, behind that SAY and ahead of what the child says. The child of a
+/// program that had said nothing lacks the thread that writes the SAY, and writes for itself,
+/// which can come between two parts of the SAY.
+// spec: conc.activities.deviation.16 util.sysfork.answer
+#[test]
+fn a_program_forks_while_another_activity_s_say_waits() {
+    let said = format!("{}\n", "x".repeat(200_000));
+    for (name, before) in [("behind", "say 'before'"), ("nothing", "nop")] {
+        let dir = fixture(
+            &format!("say-forks-{name}"),
+            &format!(
+                "says = .worker~new~start('says')\n\
+                 call SysSleep 0.3\n\
+                 {before}\n\
+                 alarm = .Alarm~new(0.4, .message~new(.worker~new, 'reads'))\n\
+                 if SysFork() = 0 then do\n\
+                 \x20 say copies('c', 100000)\n\
+                 \x20 exit 3\n\
+                 end\n\
+                 ended = SysWait() / 256\n\
+                 call lineout 'log', ended says~result; call lineout 'log'\n\
+                 ::class worker\n\
+                 ::method says\n\
+                 \x20 say copies('x', 200000)\n\
+                 \x20 return 'said'\n\
+                 ::method reads\n\
+                 \x20 call lineout 'done', ''; call lineout 'done'\n"
+            ),
+        );
+        let (code, log, written) = read_once_done(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((code, log.as_str()), (Some(0), "3 said\n"), "{name}");
+        if name == "behind" {
+            let child = "c".repeat(100_000);
+            assert!(written == format!("{said}before\n{child}\n"), "{name}");
+        } else {
+            let (says, forked): (String, String) =
+                written.chars().partition(|&letter| letter == 'x');
+            assert_eq!((says.len(), forked.len()), (200_000, 100_002), "{name}");
+        }
+    }
+}
+
+/// **A halt that ends SysFork's wait for another activity's SAY makes no child**: the call answers
+/// -1, the HALT is raised once, after it as after SysWait, and what the program said before is
+/// written.
+// spec: util.sysfork.answer
+#[test]
+fn a_signal_ends_a_fork_that_waits_for_another_activity_s_say() {
+    let dir = fixture(
+        "say-fork-halted",
+        "call on halt name h\n\
+         says = .worker~new~start('says')\n\
+         call SysSleep 0.3\n\
+         say 'before'\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         pid = SysFork()\n\
+         call lineout 'log', pid\n\
+         exit\n\
+         h: call lineout 'log', 'halt at' sigl; return\n\
+         ::class worker\n\
+         ::method says\n\
+         \x20 signal on halt name ended\n\
+         \x20 say copies('x', 200000)\n\
+         ended: return\n",
+    );
+    let ended = run(&dir, Some("halt"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (ended.code, ended.log.as_str()),
+        (Some(0), "-1\nhalt at 7\n"),
+        "{}",
+        ended.stderr
+    );
+    assert_eq!(ended.stdout.matches("before").count(), 1);
+}
+
+/// **A halt of a SAY that waits for another activity's SAY drops its own line alone**: one
+/// activity's SAY waits for room, the main activity leaves a line in the buffer of standard
+/// output, and a second activity's long SAY waits for the first. The halt of the second leaves the
+/// main activity's line, which is written as the program ends.
+// spec: instr.say.halt
+#[test]
+fn the_halt_of_a_say_behind_another_keeps_the_other_activities_lines() {
+    let dir = fixture(
+        "halt-behind",
+        "a = .message~new(.w~new, 'go', 'i', 'a', 1000, 2000)\n\
+         b = .message~new(.w~new, 'go', 'i', 'b', 100000, 1)\n\
+         a~start\n\
+         call syssleep 0.5\n\
+         say 'small'\n\
+         b~start\n\
+         call syssleep 0.2\n\
+         b~halt\n\
+         call lineout 'log', 'b' b~result\n\
+         a~halt\n\
+         call lineout 'log', 'a' a~result; call lineout 'log'\n\
+         call lineout 'done', ''; call lineout 'done'\n\
+         exit\n\
+         ::class w\n\
+         ::method go\n\
+         \x20 use arg letter, length, times\n\
+         \x20 signal on halt name h\n\
+         \x20 do times\n\
+         \x20   say copies(letter, length)\n\
+         \x20 end\n\
+         \x20 return 'ended'\n\
+         h: return 'halted'\n",
+    );
+    let (code, log, written) = read_once_done(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((code, log.as_str()), (Some(0), "b halted\na halted\n"));
+    assert!(written.ends_with("small\n"));
+    assert!(!written.contains('b'));
+}
+
+/// A program that calls itself 2,000 deep and then runs `last`, so that a report of what ends it
+/// there is longer than a pipe takes.
+fn deep(first: &str, last: &str) -> String {
+    format!(
+        "{first}\n\
+         call f 2000\n\
+         exit 0\n\
+         f: procedure; arg n\n\
+         \x20 if n = 0 then do; {last}; end\n\
+         \x20 call f n - 1\n\
+         \x20 return\n\
+         h: trapped = 1; return\n"
+    )
+}
+
+/// **The long report of a halt that nobody reads does not wait line by line**: the first line that
+/// waits for room ends the report.
+// spec: bif.charout.std.halt
+#[test]
+fn the_long_report_of_a_halt_that_nobody_reads_does_not_wait() {
+    let dir = fixture(
+        "deep-halt-report",
+        &deep(
+            "",
+            "call lineout 'begun', 'x'; call lineout 'begun'; do forever; call syssleep 1; end",
+        ),
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+    assert!(!ended.stderr.contains("Error 4.1"));
+}
+
+/// **An error report after a halt that the program took is written whole**, though standard error
+/// is read only a second after the report has filled the pipe: the signal is over by then.
+// spec: bif.charout.std.halt
+#[test]
+fn an_error_report_after_a_trapped_signal_is_whole() {
+    let dir = fixture(
+        "report-after-trap",
+        &deep(
+            "call on halt name h; trapped = 0\n\
+             call lineout 'begun', 'x'; call lineout 'begun'\n\
+             do until trapped; call syssleep 0.05; end\n\
+             call lineout 'log', 'trapped'; call lineout 'log'",
+            "x = 1 / 0",
+        ),
+    );
+    let mut command = host_process::with_default_halting_signals();
+    let mut owned = Owned::new(
+        command
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let pid = rustix::process::Pid::from_raw(owned.child().id().try_into().expect("a pid"))
+        .expect("a positive pid");
+    let there = |name: &str| {
+        let deadline = Instant::now() + BOUND;
+        while !dir.join(name).exists() {
+            assert!(Instant::now() < deadline, "no file {name}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    there("begun");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+    there("log");
+    std::thread::sleep(Duration::from_millis(1500));
+    let mut report = String::new();
+    let mut stderr = owned.child().stderr.take().expect("the error pipe");
+    stderr.read_to_string(&mut report).expect("the report read");
+    let status = owned.child().wait().expect("the program waited for");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(status.code(), Some(214));
+    assert_eq!(report.matches("call f n - 1").count(), 2000);
+    assert!(report.contains("Error 42.3"));
+}
+
+/// **A halt that no trap takes ends the traced routines it leaves, though nobody reads the
+/// trace**: their `<I<` lines do not wait for room, each in turn or at all.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_traced_routines_that_nobody_reads() {
+    let dir = fixture(
+        "trace-routines",
+        "call r 100\n\
+         exit 0\n\
+         ::routine r\n\
+         \x20 use arg n\n\
+         \x20 if n > 0 then call r n - 1\n\
+         \x20 call lineout 'begun', 'x'; call lineout 'begun'\n\
+         \x20 do forever; n = n + 1; end\n\
+         ::options trace r\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
 }

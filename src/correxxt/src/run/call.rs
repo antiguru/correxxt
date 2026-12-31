@@ -1188,7 +1188,7 @@ impl Interp {
                 Err(Failure::Exited(value)) => *value,
                 Err(_) => None,
             },
-            matches!(ended, Ok(_) | Err(Failure::Exited(_))),
+            ended.as_ref().err(),
         );
 
         // Popped on both paths, and unconditionally: `run_activation`'s own

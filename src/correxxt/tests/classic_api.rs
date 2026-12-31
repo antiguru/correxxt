@@ -137,6 +137,15 @@ fn restaging_keeps_every_library_name_in_place() {
         .expect("the slow ln is executable");
     let out = dir.join("staged");
     run_build_testbinaries(&out, &["--stage-only"]);
+    // The script leaves an unchanged library alone, so each is one byte longer than its source.
+    for library in ["librexx", "librexxapi"] {
+        let name = format!("{library}{}", std::env::consts::DLL_SUFFIX);
+        let mut staged = std::fs::OpenOptions::new()
+            .append(true)
+            .open(out.join(name))
+            .expect("the staged library opens");
+        std::io::Write::write_all(&mut staged, b"x").expect("the staged library takes a byte");
+    }
 
     let path = std::env::var_os("PATH").unwrap_or_default();
     let mut search = OsString::from(&tools);
@@ -193,6 +202,28 @@ fn restaging_keeps_every_library_name_in_place() {
         );
     }
     std::fs::remove_dir_all(dir).expect("the fixture directory is removable");
+}
+
+/// Staging libraries that are in the directory already replaces neither, so a driver that links
+/// there while another test process stages the same ones reads files that nothing renames.
+#[test]
+fn staging_the_same_libraries_again_replaces_neither() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = scratch().join(format!("stage-again-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a directory for the libraries");
+    let inodes = || {
+        run_build_testbinaries(&dir, &["--stage-only"]);
+        ["librexx", "librexxapi"].map(|library| {
+            let name = format!("{library}{}", std::env::consts::DLL_SUFFIX);
+            let link = std::fs::symlink_metadata(dir.join(&name)).expect("the link is there");
+            let file = std::fs::metadata(dir.join(&name)).expect("the library is there");
+            (link.ino(), file.ino())
+        })
+    };
+    let first = inodes();
+    assert_eq!(inodes(), first);
+    std::fs::remove_dir_all(&dir).expect("the libraries' directory is removable");
 }
 
 /// A directory holding only this workspace's `librexx.so.4` and `librexxapi.so.4`, staged once
@@ -2609,6 +2640,31 @@ fn a_halt_from_rexx_set_halt_ends_a_character_wait_on_a_pipe() {
     );
 }
 
+/// The same halt while the program waits in SysFileCopy for a writer of a named pipe: the copy
+/// answers 4. The oracle goes on waiting (Deviation 10).
+// spec: util.sysfilecopy.deviation.10
+#[test]
+fn a_halt_from_rexx_set_halt_ends_a_copy_of_a_pipe() {
+    // A directory of its own, so that it runs beside the other three.
+    let output = run_binary(
+        &driver("latehalt"),
+        "latehalt-copy",
+        &[(
+            "late.rex",
+            "address system 'rm -f f; mkfifo f; (sleep 1.5; printf x) > f &'\n\
+             signal on halt\nc = 'unset'\nc = SysFileCopy('f', 't')\n\
+             say 'after' c\nreturn 'not halted'\n\
+             halt: return 'halted' c charin('f')\n",
+        )],
+        &["late.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt from another thread=0\nrc=0 result=halted 4 x\n"
+    );
+}
+
 /// The `haltclear` driver, built as `out` (a name no other test builds, so that one test does
 /// not write it while another runs it), run once for each of `files`: what a program says can
 /// reach standard output after the driver's line for the next program. The runs' standard
@@ -3061,8 +3117,9 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
 /// which then answers what it wrote, but not one that has written nothing yet, which the system
 /// restarts: that SAY keeps waiting, as in ooRexx, and the driver's alarm ends it. Buffered output
 /// that waits for room once the program has ended is broken off by the signal too, which no
-/// program then takes, so the host's own action for it applies.
-// spec: instr.say.halt
+/// program then takes, so the host's own action for it applies. A halt that the host asks for
+/// with `RexxSetHalt` from another thread ends the SAY too, and a trace line that waits for room.
+// spec: instr.say.halt bif.charout.std.halt
 #[test]
 fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
     let files = [
@@ -3074,6 +3131,11 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
             "buffered.rex",
             "do 50; say copies('x', 1000); end\nreturn 'ended'\n",
         ),
+        (
+            "trace.rex",
+            "signal on halt name h\ntrace c\naddress system 'true'\nreturn 'ended'\n\
+             h: return 'halted'\n",
+        ),
     ];
     for (arguments, expected) in [
         (
@@ -3082,6 +3144,16 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
         ),
         (
             &["say.rex", "caller"][..],
+            Some("halted, own handler not set\n"),
+        ),
+        // Native code's halt ends the write too: a thread of the pool makes it while the
+        // activity waits off the baton for it, or for a halt.
+        (
+            &["say.rex", "sethalt"][..],
+            Some("halted, own handler not set\n"),
+        ),
+        (
+            &["trace.rex", "sethalt", "error", "full"][..],
             Some("halted, own handler not set\n"),
         ),
         (
@@ -3126,6 +3198,37 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
             ),
         }
     }
+}
+
+/// A halting signal that one instance's program has taken breaks off no later write, of another
+/// instance's program, also one created only after it, or of its own: each is written whole, though
+/// the stream has no room for a second, and answers so.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_that_one_instance_took_leaves_later_writes_whole() {
+    for stream in ["error", "output"] {
+        let output = run_driver("twostreams", &[], &[stream]);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "first: halted\nsecond: 0 READY\nwhole\nfirst: 0 READY\nwhole\n\
+             third: 0 READY\nwhole\n",
+            "{stream}: {output:?}"
+        );
+    }
+}
+
+/// A halting signal ends the write of a long report that a host's `DisplayCondition` makes to a
+/// standard error that nobody reads: the rest of the report's lines do not wait for room each in
+/// turn.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_report_that_a_host_displays() {
+    let output = run_driver("displaylong", &[], &[]);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "displayed 42\n",
+        "{output:?}"
+    );
 }
 
 /// The signals of a host whose programs have ended do what the host has them do: its SIGTERM and

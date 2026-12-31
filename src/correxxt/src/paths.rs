@@ -112,15 +112,28 @@ pub(crate) fn normalize_bytes(path: &[u8], cwd: &[u8]) -> Vec<u8> {
     windows_full_name(path, cwd, |_| None)
 }
 
-/// The names that Windows keeps for a device in every directory.
+/// The device that `path`, spelled with `\\`, names on Windows: `NUL` in every directory, and the
+/// others only with no directory before them, as Windows Server 2025 reads them. The dots, blanks
+/// and colons after the name are not part of it.
 #[cfg(any(windows, test))]
-fn is_device_name(name: &[u8]) -> bool {
-    let upper = name.to_ascii_uppercase();
-    match upper.as_slice() {
-        b"CON" | b"PRN" | b"AUX" | b"NUL" => true,
-        [b'C', b'O', b'M', digit] | [b'L', b'P', b'T', digit] => (b'1'..=b'9').contains(digit),
-        _ => false,
+fn device_name(path: &[u8]) -> Option<&[u8]> {
+    let start = path.iter().rposition(|&byte| byte == b'\\');
+    let last = start.map_or(path, |start| &path[start + 1..]);
+    let ends = (last.iter()).rposition(|byte| !matches!(byte, b'.' | b' ' | b':'))?;
+    let name = &last[..=ends];
+    // Only the first part of a path can have a drive before its name.
+    if let [_, b':', name @ ..] = name
+        && start.is_none()
+    {
+        return name.eq_ignore_ascii_case(b"NUL").then_some(name);
     }
+    let device = match name.to_ascii_uppercase().as_slice() {
+        b"NUL" => true,
+        b"CON" | b"PRN" | b"AUX" | b"CONIN$" | b"CONOUT$" => start.is_none(),
+        [b'C', b'O', b'M', b'1'..=b'9'] | [b'L', b'P', b'T', b'1'..=b'9'] => start.is_none(),
+        _ => false,
+    };
+    device.then_some(name)
 }
 
 /// The full name of `path` on Windows, as ooRexx gives it there (`bif.qualify.windows`): made
@@ -146,12 +159,8 @@ pub(crate) fn windows_full_name(
     if spelled.starts_with(br"\\?\") || spelled.starts_with(br"\\.\") {
         return spelled;
     }
-    let last = spelled
-        .rsplit(|byte| *byte == b'\\')
-        .next()
-        .unwrap_or_default();
-    if is_device_name(last) {
-        return last.to_vec();
+    if let Some(device) = device_name(&spelled) {
+        return device.to_vec();
     }
     // Where the name ends with a separator decides, not the directory it is joined to.
     let ends_divided = spelled.ends_with(b"\\");
@@ -543,6 +552,19 @@ mod windows_name_tests {
             (b"COM1", b"C:\\T\\one\\two", b"COM1"),
             (b"nul.txt", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\nul.txt"),
             (b"C:\\a\\NUL", b"C:\\T\\one\\two", b"NUL"),
+            (b"C:NUL", b"C:\\T\\one\\two", b"NUL"),
+            (b"a/nul:", b"C:\\T\\one\\two", b"nul"),
+            (b"NUL .", b"C:\\T\\one\\two", b"NUL"),
+            (b"com1::", b"C:\\T\\one\\two", b"com1"),
+            (b"COM0", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\COM0"),
+            (b"CONIN$", b"C:\\T\\one\\two", b"CONIN$"),
+            (
+                b"a\\CONIN$",
+                b"C:\\T\\one\\two",
+                b"C:\\T\\one\\two\\a\\CONIN$",
+            ),
+            (b"..\\COM1", b"C:\\T\\one\\two", b"C:\\T\\one\\COM1"),
+            (b"C:\\COM1", b"C:\\T\\one\\two", b"C:\\COM1"),
             (b"z:b", b"C:\\T\\one\\two", b"Z:\\b"),
             (b"Z:\\q", b"C:\\T\\one\\two", b"Z:\\q"),
             (b"C:\\a\\ ", b"C:\\T\\one\\two", b"C:\\a\\"),

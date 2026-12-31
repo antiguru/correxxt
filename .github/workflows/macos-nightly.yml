@@ -175,41 +175,8 @@ jobs:
           rmdir third_party
           test ! -e third_party
           test ! -e build && test ! -L build
-      - id: revisions
-        name: Read the pinned revisions
-        run: |
-          ootest=$(sed -n 's/^OOTEST_REVISION=//p' scripts/setup-third-party.sh)
-          oodocs=$(sed -n 's/^OODOCS_REVISION=//p' scripts/setup-third-party.sh)
-          test -n "$ootest" && test -n "$oodocs"
-          echo "ootest=$ootest" >> "$GITHUB_OUTPUT"
-          echo "oodocs=$oodocs" >> "$GITHUB_OUTPUT"
-      - id: checkouts
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            ootest
-            oodocs/rexxref
-          key: standalone-checkouts-${{ runner.os }}-${{ steps.revisions.outputs.ootest }}-${{ steps.revisions.outputs.oodocs }}
-      - name: Install svn
-        # The checkouts below, and the extractor tests, which ask the oodocs working copy for its
-        # revision.
-        run: brew install subversion
       - name: Fetch the ooTest and documentation checkouts
-        if: steps.checkouts.outputs.cache-hit != 'true'
-        env:
-          SVN: https://svn.code.sf.net/p/oorexx/code-0
-        run: |
-          svn checkout -q -r "${{ steps.revisions.outputs.ootest }}" "$SVN/test/branches/5.3.0/trunk" ootest
-          svn checkout -q -r "${{ steps.revisions.outputs.oodocs }}" "$SVN/docs/branches/5.3.0/trunk/rexxref" oodocs/rexxref
-      - name: Save the checkouts
-        # Saved here rather than at the job's end, which a failing test run never reaches.
-        if: steps.checkouts.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ootest
-            oodocs/rexxref
-          key: ${{ steps.checkouts.outputs.cache-primary-key }}
+        run: scripts/setup-third-party.sh --standalone
       - name: Check the standalone inputs
         run: python3 scripts/test_preflight.py --standalone
       - name: Install nextest
