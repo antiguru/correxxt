@@ -69,6 +69,12 @@ and `shard` keeps none. The tests that do read the tree are held out by the `def
 against the test archive (`scripts/check_standalone_filter.rex`), so a renamed test cannot leave the
 filter unnoticed.
 
+The six Linux shards are planned by estimated test cost, not by count. The archive build uses
+the actual selected non-ignored standalone list and the compact historical costs in
+`ci/nextest-shard-costs.txt`; unknown tests receive the same small positive default. It checks
+each exact mask with nextest itself, then verifies that their effective lists are disjoint and
+cover the selected list. The root-only test step is unchanged.
+
 The Test Suite's APT setup action caches downloaded `.deb` files, not installed
 packages or indexes. Its key includes the distribution, runner image, architecture,
 package request and week; compatible earlier caches can seed a new one. The
