@@ -3156,7 +3156,33 @@ impl Interp {
         Condition
     }
 
-    /// Holds the running command handler's [`TrappedWrite`](crate::TrappedWrite), if it has one, in
+    /// Holds `failure`, which a source or a target of the running command
+    /// handler's redirection raised, and answers whether a trap of the code that
+    /// sent the command takes it.
+    ///
+    /// The handler can't be left from here, so it runs on, sees the condition as
+    /// one it holds, and can clear it or raise another. The trap takes this one
+    /// all the same.
+    pub(crate) fn hold_redirected(&mut self, failure: Failure) -> bool {
+        let trapped = matches!(&failure, Failure::Raised(raised) if !raised.travels());
+        self.hold_native_condition(failure);
+        if trapped {
+            let frame = self.native_frame_mut();
+            frame.trapped = match (&frame.raised, &frame.levels) {
+                (Some(Failure::Raised(raised)), Some(levels)) => {
+                    Some(Box::new(crate::TrappedLine {
+                        raised: raised.clone(),
+                        entries: frame.entries,
+                        levels: levels.clone(),
+                    }))
+                }
+                _ => None,
+            };
+        }
+        trapped
+    }
+
+    /// Holds the running command handler's [`TrappedLine`](crate::TrappedLine), if it has one, in
     /// place of any condition the handler holds, and answers whether it had one.
     fn hold_trapped_write(&mut self) -> bool {
         let frame = self.native_frame_mut();

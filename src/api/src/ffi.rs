@@ -6388,7 +6388,7 @@ unsafe fn requester_of(instance: *mut RexxInstance_) -> Option<Requester> {
 mod redirector {
     use super::{Addressed, Need, Redirection, Redirector, addressed, bytes_of, owner_of};
     use crate::layout::{CSTRING, RexxIORedirectorContext_, logical_t};
-    use crate::redirect::Written;
+    use crate::redirect::{Take, Taken, Written};
 
     /// The redirection `context` is over.
     ///
@@ -6428,6 +6428,35 @@ mod redirector {
         }
     }
 
+    /// The running call that `redirection` was handed to, where it is in reach.
+    fn call_of<'a>(redirection: &Redirection<'a>) -> Addressed<'a> {
+        // SAFETY: the exit context is the one that the running call was handed
+        // with this redirection, which borrows it.
+        unsafe { addressed(redirection.exit.as_ptr(), Need::Run) }
+    }
+
+    /// What `member` reads. A line is read from its source before the member
+    /// returns, and a condition that the source raises is held for the call as
+    /// one that a message it sends raises is. Where the call is out of reach, as
+    /// from another thread, nothing is read.
+    ///
+    /// # Safety
+    /// As [`redirector_of`].
+    unsafe fn read(
+        context: *mut RexxIORedirectorContext_,
+        member: impl FnOnce(&Redirector, Take<'_>) -> Option<(*const u8, usize)>,
+    ) -> Option<(*const u8, usize)> {
+        // SAFETY: as the caller guarantees.
+        let redirection = unsafe { redirection_of(context) };
+        member(
+            redirection.redirector,
+            &mut |rest| match call_of(redirection) {
+                Addressed::Here(activation, _) => activation.read_redirected(rest),
+                Addressed::Elsewhere(..) | Addressed::Refused => Taken::Nothing,
+            },
+        )
+    }
+
     /// `ReadInput`: the next line, null past the last or with no input. The
     /// bytes live until the command's handler returns.
     ///
@@ -6440,7 +6469,7 @@ mod redirector {
         length: *mut usize,
     ) {
         // SAFETY: the caller guarantees the context and the writes.
-        unsafe { answer(data, length, redirector_of(context).read_line()) };
+        unsafe { answer(data, length, read(context, Redirector::read_line)) };
     }
 
     /// `ReadInputBuffer`: every line not yet read as one buffer.
@@ -6453,7 +6482,7 @@ mod redirector {
         length: *mut usize,
     ) {
         // SAFETY: the caller guarantees the context and the writes.
-        unsafe { answer(data, length, redirector_of(context).read_buffer()) };
+        unsafe { answer(data, length, read(context, Redirector::read_buffer)) };
     }
 
     /// One of the write members. Each line goes to its target before the member
@@ -6477,13 +6506,9 @@ mod redirector {
         }) else {
             return;
         };
-        let mut give = |error, line: &[u8]| {
-            // SAFETY: the exit context is the one that the running call was
-            // handed with this redirector context.
-            match unsafe { addressed(redirection.exit.as_ptr(), Need::Run) } {
-                Addressed::Here(activation, _) => activation.write_redirected(error, line),
-                Addressed::Elsewhere(..) | Addressed::Refused => Written::Kept,
-            }
+        let mut give = |error, line: &[u8]| match call_of(redirection) {
+            Addressed::Here(activation, _) => activation.write_redirected(error, line),
+            Addressed::Elsewhere(..) | Addressed::Refused => Written::Kept,
         };
         let redirector = redirection.redirector;
         if buffered {
@@ -9319,12 +9344,8 @@ mod tests {
     fn a_redirecting_handler_reads_and_writes_each_stream() {
         let mut host = FakeHost::new();
         let handler = crate::load::CommandHandler::redirecting(copying_handler);
-        let redirector = crate::redirect::Redirector::new(
-            Some(vec![b"one".to_vec(), Vec::new(), b"three".to_vec()]),
-            true,
-            true,
-            false,
-        );
+        host.input = [b"one".to_vec(), Vec::new(), b"three".to_vec()].into();
+        let redirector = crate::redirect::Redirector::new(true, true, true, false);
         let (answered, _, _) = run_handler(&mut host, &handler, &redirector);
         let flags = answered.expect("the handler answers").expect("a string");
         assert_eq!(host.bytes(flags).as_deref(), Some(b"111101".as_slice()));

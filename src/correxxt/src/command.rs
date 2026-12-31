@@ -913,7 +913,7 @@ impl Interp {
         #[cfg(windows)]
         if let Some(act) = internal_windows::act_of(self, &handler, command) {
             if let Some(context) = io {
-                context.begin(self)?;
+                context.begin_child(self)?;
             }
             let ended = Waited {
                 rc: internal_windows::run(self, act),
@@ -934,7 +934,7 @@ impl Interp {
         }
         self.share_session_queue()?;
         if let Some(context) = io {
-            context.begin(self)?;
+            context.begin_child(self)?;
         }
         self.hand_over_output();
         let switch_mode = self.child_switch_mode();
@@ -1208,9 +1208,9 @@ impl Interp {
 
     /// The call of a handler an extension registered: a direct one refuses
     /// any redirection with 98.921, and a redirecting one reads and writes
-    /// through `io`, whose lines reach their targets as it writes them, and a
-    /// part line once it returns, also when a condition that it raised ended it
-    /// (`r[instr.address.with.ended]`).
+    /// through `io`. A line is read when it asks for it, and one that it writes
+    /// reaches its target at the write, but a part line once it returns, also
+    /// when a condition that it raised ended it (`r[instr.address.with.ended]`).
     ///
     /// `RC` is the object the handler returned, or `.false` for none, and
     /// the status is `Normal` unless it raised `ERROR` or `FAILURE`.

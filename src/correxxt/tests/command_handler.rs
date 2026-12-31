@@ -427,3 +427,68 @@ refused:
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
     assert_eq!(output.status.code(), Some(0), "the exit status");
 }
+
+/// The items of an array that the handler empties outlive a collection between two reads, and the file of a named one is
+/// closed when a command ends that left some of it unread.
+#[test]
+fn an_input_read_in_part_keeps_its_items_and_closes_its_file() {
+    let dir = scratch("input-read-in-part");
+    let program = dir.join("part.rex");
+    std::fs::write(
+        &program,
+        r#"
+x = .commandhandler~register('part', .reader~new)
+.local~itemsLeft = .array~of(.item~new('a'), .item~new('b'))
+address part 'all' with input using (.itemsLeft)
+call lineout 'part.txt', 'one'
+call lineout 'part.txt', 'two'
+call lineout 'part.txt'
+before = open()
+do 20
+  address part 'one' with input stream ('part.txt')
+end
+say open() - before
+do 20
+  call refused
+end
+say open() - before
+exit
+refused:
+  signal on any
+  address part 'one' with input stream ('part.txt') output stream ('no/such/directory/out.txt')
+any:
+  return
+open:
+  if \.file~new('/proc/self/fd')~isDirectory then return 0
+  x = SysFileTree('/proc/self/fd/*', 'fd.', 'BO')
+  return fd.0
+::class reader inherit CommandHandler
+::method command
+  use arg command, caller
+  line = caller~input~lineIn
+  if command = 'one' then return 0
+  .itemsLeft~empty
+  x = gc('FORCE')
+  do 1000
+    x = copies('filler', 100)
+  end
+  say line caller~input~lineIn
+  return 0
+::class item
+::method init
+  expose text
+  use arg text
+::method makeString
+  expose text
+  return text
+"#,
+    )
+    .expect("the program");
+    let output = run_rexx(&["part.rex"], &dir, None);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "a b\n0\n0\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

@@ -520,12 +520,11 @@ impl Interp {
 
     /// The next line of the running command `at`'s input, or `None` at its
     /// end or with none.
-    pub(crate) fn command_read_line(&self, at: usize) -> Option<Vec<u8>> {
-        self.environments.states[at]
-            .io
-            .as_ref()?
-            .context
-            .read_line()
+    pub(crate) fn command_read_line(&mut self, at: usize) -> Result<Option<Vec<u8>>, Failure> {
+        let Some(io) = &self.environments.states[at].io else {
+            return Ok(None);
+        };
+        Rc::clone(&io.context).read_line(self)
     }
 
     /// Writes `lines` to the output, or the error where `error` says so, of
@@ -858,7 +857,21 @@ impl Interp {
             .as_ref()
             .map(|io| Rc::clone(&io.context));
         match kind {
-            NativeKind::System(handler) => self.forward_to_system(cself, &handler, command, io),
+            NativeKind::System(handler) => {
+                let read = match &io {
+                    None => None,
+                    Some(io) => io.read_rest(self)?,
+                };
+                let Some(raised) = read.and_then(|read| read.raised) else {
+                    return self.forward_to_system(cself, &handler, command, io);
+                };
+                self.beside_condition(|interp| {
+                    interp
+                        .forward_to_system(cself, &handler, command, io)
+                        .map(|_| ())
+                })?;
+                Err(raised)
+            }
             NativeKind::Registered(handler) => {
                 if io.is_some() && !handler.redirects() {
                     return Err(Raised::redirection_not_supported(name).into());
@@ -867,9 +880,6 @@ impl Interp {
                     None => Redirector::unrequested(),
                     Some(io) => io.redirector(),
                 };
-                if let Some(io) = &io {
-                    io.hand_on_input();
-                }
                 let handled = self.run_command_handler(&handler, name, command, &redirector, io)?;
                 let (out, err) = redirector.finish();
                 self.forwarded_lines(cself, out, err)?;
@@ -912,9 +922,6 @@ impl Interp {
     ) -> Result<CommandOutcome, Failure> {
         #[cfg(windows)]
         if let Some(act) = super::internal_windows::act_of(self, handler, command) {
-            if let Some(io) = &io {
-                io.hand_on_input();
-            }
             return Ok(CommandOutcome::of(super::internal_windows::run(self, act)));
         }
         #[cfg(not(windows))]
@@ -931,9 +938,6 @@ impl Interp {
             io.as_ref().is_some_and(|io| io.redirects_error()),
         ];
         let started = start(self, handler, command, io.as_deref(), switch_mode)?;
-        if let Some(io) = &io {
-            io.hand_on_input();
-        }
         let shared = io.as_ref().is_some_and(|io| io.shares_one_target());
         let waited = match started {
             Child::Ran(waited) => waited,
