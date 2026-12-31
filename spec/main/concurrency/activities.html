@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="activities"><a class="header" href="#activities">Activities</a></h1>
 <p class="references">rexxref: Concurrency; Concurrency &gt; Early Reply; Concurrency &gt; Message Objects</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-16">D16</a>, <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-67">D67</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-16">D16</a>, <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-22">D22</a>, <a href="../deviations.html#deviation-67">D67</a></p>
 <p>A program is run by an activity: a thread of control that runs the clauses of
 the program one after another, keeps the calls it has made, each with the
 variables that the rules of its call give it. A program starts with one
@@ -1121,6 +1121,15 @@ call sysfiledelete 'a7zqself.rex'
 <pre><code class="language-output">rc 120
 running
 </code></pre>
+<div class="rule" id="r-conc.activities.deviation.22"><a href="#r-conc.activities.deviation.22">[conc.activities.deviation.22]</a> <a class="deviation-link" href="../deviations.html#deviation-22">Deviation 22</a></div>
+<p>An activity goes on until it waits, ends or has run for some time while another
+is ready, and the ones that are ready then run in the order in which they became
+ready (<a href="../deviations.html#deviation-22">Deviation 22</a>). So activities that run for a short time each run one after
+the other, in the order in which the program started them, and the code after a
+<code>reply</code> runs once the sender waits or has run for some time. How long that time is
+is not specified, so a program still has to order its activities as <a href="#r-conc.activities.order">the order
+rule</a> says. On ooRexx their order differs from run to
+run, and their clauses mix.</p>
 <div class="rule" id="r-conc.activities.deviation.67"><a href="#r-conc.activities.deviation.67">[conc.activities.deviation.67]</a> <a class="deviation-link" href="../deviations.html#deviation-67">Deviation 67</a></div>
 <p>An error that ends a started message and that nothing traps is reported by the
 message's activity with the line that raised it, and again by the activity

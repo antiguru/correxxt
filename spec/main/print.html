@@ -112866,7 +112866,7 @@ asks for results in a fixed order; it never relies on how long an activity
 takes, and the output of such an example is the same on every run.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="activities"><a class="header" href="#activities">Activities</a></h1>
 <p class="references">rexxref: Concurrency; Concurrency &gt; Early Reply; Concurrency &gt; Message Objects</p>
-<p class="deviations">Deviations: <a href="concurrency/../deviations.html#deviation-16">D16</a>, <a href="concurrency/../deviations.html#deviation-20">D20</a>, <a href="concurrency/../deviations.html#deviation-67">D67</a></p>
+<p class="deviations">Deviations: <a href="concurrency/../deviations.html#deviation-16">D16</a>, <a href="concurrency/../deviations.html#deviation-20">D20</a>, <a href="concurrency/../deviations.html#deviation-22">D22</a>, <a href="concurrency/../deviations.html#deviation-67">D67</a></p>
 <p>A program is run by an activity: a thread of control that runs the clauses of
 the program one after another, keeps the calls it has made, each with the
 variables that the rules of its call give it. A program starts with one
@@ -113812,6 +113812,15 @@ call sysfiledelete 'a7zqself.rex'
 <pre><code class="language-output">rc 120
 running
 </code></pre>
+<div class="rule" id="r-conc.activities.deviation.22"><a href="concurrency/activities.html#r-conc.activities.deviation.22">[conc.activities.deviation.22]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-22">Deviation 22</a></div>
+<p>An activity goes on until it waits, ends or has run for some time while another
+is ready, and the ones that are ready then run in the order in which they became
+ready (<a href="concurrency/../deviations.html#deviation-22">Deviation 22</a>). So activities that run for a short time each run one after
+the other, in the order in which the program started them, and the code after a
+<code>reply</code> runs once the sender waits or has run for some time. How long that time is
+is not specified, so a program still has to order its activities as <a href="concurrency/activities.html#r-conc.activities.order">the order
+rule</a> says. On ooRexx their order differs from run to
+run, and their clauses mix.</p>
 <div class="rule" id="r-conc.activities.deviation.67"><a href="concurrency/activities.html#r-conc.activities.deviation.67">[conc.activities.deviation.67]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-67">Deviation 67</a></div>
 <p>An error that ends a started message and that nothing traps is reported by the
 message's activity with the line that raised it, and again by the activity
@@ -119179,7 +119188,7 @@ live object. The API does not define such a use, and ooRexx may reach the
 object that took the collected one's place (<a href="native/../deviations.html#deviation-95">Deviation
 95</a>).</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-10">D10</a>, <a href="native/../deviations.html#deviation-19">D19</a>, <a href="native/../deviations.html#deviation-23">D23</a>, <a href="native/../deviations.html#deviation-166">D166</a>, <a href="native/../deviations.html#deviation-176">D176</a>, <a href="native/../deviations.html#deviation-177">D177</a>, <a href="native/../deviations.html#deviation-178">D178</a>, <a href="native/../deviations.html#deviation-235">D235</a>, <a href="native/../deviations.html#deviation-298">D298</a></p>
+<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-10">D10</a>, <a href="native/../deviations.html#deviation-19">D19</a>, <a href="native/../deviations.html#deviation-23">D23</a>, <a href="native/../deviations.html#deviation-24">D24</a>, <a href="native/../deviations.html#deviation-166">D166</a>, <a href="native/../deviations.html#deviation-176">D176</a>, <a href="native/../deviations.html#deviation-177">D177</a>, <a href="native/../deviations.html#deviation-178">D178</a>, <a href="native/../deviations.html#deviation-235">D235</a>, <a href="native/../deviations.html#deviation-298">D298</a></p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="native/index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -119449,7 +119458,7 @@ start 1
 gave it, and, while a native call runs on it, that call's. A callback made
 through a call's context from another thread is <a href="native/threads.html#r-native.threads.context.deviation.19">Deviation
 19</a>, and a context kept from one call and used in another is
-<a href="native/../deviations.html#deviation-24">Deviation 24</a>; neither has an example, because ooRexx ends
+<a href="native/threads.html#r-native.threads.context.deviation.24">Deviation 24</a>; neither has an example, because ooRexx ends
 the process or hangs on both. Ending the interpreter belongs to the program
 that created it, which for a program run by <code>rexx</code> is <code>rexx</code> itself, so what
 native code that asks for the end achieves is not specified.</p>
@@ -119471,6 +119480,14 @@ A callback through the context of an attached thread, made after that thread
 detached from it, does not wait: it is refused at once and answers the failure
 value of the member, without running anything. ooRexx aborts the process in
 that case too.</p>
+<div class="rule" id="r-native.threads.context.deviation.24"><a href="native/threads.html#r-native.threads.context.deviation.24">[native.threads.context.deviation.24]</a> <a class="deviation-link" href="native/../deviations.html#deviation-24">Deviation 24</a></div>
+<p>The call context of a native call that runs on one activity, used by the native
+call of another, answers <code>GetContextDigits</code>, <code>GetContextFuzz</code>, <code>GetContextForm</code> and
+<code>GetRoutine</code> as it does in its own call. Every other query of the calling code,
+such as <code>GetContextVariable</code>, <code>SetContextVariable</code>, <code>GetArguments</code> or
+<code>GetCallerContext</code>, does nothing and answers the failure value of the member, and
+the call that used it raises error 98.983 once it returns (<a href="native/../deviations.html#deviation-24">Deviation 24</a>). In
+ooRexx some of these queries crash and others hang.</p>
 <div class="rule" id="r-native.threads.members"><a href="native/threads.html#r-native.threads.members">[native.threads.members]</a></div>
 <p>The members of the thread interface that store into or fetch from an array, a
 stem, a supplier, a directory or a string table, that ask an object whether it
@@ -164363,11 +164380,11 @@ returns.</p>
 <p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.21"><code>conc.halt.deviation.21</code></a>. Cited in <a href="environment/invocation.html">Invocation</a>.</p>
 <h2 id="deviation-22"><a class="header" href="#deviation-22">22. One schedule for racing activities</a></h2>
 <p>Activities switch only at slice ends, waits and ends, chosen by one
-scheduler, so a program whose ooRexx output depends on thread timing gets
-one order here, which ooRexx may give rarely or not at all. This covers how
-a REPLY's sender and continuation interleave and the clause at which a HALT
-from another activity lands.</p>
-<p class="deviation-uses">Cited in <a href="concurrency/activities.html">Activities</a>, <a href="concurrency/locks.html">Locks</a>, <a href="concurrency/halt.html">Halt and program end</a>.</p>
+scheduler, so a short program whose ooRexx output depends on thread timing
+gets one order here (<a href="concurrency/activities.html#r-conc.activities.deviation.22">rule</a>), which ooRexx may
+give rarely or not at all. This covers how a REPLY's sender and continuation
+interleave and the clause at which a HALT from another activity lands.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.22"><code>conc.activities.deviation.22</code></a>. Cited in <a href="concurrency/locks.html">Locks</a>, <a href="concurrency/halt.html">Halt and program end</a>.</p>
 <h2 id="deviation-23"><a class="header" href="#deviation-23">23. Threads of native calls</a></h2>
 <p>Successive native calls of one activity may run on different threads, so a
 thread-affine extension sees more than one thread, and one thread may run the
@@ -164381,9 +164398,10 @@ callbacks raises <code>11.1</code> differs too.</p>
 <p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.named.deviation.23"><code>native.threads.named.deviation.23</code></a>.</p>
 <h2 id="deviation-24"><a class="header" href="#deviation-24">24. A call context used by another activity</a></h2>
 <p>A native call context kept and used from another activity's call answers its
-digits, fuzz, form and routine, and raises <code>98.983</code> for every other query.
+digits, fuzz, form and routine, and raises <code>98.983</code> for every other query
+(<a href="native/threads.html#r-native.threads.context.deviation.24">rule</a>).
 In ooRexx some of those queries crash and others hang.</p>
-<p class="deviation-uses">Cited in <a href="native/threads.html">Threads and halting</a>.</p>
+<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.context.deviation.24"><code>native.threads.context.deviation.24</code></a>.</p>
 <h2 id="deviation-25"><a class="header" href="#deviation-25">25. DO loop tests on a user comparison</a></h2>
 <p>When a DO loop's TO test or BY direction test calls a comparison method of an
 object, the answer is read as a logical value, as WHILE reads one: <code>1</code> ends

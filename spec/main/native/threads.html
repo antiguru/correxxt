@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-19">D19</a>, <a href="../deviations.html#deviation-23">D23</a>, <a href="../deviations.html#deviation-166">D166</a>, <a href="../deviations.html#deviation-176">D176</a>, <a href="../deviations.html#deviation-177">D177</a>, <a href="../deviations.html#deviation-178">D178</a>, <a href="../deviations.html#deviation-235">D235</a>, <a href="../deviations.html#deviation-298">D298</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-19">D19</a>, <a href="../deviations.html#deviation-23">D23</a>, <a href="../deviations.html#deviation-24">D24</a>, <a href="../deviations.html#deviation-166">D166</a>, <a href="../deviations.html#deviation-176">D176</a>, <a href="../deviations.html#deviation-177">D177</a>, <a href="../deviations.html#deviation-178">D178</a>, <a href="../deviations.html#deviation-235">D235</a>, <a href="../deviations.html#deviation-298">D298</a></p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -444,7 +444,7 @@ start 1
 gave it, and, while a native call runs on it, that call's. A callback made
 through a call's context from another thread is <a href="#r-native.threads.context.deviation.19">Deviation
 19</a>, and a context kept from one call and used in another is
-<a href="../deviations.html#deviation-24">Deviation 24</a>; neither has an example, because ooRexx ends
+<a href="#r-native.threads.context.deviation.24">Deviation 24</a>; neither has an example, because ooRexx ends
 the process or hangs on both. Ending the interpreter belongs to the program
 that created it, which for a program run by <code>rexx</code> is <code>rexx</code> itself, so what
 native code that asks for the end achieves is not specified.</p>
@@ -466,6 +466,14 @@ A callback through the context of an attached thread, made after that thread
 detached from it, does not wait: it is refused at once and answers the failure
 value of the member, without running anything. ooRexx aborts the process in
 that case too.</p>
+<div class="rule" id="r-native.threads.context.deviation.24"><a href="#r-native.threads.context.deviation.24">[native.threads.context.deviation.24]</a> <a class="deviation-link" href="../deviations.html#deviation-24">Deviation 24</a></div>
+<p>The call context of a native call that runs on one activity, used by the native
+call of another, answers <code>GetContextDigits</code>, <code>GetContextFuzz</code>, <code>GetContextForm</code> and
+<code>GetRoutine</code> as it does in its own call. Every other query of the calling code,
+such as <code>GetContextVariable</code>, <code>SetContextVariable</code>, <code>GetArguments</code> or
+<code>GetCallerContext</code>, does nothing and answers the failure value of the member, and
+the call that used it raises error 98.983 once it returns (<a href="../deviations.html#deviation-24">Deviation 24</a>). In
+ooRexx some of these queries crash and others hang.</p>
 <div class="rule" id="r-native.threads.members"><a href="#r-native.threads.members">[native.threads.members]</a></div>
 <p>The members of the thread interface that store into or fetch from an array, a
 stem, a supplier, a directory or a string table, that ask an object whether it

@@ -454,11 +454,11 @@ returns.</p>
 <p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.21"><code>conc.halt.deviation.21</code></a>. Cited in <a href="environment/invocation.html">Invocation</a>.</p>
 <h2 id="deviation-22"><a class="header" href="#deviation-22">22. One schedule for racing activities</a></h2>
 <p>Activities switch only at slice ends, waits and ends, chosen by one
-scheduler, so a program whose ooRexx output depends on thread timing gets
-one order here, which ooRexx may give rarely or not at all. This covers how
-a REPLY's sender and continuation interleave and the clause at which a HALT
-from another activity lands.</p>
-<p class="deviation-uses">Cited in <a href="concurrency/activities.html">Activities</a>, <a href="concurrency/locks.html">Locks</a>, <a href="concurrency/halt.html">Halt and program end</a>.</p>
+scheduler, so a short program whose ooRexx output depends on thread timing
+gets one order here (<a href="concurrency/activities.html#r-conc.activities.deviation.22">rule</a>), which ooRexx may
+give rarely or not at all. This covers how a REPLY's sender and continuation
+interleave and the clause at which a HALT from another activity lands.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.22"><code>conc.activities.deviation.22</code></a>. Cited in <a href="concurrency/locks.html">Locks</a>, <a href="concurrency/halt.html">Halt and program end</a>.</p>
 <h2 id="deviation-23"><a class="header" href="#deviation-23">23. Threads of native calls</a></h2>
 <p>Successive native calls of one activity may run on different threads, so a
 thread-affine extension sees more than one thread, and one thread may run the
@@ -472,9 +472,10 @@ callbacks raises <code>11.1</code> differs too.</p>
 <p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.named.deviation.23"><code>native.threads.named.deviation.23</code></a>.</p>
 <h2 id="deviation-24"><a class="header" href="#deviation-24">24. A call context used by another activity</a></h2>
 <p>A native call context kept and used from another activity's call answers its
-digits, fuzz, form and routine, and raises <code>98.983</code> for every other query.
+digits, fuzz, form and routine, and raises <code>98.983</code> for every other query
+(<a href="native/threads.html#r-native.threads.context.deviation.24">rule</a>).
 In ooRexx some of those queries crash and others hang.</p>
-<p class="deviation-uses">Cited in <a href="native/threads.html">Threads and halting</a>.</p>
+<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.context.deviation.24"><code>native.threads.context.deviation.24</code></a>.</p>
 <h2 id="deviation-25"><a class="header" href="#deviation-25">25. DO loop tests on a user comparison</a></h2>
 <p>When a DO loop's TO test or BY direction test calls a comparison method of an
 object, the answer is read as a logical value, as WHILE reads one: <code>1</code> ends
