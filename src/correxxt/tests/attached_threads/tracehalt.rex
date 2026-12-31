@@ -1,12 +1,11 @@
-/* A destination's guarded LINEOUT loops for ever while a started activity is ready from its
-   first second, and a thread of the extension, which never attaches, calls Halt through the
-   instance twenty seconds in. LINEOUT traps the HALT and answers every later line at once, and the
-   started activity has ended before it.
+/* A destination's guarded LINEOUT traps HALT. Start the unattached native thread's seven-second
+   timer after installing the trap in the delivery itself. A second activity observes the entered
+   delivery and must progress before the HALT reaches LINEOUT. LINEOUT traps it once and
+   answers later lines at once.
    spec: instr.trace.delivery.owner, conc.halt.signal */
 s = .sink~new
 .traceoutput~destination(s)
 m = .setter~new~start('go')
-call AtHaltAfter 20000
 say 'start'
 trace r
 x = 1
@@ -22,14 +21,20 @@ say 'done, halted' s~halted
   expose halted
   if halted then return 0
   signal on halt
+  if AtHaltAfter(7000) = 0 then exit 1
+  call AtStart
   do forever; end
 halt:
-  halted = 1
+  if AtOpened() = 0 then exit 1
+  halted = halted + 1
   return 0
 ::class setter
 ::method go
   signal on halt
-  call syssleep 0.2
+  do while AtStarted() = 0
+    call syssleep 0.01
+  end
+  call AtOpen
   return
 halt:
   return

@@ -92,9 +92,10 @@
 //   `AtSendReporting` does. `AtAttached` answers 1 once that thread has attached, and 0 before.
 // * `AtHalt(milliseconds)` blocks for `milliseconds`, then calls `Halt` through the instance the
 //   call's thread context links, and answers 1. `AtTrace(on)` calls `SetTrace` through it.
-// * `AtStart()`, called by a method, notes that the method has started. `AtHaltStarted()` opens
-//   what `AtOpen` opens, blocks until a method has called `AtStart`, then does what `AtHalt(0)`
-//   does.
+// * `AtStart()`, called by a method, notes that the method has started. `AtStarted()` reads
+//   that flag without waiting; `AtOpened()` similarly reads the gate set by `AtOpen()`.
+//   `AtHaltStarted()` opens what `AtOpen` opens, blocks until a method has called `AtStart`, then
+//   does what `AtHalt(0)` does.
 // * `AtHaltIdle(milliseconds)` blocks for `milliseconds`, then calls `HaltThread`, and
 //   `AtTraceIdle(on)` calls `SetThreadTrace`, on the thread context of the thread `AtAttachIdle`
 //   or `AtSendReporting` started, which has attached, from the thread running the call.
@@ -537,6 +538,11 @@ RexxRoutine0(int, AtOpen)
     return 1;
 }
 
+RexxRoutine0(int, AtOpened)
+{
+    return gate_open;
+}
+
 RexxRoutine1(int, AtHalt, wholenumber_t, milliseconds)
 {
     usleep((useconds_t)(milliseconds * 1000));
@@ -563,6 +569,11 @@ RexxRoutine0(int, AtStart)
 {
     started = 1;
     return 1;
+}
+
+RexxRoutine0(int, AtStarted)
+{
+    return started;
 }
 
 static void *send_when_started(void *argument)
@@ -1261,11 +1272,13 @@ static RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(AtAttachIdle, AtAttachIdle),
     REXX_TYPED_ROUTINE(AtAttached, AtAttached),
     REXX_TYPED_ROUTINE(AtOpen, AtOpen),
+    REXX_TYPED_ROUTINE(AtOpened, AtOpened),
     REXX_TYPED_ROUTINE(AtHalt, AtHalt),
     REXX_TYPED_ROUTINE(AtTrace, AtTrace),
     REXX_TYPED_ROUTINE(AtHaltIdle, AtHaltIdle),
     REXX_TYPED_ROUTINE(AtTraceIdle, AtTraceIdle),
     REXX_TYPED_ROUTINE(AtStart, AtStart),
+    REXX_TYPED_ROUTINE(AtStarted, AtStarted),
     REXX_TYPED_ROUTINE(AtSendWhenStarted, AtSendWhenStarted),
     REXX_TYPED_ROUTINE(AtHaltStarted, AtHaltStarted),
     REXX_TYPED_ROUTINE(AtMisuse, AtMisuse),

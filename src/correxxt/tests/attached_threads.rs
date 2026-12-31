@@ -1945,9 +1945,9 @@ fn an_activity_goes_on_while_another_waits_nested_with_a_library_loaded() {
 }
 
 /// A trace line's destination, whose guarded `LINEOUT` holds its guard while a started activity
-/// is ready, loops until a thread of the extension that never attaches raises a flag twenty
-/// seconds in. The started activity runs meanwhile, stderr says nothing, and the flag ends the
-/// loop. The oracle prints the same stdout.
+/// is ready, loops until a thread of the extension that never attaches raises a flag seven
+/// seconds after delivery begins. The started activity observes the delivery and runs before
+/// the flag is raised; stderr says nothing. The oracle prints the same stdout.
 // spec: instr.trace.delivery.others
 #[test]
 fn a_trace_delivery_that_holds_a_guard_lets_the_others_run_with_a_library_loaded() {
@@ -1974,8 +1974,8 @@ fn a_nested_trace_delivery_that_holds_a_guard_goes_on_with_a_library_loaded() {
 
 /// [`a_trace_delivery_that_holds_a_guard_lets_the_others_run_with_a_library_loaded`] with a
 /// destination that loops for ever, and a thread of the extension that calls `Halt` through the
-/// instance twenty seconds in: the HALT reaches the delivery once, as part of the activity that
-/// wrote the line, and ends its loop, which traps it; the traced code then goes on.
+/// instance seven seconds after delivery begins: the HALT reaches it once, as part of the
+/// activity that wrote the line, and ends its loop, which traps it; the traced code then goes on.
 // spec: instr.trace.delivery.owner, conc.halt.signal
 #[test]
 fn a_halt_ends_a_trace_delivery_once() {
