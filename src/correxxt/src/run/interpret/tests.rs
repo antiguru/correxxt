@@ -313,7 +313,7 @@ fn a_halt_while_a_pause_reads_its_line_is_the_paused_clauses() {
             source.to_vec(),
             crate::Entry::Run,
             Invocation::none(),
-            Some(crate::INTERPRETER_STACK_BYTES),
+            Some(crate::RunStack::Own(crate::INTERPRETER_STACK_BYTES)),
         )
     });
     let stdout = String::from_utf8_lossy(&outcome.stdout);

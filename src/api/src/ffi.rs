@@ -1673,12 +1673,13 @@ pub fn attached_stack() -> Option<(usize, usize)> {
     if attached_list(<[_]>::is_empty) {
         return None;
     }
-    remembered_stack()
+    host_stack()
 }
 
-/// [`current_stack`], read once per thread where its answer stays true.
+/// The calling thread's stack, its highest address and its size; `None` where
+/// the platform does not say. Read once per thread where the answer stays true.
 #[cfg(any(target_os = "linux", target_os = "android"))]
-fn remembered_stack() -> Option<(usize, usize)> {
+pub fn host_stack() -> Option<(usize, usize)> {
     // For the main thread the C library reads the process's whole memory map to answer, about
     // 0.2 ms, which every native call of a host would pay.
 
@@ -1714,9 +1715,10 @@ fn remembered_stack() -> Option<(usize, usize)> {
     Some(stack)
 }
 
-/// [`current_stack`].
+/// The calling thread's stack, its highest address and its size; `None` where
+/// the platform does not say.
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
-fn remembered_stack() -> Option<(usize, usize)> {
+pub fn host_stack() -> Option<(usize, usize)> {
     current_stack()
 }
 
@@ -1755,8 +1757,28 @@ fn current_stack() -> Option<(usize, usize)> {
     (high != 0 && size != 0).then_some((high, size))
 }
 
+/// The calling thread's stack, its highest address and its size. The range
+/// that Windows answers is the reserved one, which the stack grows into.
+#[cfg(windows)]
+fn current_stack() -> Option<(usize, usize)> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThreadStackLimits(low: *mut usize, high: *mut usize);
+    }
+    let (mut low, mut high) = (0, 0);
+    // SAFETY: the function writes the calling thread's own stack limits, each
+    // the size of an address, to the two live locals.
+    unsafe { GetCurrentThreadStackLimits(&raw mut low, &raw mut high) };
+    (low < high).then(|| (high, high - low))
+}
+
 /// Hosts with no stack query: the caller goes without the bound.
-#[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_vendor = "apple",
+    windows
+)))]
 fn current_stack() -> Option<(usize, usize)> {
     None
 }

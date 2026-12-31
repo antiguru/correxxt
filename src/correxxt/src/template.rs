@@ -272,6 +272,7 @@ pub(crate) fn offer(interp: &Interp) {
         command_handlers: _,
         environments: _,
         leave_next_native: _,
+        main_stays: _,
         default_address: _,
         instance_root: _,
         subcom_aliases: _,

@@ -326,15 +326,27 @@ interleave and the clause at which a HALT from another activity lands.
 
 ## 23. Threads of native calls
 
-Successive native calls of one activity may run on different threads, so a
-thread-affine extension sees more than one thread, and one thread may run the
-native calls of several activities. `RexxSetHalt`, `RexxSetTrace` and
-`RexxResetTrace` naming the thread of a native call that has returned therefore
-reach every activity whose native code has run on that thread. ooRexx keeps each
-activity on one thread, so that the thread names that activity alone. Once the
-program has ended, `RexxSetHalt` naming such a thread answers 1, where ooRexx
-answers 0 and halts nothing. The depth at which recursion through native
-callbacks raises `11.1` differs too.
+Successive native calls of an activity that `REPLY` or `start` began may run on
+different threads, and so may those of the main activity of a program that the
+`rexx` command runs. A thread-affine extension then sees more than one thread,
+and one thread may run the native calls of several activities. `RexxSetHalt`,
+`RexxSetTrace` and `RexxResetTrace` naming the thread of a native call that has
+returned therefore reach every activity whose native code has run on that
+thread. ooRexx keeps each activity on one thread, so that the thread names that
+activity alone. Once the program has ended, `RexxSetHalt` naming such a thread
+answers 1, where ooRexx answers 0 and halts nothing.
+
+The main activity of a program that `RexxStart` runs, and code that a host calls
+through a thread context, stay on the thread that called, as in ooRexx.
+`RexxStart` runs the program on another thread only where the calling one has
+less than about half a mebibyte of stack left. Such an activity nests on the
+stack of the host's thread. Calls, messages and `INTERPRET` take none of it. A
+method that the interpreter itself calls does, and more of it than in ooRexx: the
+compare method of a sort, `makeString`, `makeArray`, `hashCode` and an operator.
+With 8 MiB of stack, a recursion through one of them ends with `11.1` after about
+850 to 1,700 levels, and in ooRexx after about 4,200 to 9,500. The depth at which
+recursion through native callbacks raises `11.1` differs too. The lower depth was
+accepted by the owner on 2026-12-31.
 
 ## 24. A call context used by another activity
 
