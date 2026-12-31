@@ -12,7 +12,7 @@ use crate::compiled::{Restore, restore};
 use crate::invocation::{ProgramInput, Sinks, StartType};
 use crate::scheduler::{ActivityId, MAIN, Named};
 use crate::standard_streams::{write_error_until_halted, write_output_until_halted};
-use crate::{Invocation, launcher, run_program_named};
+use crate::{Invocation, launcher, run_program_here};
 
 /// What `RexxStart` runs: the program `name`, or the in-store pair `instore`.
 pub struct Start {
@@ -239,7 +239,7 @@ pub fn rexx_start(start: Start) -> Started {
     if let Some(environment) = environment {
         invocation = invocation.with_address(environment);
     }
-    let outcome = run_program_named(&loaded.path, loaded.text, invocation);
+    let outcome = run_program_here(&loaded.path, loaded.text, invocation);
     write_outcome(&outcome);
     if let Some(number) = outcome.error {
         // The `rc` is the negated error number too.
@@ -546,7 +546,7 @@ fn named(thread: usize) -> Vec<(ClassicInbox, Named)> {
         return other_named(thread);
     };
     // A run whose main activity waits in a native call that called `RexxStart` in turn has that
-    // run innermost, though its caller is a thread of the interpreter's own.
+    // run innermost, also where its caller is a thread of the interpreter's own.
     while let Some(nested) = nested_run(&innermost) {
         innermost = nested;
     }
@@ -563,7 +563,9 @@ fn nested_run(inbox: &ClassicInbox) -> Option<ClassicInbox> {
             Arc::ptr_eq(calling, inbox)
                 && matches!(named, Named::Running { activity, .. } if *activity == MAIN)
         });
-        from_main.then(|| classic_inbox(caller)).flatten()
+        // The call may be the run's own, on the thread that called `RexxStart` for it.
+        let innermost = from_main.then(|| classic_inbox(caller)).flatten();
+        innermost.filter(|run| !Arc::ptr_eq(run, inbox))
     })
 }
 

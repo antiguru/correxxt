@@ -826,6 +826,17 @@ pub(crate) const MAIN: ActivityId = ActivityId(0);
 /// [`Activities::nobody`] while an activity runs.
 pub(crate) const NOBODY: ActivityId = ActivityId(u32::MAX);
 
+/// The least room ([`StackBounds::host`]) that a program's main activity starts with
+/// on a thread of the host's. Setting the library up takes most of it in a debug
+/// build, and a release build needs less than half.
+const MAIN_ROOM_LEAST: usize = 320 << 10;
+
+/// Whether a thread of the host's, whose stack has `bytes` below `top` and is
+/// used down to `here`, has room for a program's main activity.
+pub(crate) fn host_stack_holds_a_run(top: usize, bytes: usize, here: usize) -> bool {
+    StackBounds::host(top, bytes).room >= top.saturating_sub(here) + MAIN_ROOM_LEAST
+}
+
 /// The Rust stack kept free below the deepest point
 /// [`Interp::stack_exhausted`] admits, for the work between two of its
 /// checks and the raise of 11.1. A JavaScript engine keeps the module's calls
@@ -2839,6 +2850,12 @@ impl Interp {
             "a thread stack of {bytes} bytes leaves nothing beyond the {STACK_MARGIN}-byte margin"
         );
         self.stack = StackBounds::owned(base, bytes);
+    }
+
+    /// Measures this interpreter's Rust stack as a thread of the host's, whose
+    /// stack has `bytes` below `top`: Rexx code has all but a quarter of it.
+    pub(crate) fn measure_host_stack(&mut self, top: usize, bytes: usize) {
+        self.stack = StackBounds::host(top, bytes);
     }
 
     /// Whether `here`, an address on this thread's stack, lies deeper than
