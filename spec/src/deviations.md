@@ -2675,7 +2675,9 @@ it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
 The code that sent a command gets one NOTREADY where a
 [redirection](r:bif.stream.deviation.265) writes an instance of `Stream` and the
 file cannot take a line, as it does for a stream that the instruction names.
-ooRexx says nothing for the instance. A `SysFileMove` to another file system
+ooRexx says nothing for the instance. The stream that the condition gives has the
+state `ERROR`, also in a CALL ON handler where output and error go to one stream,
+for which ooRexx answers `UNKNOWN`. A `SysFileMove` to another file system
 that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the
 last write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the
@@ -2685,7 +2687,8 @@ both, and its `SysFileMove` has then deleted the source. Ruled by the owner on
 operations of a stream itself, which fail as ooRexx's do (ooRexx r14385,
 upstream bug #2326), on 2026-12-28 to one NOTREADY for a stream that the
 instruction names and a command writes itself, as in ooRexx (#2409), and on
-2026-12-30 to one for an instance and for what a command handler writes.
+2026-12-30 to one for an instance and for what a command handler writes. The state
+was ruled by the owner on 2026-12-31.
 
 ## 266. Withdrawn
 

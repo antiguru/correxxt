@@ -2225,7 +2225,10 @@ code that sent the command, once for the command, as [a stream that the
 instruction names](r:instr.address.with.stream.refused) does. Lines that the
 instance still holds when the command is over fail later, at [the operation that
 writes them](r:bif.stream.write.failed). ooRexx never raises it for an instance,
-which it leaves in the state `ERROR`.
+which it leaves in the state `ERROR`. A stream that the instruction names, for the
+error as for the output, has the state `ERROR` in a `CALL ON NOTREADY` handler
+too. ooRexx answers `UNKNOWN` there when both go to one stream, and `ERROR` when
+only one does or a SIGNAL ON trap takes the condition.
 
 ```rexx
 call on notready name full
@@ -2244,6 +2247,18 @@ full: told = told + 1
 ```output
 CALL /dev/full 3
 3 1 ERROR
+```
+
+```rexx
+call on notready name full
+address system 'echo a; echo b >&2' with output stream '/dev/full' error stream '/dev/full'
+exit
+full: say condition('d') condition('o')~additional~state
+  return
+```
+
+```output
+/dev/full ERROR
 ```
 
 r[bif.stream.deviation.272]
