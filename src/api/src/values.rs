@@ -768,6 +768,12 @@ pub trait Baton {
         self.take_unless_held()
     }
 
+    /// Whether the last take was a request that the host served, and may have
+    /// held back for its [`Need`], rather than one this thread met by itself.
+    fn was_served(&self) -> bool {
+        true
+    }
+
     /// Gives up the baton this thread holds.
     fn release(&self);
 
@@ -900,6 +906,12 @@ impl<'a> BatonHold<'a> {
     /// Whether it took the baton, and so gives it back.
     pub(crate) fn took(&self) -> bool {
         self.taken.is_some()
+    }
+
+    /// Whether it took the baton by a request that the host served
+    /// ([`Baton::was_served`]).
+    pub(crate) fn was_served(&self) -> bool {
+        (self.taken.as_ref()).is_some_and(|taken| taken.0.was_served())
     }
 
     /// [`Baton::take_for`] `context`, given up when the answer drops, or

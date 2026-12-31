@@ -2531,15 +2531,15 @@ unsafe fn innermost_for<'a, 'c: 'a>(
     }
 }
 
-/// [`innermost_activation`] for a member that works on `object`, an instance of
-/// the built-in class `id`.
+/// [`innermost_activation`] for a member that works on `object`, and for an
+/// instance of the built-in class `id` runs none of its methods.
 ///
-/// Such an instance answers from what the host stores for it, and none of its
-/// methods runs. Any other object can run its own: 98.901 names it by its
-/// `OBJECTNAME`, and a `Directory` given for a `StringTable` runs the methods
-/// set in it. For one of those a baton taken for values is given back, and the
-/// answer is [`innermost_to_run`]'s. A member that gives no baton back here
-/// made no request that could be held back, so its object is not looked at.
+/// Any other object can run its own: 98.901 names it by its `OBJECTNAME`, a
+/// `Directory` given for a `StringTable` runs the methods set in it, and a
+/// conversion asks the object for its string. For one of those a baton taken for
+/// values is given back, and the answer is [`innermost_to_run`]'s. A member whose
+/// thread had the baton, or took it back by itself, made no request that could be
+/// held back, so its object is not looked at.
 ///
 /// # Safety
 /// As [`innermost_activation`].
@@ -2552,7 +2552,7 @@ unsafe fn innermost_on<'a, 'c: 'a>(
 ) -> Option<Reached<'a>> {
     // SAFETY: as the caller guarantees.
     let reached = unsafe { innermost_activation(room, context, slot) }?;
-    if !reached.held.took() || !reached.is_other_than(object, id) {
+    if !reached.held.was_served() || !reached.is_other_than(object, id) {
         return Some(reached);
     }
     drop(reached);
@@ -3631,11 +3631,12 @@ unsafe extern "C" fn object_to_whole_number(
     object: RexxObjectPtr,
     result: *mut wholenumber_t,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToWholeNumber") })
-            .signed_value(object, -MAX_WHOLENUMBER, MAX_WHOLENUMBER);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToWholeNumber", object, "String")
+    })
+    .signed_value(object, -MAX_WHOLENUMBER, MAX_WHOLENUMBER);
     // SAFETY: the caller guarantees `result`; the value is within the range,
     // and one a narrower target's `wholenumber_t` cannot hold is no answer.
     unsafe {
@@ -3653,11 +3654,12 @@ unsafe extern "C" fn object_to_string_size(
     object: RexxObjectPtr,
     result: *mut stringsize_t,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToStringSize") })
-            .unsigned_value(object, MAX_WHOLENUMBER.unsigned_abs());
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToStringSize", object, "String")
+    })
+    .unsigned_value(object, MAX_WHOLENUMBER.unsigned_abs());
     // SAFETY: the caller guarantees `result`; the value is within the range,
     // and one a narrower target's `stringsize_t` cannot hold is no answer.
     unsafe {
@@ -3675,10 +3677,12 @@ unsafe extern "C" fn object_to_int64(
     object: RexxObjectPtr,
     result: *mut i64,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToInt64") })
-        .signed_value(object, i64::MIN, i64::MAX);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToInt64", object, "String")
+    })
+    .signed_value(object, i64::MIN, i64::MAX);
     // SAFETY: the caller guarantees `result`.
     unsafe { answer_through(result, found) }
 }
@@ -3690,11 +3694,18 @@ unsafe extern "C" fn object_to_unsigned_int64(
     object: RexxObjectPtr,
     result: *mut u64,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToUnsignedInt64") })
-            .unsigned_value(object, u64::MAX);
+    let found = or_nothing!(unsafe {
+        innermost_on(
+            &mut rooms,
+            context,
+            "ObjectToUnsignedInt64",
+            object,
+            "String",
+        )
+    })
+    .unsigned_value(object, u64::MAX);
     // SAFETY: the caller guarantees `result`.
     unsafe { answer_through(result, found) }
 }
@@ -3706,10 +3717,12 @@ unsafe extern "C" fn object_to_int32(
     object: RexxObjectPtr,
     result: *mut i32,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToInt32") })
-        .signed_value(object, i64::from(i32::MIN), i64::from(i32::MAX));
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToInt32", object, "String")
+    })
+    .signed_value(object, i64::from(i32::MIN), i64::from(i32::MAX));
     // SAFETY: the caller guarantees `result`; the value is within the range.
     unsafe {
         answer_through(
@@ -3726,11 +3739,18 @@ unsafe extern "C" fn object_to_unsigned_int32(
     object: RexxObjectPtr,
     result: *mut u32,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToUnsignedInt32") })
-            .unsigned_value(object, u64::from(u32::MAX));
+    let found = or_nothing!(unsafe {
+        innermost_on(
+            &mut rooms,
+            context,
+            "ObjectToUnsignedInt32",
+            object,
+            "String",
+        )
+    })
+    .unsigned_value(object, u64::from(u32::MAX));
     // SAFETY: the caller guarantees `result`; the value is within the range.
     unsafe {
         answer_through(
@@ -3747,10 +3767,12 @@ unsafe extern "C" fn object_to_uintptr(
     object: RexxObjectPtr,
     result: *mut usize,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToUintptr") })
-        .unsigned_value(object, u64::MAX);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToUintptr", object, "String")
+    })
+    .unsigned_value(object, u64::MAX);
     // SAFETY: the caller guarantees `result`; a value wider than a pointer
     // is no answer.
     unsafe {
@@ -3768,10 +3790,12 @@ unsafe extern "C" fn object_to_intptr(
     object: RexxObjectPtr,
     result: *mut isize,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToIntptr") })
-        .signed_value(object, i64::MIN, i64::MAX);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToIntptr", object, "String")
+    })
+    .signed_value(object, i64::MIN, i64::MAX);
     // SAFETY: the caller guarantees `result`; a value wider than a pointer
     // is no answer.
     unsafe {
@@ -3789,10 +3813,12 @@ unsafe extern "C" fn object_to_logical(
     object: RexxObjectPtr,
     result: *mut logical_t,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToLogical") })
-        .logical_value(object);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToLogical", object, "String")
+    })
+    .logical_value(object);
     // SAFETY: the caller guarantees `result`.
     unsafe { answer_through(result, found.map(logical_t::from)) }
 }
@@ -3828,10 +3854,12 @@ unsafe extern "C" fn object_to_double(
     object: RexxObjectPtr,
     result: *mut f64,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToDouble") })
-        .double_value(object);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToDouble", object, "String")
+    })
+    .double_value(object);
     // SAFETY: the caller guarantees `result`.
     unsafe { answer_through(result, found) }
 }
@@ -3956,10 +3984,11 @@ unsafe extern "C" fn object_to_value(
     object: RexxObjectPtr,
     descriptor: *mut ValueDescriptor,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let activation =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToValue") });
+    let activation = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToValue", object, "String")
+    });
     if descriptor.is_null() {
         return 0;
     }
@@ -3980,9 +4009,9 @@ unsafe extern "C" fn object_to_string(
     context: *mut RexxThreadContext_,
     object: RexxObjectPtr,
 ) -> RexxStringObject {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToString") })
+    or_nothing!(unsafe { innermost_on(&mut rooms, context, "ObjectToString", object, "String") })
         .object_to_string(object)
         .cast()
 }
@@ -3993,10 +4022,12 @@ unsafe extern "C" fn object_to_string_value(
     context: *mut RexxThreadContext_,
     object: RexxObjectPtr,
 ) -> CSTRING {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToStringValue") })
-        .object_to_string_value(object)
+    or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToStringValue", object, "String")
+    })
+    .object_to_string_value(object)
 }
 
 /// # Safety
@@ -4549,7 +4580,7 @@ mod collections {
     ) -> RexxObjectPtr {
         let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_on(&mut rooms, context, "ArrayAt", array.cast(), "Array") })
+        or_nothing!(unsafe { innermost_on(&mut rooms, context, "ArrayAt", array.cast(), "Array",) })
             .array_at(array.cast(), index)
     }
 

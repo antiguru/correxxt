@@ -704,7 +704,7 @@ pub unsafe extern "C-unwind" fn nap_ask(
     std::ptr::null_mut()
 }
 
-/// `REQUEST(member, object, other)`: sleeps a fiftieth of a second, then calls
+/// `REQUEST(member, object, other)`: sleeps a tenth of a second, then calls
 /// the member of the thread or call context that `member` names with `object`
 /// and, where it takes two, `other`, and clears the condition it raised: a
 /// native for a test of what a member asks for. `GetContextVariable` asks for
@@ -731,17 +731,60 @@ pub unsafe extern "C-unwind" fn request(
     if arguments.is_null() {
         return SIGNATURE.as_ptr().cast_mut();
     }
-    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::thread::sleep(std::time::Duration::from_millis(100));
     let null = std::ptr::null_mut();
     // SAFETY: as `send_then_await`'s; `SIGNATURE` declares three arguments, the
-    // names are literals, and `condition` lasts for the call.
+    // names are literals, and `condition`, `number` and `value` last for the
+    // calls and hold what each writes.
     unsafe {
         let member = CStr::from_ptr((*arguments.add(1)).value.value_CSTRING);
         let o = (*arguments.add(2)).value.value_RexxObjectPtr;
         let other = (*arguments.add(3)).value.value_RexxObjectPtr;
         let thread = (*context).threadContext;
         let mut condition: crate::layout::RexxCondition = std::mem::zeroed();
+        let mut number = 0u64;
         match member.to_bytes() {
+            b"ObjectToWholeNumber" => {
+                ((*(*thread).functions).ObjectToWholeNumber)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToStringSize" => {
+                ((*(*thread).functions).ObjectToStringSize)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToInt64" => {
+                ((*(*thread).functions).ObjectToInt64)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToUnsignedInt64" => {
+                ((*(*thread).functions).ObjectToUnsignedInt64)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToInt32" => {
+                ((*(*thread).functions).ObjectToInt32)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToUnsignedInt32" => {
+                ((*(*thread).functions).ObjectToUnsignedInt32)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToUintptr" => {
+                ((*(*thread).functions).ObjectToUintptr)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToIntptr" => {
+                ((*(*thread).functions).ObjectToIntptr)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToLogical" => {
+                ((*(*thread).functions).ObjectToLogical)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToDouble" => {
+                ((*(*thread).functions).ObjectToDouble)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToValue" => {
+                let mut value: ValueDescriptor = std::mem::zeroed();
+                value.r#type = code::INT32_T;
+                ((*(*thread).functions).ObjectToValue)(thread, o, &raw mut value);
+            }
+            b"ObjectToString" => {
+                ((*(*thread).functions).ObjectToString)(thread, o);
+            }
+            b"ObjectToStringValue" => {
+                ((*(*thread).functions).ObjectToStringValue)(thread, o);
+            }
             b"StringTablePut" => {
                 ((*(*thread).functions).StringTablePut)(thread, o.cast(), other, c"X".as_ptr());
             }

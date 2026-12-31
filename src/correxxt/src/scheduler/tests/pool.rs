@@ -1407,6 +1407,23 @@ const REQUESTS_OF_A_CLASS: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// The members that convert an object by its string.
+const CONVERSIONS: &[&str] = &[
+    "ObjectToWholeNumber",
+    "ObjectToStringSize",
+    "ObjectToInt64",
+    "ObjectToUnsignedInt64",
+    "ObjectToInt32",
+    "ObjectToUnsignedInt32",
+    "ObjectToUintptr",
+    "ObjectToIntptr",
+    "ObjectToLogical",
+    "ObjectToDouble",
+    "ObjectToValue",
+    "ObjectToString",
+    "ObjectToStringValue",
+];
+
 /// The other members that can run Rexx code and that `REQUEST` calls.
 const REQUESTS_THAT_RUN: &[&str] = &[
     "NewSupplier",
@@ -1432,9 +1449,23 @@ const REQUESTS_THAT_RUN: &[&str] = &[
 /// back. With two strands, `HOLD` is that many, and it waits for main, which makes the requests.
 /// Each one held back begins after a fiftieth of a second, since no callback returns before it.
 fn requests_beside_a_full_room(requests: &[(&str, &str)]) -> (String, u64) {
+    requests_made(false, requests)
+}
+
+/// [`requests_beside_a_full_room`] for calls that are `pinned` or not. A pinned call stays on the
+/// activity's own thread and goes on by itself while no other Rexx code runs, so `HOLD` then runs
+/// clauses all the time.
+fn requests_made(pinned: bool, requests: &[(&str, &str)]) -> (String, u64) {
     let clauses: String = (requests.iter())
-        .map(|(member, object)| format!("call ask '{member}', {object}\n"))
+        .map(|(member, object)| {
+            if pinned {
+                format!(".t~new~pinned('{member}', {object})\n")
+            } else {
+                format!("call ask '{member}', {object}\n")
+            }
+        })
         .collect();
+    let wait = if pinned { "nop" } else { "call syssleep 0.01" };
     let ran = run_shaped(
         &format!(
             ".environment~begun = 0\n\
@@ -1454,17 +1485,34 @@ fn requests_beside_a_full_room(requests: &[(&str, &str)]) -> (String, u64) {
                call REQUEST arg(1), arg(2), .n~new\n\
              any: return\n\
              ::requires 'pooltest' LIBRARY\n\
+             ::method asks\n\
+               signal on any\n\
+               call REQUEST arg(1), arg(2), .n~new\n\
+             any: return\n\
              ::class n\n\
              ::method objectname\n\
                say 'ran'\n\
                return 'n'\n\
+             ::class m\n\
+             ::method makestring\n\
+               say 'ran'\n\
+               return 1\n\
+             ::class s subclass string\n\
+             ::method makestring\n\
+               say 'ran'\n\
+             ::method request\n\
+               say 'ran'\n\
+             ::method string\n\
+               say 'ran'\n\
              ::class k\n\
              ::method hold\n\
                .environment~begun = 1\n\
                do until .environment~go = 1\n\
-                 call syssleep 0.01\n\
+                 {wait}\n\
                end\n\
              ::class t\n\
+             ::method pinned\n\
+               self~run(.methods['ASKS'], 'I', arg(1), arg(2))\n\
              ::method call\n\
                use arg o\n\
                return SENDTHENAWAIT(o, 'HOLD', '/nonexistent/correxxt-never')\n"
@@ -1518,6 +1566,40 @@ fn a_string_table_request_of_a_directory_is_held_back_for_want_of_room() {
         requests_beside_a_full_room(&requests),
         ("ran\nran\n".to_owned(), 2)
     );
+}
+
+/// A conversion of an object that is no string is held back for want of room, as a message is: it
+/// asks the object for its string by `MAKESTRING`, which can be Rexx code.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_conversion_of_an_object_is_held_back_for_want_of_room() {
+    let requests: Vec<_> = (CONVERSIONS.iter())
+        .map(|member| (*member, ".m~new"))
+        .collect();
+    let (said, held_back) = requests_beside_a_full_room(&requests);
+    assert_eq!(said, "ran\n".repeat(requests.len()));
+    assert_eq!(usize::try_from(held_back), Ok(requests.len()));
+}
+
+/// A conversion of a string runs no Rexx code, and none is held back: not of a number, and not of
+/// an object of a subclass that has string methods of its own.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_conversion_of_a_string_is_not_held_back_for_want_of_room() {
+    let requests: Vec<_> = (CONVERSIONS.iter())
+        .flat_map(|member| ["'1'", "0 + 1", ".s~new('1')"].map(|object| (*member, object)))
+        .collect();
+    assert_eq!(requests_beside_a_full_room(&requests), (String::new(), 0));
+}
+
+/// A pinned call's requests are held back by the same rule where another thread serves them.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_pinned_calls_request_of_a_wrong_object_is_held_back_for_want_of_room() {
+    let wrong = [("ArrayAt", ".n~new"), ("ObjectToString", ".m~new")];
+    assert_eq!(requests_made(true, &wrong), ("ran\nran\n".to_owned(), 2));
+    let right = [("ArrayAt", ".array~of(1)"), ("ObjectToString", "'1'")];
+    assert_eq!(requests_made(true, &right), (String::new(), 0));
 }
 
 /// The members that can run Rexx code whatever object they are given are held back for want of room.
