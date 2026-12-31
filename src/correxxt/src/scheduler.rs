@@ -5037,11 +5037,7 @@ impl Interp {
                                     // No caller can retry the wait. Do not spin in
                                     // run_started_to_end or report a successful exit.
                                     self.activities.ended_stuck = true;
-                                    return Err(Loud {
-                                        message: "no worker thread to finish a started activity"
-                                            .into(),
-                                    }
-                                    .into());
+                                    return Err(Loud::no_worker_to_finish_activity().into());
                                 }
                                 return Err(pool::spawn_failed());
                             }

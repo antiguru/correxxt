@@ -1321,6 +1321,15 @@ impl Loud {
         }
     }
 
+    /// The program has returned on the host's thread, but the system cannot
+    /// supply a worker to finish another activity without violating host
+    /// affinity (Deviation 14).
+    fn no_worker_to_finish_activity() -> Loud {
+        Loud {
+            message: "no worker thread to finish a started activity".to_string(),
+        }
+    }
+
     /// A state of the activity table nothing should produce: an internal
     /// inconsistency, never a program error.
     fn scheduler_inconsistency(what: &'static str) -> Loud {
