@@ -3537,18 +3537,21 @@ fn message_halt_ends(wait: &str, run: fn(&str, Invocation) -> Outcome) {
 }
 
 /// A started activity that waits in `$WAIT` and is sent `Message~halt` 0.3 seconds in. `nap`
-/// answers after 0.6 seconds, and `holdmx` holds the mutex semaphore it is given for ten
-/// seconds. The program says whether the HALT came within three seconds of the request.
+/// answers after 0.6 seconds, and `holdmx` holds its mutex until the main program has
+/// observed the HALT. The program says whether the HALT came within three seconds of the request.
 #[cfg(unix)]
 const MESSAGE_HALTED_WAIT: &str = "\
+.environment~holdrelease = SysCreateEventSem()\n\
 m = .w~new~start('run')\ncall SysSleep 0.3\nt = time('r')\nm~halt\nm~wait\n\
 say 'halted' m~errorCondition~code (time('e') < 3)\n\
+call SysPostEventSem .holdrelease\n\
 ::class w\n::method run\n  $WAIT\n  say 'answered'\n\
 ::method nap unguarded\n  call SysSleep 0.6\n  return 0\n\
-::method holdmx unguarded\n  use arg h\n  call SysRequestMutexSem h\n  call SysSleep 10\n";
+::method holdmx unguarded\n  use arg h, ready\n  call SysRequestMutexSem h\n  \
+  call SysPostEventSem ready\n  call SysWaitEventSem .holdrelease\n  call SysReleaseMutexSem h\n";
 
 /// [`MESSAGE_HALTED_WAIT`] with `wait` as its wait: it ends with the HALT at once, where the
-/// wait itself would last ten seconds.
+/// wait itself would last ten seconds or wait for a post or release.
 #[cfg(unix)]
 fn message_halt_ends_wait(wait: &str) {
     let source = MESSAGE_HALTED_WAIT.replace("$WAIT", wait);
@@ -3577,8 +3580,10 @@ fn a_message_halt_ends_the_waits_a_signal_ends() {
         "r = SysSleep(10)",
         "h = SysCreateEventSem(); r = SysWaitEventSem(h)",
         "h = SysCreateEventSem(); r = SysWaitEventSem(h, 10000)",
-        "h = SysCreateMutexSem(); self~start('holdmx', h); call SysSleep 0.1; r = SysRequestMutexSem(h)",
-        "h = SysCreateMutexSem(); self~start('holdmx', h); call SysSleep 0.1; r = SysRequestMutexSem(h, 10000)",
+        "h = SysCreateMutexSem(); ready = SysCreateEventSem(); self~start('holdmx', h, ready); \
+         call SysWaitEventSem ready; r = SysRequestMutexSem(h)",
+        "h = SysCreateMutexSem(); ready = SysCreateEventSem(); self~start('holdmx', h, ready); \
+         call SysWaitEventSem ready; r = SysRequestMutexSem(h, 10000)",
         "e = .EventSemaphore~new; r = e~wait(10)",
         "address system 'sleep 10'",
         "r = self~start('nap')~result + SysSleep(10)",

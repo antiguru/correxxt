@@ -86,6 +86,11 @@ On Linux, a nextest setup script compiles the attached-thread extension once for
 use it. Each test still copies the extension to its own fixture directory. Plain `cargo test`
 compiles it as before; the setup uses the same compiler on `PATH`, including the i686 wrappers.
 
+On pull requests, `scripts/test-i686.sh` selects the Cargo test targets from the same package
+and binary names as its nextest execution filter. A future test in the named API packages is
+included automatically; a new tested example or benchmark in those packages asks for an explicit
+selection decision. Main and manual runs still build and run the full standalone selection.
+
 ### Tests that need root
 
 Some tests give a file or a program to one user and run a program as another, which only root can
