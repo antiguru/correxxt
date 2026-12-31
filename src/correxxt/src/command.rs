@@ -987,8 +987,7 @@ impl Interp {
         }
         self.halt_ended_a_wait();
         ChildEnd::of(&running).kill();
-        correxxt_forks::thread::spawn(move || {
-            crate::signal::block();
+        crate::threads::spawn(move || {
             let _ = running.wait();
         });
         Ok(Waited {
@@ -1028,8 +1027,7 @@ impl Interp {
         let end = ChildEnd::of(&running);
         let (sender, receiver) = std::sync::mpsc::channel();
         if let Some(bound) = self.sim_block_bound() {
-            correxxt_forks::thread::spawn(move || {
-                crate::signal::block();
+            crate::threads::spawn(move || {
                 let waited =
                     crate::signal::unblocked(|| collect(running, input, merged, ends, None));
                 let _ = sender.send(Arrived::Ended(waited));
@@ -1050,8 +1048,7 @@ impl Interp {
         let posts = self.timer.inbox();
         let collector = {
             let abandoned = crate::sync::Arc::clone(&abandoned);
-            correxxt_forks::thread::spawn(move || {
-                crate::signal::block();
+            crate::threads::spawn(move || {
                 let written = |piece: Piece, bytes: Vec<u8>| {
                     let abandoned = crate::sync::lock(&abandoned);
                     if !*abandoned {

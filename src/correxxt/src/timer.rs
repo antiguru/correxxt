@@ -394,10 +394,12 @@ impl State {
         if self.timer_running {
             return;
         }
-        let timer = thread::Builder::new()
-            .name("rexx-timer".to_string())
-            .spawn(run_timer)
-            .expect("spawning the timer thread");
+        let timer = thread::Builder::new().name("rexx-timer".to_string());
+        #[cfg(all(loom, test))]
+        let timer = timer.spawn(run_timer);
+        #[cfg(not(all(loom, test)))]
+        let timer = crate::threads::start(timer, run_timer);
+        let timer = timer.expect("spawning the timer thread");
         self.timer_running = true;
         #[cfg(all(loom, test))]
         self.timers.push(timer);
@@ -715,8 +717,6 @@ pub(crate) fn serve_signal() {
 /// there is none, until a wake; it ends when none is registered.
 #[cfg(not(target_family = "wasm"))]
 fn run_timer() {
-    #[cfg(not(all(loom, test)))]
-    crate::signal::block();
     let registry = registry();
     let mut due: Vec<Watch> = Vec::new();
     loop {

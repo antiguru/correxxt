@@ -66,6 +66,10 @@ const RECORDED: &[(&str, bool)] = &[
     // The texts of 93.979 to 93.982 differ (`r[conv.error.text]`): Throw's
     // argument errors.
     ("METHOD.TESTTHROW06", true),
+    // The wording of 93.983's insert is our own (`r[conv.error.text]`), and the
+    // code matches: `RaiseConditionObject` of a `SYNTAX` whose code is no error
+    // number.
+    ("METHOD.TESTRAISECONDITIONOBJECTERRORS", true),
     // The text of 93.984 differs (`r[conv.error.text]`): `RaiseCondition` of
     // `SYNTAX`.
     ("METHOD.TESTRAISECONDITIONSYNTAX", true),

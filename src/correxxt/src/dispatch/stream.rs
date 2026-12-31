@@ -531,9 +531,8 @@ impl Drop for FifoOpening {
             state.halting = true;
         }
         let shared = std::sync::Arc::clone(&self.shared);
-        let _ = correxxt_forks::thread::Builder::new()
-            .name("correxxt fifo stop".into())
-            .spawn(move || signal_until_stopped(&shared));
+        let thread = correxxt_forks::thread::Builder::new().name("correxxt fifo stop".into());
+        let _ = crate::threads::start(thread, move || signal_until_stopped(&shared));
     }
 }
 
@@ -597,9 +596,10 @@ fn open_fifo_for_reading(
         halt_tries: 0,
     };
     let helper_mark = std::sync::Arc::clone(&mark);
-    let spawned = correxxt_forks::thread::Builder::new()
-        .name("correxxt fifo open".into())
-        .spawn(move || open_fifo_on_helper(&path, &shared, &helper_mark));
+    let thread = correxxt_forks::thread::Builder::new().name("correxxt fifo open".into());
+    let spawned = crate::threads::start(thread, move || {
+        open_fifo_on_helper(&path, &shared, &helper_mark)
+    });
     if let Err(error) = spawned {
         return Ok(super::NativeStarted::Ran(open_failed(
             interp, receiver, &error,

@@ -214,11 +214,10 @@ pub(crate) fn begin(question: Question, delay: Duration) -> Begun {
     // run, or, where none runs, answered with the failure to start one.
     let free = table.workers - table.busy;
     if table.workers < WORKERS && free <= table.queue.len() {
-        let started = correxxt_forks::thread::Builder::new()
+        let thread = correxxt_forks::thread::Builder::new()
             .name("oosockets lookup".into())
-            .stack_size(WORKER_STACK_BYTES)
-            .spawn(work);
-        match started {
+            .stack_size(WORKER_STACK_BYTES);
+        match crate::threads::start(thread, work) {
             Ok(_) => table.workers += 1,
             Err(error) if table.workers == 0 => {
                 return Begun::Answered(Err(NetError::os(error.raw_os_error().unwrap_or(0))));

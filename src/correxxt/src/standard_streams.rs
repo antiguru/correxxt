@@ -372,10 +372,9 @@ mod own {
             pub(super) fn start(begun: u32, movable: bool) -> Option<Watched> {
                 let mut state = state();
                 if !state.started {
-                    correxxt_forks::thread::Builder::new()
-                        .name("correxxt output watch".into())
-                        .spawn(watch)
-                        .ok()?;
+                    let thread =
+                        correxxt_forks::thread::Builder::new().name("correxxt output watch".into());
+                    crate::threads::start(thread, watch).ok()?;
                     state.started = true;
                 }
                 let mark = state.next;
@@ -421,7 +420,6 @@ mod own {
         /// begins does not break it off. The writer is signalled under the lock that its write's
         /// end takes, so no signal reaches it after.
         fn watch() {
-            crate::signal::block();
             let (lock, wake) = WATCH.get();
             let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
             loop {

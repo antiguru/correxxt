@@ -332,14 +332,14 @@ impl Pool {
             arrived: Condvar::new(),
             full: AtomicBool::new(false),
         });
-        let spawned = correxxt_forks::thread::Builder::new()
+        let thread = correxxt_forks::thread::Builder::new()
             .name("rexx-pool".to_string())
-            .stack_size(self.stack)
-            .spawn({
-                let (shared, mailbox) = (Arc::clone(&self.shared), Arc::clone(&mailbox));
-                move || work(&shared, &mailbox)
-            })
-            .map_err(|_| spawn_failed())?;
+            .stack_size(self.stack);
+        let spawned = crate::threads::start(thread, {
+            let (shared, mailbox) = (Arc::clone(&self.shared), Arc::clone(&mailbox));
+            move || work(&shared, &mailbox)
+        })
+        .map_err(|_| spawn_failed())?;
         let thread = spawned.thread().id();
         #[cfg(test)]
         {
@@ -438,7 +438,6 @@ pub(crate) fn threads_beyond_bound() -> u64 {
 /// A pool thread: runs each job it is sent, then waits idle for the next,
 /// or ends where the pool holds more threads than its bound.
 fn work(shared: &Arc<Shared>, mailbox: &Arc<Mailbox>) {
-    crate::signal::block();
     let mut strand = false;
     loop {
         if strand {

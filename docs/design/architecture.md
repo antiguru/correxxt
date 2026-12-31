@@ -338,6 +338,10 @@ table, not guessed.
   start through `correxxt_forks::thread`, so that no fork comes into a thread's start or end, where
   `std` takes a lock of its own. For the C library's locks on its streams, they are flushed under
   `correxxt_forks::thread::apart`.
+
+  A thread that runs no Rexx starts through `crate::threads`, with the halting signals blocked in
+  its creator meanwhile. A thread begins with its creator's mask, so one that blocked them itself
+  could take the signal that `SysKill` sends just then, and the halt would come a clause late.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones

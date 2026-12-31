@@ -62,11 +62,10 @@ pub(super) fn run(job: Job) -> Result<(), NoWorker> {
 
 /// Starts a thread that does `work`.
 fn start(work: Box<dyn FnOnce() + Send>) -> std::io::Result<()> {
-    correxxt_forks::thread::Builder::new()
+    let thread = correxxt_forks::thread::Builder::new()
         .name("oosockets tls".into())
-        .stack_size(WORKER_STACK_BYTES)
-        .spawn(work)
-        .map(|_| ())
+        .stack_size(WORKER_STACK_BYTES);
+    crate::threads::start(thread, work).map(|_| ())
 }
 
 /// Queues `job` on `pool`, starting a thread with `spawn` where the free ones

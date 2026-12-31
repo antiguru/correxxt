@@ -59,7 +59,7 @@ fn read_all<R: Read + AsFd + Send + 'static>(
                         Err(_) => return,
                     }
                 }
-                correxxt_forks::thread::spawn(move || {
+                crate::threads::spawn(move || {
                     let _ = std::io::copy(&mut reader, &mut std::io::sink());
                 });
                 return;
@@ -101,7 +101,7 @@ fn read_all<R: Read + std::os::windows::io::AsRawHandle + Send + 'static>(
                     ));
                 }
                 if remaining == Some(0) {
-                    correxxt_forks::thread::spawn(move || {
+                    crate::threads::spawn(move || {
                         let _ = std::io::copy(&mut reader, &mut std::io::sink());
                     });
                     break;
@@ -182,7 +182,7 @@ pub(super) fn collect(
         if let (Some(mut stdin), Some(bytes)) = (stdin, input.as_deref()) {
             // A write error is dropped: a child exiting before it reads its
             // input gives `EPIPE`, which the writer ignores.
-            correxxt_forks::thread::spawn_scoped(scope, move || {
+            crate::threads::spawn_scoped(scope, move || {
                 use std::io::Write;
                 let _ = stdin.write_all(bytes);
             });
@@ -190,7 +190,7 @@ pub(super) fn collect(
         // Releasing each native handle immediately also releases a finished
         // reader when HALT abandons the collector while its peer is blocked.
         // The scope still waits for both exclusive result borrows.
-        drop(correxxt_forks::thread::spawn_scoped(scope, || {
+        drop(crate::threads::spawn_scoped(scope, || {
             err = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut bytes = Vec::new();
                 if let Some(stderr) = stderr {
@@ -205,7 +205,7 @@ pub(super) fn collect(
             }))
             .unwrap_or_default();
         }));
-        drop(correxxt_forks::thread::spawn_scoped(scope, || {
+        drop(crate::threads::spawn_scoped(scope, || {
             out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut bytes = Vec::new();
                 match merged {
