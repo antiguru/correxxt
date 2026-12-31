@@ -44,6 +44,8 @@ fn whole_number(interp: &mut Interp, value: ObjRef) -> Result<Option<i64>, Failu
     {
         return Ok(Some(whole));
     }
+    #[cfg(test)]
+    tests::count_whole_number_conversion();
     let number = match interp.to_number(value) {
         Ok(number) => Some(number),
         Err(_) => interp.requested_argument_number(value)?,
