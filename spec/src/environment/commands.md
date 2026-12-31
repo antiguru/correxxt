@@ -468,6 +468,42 @@ to have the shell read them, since it names `cmd.exe` as the program. The
 environment `PATH` runs no shell for any command, as [its
 rule](r:env.commands.path) says.
 
+## Commands the interpreter does itself on Windows
+
+r[env.commands.windows.inprocess]
+On Windows the interpreter does the commands `cd`, `chdir` and `set` in the
+program instead, and the letter of a drive with its colon, when they are sent
+to `CMD`, `COMMAND`, `SYSTEM` or the null string, with or without a
+redirection. The word is in any case, after an `@` that may start the string
+and any blanks, and a blank follows it. A string that holds `|`, `<`, `>` or
+`&` outside double quotes is run as [any other](r:env.commands.windows.program),
+and so are the words without an argument, `cd` followed by anything but a
+blank, such as `cd..`, and `set` with no `=` or no name before it. The
+environment `PATH` does none of these. Their return code is 0 where the rules
+below name no other.
+
+r[env.commands.windows.cd]
+`cd` and `chdir` make the directory current that the rest of the string names,
+without its double quotes. Everything else is part of the name, so that `%`
+and `~` stand for themselves and `cd /d x` names a directory `/d x`. A letter
+with a colon, alone or before a blank, makes the directory current that its
+drive keeps, which is the one that `cd` last made current there, or the root
+where it made none. The letter of the current drive changes nothing. The return
+code of a directory that cannot be made current is the number that Windows
+gives the error: `2` where the name is not there, `3` where its parent is not
+there either, or no drive has the letter, `267` where it is a file, `123` for
+no name at all or one that Windows does not allow, such as `/d C:\` or `a*`,
+and `15` for a character before the colon that is no letter.
+
+r[env.commands.windows.set]
+`set` gives an environment variable of the program the text after the first
+`=`, blanks and double quotes included. The name is the text before it as it
+stands, so that `set X =1` sets a variable whose name ends in a blank. In the
+value a name between two `%` that has a value is replaced by it, and what it
+is replaced by is not read again. A `%` that starts no such reference stays,
+and the next one may start one, so that with `Y` set to `why` and `NO` not set,
+`%NO%Y%` is `%NOwhy`. `set X=` gives the variable the null string.
+
 ## What a command starts with
 
 r[env.commands.start]
@@ -562,7 +598,9 @@ the word, a capital letter, or a `;` sends the string that way. A command that
 the interpreter does itself writes nothing, and its return code is set as the
 rules of the four commands say. An ERROR or FAILURE condition it raises names
 it, in `CONDITION('D')`, without the blanks and tabs before its word, where a
-command that a shell runs keeps them.
+command that a shell runs keeps them. This and the rules of the four commands
+hold on a Unix-like system; [another rule](r:env.commands.windows.inprocess)
+says which commands the interpreter does itself on Windows.
 
 ```rexx
 call directory '/'

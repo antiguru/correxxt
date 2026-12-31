@@ -278,10 +278,26 @@ NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
 for the methods of `.OUTPUT` too. A write to a stream object named `STDOUT`,
 such as `.STDOUT`'s, takes the halt as any other that a clause's wait asks for
 ([the rule](r:conc.halt.pending.handlers)), as in ooRexx. How many of the characters reached the pipe is
-not specified, and the next write tries the standard output again. A `halt` of
-the activity's message leaves the write waiting, and so does a halt of any kind
-for a write to the standard error, as in ooRexx. A test shows this, since the
-write needs a reader outside the program.
+not specified, and the next write tries the standard output again. A halting
+signal ends a write to the standard error in the same way, where ooRexx goes on
+waiting (Deviation 10): CHAROUT and LINEOUT to `STDERR`, the methods of
+`.ERROR`, and the trace lines and error reports that the interpreter writes
+there. A CHAROUT, LINEOUT, method of `.OUTPUT` or `.ERROR`, trace line or error
+report that still waits a slice of 10 to 20 ms after its write began lets the
+other activities run while it waits, as in ooRexx (Deviation 16), and a `halt`
+of the activity's message, or one that native code asks for, then ends it as a
+signal does, where ooRexx goes on waiting (Deviation 10); a later write of the
+program to the same stream waits for it to end. Only a signal ends an error
+report's wait, since the code that a `halt` would stop has ended by then. Three kinds
+of write to the standard error break off where it takes nothing for half a
+second, so a program whose standard error nobody reads ends on Ctrl-C, with the
+HALT's code: a write that begins before the activity has taken a HALT that a
+signal, a message's `halt` or native code asked for, such as the trace line of the clause that takes it; the `<I<` lines of
+the routines and methods that a HALT leaves which no trap takes; and the error
+report of such a HALT that a signal asked for. The rest of such a report is not
+written. A signal whose HALT the activity has taken, or that another interpreter
+instance of the process took, breaks off no later write. Tests show this, since
+the write needs a reader outside the program.
 
 ## Deviations
 

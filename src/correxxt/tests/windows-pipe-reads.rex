@@ -48,6 +48,7 @@ if pipe~chars \== 1 then call fail 22
 if \waited() then call fail 23
 if pipe~linein \== 'op' then call fail 24
 /* A line that is longer than any one read of the pipe. */
+/* spec: bif.index.stream.transient.message.deviation.325 */
 long = copies('x', 9000)
 call ask 'send' long'/'
 if pipe~linein \== long then call fail 37

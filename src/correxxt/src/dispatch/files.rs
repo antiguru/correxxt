@@ -490,6 +490,8 @@ pub(super) fn delete_directory(
 /// (`class.file.renameto`). The one target left to the file system is a
 /// directory taking the place of a directory, which `rename(2)` replaces when
 /// it is empty and refuses otherwise, as it does a target inside the receiver.
+/// Windows makes all of these decisions itself, and there a rename to the
+/// receiver's own path succeeds (`class.file.renameto.windows`).
 pub(super) fn rename(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -501,17 +503,22 @@ pub(super) fn rename(
         return Err(Raised::missing_method_argument(2).into());
     };
     let to = os_path(&interp.to_text(value)).to_path_buf();
-    if from == to {
-        return flag(interp, false);
-    }
-    if let Ok(target) = std::fs::symlink_metadata(&to) {
-        let directory_onto_directory =
-            target.is_dir() && std::fs::symlink_metadata(&from).is_ok_and(|source| source.is_dir());
-        if !directory_onto_directory {
+    #[cfg(windows)]
+    let moved = crate::host::move_file(&from, &to).is_ok();
+    #[cfg(not(windows))]
+    let moved = {
+        if from == to {
             return flag(interp, false);
         }
-    }
-    let moved = std::fs::rename(&from, &to).is_ok();
+        if let Ok(target) = std::fs::symlink_metadata(&to) {
+            let directory_onto_directory = target.is_dir()
+                && std::fs::symlink_metadata(&from).is_ok_and(|source| source.is_dir());
+            if !directory_onto_directory {
+                return flag(interp, false);
+            }
+        }
+        std::fs::rename(&from, &to).is_ok()
+    };
     flag(interp, moved)
 }
 

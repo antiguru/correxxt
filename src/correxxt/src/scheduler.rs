@@ -431,9 +431,27 @@ pub(crate) struct Recall {
     pub(crate) thread: std::thread::ThreadId,
     /// The stack that the callback may run on under the lend.
     pub(crate) stack: RecallStack,
-    /// Whether the call's native code has returned, so that the lend only ends
-    /// the call and runs no Rexx code.
-    pub(crate) ends: bool,
+    pub(crate) asks: Asks,
+}
+
+/// What a recall wants the baton for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Asks {
+    /// To run Rexx code, or for what may wait.
+    Run,
+    /// For values only ([`correxxt_api::values::Need::Data`]).
+    Data,
+    /// To end the call, whose native code has returned: no Rexx code runs.
+    End,
+}
+
+impl From<correxxt_api::values::Need> for Asks {
+    fn from(need: correxxt_api::values::Need) -> Asks {
+        match need {
+            correxxt_api::values::Need::Data => Asks::Data,
+            correxxt_api::values::Need::Run => Asks::Run,
+        }
+    }
 }
 
 /// The stack a recall identifies, with its reserve tied to that stack.
@@ -462,6 +480,8 @@ pub(crate) struct RecallServed {
     counted: usize,
     /// Whether the lend is a callback through a thread context.
     callback: bool,
+    /// What the recall asked for.
+    asks: Asks,
     /// The stack bounds before the lend.
     stack: StackBounds,
 }
@@ -3114,7 +3134,8 @@ impl Interp {
     /// vacancy back, which no loop serves.
     ///
     /// One that a callback under way is part of or waits for is not held back,
-    /// nor is a call's end, which waits for nothing. Any other waits no longer
+    /// nor is a call's end or a request for values, which wait for nothing and
+    /// so give the baton straight back. Any other waits no longer
     /// than [`ROOM_WAIT`] with none returning, since the ones under way may
     /// wait for what it does in a way that no wait records.
     fn holds_back(&self, recall: &Recall) -> bool {
@@ -3123,7 +3144,7 @@ impl Interp {
             return false;
         };
         let lends = || (self.activities.strands()).flat_map(|strand| &strand.lends);
-        !recall.ends
+        recall.asks == Asks::Run
             && bound > 0
             && self.sim.is_none()
             && self.activities.left_behind.is_none()
@@ -3482,7 +3503,9 @@ impl Interp {
     /// that holds it, or that waits for no lend.
     pub(crate) fn withdraw_recall(&mut self, thread: std::thread::ThreadId) {
         let ours = |recall: &Recall| {
-            recall.thread == thread && matches!(recall.by, Recaller::Call { .. }) && !recall.ends
+            recall.thread == thread
+                && matches!(recall.by, Recaller::Call { .. })
+                && recall.asks != Asks::End
         };
         if self
             .timer
@@ -3771,7 +3794,7 @@ impl Interp {
             by,
             thread: _,
             stack: recalled,
-            ends: _,
+            asks,
         } = recall;
         // Once the interpreter has terminated, a callback is refused
         // (`r[native.threads.end]`): its thread is lent the baton only to
@@ -3781,7 +3804,11 @@ impl Interp {
         {
             return None;
         }
-        self.activities.room_by = None;
+        // Only a callback that takes up room starts the wait for it again: a
+        // program that keeps asking for values would else prolong it for ever.
+        if asks == Asks::Run {
+            self.activities.room_by = None;
+        }
         let parked = self.activities.parked_running.take();
         // An embedding instance's root call counts as run below for every
         // lend, whoever calls back: only `Terminate` ends it, and its end
@@ -3878,6 +3905,7 @@ impl Interp {
             temps,
             counted,
             callback,
+            asks,
             stack,
         })
     }
@@ -3908,12 +3936,15 @@ impl Interp {
             temps,
             counted,
             callback,
+            asks,
             stack,
         }) = served
         else {
             return;
         };
-        self.activities.room_by = None;
+        if asks == Asks::Run {
+            self.activities.room_by = None;
+        }
         self.stack = stack;
         self.activities.strand.runs_below.truncate(counted);
         self.activities.callbacks_lent -= usize::from(callback);
@@ -5552,7 +5583,7 @@ impl Interp {
         // (as a condition with no `POSITION` is displayed), which
         // `report_lines` decides for every report.
         let report = raised.report_lines(&site);
-        self.with_unwinding_aside(|interp| interp.write_trace_report_lines(&report));
+        self.with_unwinding_aside(|interp| interp.write_trace_report_lines(&report, raised));
     }
 
     /// The running activity's main-program root, a park or slice in which
@@ -5992,6 +6023,7 @@ impl Interp {
         for arrived in &request.signals {
             arrived.taken();
         }
+        self.activity.halted_by_signal = !request.signals.is_empty();
         let description = request.description;
         let description_is_nil = request.object == Some(ObjRef::NIL);
         let raised = Raised {
@@ -6139,6 +6171,10 @@ impl Interp {
         arrived: Option<crate::sync::Arc<crate::signal::Arrived>>,
     ) {
         let mark = self.activities.ready.len();
+        #[cfg(unix)]
+        if let Some(arrived) = &arrived {
+            self.halts_given = arrived.count();
+        }
         let arrived = arrived.filter(|_| self.runs_a_program());
         self.halt_each(arrived.as_ref());
         if self.sim.is_some() {
@@ -6580,10 +6616,13 @@ impl Interp {
             .trap_or_catch_for(b"HALT", crate::ir::drive::RaisedCode::None)
             .is_some_and(|trap| trap.call);
         if call {
+            let mut signalled = false;
             for arrived in (self.activity.pending_traps.iter()).flat_map(|pending| &pending.signals)
             {
                 arrived.taken();
+                signalled = true;
             }
+            self.activity.halted_by_signal = signalled;
             return Err(Raised::halt().into());
         }
         self.take_requested_halt().map(drop)
@@ -6600,6 +6639,16 @@ fn halt_owes_a_wait(activity: &Activity) -> bool {
         .pending_traps
         .iter()
         .any(|pending| pending.request && pending.wakes && pending.activation == here)
+}
+
+/// Whether a halt request, by a signal, a message or native code, is queued for `activity`'s code,
+/// which has yet to take the HALT.
+pub(crate) fn owes_a_halt(activity: &Activity) -> bool {
+    activity.pending_traps.iter().any(|pending| {
+        pending.request
+            && (activity.running.iter().chain(activity.suspended.iter()))
+                .any(|frame| frame.id == pending.activation)
+    })
 }
 
 /// Drops the halt requests of `activity` for activations that have ended,

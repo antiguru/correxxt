@@ -342,14 +342,6 @@ pub(super) enum AnnotatedSite {
     Member(usize, Box<[u8]>),
 }
 
-/// An `::ANNOTATE` target the accumulated package does not hold: the
-/// keyword's own spelling for the message, and the name that resolved to
-/// nothing.
-pub(super) struct MissingTarget<'a> {
-    pub(super) kind: &'static str,
-    pub(super) name: &'a [u8],
-}
-
 /// Whether a member directive's methods are the *attribute* methods
 /// `::ANNOTATE ATTRIBUTE` will accept.
 fn is_attribute_method(kind: &DirectiveKind) -> bool {
@@ -361,15 +353,16 @@ fn is_attribute_method(kind: &DirectiveKind) -> bool {
 }
 
 /// The target of an annotation: which directives an `::ANNOTATE`
-/// annotates, or the target it could not find.
-pub(super) fn annotation_target<'a>(
+/// annotates, or `None` for a target that no earlier directive declares, which
+/// the parser refuses (`r[dir.annotate.target]`).
+pub(super) fn annotation_target(
     program: &Program,
-    target: &'a AnnotationTarget,
+    target: &AnnotationTarget,
     current_class: Option<usize>,
     claimed: &FxHashMap<(Option<usize>, bool, Vec<u8>), usize>,
     declared_classes: &FxHashMap<Vec<u8>, usize>,
     declared_routines: &FxHashMap<Vec<u8>, usize>,
-) -> Result<Vec<AnnotatedSite>, MissingTarget<'a>> {
+) -> Option<Vec<AnnotatedSite>> {
     // The instance methods come before the class methods.
     let member = |name: &[u8]| -> Option<usize> {
         [false, true]
@@ -385,34 +378,19 @@ pub(super) fn annotation_target<'a>(
         is_attribute_method(&program.directives[directive].kind).then_some(directive)
     };
     match target {
-        AnnotationTarget::Package => Ok(vec![AnnotatedSite::Package]),
+        AnnotationTarget::Package => Some(vec![AnnotatedSite::Package]),
         AnnotationTarget::Class(name) => declared_classes
             .get(&name.to_vec())
-            .map(|index| vec![AnnotatedSite::Directive(*index)])
-            .ok_or(MissingTarget {
-                kind: "class",
-                name,
-            }),
+            .map(|index| vec![AnnotatedSite::Directive(*index)]),
         AnnotationTarget::Routine(name) => declared_routines
             .get(&name.to_vec())
-            .map(|index| vec![AnnotatedSite::Directive(*index)])
-            .ok_or(MissingTarget {
-                kind: "routine",
-                name,
-            }),
-        AnnotationTarget::Method(name) => member(name)
-            .map(|index| vec![AnnotatedSite::Member(index, name.clone())])
-            .ok_or(MissingTarget {
-                kind: "method",
-                name,
-            }),
+            .map(|index| vec![AnnotatedSite::Directive(*index)]),
+        AnnotationTarget::Method(name) => {
+            member(name).map(|index| vec![AnnotatedSite::Member(index, name.clone())])
+        }
         AnnotationTarget::Constant(name) => member(name)
             .filter(|index| matches!(program.directives[*index].kind, DirectiveKind::Constant(_)))
-            .map(|index| vec![AnnotatedSite::Member(index, name.clone())])
-            .ok_or(MissingTarget {
-                kind: "constant",
-                name,
-            }),
+            .map(|index| vec![AnnotatedSite::Member(index, name.clone())]),
         AnnotationTarget::Attribute(name) => {
             let setter: Box<[u8]> = accessor_setter_name(name).into();
             let mut found = Vec::new();
@@ -426,13 +404,7 @@ pub(super) fn annotation_target<'a>(
                     break;
                 }
             }
-            if found.is_empty() {
-                return Err(MissingTarget {
-                    kind: "attribute",
-                    name,
-                });
-            }
-            Ok(found)
+            (!found.is_empty()).then_some(found)
         }
     }
 }

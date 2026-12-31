@@ -152,6 +152,18 @@ by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's `halt` ends the other waits, on
 2026-12-26 (#2305); that a `halt` ends the command, and that it ends a wait for
 the standard input (#2358), on 2026-12-27.
+A halting signal ends a write to the standard error that waits for room, as it
+ends one to the standard output, where ooRexx r14451 goes on waiting: CHAROUT
+and LINEOUT to `STDERR`, the methods of `.ERROR`, trace lines and error reports
+([the rule](r:bif.charout.std.halt)). What the program still writes there
+before it has taken the HALT, or as a HALT that no trap takes ends it, breaks off
+where the standard error takes nothing for half a second, so a program whose
+standard error nobody reads ends on Ctrl-C. A `halt` sent to the
+message an activity runs, or one that native code asks for, ends that
+activity's SAY, CHAROUT, LINEOUT, method of `.OUTPUT` or `.ERROR` or trace line
+that waits for room in the standard output or standard error, as a halting
+signal does, where ooRexx goes on waiting; it does not end an error report that
+waits, since the activity's code has ended by then. This was ruled by the owner on 2026-12-30.
 
 ## 11. SIGPIPE in a command's child
 
@@ -237,13 +249,18 @@ megabyte or more or to a pipe or FIFO that has no room
 holds a megabyte or more ([rule](r:util.sysfilecopy.apart)), nor SysWait,
 SysGetKey waiting for a key, and SysFileCopy from or to a named pipe or a device
 such as a terminal ([SysWait](r:util.syswait.waiting),
-[SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)).
+[SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)),
+nor SAY, CHAROUT, LINEOUT and the methods of `.OUTPUT` and `.ERROR` that wait for
+room in the program's own standard output or standard error, once they have waited
+10 to 20 ms ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)), nor a trace
+line or an error report that waits there as long.
 SysFileSearch, SysDumpVariables, SysAddRexxMacro and SysLoadRexxMacroSpace on a
 named pipe, and SysFileMove of one to another file system, still hold the others
 up. Narrowed by the
 owner on 2026-12-25, for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for
 streams of records; narrowed on 2026-12-28 for long writes and copies, and on
-2026-12-30 for SysWait, SysGetKey and the copy of a named pipe.
+2026-12-30 for SysWait, SysGetKey and the copy of a named pipe, and for writes to
+the standard streams.
 
 ## 17. Withdrawn
 
@@ -302,10 +319,10 @@ returns.
 ## 22. One schedule for racing activities
 
 Activities switch only at slice ends, waits and ends, chosen by one
-scheduler, so a program whose ooRexx output depends on thread timing gets
-one order here, which ooRexx may give rarely or not at all. This covers how
-a REPLY's sender and continuation interleave and the clause at which a HALT
-from another activity lands.
+scheduler, so a short program whose ooRexx output depends on thread timing
+gets one order here ([rule](r:conc.activities.deviation.22)), which ooRexx may
+give rarely or not at all. This covers how a REPLY's sender and continuation
+interleave and the clause at which a HALT from another activity lands.
 
 ## 23. Threads of native calls
 
@@ -322,7 +339,8 @@ callbacks raises `11.1` differs too.
 ## 24. A call context used by another activity
 
 A native call context kept and used from another activity's call answers its
-digits, fuzz, form and routine, and raises `98.983` for every other query.
+digits, fuzz, form and routine, and raises `98.983` for every other query
+([rule](r:native.threads.context.deviation.24)).
 In ooRexx some of those queries crash and others hang.
 
 ## 25. DO loop tests on a user comparison
@@ -2283,12 +2301,15 @@ within the slice runs no other activity. ooRexx runs each activity on its own
 thread, so the others run throughout the call. Once the call has returned, its
 activity goes on as a ready activity does, also where the thread running the
 others is inside a nested construct, such as a method that `run` runs or an
-`UNINIT` method that a collection runs; ooRexx lets it go on at once. At
-most 128 callbacks of such calls are under way at a time, 2 on a 32-bit
-platform, and no more than one for each 1.5 GiB of address space that the
-process may use. One more begins once another has returned, or after a second in
-which none has; one that a callback under way waits for, or that belongs to a
-call it made, begins at once. Once more than 256 are under way even so, 4 on a
+`UNINIT` method that a collection runs; ooRexx lets it go on at once. At most
+128 callbacks of such calls are under way at a time, 2 on a 32-bit platform, and
+no more than one for each 1.5 GiB of address space that the process may use. One
+more begins once another has returned, or after a second in which none has; one
+that a callback under way waits for, or that belongs to a call it made, begins
+at once. So does one that asks only for a value, such as a new string, an item
+of an array or the string value of an object, also where the object's own
+`MAKESTRING` method runs for it; such a callback, like the end of a call, does
+not start the second again. Once more than 256 are under way even so, 4 on a
 32-bit platform and fewer where the address space is limited, or where the
 system gives no further thread, a call made by a callback is served by the
 thread that waits for the callback. It then goes on only once that thread has
@@ -2303,18 +2324,11 @@ for ever. ooRexx begins every callback at once. Ruled by the owner on 2026-12-16
 the redesign that ruling called for narrowed it, and then every call a callback
 made, until the owner ruled on 2026-12-24 that those go on too (#2080).
 
-## 236. A macro package that two activities load at once is installed once
+## 236. Withdrawn
 
-When a `::REQUIRES` directive, or `new` or `loadPackage` of `Package`, in one
-activity loads a macro from the macrospace as its package while a load of the
-same name in another activity waits for the macrospace and has not installed
-it, the later load is answered the package that the earlier installs: one
-package is installed, its prologue runs once, and both loads answer it
-([rule](r:env.search.required.deviation.236)). ooRexx installs a package for
-each such load, for a macro of either order, so that the two loads answer
-different packages, and runs the prologue of one of them or of both. Loads of
-the name that do not overlap answer one package on both. Ruled by the
-owner on 2026-12-17 (#1757).
+Two loads of one macro that overlap in two activities install one package and
+run its prologue once, as in ooRexx r14451 ([rule](r:env.search.required)).
+Withdrawn on 2026-12-30.
 
 ## 237. A HALT inside a method correxxt writes in Rexx
 
@@ -3183,3 +3197,50 @@ both programs, and where the buffer is empty, one program writes over the lines
 of the other. Whether a line is in the file twice, once or not at all then
 follows from how much was in the buffer at the call. Ruled by the owner on
 2026-12-30.
+
+## 319. A borrowed method's error is the error of its own class
+
+A method that `define` or a message with a scope runs on an object of another
+class raises the error, or answers the missing value, that its own class gives.
+A receiver that lacks a message which a set operation of `Set` or `Bag` sends it
+raises `SYNTAX 97.1` ([rule](r:class.object.borrowed-set-operations.deviation.319)),
+where ooRexx raises `SYNTAX 93.948` for an argument that is a collection. The
+`new` of `Object` raises `SYNTAX 93.967` for every built-in class with instances
+of a kind of their own ([rule](r:class.object.new.own-kind.deviation.319)), where
+ooRexx raises `SYNTAX 97.1` for four of them. `Array`'s `delete`, `Object`'s `||`
+and `Supplier`'s `allItems` and `allIndexes` answer alike for each receiver that
+lacks the entry, the string value or the message
+([rule](r:class.object.borrowed-native.deviation.319)), where ooRexx's answer
+depends on the class. The `allItems` of a `Directory` holds `.nil` for a method
+that returns nothing ([rule](r:class.directory.makearray.deviation.319)), as `at`
+answers, where ooRexx leaves a gap that `items` counts. Ruled by the owner on
+2026-12-30 (#2311).
+
+## 321. The parent of a device on Windows
+
+On Windows the absolute path of a file whose name is that of a device is that
+name alone, so it has no parent: `parent` and `parentFile` answer `.nil` for
+every device ([rule](r:class.file.parent.deviation.321)). ooRexx answers so for
+`NUL`, `CON`, `PRN` and `AUX`, but takes the last character off the name of a
+numbered port, so that the parent of `COM1` is `COM` and its `parentFile` is a
+file `COM` in the current directory (upstream bug #2356). Ruled by the owner on
+2026-12-30.
+
+## 322. The text of a system error that has a placeholder
+
+On Windows SysGetErrorText answers the description that Windows gives for a
+number as it stands, also where it has a placeholder, such as the `%1` of
+`Insert the diskette for drive %1.`
+([rule](r:util.sysgeterrortext.deviation.322)). ooRexx answers the null string
+for each such number, 34, 106 and 129 among them, as it does for a number that
+has no description (upstream bug #2357). Ruled by the owner on 2026-12-30.
+
+## 325. A long message from a pipe on Windows
+
+On Windows, a stream reads a message of any length whole from a named pipe that
+is opened by the name of a machine, as `\\server\pipe\name`
+([rule](r:bif.index.stream.transient.message.deviation.325)). Both engines read
+the same message whole where the pipe is opened as `\\.\pipe\name`. In ooRexx
+the first read of a message longer than 4096 bytes fails under the machine's
+name, and the bytes that it took are lost (upstream bug #2360). Ruled by the
+owner on 2026-12-31.

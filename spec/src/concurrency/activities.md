@@ -2,7 +2,7 @@
 element: "Activities"
 kind: concept
 rexxref: "Concurrency; Concurrency > Early Reply; Concurrency > Message Objects"
-deviations: [16, 20, 67]
+deviations: [16, 20, 22, 67]
 ---
 
 # Activities
@@ -903,8 +903,12 @@ has no room ([the CHAROUT rule](r:bif.charout.apart)), and SysFileCopy and
 SysFileMove of a file of a megabyte or more ([the SysFileCopy
 rule](r:util.sysfilecopy.apart)). So do [SysWait](r:util.syswait.waiting),
 [SysGetKey waiting for a key](r:util.sysgetkey.terminal) and [SysFileCopy from or to a
-named pipe](r:util.sysfilecopy.waiting). A test shows this, since
-the wait needs a writer or a reader outside the program.
+named pipe](r:util.sysfilecopy.waiting), and SAY, CHAROUT, LINEOUT and the methods of
+`.OUTPUT` and `.ERROR` that wait for room in the program's own standard output
+or standard error once they have waited 10 to 20 ms ([the SAY
+rule](r:instr.say.halt), [the CHAROUT rule](r:bif.charout.std.halt)), and so do a
+trace line and an error report. A test shows this,
+since the wait needs a writer or a reader outside the program.
 
 r[conc.activities.deviation.20]
 A wait that no other activity, alarm, ticker or call can end is refused, and
@@ -1045,6 +1049,16 @@ call sysfiledelete 'a7zqself.rex'
 rc 120
 running
 ```
+
+r[conc.activities.deviation.22]
+An activity goes on until it waits, ends or has run for some time while another
+is ready, and the ones that are ready then run in the order in which they became
+ready (Deviation 22). So activities that run for a short time each run one after
+the other, in the order in which the program started them, and the code after a
+`reply` runs once the sender waits or has run for some time. How long that time is
+is not specified, so a program still has to order its activities as [the order
+rule](r:conc.activities.order) says. On ooRexx their order differs from run to
+run, and their clauses mix.
 
 r[conc.activities.deviation.67]
 An error that ends a started message and that nothing traps is reported by the

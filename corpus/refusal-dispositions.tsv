@@ -16,6 +16,7 @@
 #   DEFECT     a known correxxt defect; the record cites the issue that tracks its fix as
 #              `issue #N`.
 #
+annotation_target	GUARD	parser invariant: the parser refuses an ::ANNOTATE whose target no earlier directive declares with 99.945, by the names that the install pass looks up; 4,704 programs with one or two member directives before an ::ANNOTATE answered the same code or none as the oracle, and none reached this
 binary_operator	GUARD	internal inconsistency: every Operator belongs to a family of Interp::apply_binary (census class d-guard)
 call_op_off_its_node	GUARD	compiler invariant. Reached once, by a concatenation in a non-first call argument; that repro answers `ok` now
 chunk_map_too_short	GUARD	compiler invariant: a chunk maps every instruction of its body (census d-guard)

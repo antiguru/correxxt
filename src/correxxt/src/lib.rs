@@ -314,6 +314,9 @@ mod environment;
 // directives leave on its own package, and which every activation of that
 // package's code starts from.
 mod options;
+/// Writes to the program's standard streams that wait for room, made by a thread of the pool.
+#[cfg(unix)]
+mod output_apart;
 mod output_lines;
 use options::PackageOptions;
 
@@ -973,6 +976,14 @@ impl Loud {
         let shown = String::from_utf8_lossy(index);
         Loud {
             message: owned_message(&format!("directory entry \"{shown}\"")),
+        }
+    }
+
+    /// An `::ANNOTATE` whose target the installed directives do not hold. No
+    /// program reaches it: the parser refuses such a target with 99.945.
+    fn annotation_target() -> Loud {
+        Loud {
+            message: owned_message("an ::ANNOTATE target that no directive declares"),
         }
     }
 
@@ -2242,6 +2253,14 @@ struct Interp {
     /// standard error's bytes, which every stream write to that descriptor
     /// answers from then on.
     pub(crate) sink_errors: [Option<i32>; 2],
+    /// How many halting signals had come when this interpreter was last given their HALT, or
+    /// began: that of a later one is still to come, so a write to standard error does not wait for
+    /// room then ([`Interp::hand_over_stderr`]).
+    pub(crate) halts_given: u32,
+    /// The writes to the standard streams that a thread of the pool makes, while they wait for
+    /// room.
+    #[cfg(unix)]
+    pub(crate) output_moves: output_apart::Moves,
     /// Where the two output buffers go before a read that would wait on a
     /// live standard input, or `None` for an embedding that reads them out of
     /// the `Outcome` at the end. See [`crate::Sinks`].
@@ -2901,6 +2920,15 @@ impl CallContext {
     }
 }
 
+/// Whether `held` and `name` name one environment variable: Windows looks at no difference of case.
+fn same_variable(held: &[u8], name: &[u8]) -> bool {
+    if cfg!(windows) && held != name {
+        let upper = |name| std::str::from_utf8(name).map(str::to_uppercase);
+        return matches!((upper(held), upper(name)), (Ok(held), Ok(name)) if held == name);
+    }
+    held == name
+}
+
 /// Puts the session handle into `env` as the program's start state: a value that names a
 /// handle stays, any other is replaced.
 pub(crate) fn with_session_variable(env: &mut Vec<(Vec<u8>, Vec<u8>)>) {
@@ -3155,6 +3183,9 @@ impl Interp {
             // caller owns real descriptors.
             standard_transient: [true; 3],
             sink_errors: [None; 2],
+            halts_given: standard_streams::halts(),
+            #[cfg(unix)]
+            output_moves: output_apart::Moves::default(),
             sinks: None,
             command_words: Vec::new(),
             command_words_base: Some(1),
@@ -3828,7 +3859,7 @@ impl Interp {
                     Ok(value) | Err(Failure::Exited(value)) => *value,
                     Err(_) => None,
                 },
-                matches!(exit, Ok(_) | Err(Failure::Exited(_))),
+                exit.as_ref().err(),
             );
         }
         let exit = self.leave_main(exit, nested);
@@ -3876,18 +3907,24 @@ impl Interp {
     pub(crate) fn env_get(&self, name: &[u8]) -> Option<&[u8]> {
         self.env
             .iter()
-            .find(|(held, _)| held == name)
+            .find(|(held, _)| same_variable(held, name))
             .map(|(_, value)| value.as_slice())
     }
 
     /// Sets, replaces or (with `None`) removes one environment variable.
     /// `setenv` declines a name that is empty or holds `=` and stores nothing,
-    /// which is passed through as a silent no-op.
+    /// which is passed through as a silent no-op. On Windows a `=` can start a
+    /// name, as in `=C:`, the variable of drive C's directory.
     pub(crate) fn env_set(&mut self, name: &[u8], value: Option<Vec<u8>>) {
-        if name.is_empty() || name.contains(&b'=') {
+        let equals = name.iter().position(|&byte| byte == b'=');
+        let refused = match equals {
+            Some(0) if cfg!(windows) => name.len() == 1 || name[1..].contains(&b'='),
+            found => found.is_some(),
+        };
+        if name.is_empty() || refused {
             return;
         }
-        let at = self.env.iter().position(|(held, _)| held == name);
+        let at = (self.env.iter()).position(|(held, _)| same_variable(held, name));
         match (at, value) {
             (Some(at), None) => {
                 self.env.remove(at);
@@ -4463,6 +4500,9 @@ impl Interp {
             // here is reachable from the collector.
             standard_transient: _,
             sink_errors: _,
+            halts_given: _,
+            #[cfg(unix)]
+                output_moves: _,
             command_words: _,
             hash_seed_named: _,
             command_words_base: _,
@@ -5391,7 +5431,7 @@ fn report_late_failures(
                 // destination that refuses a report line, so switching to
                 // stdout after a refusal (`r[env.objects.error.report]`) is
                 // covered only at the started-activity site.
-                interp.write_trace_report_lines(&raised.report_lines(&site));
+                interp.write_trace_report_lines(&raised.report_lines(&site), &raised);
             }
         }
     }
@@ -5829,7 +5869,7 @@ fn conclude(interp: &mut Interp, result: Result<Option<ObjRef>, Failure>, path: 
                 sites: &failure_sites,
             };
             let raised = raised.uncaught();
-            interp.write_trace_report_lines(&raised.report_lines(&site));
+            interp.write_trace_report_lines(&raised.report_lines(&site), &raised);
             raised.exit_code()
         }
         // No report and no status here: the run may still have activities
@@ -5991,11 +6031,11 @@ pub(crate) fn run_instance(
     interp.sinks = Some(Sinks {
         stdout: Box::new(|bytes| {
             signal::flush_c_streams();
-            standard_streams::write_output_until_halted(bytes)
+            standard_streams::write_output_movable(bytes)
         }),
         stderr: Box::new(|bytes| {
             signal::flush_c_streams();
-            standard_streams::write_error(bytes)
+            standard_streams::write_error_movable(bytes)
         }),
         stdout_terminal,
         unbuffered,

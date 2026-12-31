@@ -136,8 +136,11 @@ upper case, and the dots and blanks at the end of the last part go, so that
 `qualify('c:\a\b.txt.')` is `C:\a\b.txt`. A name relative to another drive,
 as `D:b`, is relative to that drive's own directory where the environment
 variable `=D:` names one, and else to its root. A name in the form `\\?\` or
-`\\.\` is only spelled, and the name of a device, such as `NUL` or
-`C:\a\NUL`, is the device's name alone. Each part that names an entry that
+`\\.\` is only spelled. The name of a device is the device's name alone,
+without the dots, blanks and colons after it. These are `NUL`, in every
+directory, so that `C:\a\NUL` gives `NUL`, and `CON`, `PRN`, `AUX`, `CONIN$`,
+`CONOUT$`, `COM1` to `COM9` and `LPT1` to `LPT9` with no directory before them,
+so that `C:\a\COM1` is the name of a file. Each part that names an entry that
 exists, up to the first that doesn't, is spelled as its directory stores it,
 so that `qualify('SUB/B.TXT')` gives `Sub\b.txt` after the current directory
 where the directory holds `Sub\b.txt`, and a short name such as `ALONGF~1.TXT`

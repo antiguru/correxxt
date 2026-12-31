@@ -193,7 +193,7 @@ A halt that a signal asks for while SAY waits for room in a standard output
 that is a pipe, as one whose reader reads nothing, ends the write, as in
 ooRexx: the rest of what SAY had to write is not written, and the HALT is the
 condition of the SAY's clause, which the program's traps take (Deviation 316):
-a `CALL ON HALT` handler runs as that clause ends. The next write tries the standard output again. A `halt` of the activity's message leaves the SAY waiting, as in ooRexx.
+a `CALL ON HALT` handler runs as that clause ends. The next write tries the standard output again. A SAY that still waits a slice of 10 to 20 ms after its write began lets the other activities run while it waits, as in ooRexx (Deviation 16), and a `halt` of the activity's message, or one that native code asks for, then ends it as a signal does, where ooRexx goes on waiting (Deviation 10). The SAYs of other activities wait for it to end, so what each SAY writes stays whole and in order.
 This holds whichever thread of the process takes the signal, the interpreter's
 or, in a program that a host runs, one of the host's own, where the handler
 that takes it is the interpreter's. The write is then broken off by the signal

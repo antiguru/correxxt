@@ -3115,8 +3115,9 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
 /// which then answers what it wrote, but not one that has written nothing yet, which the system
 /// restarts: that SAY keeps waiting, as in ooRexx, and the driver's alarm ends it. Buffered output
 /// that waits for room once the program has ended is broken off by the signal too, which no
-/// program then takes, so the host's own action for it applies.
-// spec: instr.say.halt
+/// program then takes, so the host's own action for it applies. A halt that the host asks for
+/// with `RexxSetHalt` from another thread ends the SAY too, and a trace line that waits for room.
+// spec: instr.say.halt bif.charout.std.halt
 #[test]
 fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
     let files = [
@@ -3128,6 +3129,11 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
             "buffered.rex",
             "do 50; say copies('x', 1000); end\nreturn 'ended'\n",
         ),
+        (
+            "trace.rex",
+            "signal on halt name h\ntrace c\naddress system 'true'\nreturn 'ended'\n\
+             h: return 'halted'\n",
+        ),
     ];
     for (arguments, expected) in [
         (
@@ -3136,6 +3142,16 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
         ),
         (
             &["say.rex", "caller"][..],
+            Some("halted, own handler not set\n"),
+        ),
+        // Native code's halt ends the write too: a thread of the pool makes it while the
+        // activity waits off the baton for it, or for a halt.
+        (
+            &["say.rex", "sethalt"][..],
+            Some("halted, own handler not set\n"),
+        ),
+        (
+            &["trace.rex", "sethalt", "error", "full"][..],
             Some("halted, own handler not set\n"),
         ),
         (
@@ -3180,6 +3196,37 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
             ),
         }
     }
+}
+
+/// A halting signal that one instance's program has taken breaks off no later write, of another
+/// instance's program, also one created only after it, or of its own: each is written whole, though
+/// the stream has no room for a second, and answers so.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_that_one_instance_took_leaves_later_writes_whole() {
+    for stream in ["error", "output"] {
+        let output = run_driver("twostreams", &[], &[stream]);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "first: halted\nsecond: 0 READY\nwhole\nfirst: 0 READY\nwhole\n\
+             third: 0 READY\nwhole\n",
+            "{stream}: {output:?}"
+        );
+    }
+}
+
+/// A halting signal ends the write of a long report that a host's `DisplayCondition` makes to a
+/// standard error that nobody reads: the rest of the report's lines do not wait for room each in
+/// turn.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_report_that_a_host_displays() {
+    let output = run_driver("displaylong", &[], &[]);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "displayed 42\n",
+        "{output:?}"
+    );
 }
 
 /// The signals of a host whose programs have ended do what the host has them do: its SIGTERM and

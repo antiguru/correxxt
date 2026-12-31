@@ -1,6 +1,6 @@
 //! **Attached threads** (`r[native.threads.attach]`). The extension
-//! `tests/attached_threads/attach.cpp`, compiled with `g++` against this worktree's `include/` into a
-//! directory of this run's own, starts threads that attach to the interpreter through the
+//! `tests/attached_threads/attach.cpp`, compiled with `g++` against this worktree's `include/` and
+//! staged in each test's own directory, starts threads that attach to the interpreter through the
 //! instance a call's thread context links, send messages, and detach. The programs beside it start
 //! them and run Rexx code, waiting with `SysSleep` until every thread has detached, then print what
 //! the messages did. Each expectation is literal. Under `REXX_CORPUS_GATE` the oracle runs the same
@@ -128,10 +128,15 @@ fn fresh_dir(name: &str) -> PathBuf {
     dir
 }
 
-/// A fresh directory of this run's own ([`fresh_dir`]), named for `name`, holding the extension
-/// `attach`.
-fn build(name: &str) -> PathBuf {
-    let dir = fresh_dir(name);
+/// Stages the extension in this run's private directory. Nextest compiles it once per run,
+/// against the checkout in which the tests run; copying (rather than linking to the shared
+/// file) preserves each test's independent extension path. Plain Cargo test compiles it here.
+fn stage_attach(dir: &Path) {
+    let library = dir.join("libattach.so");
+    if let Some(prebuilt) = std::env::var_os("CORREXXT_TEST_ATTACH_LIBRARY") {
+        fs::copy(prebuilt, &library).expect("nextest's prebuilt attach library is copied");
+        return;
+    }
     let built = compile(
         "attach.cpp",
         &[
@@ -143,10 +148,17 @@ fn build(name: &str) -> PathBuf {
             "-o",
         ],
     )
-    .arg(dir.join("libattach.so"))
+    .arg(library)
     .status()
     .expect("g++ runs, which this test needs to build its fixture");
     assert!(built.success(), "the fixture did not build");
+}
+
+/// A fresh directory of this run's own ([`fresh_dir`]), named for `name`, holding the extension
+/// `attach`.
+fn build(name: &str) -> PathBuf {
+    let dir = fresh_dir(name);
+    stage_attach(&dir);
     dir
 }
 
@@ -426,21 +438,7 @@ fn run_oracle_driver(name: &str, arguments: &[&str], seconds: &str) -> Answer {
 fn run_driver_with(name: &str, arguments: &[&str], seconds: &str, extension: bool) -> Answer {
     let (dir, binary) = build_driver(name);
     if extension {
-        let built = compile(
-            "attach.cpp",
-            &[
-                "-shared",
-                "-fPIC",
-                "-O1",
-                "-static-libstdc++",
-                "-pthread",
-                "-o",
-            ],
-        )
-        .arg(dir.join("libattach.so"))
-        .status()
-        .expect("g++ runs, which this test needs to build its fixture");
-        assert!(built.success(), "the fixture did not build");
+        stage_attach(&dir);
     }
     let output = capped(seconds)
         .arg(&binary)
@@ -1741,8 +1739,7 @@ const RETESTED_WAITS: [(&str, &str, &str); 4] = [
 /// Runs [`RETESTED_WAITS`]' program `index` with the re-test `steal` seconds and the end `give`
 /// seconds after the wait begins, and asserts that it ends as the run without a re-test would,
 /// and that stderr is the one stall line, which names five or six seconds: it is written five
-/// seconds after the wait began, whenever it re-tested. The oracle prints the same stdout, unless
-/// the program is one of [`ORACLE_LOSES_THE_WAIT`].
+/// seconds after the wait began, whenever it re-tested. The oracle prints the same stdout.
 fn assert_retested_wait_reported_once(index: usize, steal: u64, give: u64) {
     let (program, what, expected) = RETESTED_WAITS[index];
     assert_reported_once(
@@ -1787,13 +1784,6 @@ fn assert_aside_retested_wait_reported_once(index: usize, steal: u64, give: u64)
     );
 }
 
-/// The programs of [`RETESTED_WAITS`] and [`ASIDE_RETESTED_WAITS`] that the oracle is not asked
-/// to run even under `REXX_CORPUS_GATE`: the untimed `SysWaitEventSem` by handle whose post is
-/// reset at once. The oracle's wait either takes that post before the reset, so it never re-tests,
-/// or, where the reset comes first, never ends, whatever posts follow; a second activity's timed
-/// wait meanwhile finds those posts. Its run thus has no re-test to compare, and may hang.
-const ORACLE_LOSES_THE_WAIT: [&str; 2] = ["retestsem.rex", "asideretestsem.rex"];
-
 /// The programs that first have more activities wait than the oracle, which gives each a thread,
 /// can start under [`MEMORY_LIMIT_KIB`].
 const PAST_THE_ORACLES_THREADS: [&str; 2] = ["asideretestsem.rex", "asideretestqueue.rex"];
@@ -1801,12 +1791,9 @@ const PAST_THE_ORACLES_THREADS: [&str; 2] = ["asideretestsem.rex", "asideretestq
 /// Runs `program` with the re-test `steal` seconds and the end `give` seconds after its wait
 /// begins, and asserts that it prints `expected` and ends with 0, and that stderr is `line` once,
 /// with five or six seconds in place of its `{}`. The oracle prints the same stdout, unless
-/// `program` is one of [`ORACLE_LOSES_THE_WAIT`] or [`PAST_THE_ORACLES_THREADS`].
+/// `program` is one of [`PAST_THE_ORACLES_THREADS`].
 fn assert_reported_once((program, expected, steal, give): (&str, &str, u64, u64), line: &str) {
-    let asked = if gate_mode()
-        && !ORACLE_LOSES_THE_WAIT.contains(&program)
-        && !PAST_THE_ORACLES_THREADS.contains(&program)
-    {
+    let asked = if gate_mode() && !PAST_THE_ORACLES_THREADS.contains(&program) {
         Oracle::Stdout
     } else {
         Oracle::Not

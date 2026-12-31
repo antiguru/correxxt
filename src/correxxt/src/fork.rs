@@ -69,6 +69,7 @@ impl Interp {
             self.pool.forget_threads();
             self.timer.rejoin();
             self.activities.leave_others();
+            self.leave_moved_output();
             // The rest came from the threads that are gone, or is for the parent.
             let mut posted = self.timer.drain();
             posted.retain(|posted| matches!(posted, Posted::Input(_)));
@@ -109,6 +110,10 @@ mod tests {
     /// first thread, and on another one, where main runs while a wait for a FIFO keeps the first.
     #[test]
     fn a_panic_gives_a_forked_process_its_status() {
+        // SysWait takes any child of the process, a command of another test's too.
+        if !crate::test_process::alone("fork::tests::a_panic_gives_a_forked_process_its_status") {
+            return;
+        }
         let beside = "address system 'mkfifo' f\n.worker~new~start('reads', f)\n\
              call SysSleep 0.3\n";
         for before in ["", beside] {
@@ -142,6 +147,11 @@ mod tests {
     // spec: util.sysfork.deviation.42
     #[test]
     fn main_above_another_activitys_wait_cannot_fork() {
+        // As above, for SysWait.
+        if !crate::test_process::alone("fork::tests::main_above_another_activitys_wait_cannot_fork")
+        {
+            return;
+        }
         let source = "sem = .EventSemaphore~new\n\
              sorts = .sorts~new~start('go', sem)\n\
              call SysSleep 0.1\n\

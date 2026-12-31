@@ -168,13 +168,32 @@ impl Interp {
 
     /// [`Interp::route_trace_line`] for a `>I>` (`entry`) or `<I<` line, whose
     /// `TraceObject` names the caller's frame for `>I>`. Standard error is
-    /// handed over after it. Not gated on the source: these are written for a
+    /// handed over after it, and where it has no room the other activities run
+    /// until it has. Not gated on the source: these are written for a
     /// restored program too. Answers whether the destination refused the
     /// line.
     pub(crate) fn route_trace_line_as(&mut self, start: usize, entry: bool) -> bool {
         let refused = self.deliver_trace_line_as(start, entry);
-        self.hand_over_stderr();
+        self.moving_output(start, Interp::hand_over_stderr);
+        if let Err(failure) = self.take_output_failure() {
+            self.keep_trace_wait_failure(failure);
+        }
         refused
+    }
+
+    /// Queues what the wait of a trace line for room ended in, such as the HALT that a pinned wait
+    /// raises past a `CALL ON HALT` trap, for the end of the traced clause. With no activation
+    /// running, as for an error report, a condition has no clause to be raised in, and any other
+    /// failure ends the activity.
+    #[cold]
+    #[inline(never)]
+    fn keep_trace_wait_failure(&mut self, failure: Failure) {
+        let refusal = !matches!(failure, Failure::Raised(_));
+        if self.running_activation().is_some() {
+            self.push_trace_failure(failure);
+        } else if refusal {
+            self.trace_refusal.get_or_insert(failure);
+        }
     }
 
     /// Trace output: every line becomes a `TraceObject`, which is sent to
@@ -383,20 +402,28 @@ impl Interp {
     #[inline(never)]
     fn queue_trace_failure(&mut self, failure: Failure, line: &[u8]) {
         let refusal = !matches!(failure, Failure::Raised(_));
-        let Some(running) = self.running_activation() else {
+        if self.running_activation().is_none() {
             self.write_out_line(line);
             if refusal {
                 self.trace_refusal.get_or_insert(failure);
             }
             return;
+        }
+        if !refusal {
+            self.write_out_line(line);
+        }
+        self.push_trace_failure(failure);
+    }
+
+    /// Queues `failure` for the running activation, whose clause raises it as it ends.
+    fn push_trace_failure(&mut self, failure: Failure) {
+        let Some(activation) = self.running_activation().map(|running| running.id) else {
+            return;
         };
-        let activation = running.id;
-        if refusal {
+        if !matches!(failure, Failure::Raised(_)) {
             // So that its end runs `Interp::end_cold`, which carries the
             // refusal on.
             self.activation_mut().cold_mut();
-        } else {
-            self.write_out_line(line);
         }
         self.activity.pending_traps.push_back(crate::PendingTrap {
             condition: b"SYNTAX".as_slice().into(),
@@ -463,14 +490,38 @@ impl Interp {
     /// `LINEOUT` per line -- three for an uncaught `1/0` -- and not one for the
     /// report.
     pub(crate) fn write_trace_report(&mut self, report: &[u8]) {
+        self.forget_broken_off();
         let body = report.strip_suffix(b"\n").unwrap_or(report);
         for line in body.split(|&byte| byte == b'\n') {
             self.write_trace_report_line(line);
+            if self.report_broken_off() {
+                break;
+            }
+        }
+    }
+
+    /// Whether a halting signal broke off the last write to standard error. The rest of a report,
+    /// or of the `<I<` lines of a HALT that no trap takes, is then not written: each line would
+    /// wait for room again.
+    pub(crate) fn report_broken_off(&self) -> bool {
+        #[cfg(unix)]
+        return self.sink_errors[1] == Some(libc::EINTR);
+        #[cfg(not(unix))]
+        return false;
+    }
+
+    /// Has [`Interp::report_broken_off`] answer for the writes from here on alone, also where a
+    /// destination of the program's takes them and none reaches standard error.
+    fn forget_broken_off(&mut self) {
+        if self.report_broken_off() {
+            self.sink_errors[1] = None;
         }
     }
 
     /// [`Interp::write_trace_report`] over the report's own lines, each
-    /// delivered whole, with any line end it holds.
+    /// delivered whole, with any line end it holds. `raised` is what they
+    /// report: where that is a signal's HALT, they do not wait for room, so
+    /// that a program that Ctrl-C ends does end though nobody reads it.
     ///
     /// **The levels the failure left are cleared first.** The lines are
     /// already rendered and hold all they report, and nothing reads the levels
@@ -478,14 +529,26 @@ impl Interp {
     ///
     /// Once the destination refuses a line, the rest of the report goes to
     /// stdout without it (r[env.objects.error.report]).
-    pub(crate) fn write_trace_report_lines(&mut self, lines: &[Vec<u8>]) {
+    pub(crate) fn write_trace_report_lines(&mut self, lines: &[Vec<u8>], raised: &crate::Raised) {
         self.clear_failure_levels();
+        if raised.is_untrapped_halt() && self.activity.halted_by_signal {
+            crate::standard_streams::without_waiting(|| self.write_report_lines(lines));
+        } else {
+            self.write_report_lines(lines);
+        }
+    }
+
+    fn write_report_lines(&mut self, lines: &[Vec<u8>]) {
+        self.forget_broken_off();
         let mut direct = false;
         for line in lines {
             if direct {
                 self.write_out_line(line);
             } else {
                 direct = self.write_trace_report_line(line);
+                if self.report_broken_off() {
+                    break;
+                }
             }
         }
     }

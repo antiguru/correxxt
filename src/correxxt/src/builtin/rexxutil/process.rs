@@ -391,6 +391,15 @@ pub(crate) fn fork(
     args: &[Option<ObjRef>],
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 0)?;
+    // What the program wrote before comes before what the child writes, so it waits behind a write
+    // of another activity that waits for room, as a SAY would. Where a halt ends that wait, no
+    // child is made, which would take the HALT too, and the buffers keep what they hold, as none of
+    // it is a write of this call.
+    interp.moving_output(usize::MAX, Interp::hand_over_output);
+    interp.take_output_failure()?;
+    if interp.output_waits_behind_a_moved_write() {
+        return Ok(answer(interp, NO_CHILD));
+    }
     match interp.fork_program() {
         Ok(pid) => Ok(answer(interp, i64::from(pid))),
         Err(place) => Err(Raised::fork_refused(name, place).into()),
@@ -398,7 +407,7 @@ pub(crate) fn fork(
 }
 
 /// What `SysWait` answers where `wait` finds no child or fails
-/// (`r[util.syswait.no-child]`).
+/// (`r[util.syswait.no-child]`), and `SysFork` where it makes none.
 const NO_CHILD: i64 = -1;
 
 /// `SysWait()`: `wait` for any child of this process, answering its raw status,

@@ -23,12 +23,16 @@ use crate::{Code, Interp};
 
 mod collector;
 pub(crate) mod environments;
+#[cfg(not(windows))]
 mod internal;
+#[cfg(any(windows, test))]
+mod internal_windows;
 #[cfg(any(windows, test))]
 mod program;
 
 use collector::collect;
 pub(crate) use environments::{COMMAND_ENDED, Environments, NATIVE_AT, NativeKind};
+#[cfg(not(windows))]
 use internal::run_internally;
 
 /// A return code's whole-number value under the default precision, or `None`
@@ -235,7 +239,14 @@ fn scan_command(command: &[u8]) -> Option<Vec<Vec<u8>>> {
 /// The directory that `target` names, taken from the program's current directory, by its physical
 /// path, or the host's number of the error when it can't be made current.
 fn physical_directory(interp: &Interp, target: &[u8]) -> Result<std::path::PathBuf, i32> {
+    // ERROR_INVALID_NAME and ERROR_DIRECTORY, as Windows numbers them (`env.commands.windows.inprocess`).
+    #[cfg(windows)]
+    const ENOENT: i32 = 123;
+    #[cfg(windows)]
+    const ENOTDIR: i32 = 267;
+    #[cfg(not(windows))]
     const ENOENT: i32 = libc::ENOENT;
+    #[cfg(not(windows))]
     const ENOTDIR: i32 = libc::ENOTDIR;
     if target.is_empty() {
         return Err(ENOENT);
@@ -247,7 +258,7 @@ fn physical_directory(interp: &Interp, target: &[u8]) -> Result<std::path::PathB
         [interp.cwd_bytes(), b"/", target].concat()
     };
     #[cfg(windows)]
-    let joined = crate::paths::normalize_bytes(target, interp.cwd_bytes());
+    let joined = crate::builtin::platform::qualify_name(interp, target);
     // macOS's `realpath` takes `file/..` without looking at `file`, where the system's own lookup finds
     // that `file` is no directory.
     #[cfg(unix)]
@@ -897,9 +908,25 @@ impl Interp {
                 return Ok(Commanded::Done(self.not_registered()));
             }
         };
+        // On Windows the shell's environments do `cd` and `set` in the program, also with a
+        // redirection, and `PATH` doesn't (`r[env.commands.windows.inprocess]`).
+        #[cfg(windows)]
+        if let Some(act) = internal_windows::act_of(self, &handler, command) {
+            if let Some(context) = io {
+                context.begin(self)?;
+            }
+            let ended = Waited {
+                rc: internal_windows::run(self, act),
+                out: Vec::new(),
+                err: Vec::new(),
+                started: true,
+            };
+            return self.command_ended(io, &ended, None).map(Commanded::Done);
+        }
         // `cd`, `export`, `set` and `unset` are done by the interpreter under
         // every native environment, `PATH` included
         // (`r[env.commands.inprocess]`).
+        #[cfg(not(windows))]
         if io.is_none()
             && let Some(outcome) = run_internally(self, command)
         {
