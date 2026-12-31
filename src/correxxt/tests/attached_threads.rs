@@ -2288,6 +2288,22 @@ routine SYNTAX holds SYNTAX 88.0 [] PROGRAM [{program}]
     }
 }
 
+/// An unused instance needs no worker to wait for its host. Its root context and a context
+/// attached by another thread still answer as soon as the host calls them.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_idle_embedding_instance_has_no_pool_worker() {
+    assert_eq!(
+        run_driver("hostidle", &[]),
+        (
+            "idle instance has no pool worker\nroot context answers\nattached context answers\n"
+                .to_owned(),
+            String::new(),
+            0,
+        )
+    );
+}
+
 /// An embedding host's program waits on an event semaphore that only a thread of the host posts,
 /// after it attaches: the host holds the instance, so the wait is not refused, and the routine
 /// answers once the thread has posted.

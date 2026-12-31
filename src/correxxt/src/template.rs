@@ -271,7 +271,7 @@ pub(crate) fn offer(interp: &Interp) {
         termination_thread: _,
         command_handlers: _,
         environments: _,
-        leave_next_native: _,
+        next_native_is_root: _,
         main_stays: _,
         default_address: _,
         instance_root: _,

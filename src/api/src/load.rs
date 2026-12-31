@@ -616,10 +616,16 @@ unsafe extern "C-unwind" fn embedding_wait(
     // thread context is live for `close_root`.
     unsafe {
         let thread = (*context).threadContext.expose_provenance();
-        if let Some(wait) = EMBEDDING_WAIT.get()
-            && wait(thread)
-        {
-            crate::ffi::close_root(thread);
+        if let Some(wait) = EMBEDDING_WAIT.get() {
+            let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| wait(thread)));
+            // On a panic, the root cannot keep admitting callbacks either.
+            // Drain the ones already in flight before its context unwinds.
+            if !matches!(waited, Ok(false)) {
+                crate::ffi::close_root(thread);
+            }
+            if let Err(payload) = waited {
+                std::panic::resume_unwind(payload);
+            }
         }
         (*arguments).value.value_logical_t = 1;
     }
