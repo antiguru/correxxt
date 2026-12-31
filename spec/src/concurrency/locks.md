@@ -923,8 +923,9 @@ While an activity waits inside a nested construct, such as the comparator of a
 sort, a method that [`run`](r:class.object.run) runs, a package's prologue or
 the installation of a `::REQUIRES`, the other activities go on ([the
 waits](r:conc.activities.waiting)), on a thread that the interpreter gives them.
-At most 256 such waits get a thread at a time, 4 on a 32-bit platform and fewer
-where the process may use little address space. At a wait beyond these, or where
+The number of such waits that get a thread at a time is limited; the limit is
+not specified, and is lower on a 32-bit platform and where the process may use
+little address space. At a wait beyond these, or where
 the system gives no further thread, the other activities run above the wait, and
 those suspended beneath it go on only once it has ended. A message that an
 attached thread sends is such a construct too where no thread is left: it runs
@@ -950,7 +951,7 @@ always goes on: one for a line of a queue that the API service holds, a named
 queue or the session queue once a command has started, as another process may
 add the line; one for a command's end, as another process may do what the
 command waits for; and one for sockets without a timeout, as another process may
-make them ready. Once it has waited five seconds and nothing else is left to
+make them ready. Once it has waited several seconds and nothing else is left to
 run, a line on stderr says so and names the activity that the wait keeps from
 running. Apart from that line the program runs as it would without it, and a
 HALT the host asks for ends the wait where [the host's

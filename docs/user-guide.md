@@ -332,6 +332,9 @@ counts as a major one, as Cargo reads it.
 
 - **Behaviour** is what the specification and its deviation list say at the
   release's tag.
+  What they call not specified is not covered.
+  [Implementation limits](implementation-limits.md) lists today's values of
+  the limits and times they leave open.
 - **The C API** keeps ooRexx's promise and adds none of its own. The headers
   in `include/` declare the names that the pinned ooRexx's headers declare.
   An extension built against the headers of an earlier release loads and
