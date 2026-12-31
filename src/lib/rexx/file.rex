@@ -290,9 +290,10 @@
   files = .nil
   entries = self~list
   if .nil \== entries then do
+    kind = self~class
     files = .array~new(entries~items)
     do entry over entries
-      files~append(self~class~new(entry, self))
+      files~append(kind~new(entry, self))
     end
   end
   return files
