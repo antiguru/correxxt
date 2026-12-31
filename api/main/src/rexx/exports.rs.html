@@ -208,7 +208,7 @@
 <a href=#208 id=208 data-nosnippet>208</a>    exits: <span class="kw-2">*mut </span>RXSYSEXIT,
 <a href=#209 id=209 data-nosnippet>209</a>) -&gt; RexxReturnCode {
 <a href=#210 id=210 data-nosnippet>210</a>    <span class="comment">// SAFETY: the caller's guarantee.
-<a href=#211 id=211 data-nosnippet>211</a>    </span><span class="kw">unsafe </span>{ RexxCompileProgram(input, output, exits.cast(), <span class="bool-val">false</span>) }
+<a href=#211 id=211 data-nosnippet>211</a>    </span><span class="kw">unsafe </span>{ RexxCompileProgram(input, output, exits, <span class="bool-val">false</span>) }
 <a href=#212 id=212 data-nosnippet>212</a>}
 <a href=#213 id=213 data-nosnippet>213</a>
 <a href=#214 id=214 data-nosnippet>214</a><span class="doccomment">/// `RexxTranslateInstoreProgram`: `source`, named `name`, translated, its image into `image`
@@ -246,357 +246,365 @@
 <a href=#246 id=246 data-nosnippet>246</a>
 <a href=#247 id=247 data-nosnippet>247</a><span class="doccomment">/// `RexxCompileProgram`: the program file `input` translated and, where `output` is not null,
 <a href=#248 id=248 data-nosnippet>248</a>/// its image written to that file, base64-encoded where `encode` is set; 0, or the negated
-<a href=#249 id=249 data-nosnippet>249</a>/// error number. The system exits are not called: a translation runs no exit's event.
+<a href=#249 id=249 data-nosnippet>249</a>/// error number, whose report goes to the `RXSIO` exit that `exits` names.
 <a href=#250 id=250 data-nosnippet>250</a>///
 <a href=#251 id=251 data-nosnippet>251</a>/// # Safety
-<a href=#252 id=252 data-nosnippet>252</a>/// `input` and `output` are null or NUL-terminated.
-<a href=#253 id=253 data-nosnippet>253</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#254 id=254 data-nosnippet>254</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxCompileProgram(
-<a href=#255 id=255 data-nosnippet>255</a>    input: <span class="kw-2">*const </span>c_char,
-<a href=#256 id=256 data-nosnippet>256</a>    output: <span class="kw-2">*const </span>c_char,
-<a href=#257 id=257 data-nosnippet>257</a>    _exits: <span class="kw-2">*mut </span>c_void,
-<a href=#258 id=258 data-nosnippet>258</a>    encode: bool,
-<a href=#259 id=259 data-nosnippet>259</a>) -&gt; RexxReturnCode {
-<a href=#260 id=260 data-nosnippet>260</a>    <span class="comment">// SAFETY: the caller's guarantee.
-<a href=#261 id=261 data-nosnippet>261</a>    </span><span class="kw">let </span>(input, output) = <span class="kw">unsafe </span>{ (text_of(input), text_of(output)) };
-<a href=#262 id=262 data-nosnippet>262</a>    correxxt::embedding::translate_file(<span class="kw-2">&amp;</span>input.unwrap_or_default(), output.as_deref(), encode)
-<a href=#263 id=263 data-nosnippet>263</a>}
-<a href=#264 id=264 data-nosnippet>264</a>
-<a href=#265 id=265 data-nosnippet>265</a><span class="doccomment">/// `RexxCreateInterpreterImage`.
-<a href=#266 id=266 data-nosnippet>266</a>///
-<a href=#267 id=267 data-nosnippet>267</a>/// # Safety
-<a href=#268 id=268 data-nosnippet>268</a>/// As [`RexxStart`].
-<a href=#269 id=269 data-nosnippet>269</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#270 id=270 data-nosnippet>270</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxCreateInterpreterImage(_target: <span class="kw-2">*const </span>c_char) {}
-<a href=#271 id=271 data-nosnippet>271</a>
-<a href=#272 id=272 data-nosnippet>272</a><span class="doccomment">/// `RexxGetVersionInformation`: the version banner in a block `RexxFreeMemory` releases, or
-<a href=#273 id=273 data-nosnippet>273</a>/// null where none could be allocated.
-<a href=#274 id=274 data-nosnippet>274</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#275 id=275 data-nosnippet>275</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxGetVersionInformation() -&gt; <span class="kw-2">*mut </span>c_char {
-<a href=#276 id=276 data-nosnippet>276</a>    <span class="kw">let </span>text = correxxt::embedding::version_information();
-<a href=#277 id=277 data-nosnippet>277</a>    <span class="comment">// SAFETY: `malloc` of a non-zero size; `RexxFreeMemory` is `free`.
-<a href=#278 id=278 data-nosnippet>278</a>    </span><span class="kw">let </span>block = <span class="kw">unsafe </span>{ libc::malloc(text.len() + <span class="number">1</span>) }.cast::&lt;u8&gt;();
-<a href=#279 id=279 data-nosnippet>279</a>    <span class="kw">if </span>!block.is_null() {
-<a href=#280 id=280 data-nosnippet>280</a>        <span class="comment">// SAFETY: the block holds `text.len() + 1` bytes.
-<a href=#281 id=281 data-nosnippet>281</a>        </span><span class="kw">unsafe </span>{
-<a href=#282 id=282 data-nosnippet>282</a>            std::ptr::copy_nonoverlapping(text.as_ptr(), block, text.len());
-<a href=#283 id=283 data-nosnippet>283</a>            block.add(text.len()).write(<span class="number">0</span>);
-<a href=#284 id=284 data-nosnippet>284</a>        }
-<a href=#285 id=285 data-nosnippet>285</a>    }
-<a href=#286 id=286 data-nosnippet>286</a>    block.cast()
-<a href=#287 id=287 data-nosnippet>287</a>}
-<a href=#288 id=288 data-nosnippet>288</a>
-<a href=#289 id=289 data-nosnippet>289</a><span class="doccomment">/// `RexxGetErrorMessage`: the text of the message `code` (major times 1000 plus minor), null
-<a href=#290 id=290 data-nosnippet>290</a>/// where there is none. The text lives as long as the library.
-<a href=#291 id=291 data-nosnippet>291</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#292 id=292 data-nosnippet>292</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxGetErrorMessage(code: c_int) -&gt; <span class="kw-2">*const </span>c_char {
-<a href=#293 id=293 data-nosnippet>293</a>    correxxt::embedding::error_message(code).map_or(std::ptr::null(), std::ffi::CStr::as_ptr)
-<a href=#294 id=294 data-nosnippet>294</a>}
-<a href=#295 id=295 data-nosnippet>295</a>
-<a href=#296 id=296 data-nosnippet>296</a><span class="doccomment">/// `RexxGetErrorMessageByNumber`: the text of the message `number` maps to, null where there
-<a href=#297 id=297 data-nosnippet>297</a>/// is none.
-<a href=#298 id=298 data-nosnippet>298</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#299 id=299 data-nosnippet>299</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxGetErrorMessageByNumber(number: c_int) -&gt; <span class="kw-2">*const </span>c_char {
-<a href=#300 id=300 data-nosnippet>300</a>    correxxt::embedding::error_message_by_number(number)
-<a href=#301 id=301 data-nosnippet>301</a>        .map_or(std::ptr::null(), std::ffi::CStr::as_ptr)
+<a href=#252 id=252 data-nosnippet>252</a>/// `input` and `output` are null or NUL-terminated, and `exits` is null or a list as
+<a href=#253 id=253 data-nosnippet>253</a>/// [`RexxStart`] takes it.
+<a href=#254 id=254 data-nosnippet>254</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#255 id=255 data-nosnippet>255</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxCompileProgram(
+<a href=#256 id=256 data-nosnippet>256</a>    input: <span class="kw-2">*const </span>c_char,
+<a href=#257 id=257 data-nosnippet>257</a>    output: <span class="kw-2">*const </span>c_char,
+<a href=#258 id=258 data-nosnippet>258</a>    exits: <span class="kw-2">*mut </span>RXSYSEXIT,
+<a href=#259 id=259 data-nosnippet>259</a>    encode: bool,
+<a href=#260 id=260 data-nosnippet>260</a>) -&gt; RexxReturnCode {
+<a href=#261 id=261 data-nosnippet>261</a>    <span class="comment">// SAFETY: the caller's guarantee.
+<a href=#262 id=262 data-nosnippet>262</a>    </span><span class="kw">let </span>(input, output) = <span class="kw">unsafe </span>{ (text_of(input), text_of(output)) };
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="comment">// SAFETY: the caller's guarantee.
+<a href=#264 id=264 data-nosnippet>264</a>    </span><span class="kw">let </span>exits = <span class="kw">unsafe </span>{ registered_exits(exits) };
+<a href=#265 id=265 data-nosnippet>265</a>    correxxt::embedding::translate_file(
+<a href=#266 id=266 data-nosnippet>266</a>        <span class="kw-2">&amp;</span>input.unwrap_or_default(),
+<a href=#267 id=267 data-nosnippet>267</a>        output.as_deref(),
+<a href=#268 id=268 data-nosnippet>268</a>        exits,
+<a href=#269 id=269 data-nosnippet>269</a>        encode,
+<a href=#270 id=270 data-nosnippet>270</a>    )
+<a href=#271 id=271 data-nosnippet>271</a>}
+<a href=#272 id=272 data-nosnippet>272</a>
+<a href=#273 id=273 data-nosnippet>273</a><span class="doccomment">/// `RexxCreateInterpreterImage`.
+<a href=#274 id=274 data-nosnippet>274</a>///
+<a href=#275 id=275 data-nosnippet>275</a>/// # Safety
+<a href=#276 id=276 data-nosnippet>276</a>/// As [`RexxStart`].
+<a href=#277 id=277 data-nosnippet>277</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#278 id=278 data-nosnippet>278</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxCreateInterpreterImage(_target: <span class="kw-2">*const </span>c_char) {}
+<a href=#279 id=279 data-nosnippet>279</a>
+<a href=#280 id=280 data-nosnippet>280</a><span class="doccomment">/// `RexxGetVersionInformation`: the version banner in a block `RexxFreeMemory` releases, or
+<a href=#281 id=281 data-nosnippet>281</a>/// null where none could be allocated.
+<a href=#282 id=282 data-nosnippet>282</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#283 id=283 data-nosnippet>283</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxGetVersionInformation() -&gt; <span class="kw-2">*mut </span>c_char {
+<a href=#284 id=284 data-nosnippet>284</a>    <span class="kw">let </span>text = correxxt::embedding::version_information();
+<a href=#285 id=285 data-nosnippet>285</a>    <span class="comment">// SAFETY: `malloc` of a non-zero size; `RexxFreeMemory` is `free`.
+<a href=#286 id=286 data-nosnippet>286</a>    </span><span class="kw">let </span>block = <span class="kw">unsafe </span>{ libc::malloc(text.len() + <span class="number">1</span>) }.cast::&lt;u8&gt;();
+<a href=#287 id=287 data-nosnippet>287</a>    <span class="kw">if </span>!block.is_null() {
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="comment">// SAFETY: the block holds `text.len() + 1` bytes.
+<a href=#289 id=289 data-nosnippet>289</a>        </span><span class="kw">unsafe </span>{
+<a href=#290 id=290 data-nosnippet>290</a>            std::ptr::copy_nonoverlapping(text.as_ptr(), block, text.len());
+<a href=#291 id=291 data-nosnippet>291</a>            block.add(text.len()).write(<span class="number">0</span>);
+<a href=#292 id=292 data-nosnippet>292</a>        }
+<a href=#293 id=293 data-nosnippet>293</a>    }
+<a href=#294 id=294 data-nosnippet>294</a>    block.cast()
+<a href=#295 id=295 data-nosnippet>295</a>}
+<a href=#296 id=296 data-nosnippet>296</a>
+<a href=#297 id=297 data-nosnippet>297</a><span class="doccomment">/// `RexxGetErrorMessage`: the text of the message `code` (major times 1000 plus minor), null
+<a href=#298 id=298 data-nosnippet>298</a>/// where there is none. The text lives as long as the library.
+<a href=#299 id=299 data-nosnippet>299</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#300 id=300 data-nosnippet>300</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxGetErrorMessage(code: c_int) -&gt; <span class="kw-2">*const </span>c_char {
+<a href=#301 id=301 data-nosnippet>301</a>    correxxt::embedding::error_message(code).map_or(std::ptr::null(), std::ffi::CStr::as_ptr)
 <a href=#302 id=302 data-nosnippet>302</a>}
 <a href=#303 id=303 data-nosnippet>303</a>
-<a href=#304 id=304 data-nosnippet>304</a><span class="doccomment">/// `RexxVariablePool`, against the activation that called the routine, classic function or
-<a href=#305 id=305 data-nosnippet>305</a>/// exit this thread runs; `RXSHV_NOAVL` where it runs none.
-<a href=#306 id=306 data-nosnippet>306</a>///
-<a href=#307 id=307 data-nosnippet>307</a>/// # Safety
-<a href=#308 id=308 data-nosnippet>308</a>/// As [`RexxStart`].
-<a href=#309 id=309 data-nosnippet>309</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#310 id=310 data-nosnippet>310</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxVariablePool(blocks: <span class="kw-2">*mut </span>SHVBLOCK) -&gt; RexxReturnCode {
-<a href=#311 id=311 data-nosnippet>311</a>    <span class="comment">// SAFETY: the caller's guarantee, which is `variable_pool`'s.
-<a href=#312 id=312 data-nosnippet>312</a>    </span><span class="kw">unsafe </span>{ correxxt_api::ffi::classic::variable_pool(blocks) }
-<a href=#313 id=313 data-nosnippet>313</a>}
-<a href=#314 id=314 data-nosnippet>314</a>
-<a href=#315 id=315 data-nosnippet>315</a><span class="doccomment">/// `RexxCallBack`: a label of the program whose external function this thread runs, called
-<a href=#316 id=316 data-nosnippet>316</a>/// as an internal function. A condition or `EXIT` in it unwinds the external function.
-<a href=#317 id=317 data-nosnippet>317</a>///
-<a href=#318 id=318 data-nosnippet>318</a>/// # Safety
-<a href=#319 id=319 data-nosnippet>319</a>/// As [`RexxStart`].
-<a href=#320 id=320 data-nosnippet>320</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#321 id=321 data-nosnippet>321</a></span><span class="kw">pub unsafe extern </span><span class="string">"C-unwind" </span><span class="kw">fn </span>RexxCallBack(
-<a href=#322 id=322 data-nosnippet>322</a>    label: <span class="kw-2">*const </span>c_char,
-<a href=#323 id=323 data-nosnippet>323</a>    argc: usize,
-<a href=#324 id=324 data-nosnippet>324</a>    argv: <span class="kw-2">*mut </span>CONSTRXSTRING,
-<a href=#325 id=325 data-nosnippet>325</a>    rc: <span class="kw-2">*mut </span>c_short,
-<a href=#326 id=326 data-nosnippet>326</a>    result: <span class="kw-2">*mut </span>RXSTRING,
-<a href=#327 id=327 data-nosnippet>327</a>) -&gt; RexxReturnCode {
-<a href=#328 id=328 data-nosnippet>328</a>    <span class="comment">// SAFETY: the caller's guarantee, which is `call_back`'s.
-<a href=#329 id=329 data-nosnippet>329</a>    </span><span class="kw">unsafe </span>{ correxxt_api::ffi::classic::call_back(label, argc, argv, rc, result) }
-<a href=#330 id=330 data-nosnippet>330</a>}
-<a href=#331 id=331 data-nosnippet>331</a>
-<a href=#332 id=332 data-nosnippet>332</a><span class="doccomment">/// The key a `RexxStart` run is found by, from the `pthread_t` its thread is.
-<a href=#333 id=333 data-nosnippet>333</a></span><span class="attr">#[cfg(not(target_vendor = <span class="string">"apple"</span>))]
-<a href=#334 id=334 data-nosnippet>334</a></span><span class="kw">fn </span>thread_key(thread: thread_id_t) -&gt; usize {
-<a href=#335 id=335 data-nosnippet>335</a>    <span class="comment">// An `unsigned long` on Linux, a `uintptr_t` on the BSDs and a `DWORD` on
-<a href=#336 id=336 data-nosnippet>336</a>    // Windows: no wider than a pointer on any of them.
-<a href=#337 id=337 data-nosnippet>337</a>    </span>usize::try_from(thread).expect(<span class="string">"a thread id is no wider than a pointer"</span>)
+<a href=#304 id=304 data-nosnippet>304</a><span class="doccomment">/// `RexxGetErrorMessageByNumber`: the text of the message `number` maps to, null where there
+<a href=#305 id=305 data-nosnippet>305</a>/// is none.
+<a href=#306 id=306 data-nosnippet>306</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#307 id=307 data-nosnippet>307</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxGetErrorMessageByNumber(number: c_int) -&gt; <span class="kw-2">*const </span>c_char {
+<a href=#308 id=308 data-nosnippet>308</a>    correxxt::embedding::error_message_by_number(number)
+<a href=#309 id=309 data-nosnippet>309</a>        .map_or(std::ptr::null(), std::ffi::CStr::as_ptr)
+<a href=#310 id=310 data-nosnippet>310</a>}
+<a href=#311 id=311 data-nosnippet>311</a>
+<a href=#312 id=312 data-nosnippet>312</a><span class="doccomment">/// `RexxVariablePool`, against the activation that called the routine, classic function or
+<a href=#313 id=313 data-nosnippet>313</a>/// exit this thread runs; `RXSHV_NOAVL` where it runs none.
+<a href=#314 id=314 data-nosnippet>314</a>///
+<a href=#315 id=315 data-nosnippet>315</a>/// # Safety
+<a href=#316 id=316 data-nosnippet>316</a>/// As [`RexxStart`].
+<a href=#317 id=317 data-nosnippet>317</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#318 id=318 data-nosnippet>318</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxVariablePool(blocks: <span class="kw-2">*mut </span>SHVBLOCK) -&gt; RexxReturnCode {
+<a href=#319 id=319 data-nosnippet>319</a>    <span class="comment">// SAFETY: the caller's guarantee, which is `variable_pool`'s.
+<a href=#320 id=320 data-nosnippet>320</a>    </span><span class="kw">unsafe </span>{ correxxt_api::ffi::classic::variable_pool(blocks) }
+<a href=#321 id=321 data-nosnippet>321</a>}
+<a href=#322 id=322 data-nosnippet>322</a>
+<a href=#323 id=323 data-nosnippet>323</a><span class="doccomment">/// `RexxCallBack`: a label of the program whose external function this thread runs, called
+<a href=#324 id=324 data-nosnippet>324</a>/// as an internal function. A condition or `EXIT` in it unwinds the external function.
+<a href=#325 id=325 data-nosnippet>325</a>///
+<a href=#326 id=326 data-nosnippet>326</a>/// # Safety
+<a href=#327 id=327 data-nosnippet>327</a>/// As [`RexxStart`].
+<a href=#328 id=328 data-nosnippet>328</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#329 id=329 data-nosnippet>329</a></span><span class="kw">pub unsafe extern </span><span class="string">"C-unwind" </span><span class="kw">fn </span>RexxCallBack(
+<a href=#330 id=330 data-nosnippet>330</a>    label: <span class="kw-2">*const </span>c_char,
+<a href=#331 id=331 data-nosnippet>331</a>    argc: usize,
+<a href=#332 id=332 data-nosnippet>332</a>    argv: <span class="kw-2">*mut </span>CONSTRXSTRING,
+<a href=#333 id=333 data-nosnippet>333</a>    rc: <span class="kw-2">*mut </span>c_short,
+<a href=#334 id=334 data-nosnippet>334</a>    result: <span class="kw-2">*mut </span>RXSTRING,
+<a href=#335 id=335 data-nosnippet>335</a>) -&gt; RexxReturnCode {
+<a href=#336 id=336 data-nosnippet>336</a>    <span class="comment">// SAFETY: the caller's guarantee, which is `call_back`'s.
+<a href=#337 id=337 data-nosnippet>337</a>    </span><span class="kw">unsafe </span>{ correxxt_api::ffi::classic::call_back(label, argc, argv, rc, result) }
 <a href=#338 id=338 data-nosnippet>338</a>}
 <a href=#339 id=339 data-nosnippet>339</a>
-<a href=#340 id=340 data-nosnippet>340</a><span class="doccomment">/// The key a `RexxStart` run is found by, from the `pthread_t` its thread is: a
-<a href=#341 id=341 data-nosnippet>341</a>/// pointer on Apple's systems, whose address is the key.
-<a href=#342 id=342 data-nosnippet>342</a></span><span class="attr">#[cfg(target_vendor = <span class="string">"apple"</span>)]
-<a href=#343 id=343 data-nosnippet>343</a></span><span class="kw">fn </span>thread_key(thread: thread_id_t) -&gt; usize {
-<a href=#344 id=344 data-nosnippet>344</a>    thread.addr()
-<a href=#345 id=345 data-nosnippet>345</a>}
-<a href=#346 id=346 data-nosnippet>346</a>
-<a href=#347 id=347 data-nosnippet>347</a><span class="doccomment">/// `RXARI_OK` where `done`, else `RXARI_NOT_FOUND`.
-<a href=#348 id=348 data-nosnippet>348</a></span><span class="kw">fn </span>found(done: bool) -&gt; RexxReturnCode {
-<a href=#349 id=349 data-nosnippet>349</a>    <span class="kw">if </span>done { <span class="number">0 </span>} <span class="kw">else </span>{ TARGET_NOT_FOUND }
-<a href=#350 id=350 data-nosnippet>350</a>}
-<a href=#351 id=351 data-nosnippet>351</a>
-<a href=#352 id=352 data-nosnippet>352</a><span class="doccomment">/// `RexxSetHalt`: the `RexxStart` run on `thread` halted at its next clause. The process id is
-<a href=#353 id=353 data-nosnippet>353</a>/// ignored.
-<a href=#354 id=354 data-nosnippet>354</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#355 id=355 data-nosnippet>355</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxSetHalt(_process: process_id_t, thread: thread_id_t) -&gt; RexxReturnCode {
-<a href=#356 id=356 data-nosnippet>356</a>    found(correxxt::embedding::classic_halt(thread_key(thread)))
-<a href=#357 id=357 data-nosnippet>357</a>}
-<a href=#358 id=358 data-nosnippet>358</a>
-<a href=#359 id=359 data-nosnippet>359</a><span class="doccomment">/// `RexxSetTrace`: the external trace of the `RexxStart` run on `thread` turned on.
-<a href=#360 id=360 data-nosnippet>360</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#361 id=361 data-nosnippet>361</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxSetTrace(_process: process_id_t, thread: thread_id_t) -&gt; RexxReturnCode {
-<a href=#362 id=362 data-nosnippet>362</a>    found(correxxt::embedding::classic_trace(thread_key(thread), <span class="bool-val">true</span>))
-<a href=#363 id=363 data-nosnippet>363</a>}
-<a href=#364 id=364 data-nosnippet>364</a>
-<a href=#365 id=365 data-nosnippet>365</a><span class="doccomment">/// `RexxResetTrace`: the external trace of the `RexxStart` run on `thread` turned off.
-<a href=#366 id=366 data-nosnippet>366</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#367 id=367 data-nosnippet>367</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxResetTrace(_process: process_id_t, thread: thread_id_t) -&gt; RexxReturnCode {
-<a href=#368 id=368 data-nosnippet>368</a>    found(correxxt::embedding::classic_trace(
-<a href=#369 id=369 data-nosnippet>369</a>        thread_key(thread),
-<a href=#370 id=370 data-nosnippet>370</a>        <span class="bool-val">false</span>,
-<a href=#371 id=371 data-nosnippet>371</a>    ))
-<a href=#372 id=372 data-nosnippet>372</a>}
-<a href=#373 id=373 data-nosnippet>373</a>
-<a href=#374 id=374 data-nosnippet>374</a><span class="doccomment">/// `RexxContextEnvironment`, `RexxRedirectingEnvironment` and
-<a href=#375 id=375 data-nosnippet>375</a>/// `RexxRegisteredEnvironment` read alike: a pointer and a name.
-<a href=#376 id=376 data-nosnippet>376</a></span><span class="attr">#[repr(C)]
-<a href=#377 id=377 data-nosnippet>377</a></span><span class="kw">struct </span>NamedEntry {
-<a href=#378 id=378 data-nosnippet>378</a>    first: <span class="kw-2">*mut </span>c_void,
-<a href=#379 id=379 data-nosnippet>379</a>    name: <span class="kw-2">*const </span>c_char,
+<a href=#340 id=340 data-nosnippet>340</a><span class="doccomment">/// The key a `RexxStart` run is found by, from the `pthread_t` its thread is.
+<a href=#341 id=341 data-nosnippet>341</a></span><span class="attr">#[cfg(not(target_vendor = <span class="string">"apple"</span>))]
+<a href=#342 id=342 data-nosnippet>342</a></span><span class="kw">fn </span>thread_key(thread: thread_id_t) -&gt; usize {
+<a href=#343 id=343 data-nosnippet>343</a>    <span class="comment">// An `unsigned long` on Linux, a `uintptr_t` on the BSDs and a `DWORD` on
+<a href=#344 id=344 data-nosnippet>344</a>    // Windows: no wider than a pointer on any of them.
+<a href=#345 id=345 data-nosnippet>345</a>    </span>usize::try_from(thread).expect(<span class="string">"a thread id is no wider than a pointer"</span>)
+<a href=#346 id=346 data-nosnippet>346</a>}
+<a href=#347 id=347 data-nosnippet>347</a>
+<a href=#348 id=348 data-nosnippet>348</a><span class="doccomment">/// The key a `RexxStart` run is found by, from the `pthread_t` its thread is: a
+<a href=#349 id=349 data-nosnippet>349</a>/// pointer on Apple's systems, whose address is the key.
+<a href=#350 id=350 data-nosnippet>350</a></span><span class="attr">#[cfg(target_vendor = <span class="string">"apple"</span>)]
+<a href=#351 id=351 data-nosnippet>351</a></span><span class="kw">fn </span>thread_key(thread: thread_id_t) -&gt; usize {
+<a href=#352 id=352 data-nosnippet>352</a>    thread.addr()
+<a href=#353 id=353 data-nosnippet>353</a>}
+<a href=#354 id=354 data-nosnippet>354</a>
+<a href=#355 id=355 data-nosnippet>355</a><span class="doccomment">/// `RXARI_OK` where `done`, else `RXARI_NOT_FOUND`.
+<a href=#356 id=356 data-nosnippet>356</a></span><span class="kw">fn </span>found(done: bool) -&gt; RexxReturnCode {
+<a href=#357 id=357 data-nosnippet>357</a>    <span class="kw">if </span>done { <span class="number">0 </span>} <span class="kw">else </span>{ TARGET_NOT_FOUND }
+<a href=#358 id=358 data-nosnippet>358</a>}
+<a href=#359 id=359 data-nosnippet>359</a>
+<a href=#360 id=360 data-nosnippet>360</a><span class="doccomment">/// `RexxSetHalt`: the `RexxStart` run on `thread` halted at its next clause. The process id is
+<a href=#361 id=361 data-nosnippet>361</a>/// ignored.
+<a href=#362 id=362 data-nosnippet>362</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#363 id=363 data-nosnippet>363</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxSetHalt(_process: process_id_t, thread: thread_id_t) -&gt; RexxReturnCode {
+<a href=#364 id=364 data-nosnippet>364</a>    found(correxxt::embedding::classic_halt(thread_key(thread)))
+<a href=#365 id=365 data-nosnippet>365</a>}
+<a href=#366 id=366 data-nosnippet>366</a>
+<a href=#367 id=367 data-nosnippet>367</a><span class="doccomment">/// `RexxSetTrace`: the external trace of the `RexxStart` run on `thread` turned on.
+<a href=#368 id=368 data-nosnippet>368</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#369 id=369 data-nosnippet>369</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxSetTrace(_process: process_id_t, thread: thread_id_t) -&gt; RexxReturnCode {
+<a href=#370 id=370 data-nosnippet>370</a>    found(correxxt::embedding::classic_trace(thread_key(thread), <span class="bool-val">true</span>))
+<a href=#371 id=371 data-nosnippet>371</a>}
+<a href=#372 id=372 data-nosnippet>372</a>
+<a href=#373 id=373 data-nosnippet>373</a><span class="doccomment">/// `RexxResetTrace`: the external trace of the `RexxStart` run on `thread` turned off.
+<a href=#374 id=374 data-nosnippet>374</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#375 id=375 data-nosnippet>375</a></span><span class="kw">pub extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxResetTrace(_process: process_id_t, thread: thread_id_t) -&gt; RexxReturnCode {
+<a href=#376 id=376 data-nosnippet>376</a>    found(correxxt::embedding::classic_trace(
+<a href=#377 id=377 data-nosnippet>377</a>        thread_key(thread),
+<a href=#378 id=378 data-nosnippet>378</a>        <span class="bool-val">false</span>,
+<a href=#379 id=379 data-nosnippet>379</a>    ))
 <a href=#380 id=380 data-nosnippet>380</a>}
 <a href=#381 id=381 data-nosnippet>381</a>
-<a href=#382 id=382 data-nosnippet>382</a><span class="comment">// Each of the three entries is laid out as `NamedEntry`.
-<a href=#383 id=383 data-nosnippet>383</a></span><span class="kw">const _</span>: () = {
-<a href=#384 id=384 data-nosnippet>384</a>    <span class="kw">use </span>std::mem::{offset_of, size_of};
-<a href=#385 id=385 data-nosnippet>385</a>    <span class="macro">assert!</span>(size_of::&lt;NamedEntry&gt;() == size_of::&lt;RexxContextEnvironment&gt;());
-<a href=#386 id=386 data-nosnippet>386</a>    <span class="macro">assert!</span>(<span class="macro">offset_of!</span>(NamedEntry, name) == <span class="macro">offset_of!</span>(RexxContextEnvironment, name));
-<a href=#387 id=387 data-nosnippet>387</a>    <span class="macro">assert!</span>(size_of::&lt;NamedEntry&gt;() == size_of::&lt;RexxRedirectingEnvironment&gt;());
-<a href=#388 id=388 data-nosnippet>388</a>    <span class="macro">assert!</span>(<span class="macro">offset_of!</span>(NamedEntry, name) == <span class="macro">offset_of!</span>(RexxRedirectingEnvironment, name));
-<a href=#389 id=389 data-nosnippet>389</a>    <span class="macro">assert!</span>(size_of::&lt;NamedEntry&gt;() == size_of::&lt;RexxRegisteredEnvironment&gt;());
-<a href=#390 id=390 data-nosnippet>390</a>    <span class="macro">assert!</span>(<span class="macro">offset_of!</span>(NamedEntry, name) == <span class="macro">offset_of!</span>(RexxRegisteredEnvironment, name));
-<a href=#391 id=391 data-nosnippet>391</a>};
-<a href=#392 id=392 data-nosnippet>392</a>
-<a href=#393 id=393 data-nosnippet>393</a><span class="doccomment">/// The bytes of a NUL-terminated string, or `None` for a null pointer.
-<a href=#394 id=394 data-nosnippet>394</a>///
-<a href=#395 id=395 data-nosnippet>395</a>/// # Safety
-<a href=#396 id=396 data-nosnippet>396</a>/// A non-null `text` is NUL-terminated.
-<a href=#397 id=397 data-nosnippet>397</a></span><span class="kw">unsafe fn </span>text_of(text: <span class="kw-2">*const </span>c_char) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt; {
-<a href=#398 id=398 data-nosnippet>398</a>    <span class="comment">// SAFETY: the caller's guarantee.
-<a href=#399 id=399 data-nosnippet>399</a>    </span>(!text.is_null()).then(|| {
-<a href=#400 id=400 data-nosnippet>400</a>        <span class="kw">unsafe </span>{ std::ffi::CStr::from_ptr(text) }
-<a href=#401 id=401 data-nosnippet>401</a>            .to_bytes()
-<a href=#402 id=402 data-nosnippet>402</a>            .to_vec()
-<a href=#403 id=403 data-nosnippet>403</a>    })
-<a href=#404 id=404 data-nosnippet>404</a>}
-<a href=#405 id=405 data-nosnippet>405</a>
-<a href=#406 id=406 data-nosnippet>406</a><span class="doccomment">/// Each entry of a list ending at a null name or a null first member.
-<a href=#407 id=407 data-nosnippet>407</a>///
-<a href=#408 id=408 data-nosnippet>408</a>/// # Safety
-<a href=#409 id=409 data-nosnippet>409</a>/// A non-null `list` is such a list.
-<a href=#410 id=410 data-nosnippet>410</a></span><span class="kw">unsafe fn </span>entries(list: <span class="kw-2">*const </span>NamedEntry) -&gt; Vec&lt;(<span class="kw-2">*mut </span>c_void, Vec&lt;u8&gt;)&gt; {
-<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
-<a href=#412 id=412 data-nosnippet>412</a>    <span class="kw">if </span>list.is_null() {
-<a href=#413 id=413 data-nosnippet>413</a>        <span class="kw">return </span>out;
-<a href=#414 id=414 data-nosnippet>414</a>    }
-<a href=#415 id=415 data-nosnippet>415</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = list;
-<a href=#416 id=416 data-nosnippet>416</a>    <span class="comment">// SAFETY: the caller's guarantee: each entry up to the terminator is
-<a href=#417 id=417 data-nosnippet>417</a>    // readable and its name NUL-terminated.
-<a href=#418 id=418 data-nosnippet>418</a>    </span><span class="kw">unsafe </span>{
-<a href=#419 id=419 data-nosnippet>419</a>        <span class="kw">while </span>!(<span class="kw-2">*</span>at).name.is_null() &amp;&amp; !(<span class="kw-2">*</span>at).first.is_null() {
-<a href=#420 id=420 data-nosnippet>420</a>            out.push(((<span class="kw-2">*</span>at).first, text_of((<span class="kw-2">*</span>at).name).unwrap_or_default()));
-<a href=#421 id=421 data-nosnippet>421</a>            at = at.add(<span class="number">1</span>);
-<a href=#422 id=422 data-nosnippet>422</a>        }
-<a href=#423 id=423 data-nosnippet>423</a>    }
-<a href=#424 id=424 data-nosnippet>424</a>    out
-<a href=#425 id=425 data-nosnippet>425</a>}
-<a href=#426 id=426 data-nosnippet>426</a>
-<a href=#427 id=427 data-nosnippet>427</a><span class="doccomment">/// The options `options` lists, up to the entry with a null name.
-<a href=#428 id=428 data-nosnippet>428</a>///
-<a href=#429 id=429 data-nosnippet>429</a>/// # Safety
-<a href=#430 id=430 data-nosnippet>430</a>/// A non-null `options` is a list of `RexxOption`s ending with a null name,
-<a href=#431 id=431 data-nosnippet>431</a>/// each value of the type its name implies.
-<a href=#432 id=432 data-nosnippet>432</a></span><span class="kw">unsafe fn </span>instance_options(options: <span class="kw-2">*const </span>RexxOption) -&gt; correxxt::embedding::InstanceOptions {
-<a href=#433 id=433 data-nosnippet>433</a>    <span class="kw">let </span><span class="kw-2">mut </span>read = correxxt::embedding::InstanceOptions::default();
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">if </span>options.is_null() {
-<a href=#435 id=435 data-nosnippet>435</a>        <span class="kw">return </span>read;
-<a href=#436 id=436 data-nosnippet>436</a>    }
-<a href=#437 id=437 data-nosnippet>437</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = options;
-<a href=#438 id=438 data-nosnippet>438</a>    <span class="comment">// SAFETY: the caller's guarantee, entry by entry.
-<a href=#439 id=439 data-nosnippet>439</a>    </span><span class="kw">unsafe </span>{
-<a href=#440 id=440 data-nosnippet>440</a>        <span class="kw">while </span>!(<span class="kw-2">*</span>at).optionName.is_null() {
-<a href=#441 id=441 data-nosnippet>441</a>            <span class="kw">let </span>name = std::ffi::CStr::from_ptr((<span class="kw-2">*</span>at).optionName).to_bytes();
-<a href=#442 id=442 data-nosnippet>442</a>            <span class="kw">let </span>word = (<span class="kw-2">*</span>at).option.value.value_POINTER;
-<a href=#443 id=443 data-nosnippet>443</a>            <span class="kw">match </span>name {
-<a href=#444 id=444 data-nosnippet>444</a>                <span class="string">b"InitialAddress" </span>=&gt; read.initial_address = text_of(word.cast()),
-<a href=#445 id=445 data-nosnippet>445</a>                <span class="string">b"ApplicationData" </span>=&gt; read.application_data = word.expose_provenance(),
-<a href=#446 id=446 data-nosnippet>446</a>                <span class="string">b"LoadRequiredLibrary" </span>=&gt; read.load_libraries.extend(text_of(word.cast())),
-<a href=#447 id=447 data-nosnippet>447</a>                <span class="string">b"ExternalCallPath" </span>=&gt; read.external_call_path = text_of(word.cast()),
-<a href=#448 id=448 data-nosnippet>448</a>                <span class="string">b"ExternalCallPathExt" </span>=&gt; {
-<a href=#449 id=449 data-nosnippet>449</a>                    <span class="kw">let </span>list = text_of(word.cast()).unwrap_or_default();
-<a href=#450 id=450 data-nosnippet>450</a>                    read.external_call_extensions
-<a href=#451 id=451 data-nosnippet>451</a>                        .extend(list.split(|byte| <span class="kw-2">*</span>byte == <span class="string">b','</span>).map(&lt;[u8]&gt;::to_vec));
-<a href=#452 id=452 data-nosnippet>452</a>                }
-<a href=#453 id=453 data-nosnippet>453</a>                <span class="string">b"DirectEnvironments" </span>| <span class="string">b"RedirectingEnvironments" </span>=&gt; {
-<a href=#454 id=454 data-nosnippet>454</a>                    <span class="kw">let </span>kind = <span class="kw">if </span>name == <span class="string">b"DirectEnvironments" </span>{ <span class="number">1 </span>} <span class="kw">else </span>{ <span class="number">2 </span>};
-<a href=#455 id=455 data-nosnippet>455</a>                    <span class="kw">for </span>(handler, name) <span class="kw">in </span>entries(word.cast()) {
-<a href=#456 id=456 data-nosnippet>456</a>                        read.command_handlers.extend(
-<a href=#457 id=457 data-nosnippet>457</a>                            correxxt_api::load::CommandHandler::sendable(handler, kind)
-<a href=#458 id=458 data-nosnippet>458</a>                                .map(|handler| (name, handler)),
-<a href=#459 id=459 data-nosnippet>459</a>                        );
-<a href=#460 id=460 data-nosnippet>460</a>                    }
-<a href=#461 id=461 data-nosnippet>461</a>                }
-<a href=#462 id=462 data-nosnippet>462</a>                <span class="string">b"RegisteredExits" </span>=&gt; read.registered_exits.extend(registered_exits(word.cast())),
-<a href=#463 id=463 data-nosnippet>463</a>                <span class="string">b"DirectExits" </span>=&gt; read.context_exits.extend(context_exits(word.cast())),
-<a href=#464 id=464 data-nosnippet>464</a>                <span class="string">b"RegisteredEnvironments" </span>=&gt; {
-<a href=#465 id=465 data-nosnippet>465</a>                    <span class="kw">for </span>(registered, name) <span class="kw">in </span>entries(word.cast()) {
-<a href=#466 id=466 data-nosnippet>466</a>                        <span class="kw">let </span>registered = text_of(registered.cast()).unwrap_or_default();
-<a href=#467 id=467 data-nosnippet>467</a>                        read.registered_environments.push((name, registered));
+<a href=#382 id=382 data-nosnippet>382</a><span class="doccomment">/// `RexxContextEnvironment`, `RexxRedirectingEnvironment` and
+<a href=#383 id=383 data-nosnippet>383</a>/// `RexxRegisteredEnvironment` read alike: a pointer and a name.
+<a href=#384 id=384 data-nosnippet>384</a></span><span class="attr">#[repr(C)]
+<a href=#385 id=385 data-nosnippet>385</a></span><span class="kw">struct </span>NamedEntry {
+<a href=#386 id=386 data-nosnippet>386</a>    first: <span class="kw-2">*mut </span>c_void,
+<a href=#387 id=387 data-nosnippet>387</a>    name: <span class="kw-2">*const </span>c_char,
+<a href=#388 id=388 data-nosnippet>388</a>}
+<a href=#389 id=389 data-nosnippet>389</a>
+<a href=#390 id=390 data-nosnippet>390</a><span class="comment">// Each of the three entries is laid out as `NamedEntry`.
+<a href=#391 id=391 data-nosnippet>391</a></span><span class="kw">const _</span>: () = {
+<a href=#392 id=392 data-nosnippet>392</a>    <span class="kw">use </span>std::mem::{offset_of, size_of};
+<a href=#393 id=393 data-nosnippet>393</a>    <span class="macro">assert!</span>(size_of::&lt;NamedEntry&gt;() == size_of::&lt;RexxContextEnvironment&gt;());
+<a href=#394 id=394 data-nosnippet>394</a>    <span class="macro">assert!</span>(<span class="macro">offset_of!</span>(NamedEntry, name) == <span class="macro">offset_of!</span>(RexxContextEnvironment, name));
+<a href=#395 id=395 data-nosnippet>395</a>    <span class="macro">assert!</span>(size_of::&lt;NamedEntry&gt;() == size_of::&lt;RexxRedirectingEnvironment&gt;());
+<a href=#396 id=396 data-nosnippet>396</a>    <span class="macro">assert!</span>(<span class="macro">offset_of!</span>(NamedEntry, name) == <span class="macro">offset_of!</span>(RexxRedirectingEnvironment, name));
+<a href=#397 id=397 data-nosnippet>397</a>    <span class="macro">assert!</span>(size_of::&lt;NamedEntry&gt;() == size_of::&lt;RexxRegisteredEnvironment&gt;());
+<a href=#398 id=398 data-nosnippet>398</a>    <span class="macro">assert!</span>(<span class="macro">offset_of!</span>(NamedEntry, name) == <span class="macro">offset_of!</span>(RexxRegisteredEnvironment, name));
+<a href=#399 id=399 data-nosnippet>399</a>};
+<a href=#400 id=400 data-nosnippet>400</a>
+<a href=#401 id=401 data-nosnippet>401</a><span class="doccomment">/// The bytes of a NUL-terminated string, or `None` for a null pointer.
+<a href=#402 id=402 data-nosnippet>402</a>///
+<a href=#403 id=403 data-nosnippet>403</a>/// # Safety
+<a href=#404 id=404 data-nosnippet>404</a>/// A non-null `text` is NUL-terminated.
+<a href=#405 id=405 data-nosnippet>405</a></span><span class="kw">unsafe fn </span>text_of(text: <span class="kw-2">*const </span>c_char) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt; {
+<a href=#406 id=406 data-nosnippet>406</a>    <span class="comment">// SAFETY: the caller's guarantee.
+<a href=#407 id=407 data-nosnippet>407</a>    </span>(!text.is_null()).then(|| {
+<a href=#408 id=408 data-nosnippet>408</a>        <span class="kw">unsafe </span>{ std::ffi::CStr::from_ptr(text) }
+<a href=#409 id=409 data-nosnippet>409</a>            .to_bytes()
+<a href=#410 id=410 data-nosnippet>410</a>            .to_vec()
+<a href=#411 id=411 data-nosnippet>411</a>    })
+<a href=#412 id=412 data-nosnippet>412</a>}
+<a href=#413 id=413 data-nosnippet>413</a>
+<a href=#414 id=414 data-nosnippet>414</a><span class="doccomment">/// Each entry of a list ending at a null name or a null first member.
+<a href=#415 id=415 data-nosnippet>415</a>///
+<a href=#416 id=416 data-nosnippet>416</a>/// # Safety
+<a href=#417 id=417 data-nosnippet>417</a>/// A non-null `list` is such a list.
+<a href=#418 id=418 data-nosnippet>418</a></span><span class="kw">unsafe fn </span>entries(list: <span class="kw-2">*const </span>NamedEntry) -&gt; Vec&lt;(<span class="kw-2">*mut </span>c_void, Vec&lt;u8&gt;)&gt; {
+<a href=#419 id=419 data-nosnippet>419</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="kw">if </span>list.is_null() {
+<a href=#421 id=421 data-nosnippet>421</a>        <span class="kw">return </span>out;
+<a href=#422 id=422 data-nosnippet>422</a>    }
+<a href=#423 id=423 data-nosnippet>423</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = list;
+<a href=#424 id=424 data-nosnippet>424</a>    <span class="comment">// SAFETY: the caller's guarantee: each entry up to the terminator is
+<a href=#425 id=425 data-nosnippet>425</a>    // readable and its name NUL-terminated.
+<a href=#426 id=426 data-nosnippet>426</a>    </span><span class="kw">unsafe </span>{
+<a href=#427 id=427 data-nosnippet>427</a>        <span class="kw">while </span>!(<span class="kw-2">*</span>at).name.is_null() &amp;&amp; !(<span class="kw-2">*</span>at).first.is_null() {
+<a href=#428 id=428 data-nosnippet>428</a>            out.push(((<span class="kw-2">*</span>at).first, text_of((<span class="kw-2">*</span>at).name).unwrap_or_default()));
+<a href=#429 id=429 data-nosnippet>429</a>            at = at.add(<span class="number">1</span>);
+<a href=#430 id=430 data-nosnippet>430</a>        }
+<a href=#431 id=431 data-nosnippet>431</a>    }
+<a href=#432 id=432 data-nosnippet>432</a>    out
+<a href=#433 id=433 data-nosnippet>433</a>}
+<a href=#434 id=434 data-nosnippet>434</a>
+<a href=#435 id=435 data-nosnippet>435</a><span class="doccomment">/// The options `options` lists, up to the entry with a null name.
+<a href=#436 id=436 data-nosnippet>436</a>///
+<a href=#437 id=437 data-nosnippet>437</a>/// # Safety
+<a href=#438 id=438 data-nosnippet>438</a>/// A non-null `options` is a list of `RexxOption`s ending with a null name,
+<a href=#439 id=439 data-nosnippet>439</a>/// each value of the type its name implies.
+<a href=#440 id=440 data-nosnippet>440</a></span><span class="kw">unsafe fn </span>instance_options(options: <span class="kw-2">*const </span>RexxOption) -&gt; correxxt::embedding::InstanceOptions {
+<a href=#441 id=441 data-nosnippet>441</a>    <span class="kw">let </span><span class="kw-2">mut </span>read = correxxt::embedding::InstanceOptions::default();
+<a href=#442 id=442 data-nosnippet>442</a>    <span class="kw">if </span>options.is_null() {
+<a href=#443 id=443 data-nosnippet>443</a>        <span class="kw">return </span>read;
+<a href=#444 id=444 data-nosnippet>444</a>    }
+<a href=#445 id=445 data-nosnippet>445</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = options;
+<a href=#446 id=446 data-nosnippet>446</a>    <span class="comment">// SAFETY: the caller's guarantee, entry by entry.
+<a href=#447 id=447 data-nosnippet>447</a>    </span><span class="kw">unsafe </span>{
+<a href=#448 id=448 data-nosnippet>448</a>        <span class="kw">while </span>!(<span class="kw-2">*</span>at).optionName.is_null() {
+<a href=#449 id=449 data-nosnippet>449</a>            <span class="kw">let </span>name = std::ffi::CStr::from_ptr((<span class="kw-2">*</span>at).optionName).to_bytes();
+<a href=#450 id=450 data-nosnippet>450</a>            <span class="kw">let </span>word = (<span class="kw-2">*</span>at).option.value.value_POINTER;
+<a href=#451 id=451 data-nosnippet>451</a>            <span class="kw">match </span>name {
+<a href=#452 id=452 data-nosnippet>452</a>                <span class="string">b"InitialAddress" </span>=&gt; read.initial_address = text_of(word.cast()),
+<a href=#453 id=453 data-nosnippet>453</a>                <span class="string">b"ApplicationData" </span>=&gt; read.application_data = word.expose_provenance(),
+<a href=#454 id=454 data-nosnippet>454</a>                <span class="string">b"LoadRequiredLibrary" </span>=&gt; read.load_libraries.extend(text_of(word.cast())),
+<a href=#455 id=455 data-nosnippet>455</a>                <span class="string">b"ExternalCallPath" </span>=&gt; read.external_call_path = text_of(word.cast()),
+<a href=#456 id=456 data-nosnippet>456</a>                <span class="string">b"ExternalCallPathExt" </span>=&gt; {
+<a href=#457 id=457 data-nosnippet>457</a>                    <span class="kw">let </span>list = text_of(word.cast()).unwrap_or_default();
+<a href=#458 id=458 data-nosnippet>458</a>                    read.external_call_extensions
+<a href=#459 id=459 data-nosnippet>459</a>                        .extend(list.split(|byte| <span class="kw-2">*</span>byte == <span class="string">b','</span>).map(&lt;[u8]&gt;::to_vec));
+<a href=#460 id=460 data-nosnippet>460</a>                }
+<a href=#461 id=461 data-nosnippet>461</a>                <span class="string">b"DirectEnvironments" </span>| <span class="string">b"RedirectingEnvironments" </span>=&gt; {
+<a href=#462 id=462 data-nosnippet>462</a>                    <span class="kw">let </span>kind = <span class="kw">if </span>name == <span class="string">b"DirectEnvironments" </span>{ <span class="number">1 </span>} <span class="kw">else </span>{ <span class="number">2 </span>};
+<a href=#463 id=463 data-nosnippet>463</a>                    <span class="kw">for </span>(handler, name) <span class="kw">in </span>entries(word.cast()) {
+<a href=#464 id=464 data-nosnippet>464</a>                        read.command_handlers.extend(
+<a href=#465 id=465 data-nosnippet>465</a>                            correxxt_api::load::CommandHandler::sendable(handler, kind)
+<a href=#466 id=466 data-nosnippet>466</a>                                .map(|handler| (name, handler)),
+<a href=#467 id=467 data-nosnippet>467</a>                        );
 <a href=#468 id=468 data-nosnippet>468</a>                    }
 <a href=#469 id=469 data-nosnippet>469</a>                }
-<a href=#470 id=470 data-nosnippet>470</a>                <span class="string">b"RegisterLibrary" </span>=&gt; {
-<a href=#471 id=471 data-nosnippet>471</a>                    <span class="kw">let </span>package = word.cast::&lt;RexxLibraryPackage&gt;();
-<a href=#472 id=472 data-nosnippet>472</a>                    <span class="kw">if </span>!package.is_null() {
-<a href=#473 id=473 data-nosnippet>473</a>                        <span class="kw">let </span>name = text_of((<span class="kw-2">*</span>package).registeredName).unwrap_or_default();
-<a href=#474 id=474 data-nosnippet>474</a>                        <span class="kw">let </span>table = correxxt_api::load::SentPackage::new((<span class="kw-2">*</span>package).table);
-<a href=#475 id=475 data-nosnippet>475</a>                        read.registered_libraries.push((name, table));
+<a href=#470 id=470 data-nosnippet>470</a>                <span class="string">b"RegisteredExits" </span>=&gt; read.registered_exits.extend(registered_exits(word.cast())),
+<a href=#471 id=471 data-nosnippet>471</a>                <span class="string">b"DirectExits" </span>=&gt; read.context_exits.extend(context_exits(word.cast())),
+<a href=#472 id=472 data-nosnippet>472</a>                <span class="string">b"RegisteredEnvironments" </span>=&gt; {
+<a href=#473 id=473 data-nosnippet>473</a>                    <span class="kw">for </span>(registered, name) <span class="kw">in </span>entries(word.cast()) {
+<a href=#474 id=474 data-nosnippet>474</a>                        <span class="kw">let </span>registered = text_of(registered.cast()).unwrap_or_default();
+<a href=#475 id=475 data-nosnippet>475</a>                        read.registered_environments.push((name, registered));
 <a href=#476 id=476 data-nosnippet>476</a>                    }
 <a href=#477 id=477 data-nosnippet>477</a>                }
-<a href=#478 id=478 data-nosnippet>478</a>                <span class="comment">// An unknown name ends the list: option processing stops at it, leaving the
-<a href=#479 id=479 data-nosnippet>479</a>                // options after it unread, and the instance is created all the same.
-<a href=#480 id=480 data-nosnippet>480</a>                </span><span class="kw">_ </span>=&gt; <span class="kw">break</span>,
-<a href=#481 id=481 data-nosnippet>481</a>            }
-<a href=#482 id=482 data-nosnippet>482</a>            at = at.add(<span class="number">1</span>);
-<a href=#483 id=483 data-nosnippet>483</a>        }
-<a href=#484 id=484 data-nosnippet>484</a>    }
-<a href=#485 id=485 data-nosnippet>485</a>    read
-<a href=#486 id=486 data-nosnippet>486</a>}
-<a href=#487 id=487 data-nosnippet>487</a>
-<a href=#488 id=488 data-nosnippet>488</a><span class="doccomment">/// `RexxCreateInterpreter` (`api/oorexxapi.h`): an instance of its own, the
-<a href=#489 id=489 data-nosnippet>489</a>/// calling thread attached to its root thread context. Answers 1 with the
-<a href=#490 id=490 data-nosnippet>490</a>/// instance and the context written, else 0.
-<a href=#491 id=491 data-nosnippet>491</a>///
-<a href=#492 id=492 data-nosnippet>492</a>/// # Safety
-<a href=#493 id=493 data-nosnippet>493</a>/// `instance` and `thread` are writable, and a non-null `options` is a list
-<a href=#494 id=494 data-nosnippet>494</a>/// of `RexxOption`s ending with a null name.
-<a href=#495 id=495 data-nosnippet>495</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#496 id=496 data-nosnippet>496</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxCreateInterpreter(
-<a href=#497 id=497 data-nosnippet>497</a>    instance: <span class="kw-2">*mut *mut </span>RexxInstance_,
-<a href=#498 id=498 data-nosnippet>498</a>    thread: <span class="kw-2">*mut *mut </span>RexxThreadContext_,
-<a href=#499 id=499 data-nosnippet>499</a>    options: <span class="kw-2">*mut </span>RexxOption,
-<a href=#500 id=500 data-nosnippet>500</a>) -&gt; RexxReturnCode {
-<a href=#501 id=501 data-nosnippet>501</a>    <span class="comment">// SAFETY: the caller's guarantee.
-<a href=#502 id=502 data-nosnippet>502</a>    </span><span class="kw">let </span>options = <span class="kw">unsafe </span>{ instance_options(options) };
-<a href=#503 id=503 data-nosnippet>503</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(context) = correxxt::embedding::create_instance(options) <span class="kw">else </span>{
-<a href=#504 id=504 data-nosnippet>504</a>        <span class="kw">return </span><span class="number">0</span>;
-<a href=#505 id=505 data-nosnippet>505</a>    };
-<a href=#506 id=506 data-nosnippet>506</a>    <span class="kw">let </span>context = std::ptr::with_exposed_provenance_mut::&lt;RexxThreadContext_&gt;(context);
-<a href=#507 id=507 data-nosnippet>507</a>    <span class="comment">// SAFETY: `context` is the live root thread context, whose `instance`
-<a href=#508 id=508 data-nosnippet>508</a>    // link its interpreter wrote; the writes are the caller's guarantee.
-<a href=#509 id=509 data-nosnippet>509</a>    </span><span class="kw">unsafe </span>{
-<a href=#510 id=510 data-nosnippet>510</a>        <span class="kw">if </span>!thread.is_null() {
-<a href=#511 id=511 data-nosnippet>511</a>            thread.write(context);
-<a href=#512 id=512 data-nosnippet>512</a>        }
-<a href=#513 id=513 data-nosnippet>513</a>        <span class="kw">if </span>!instance.is_null() {
-<a href=#514 id=514 data-nosnippet>514</a>            instance.write((<span class="kw-2">*</span>context).instance);
-<a href=#515 id=515 data-nosnippet>515</a>        }
-<a href=#516 id=516 data-nosnippet>516</a>    }
-<a href=#517 id=517 data-nosnippet>517</a>    <span class="number">1
-<a href=#518 id=518 data-nosnippet>518</a></span>}
-<a href=#519 id=519 data-nosnippet>519</a>
-<a href=#520 id=520 data-nosnippet>520</a><span class="doccomment">/// `RexxStemSort`.
-<a href=#521 id=521 data-nosnippet>521</a>///
-<a href=#522 id=522 data-nosnippet>522</a>/// # Safety
-<a href=#523 id=523 data-nosnippet>523</a>/// As [`RexxStart`].
-<a href=#524 id=524 data-nosnippet>524</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#525 id=525 data-nosnippet>525</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxStemSort(
-<a href=#526 id=526 data-nosnippet>526</a>    _stem: RexxStemObject,
-<a href=#527 id=527 data-nosnippet>527</a>    _tail: <span class="kw-2">*const </span>c_char,
-<a href=#528 id=528 data-nosnippet>528</a>    _order: c_int,
-<a href=#529 id=529 data-nosnippet>529</a>    _kind: c_int,
-<a href=#530 id=530 data-nosnippet>530</a>    _start: isize,
-<a href=#531 id=531 data-nosnippet>531</a>    _end: isize,
-<a href=#532 id=532 data-nosnippet>532</a>    _first_column: isize,
-<a href=#533 id=533 data-nosnippet>533</a>    _last_column: isize,
-<a href=#534 id=534 data-nosnippet>534</a>) -&gt; RexxReturnCode {
-<a href=#535 id=535 data-nosnippet>535</a>    TARGET_NOT_FOUND
-<a href=#536 id=536 data-nosnippet>536</a>}
-<a href=#537 id=537 data-nosnippet>537</a>
-<a href=#538 id=538 data-nosnippet>538</a><span class="comment">// Each export has the type `correxxt_api::exports` declares it with, which is what the
-<a href=#539 id=539 data-nosnippet>539</a>// headers in `include/` declare.
-<a href=#540 id=540 data-nosnippet>540</a></span><span class="kw">const _</span>: () = {
-<a href=#541 id=541 data-nosnippet>541</a>    <span class="kw">use </span>correxxt_api::exports::signatures <span class="kw">as </span>declared;
-<a href=#542 id=542 data-nosnippet>542</a>    <span class="kw">let _</span>: declared::RexxStart = RexxStart;
-<a href=#543 id=543 data-nosnippet>543</a>    <span class="kw">let _</span>: declared::RexxWaitForTermination = RexxWaitForTermination;
-<a href=#544 id=544 data-nosnippet>544</a>    <span class="kw">let _</span>: declared::RexxDidRexxTerminate = RexxDidRexxTerminate;
-<a href=#545 id=545 data-nosnippet>545</a>    <span class="kw">let _</span>: declared::RexxTranslateProgram = RexxTranslateProgram;
-<a href=#546 id=546 data-nosnippet>546</a>    <span class="kw">let _</span>: declared::RexxTranslateInstoreProgram = RexxTranslateInstoreProgram;
-<a href=#547 id=547 data-nosnippet>547</a>    <span class="kw">let _</span>: declared::RexxCompileProgram = RexxCompileProgram;
-<a href=#548 id=548 data-nosnippet>548</a>    <span class="kw">let _</span>: declared::RexxCreateInterpreterImage = RexxCreateInterpreterImage;
-<a href=#549 id=549 data-nosnippet>549</a>    <span class="kw">let _</span>: declared::RexxGetVersionInformation = RexxGetVersionInformation;
-<a href=#550 id=550 data-nosnippet>550</a>    <span class="kw">let _</span>: declared::RexxGetErrorMessage = RexxGetErrorMessage;
-<a href=#551 id=551 data-nosnippet>551</a>    <span class="kw">let _</span>: declared::RexxGetErrorMessageByNumber = RexxGetErrorMessageByNumber;
-<a href=#552 id=552 data-nosnippet>552</a>    <span class="kw">let _</span>: declared::RexxVariablePool = RexxVariablePool;
-<a href=#553 id=553 data-nosnippet>553</a>    <span class="kw">let _</span>: declared::RexxCallBack = RexxCallBack;
-<a href=#554 id=554 data-nosnippet>554</a>    <span class="kw">let _</span>: declared::RexxSetHalt = RexxSetHalt;
-<a href=#555 id=555 data-nosnippet>555</a>    <span class="kw">let _</span>: declared::RexxSetTrace = RexxSetTrace;
-<a href=#556 id=556 data-nosnippet>556</a>    <span class="kw">let _</span>: declared::RexxResetTrace = RexxResetTrace;
-<a href=#557 id=557 data-nosnippet>557</a>    <span class="kw">let _</span>: declared::RexxCreateInterpreter = RexxCreateInterpreter;
-<a href=#558 id=558 data-nosnippet>558</a>    <span class="kw">let _</span>: declared::RexxStemSort = RexxStemSort;
-<a href=#559 id=559 data-nosnippet>559</a>};
-<a href=#560 id=560 data-nosnippet>560</a>
-<a href=#561 id=561 data-nosnippet>561</a><span class="doccomment">/// Legacy Windows entry point used by ooDialog on its attached GUI threads.
-<a href=#562 id=562 data-nosnippet>562</a>/// Correxxt's scheduler waits do not dispatch Win32 messages, so the
-<a href=#563 id=563 data-nosnippet>563</a>/// upstream request to suppress dispatch is already in effect.
-<a href=#564 id=564 data-nosnippet>564</a></span><span class="attr">#[cfg(windows)]
-<a href=#565 id=565 data-nosnippet>565</a>#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#566 id=566 data-nosnippet>566</a></span><span class="kw">pub extern </span><span class="string">"system" </span><span class="kw">fn </span>RexxSetProcessMessages(_turn_on: i32) -&gt; i32 {
-<a href=#567 id=567 data-nosnippet>567</a>    <span class="number">1
-<a href=#568 id=568 data-nosnippet>568</a></span>}
-<a href=#569 id=569 data-nosnippet>569</a>
-<a href=#570 id=570 data-nosnippet>570</a><span class="doccomment">/// Private CLI build identity, checked from the file before loading it.
-<a href=#571 id=571 data-nosnippet>571</a></span><span class="attr">#[used]
-<a href=#572 id=572 data-nosnippet>572</a>#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#573 id=573 data-nosnippet>573</a>#[cfg_attr(target_vendor = <span class="string">"apple"</span>, <span class="kw">unsafe</span>(link_section = <span class="string">"__DATA,__rx_build"</span>))]
-<a href=#574 id=574 data-nosnippet>574</a>#[cfg_attr(windows, <span class="kw">unsafe</span>(link_section = <span class="string">".rxbld"</span>))]
-<a href=#575 id=575 data-nosnippet>575</a>#[cfg_attr(
-<a href=#576 id=576 data-nosnippet>576</a>    all(unix, not(target_vendor = <span class="string">"apple"</span>)),
-<a href=#577 id=577 data-nosnippet>577</a>    <span class="kw">unsafe</span>(link_section = <span class="string">".rexx_build"</span>)
-<a href=#578 id=578 data-nosnippet>578</a>)]
-<a href=#579 id=579 data-nosnippet>579</a></span><span class="kw">pub static </span>correxxt_cli_build_v1: [u8; <span class="number">8</span>] = correxxt::launcher::CLI_BUILD_ID;
-<a href=#580 id=580 data-nosnippet>580</a>
-<a href=#581 id=581 data-nosnippet>581</a><span class="doccomment">/// Private CLI entry point. It answers the status of the command, all of which Windows keeps and
-<a href=#582 id=582 data-nosnippet>582</a>/// of which a Unix-like system keeps the low eight bits.
-<a href=#583 id=583 data-nosnippet>583</a>///
-<a href=#584 id=584 data-nosnippet>584</a>/// # Safety
-<a href=#585 id=585 data-nosnippet>585</a>/// `arguments` points to `length` readable bytes from the executable's
-<a href=#586 id=586 data-nosnippet>586</a>/// command line. Each argument ends with a NUL and its bytes use the host's
-<a href=#587 id=587 data-nosnippet>587</a>/// `OsString` encoding. The storage stays live for this call.
-<a href=#588 id=588 data-nosnippet>588</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#589 id=589 data-nosnippet>589</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>correxxt_main_v2(arguments: <span class="kw-2">*const </span>u8, length: usize) -&gt; i32 {
-<a href=#590 id=590 data-nosnippet>590</a>    <span class="comment">// SAFETY: the executable owns the bytes for the duration of the call.
-<a href=#591 id=591 data-nosnippet>591</a>    </span><span class="kw">let </span>arguments = <span class="kw">unsafe </span>{ std::slice::from_raw_parts(arguments, length) };
-<a href=#592 id=592 data-nosnippet>592</a>    <span class="kw">let </span>args = arguments
-<a href=#593 id=593 data-nosnippet>593</a>        .strip_suffix(<span class="string">b"\0"</span>)
-<a href=#594 id=594 data-nosnippet>594</a>        .map_or_else(Vec::new, |arguments| {
-<a href=#595 id=595 data-nosnippet>595</a>            arguments
-<a href=#596 id=596 data-nosnippet>596</a>                .split(|byte| <span class="kw-2">*</span>byte == <span class="number">0</span>)
-<a href=#597 id=597 data-nosnippet>597</a>                .map(&lt;[u8]&gt;::to_vec)
-<a href=#598 id=598 data-nosnippet>598</a>                .collect()
-<a href=#599 id=599 data-nosnippet>599</a>        });
-<a href=#600 id=600 data-nosnippet>600</a>    std::panic::catch_unwind(|| correxxt::launcher::run_cli(<span class="kw-2">&amp;</span>args)).unwrap_or(<span class="number">101</span>)
-<a href=#601 id=601 data-nosnippet>601</a>}
+<a href=#478 id=478 data-nosnippet>478</a>                <span class="string">b"RegisterLibrary" </span>=&gt; {
+<a href=#479 id=479 data-nosnippet>479</a>                    <span class="kw">let </span>package = word.cast::&lt;RexxLibraryPackage&gt;();
+<a href=#480 id=480 data-nosnippet>480</a>                    <span class="kw">if </span>!package.is_null() {
+<a href=#481 id=481 data-nosnippet>481</a>                        <span class="kw">let </span>name = text_of((<span class="kw-2">*</span>package).registeredName).unwrap_or_default();
+<a href=#482 id=482 data-nosnippet>482</a>                        <span class="kw">let </span>table = correxxt_api::load::SentPackage::new((<span class="kw-2">*</span>package).table);
+<a href=#483 id=483 data-nosnippet>483</a>                        read.registered_libraries.push((name, table));
+<a href=#484 id=484 data-nosnippet>484</a>                    }
+<a href=#485 id=485 data-nosnippet>485</a>                }
+<a href=#486 id=486 data-nosnippet>486</a>                <span class="comment">// An unknown name ends the list: option processing stops at it, leaving the
+<a href=#487 id=487 data-nosnippet>487</a>                // options after it unread, and the instance is created all the same.
+<a href=#488 id=488 data-nosnippet>488</a>                </span><span class="kw">_ </span>=&gt; <span class="kw">break</span>,
+<a href=#489 id=489 data-nosnippet>489</a>            }
+<a href=#490 id=490 data-nosnippet>490</a>            at = at.add(<span class="number">1</span>);
+<a href=#491 id=491 data-nosnippet>491</a>        }
+<a href=#492 id=492 data-nosnippet>492</a>    }
+<a href=#493 id=493 data-nosnippet>493</a>    read
+<a href=#494 id=494 data-nosnippet>494</a>}
+<a href=#495 id=495 data-nosnippet>495</a>
+<a href=#496 id=496 data-nosnippet>496</a><span class="doccomment">/// `RexxCreateInterpreter` (`api/oorexxapi.h`): an instance of its own, the
+<a href=#497 id=497 data-nosnippet>497</a>/// calling thread attached to its root thread context. Answers 1 with the
+<a href=#498 id=498 data-nosnippet>498</a>/// instance and the context written, else 0.
+<a href=#499 id=499 data-nosnippet>499</a>///
+<a href=#500 id=500 data-nosnippet>500</a>/// # Safety
+<a href=#501 id=501 data-nosnippet>501</a>/// `instance` and `thread` are writable, and a non-null `options` is a list
+<a href=#502 id=502 data-nosnippet>502</a>/// of `RexxOption`s ending with a null name.
+<a href=#503 id=503 data-nosnippet>503</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#504 id=504 data-nosnippet>504</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxCreateInterpreter(
+<a href=#505 id=505 data-nosnippet>505</a>    instance: <span class="kw-2">*mut *mut </span>RexxInstance_,
+<a href=#506 id=506 data-nosnippet>506</a>    thread: <span class="kw-2">*mut *mut </span>RexxThreadContext_,
+<a href=#507 id=507 data-nosnippet>507</a>    options: <span class="kw-2">*mut </span>RexxOption,
+<a href=#508 id=508 data-nosnippet>508</a>) -&gt; RexxReturnCode {
+<a href=#509 id=509 data-nosnippet>509</a>    <span class="comment">// SAFETY: the caller's guarantee.
+<a href=#510 id=510 data-nosnippet>510</a>    </span><span class="kw">let </span>options = <span class="kw">unsafe </span>{ instance_options(options) };
+<a href=#511 id=511 data-nosnippet>511</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(context) = correxxt::embedding::create_instance(options) <span class="kw">else </span>{
+<a href=#512 id=512 data-nosnippet>512</a>        <span class="kw">return </span><span class="number">0</span>;
+<a href=#513 id=513 data-nosnippet>513</a>    };
+<a href=#514 id=514 data-nosnippet>514</a>    <span class="kw">let </span>context = std::ptr::with_exposed_provenance_mut::&lt;RexxThreadContext_&gt;(context);
+<a href=#515 id=515 data-nosnippet>515</a>    <span class="comment">// SAFETY: `context` is the live root thread context, whose `instance`
+<a href=#516 id=516 data-nosnippet>516</a>    // link its interpreter wrote; the writes are the caller's guarantee.
+<a href=#517 id=517 data-nosnippet>517</a>    </span><span class="kw">unsafe </span>{
+<a href=#518 id=518 data-nosnippet>518</a>        <span class="kw">if </span>!thread.is_null() {
+<a href=#519 id=519 data-nosnippet>519</a>            thread.write(context);
+<a href=#520 id=520 data-nosnippet>520</a>        }
+<a href=#521 id=521 data-nosnippet>521</a>        <span class="kw">if </span>!instance.is_null() {
+<a href=#522 id=522 data-nosnippet>522</a>            instance.write((<span class="kw-2">*</span>context).instance);
+<a href=#523 id=523 data-nosnippet>523</a>        }
+<a href=#524 id=524 data-nosnippet>524</a>    }
+<a href=#525 id=525 data-nosnippet>525</a>    <span class="number">1
+<a href=#526 id=526 data-nosnippet>526</a></span>}
+<a href=#527 id=527 data-nosnippet>527</a>
+<a href=#528 id=528 data-nosnippet>528</a><span class="doccomment">/// `RexxStemSort`.
+<a href=#529 id=529 data-nosnippet>529</a>///
+<a href=#530 id=530 data-nosnippet>530</a>/// # Safety
+<a href=#531 id=531 data-nosnippet>531</a>/// As [`RexxStart`].
+<a href=#532 id=532 data-nosnippet>532</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#533 id=533 data-nosnippet>533</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>RexxStemSort(
+<a href=#534 id=534 data-nosnippet>534</a>    _stem: RexxStemObject,
+<a href=#535 id=535 data-nosnippet>535</a>    _tail: <span class="kw-2">*const </span>c_char,
+<a href=#536 id=536 data-nosnippet>536</a>    _order: c_int,
+<a href=#537 id=537 data-nosnippet>537</a>    _kind: c_int,
+<a href=#538 id=538 data-nosnippet>538</a>    _start: isize,
+<a href=#539 id=539 data-nosnippet>539</a>    _end: isize,
+<a href=#540 id=540 data-nosnippet>540</a>    _first_column: isize,
+<a href=#541 id=541 data-nosnippet>541</a>    _last_column: isize,
+<a href=#542 id=542 data-nosnippet>542</a>) -&gt; RexxReturnCode {
+<a href=#543 id=543 data-nosnippet>543</a>    TARGET_NOT_FOUND
+<a href=#544 id=544 data-nosnippet>544</a>}
+<a href=#545 id=545 data-nosnippet>545</a>
+<a href=#546 id=546 data-nosnippet>546</a><span class="comment">// Each export has the type `correxxt_api::exports` declares it with, which is what the
+<a href=#547 id=547 data-nosnippet>547</a>// headers in `include/` declare.
+<a href=#548 id=548 data-nosnippet>548</a></span><span class="kw">const _</span>: () = {
+<a href=#549 id=549 data-nosnippet>549</a>    <span class="kw">use </span>correxxt_api::exports::signatures <span class="kw">as </span>declared;
+<a href=#550 id=550 data-nosnippet>550</a>    <span class="kw">let _</span>: declared::RexxStart = RexxStart;
+<a href=#551 id=551 data-nosnippet>551</a>    <span class="kw">let _</span>: declared::RexxWaitForTermination = RexxWaitForTermination;
+<a href=#552 id=552 data-nosnippet>552</a>    <span class="kw">let _</span>: declared::RexxDidRexxTerminate = RexxDidRexxTerminate;
+<a href=#553 id=553 data-nosnippet>553</a>    <span class="kw">let _</span>: declared::RexxTranslateProgram = RexxTranslateProgram;
+<a href=#554 id=554 data-nosnippet>554</a>    <span class="kw">let _</span>: declared::RexxTranslateInstoreProgram = RexxTranslateInstoreProgram;
+<a href=#555 id=555 data-nosnippet>555</a>    <span class="kw">let _</span>: declared::RexxCompileProgram = RexxCompileProgram;
+<a href=#556 id=556 data-nosnippet>556</a>    <span class="kw">let _</span>: declared::RexxCreateInterpreterImage = RexxCreateInterpreterImage;
+<a href=#557 id=557 data-nosnippet>557</a>    <span class="kw">let _</span>: declared::RexxGetVersionInformation = RexxGetVersionInformation;
+<a href=#558 id=558 data-nosnippet>558</a>    <span class="kw">let _</span>: declared::RexxGetErrorMessage = RexxGetErrorMessage;
+<a href=#559 id=559 data-nosnippet>559</a>    <span class="kw">let _</span>: declared::RexxGetErrorMessageByNumber = RexxGetErrorMessageByNumber;
+<a href=#560 id=560 data-nosnippet>560</a>    <span class="kw">let _</span>: declared::RexxVariablePool = RexxVariablePool;
+<a href=#561 id=561 data-nosnippet>561</a>    <span class="kw">let _</span>: declared::RexxCallBack = RexxCallBack;
+<a href=#562 id=562 data-nosnippet>562</a>    <span class="kw">let _</span>: declared::RexxSetHalt = RexxSetHalt;
+<a href=#563 id=563 data-nosnippet>563</a>    <span class="kw">let _</span>: declared::RexxSetTrace = RexxSetTrace;
+<a href=#564 id=564 data-nosnippet>564</a>    <span class="kw">let _</span>: declared::RexxResetTrace = RexxResetTrace;
+<a href=#565 id=565 data-nosnippet>565</a>    <span class="kw">let _</span>: declared::RexxCreateInterpreter = RexxCreateInterpreter;
+<a href=#566 id=566 data-nosnippet>566</a>    <span class="kw">let _</span>: declared::RexxStemSort = RexxStemSort;
+<a href=#567 id=567 data-nosnippet>567</a>};
+<a href=#568 id=568 data-nosnippet>568</a>
+<a href=#569 id=569 data-nosnippet>569</a><span class="doccomment">/// Legacy Windows entry point used by ooDialog on its attached GUI threads.
+<a href=#570 id=570 data-nosnippet>570</a>/// Correxxt's scheduler waits do not dispatch Win32 messages, so the
+<a href=#571 id=571 data-nosnippet>571</a>/// upstream request to suppress dispatch is already in effect.
+<a href=#572 id=572 data-nosnippet>572</a></span><span class="attr">#[cfg(windows)]
+<a href=#573 id=573 data-nosnippet>573</a>#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#574 id=574 data-nosnippet>574</a></span><span class="kw">pub extern </span><span class="string">"system" </span><span class="kw">fn </span>RexxSetProcessMessages(_turn_on: i32) -&gt; i32 {
+<a href=#575 id=575 data-nosnippet>575</a>    <span class="number">1
+<a href=#576 id=576 data-nosnippet>576</a></span>}
+<a href=#577 id=577 data-nosnippet>577</a>
+<a href=#578 id=578 data-nosnippet>578</a><span class="doccomment">/// Private CLI build identity, checked from the file before loading it.
+<a href=#579 id=579 data-nosnippet>579</a></span><span class="attr">#[used]
+<a href=#580 id=580 data-nosnippet>580</a>#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#581 id=581 data-nosnippet>581</a>#[cfg_attr(target_vendor = <span class="string">"apple"</span>, <span class="kw">unsafe</span>(link_section = <span class="string">"__DATA,__rx_build"</span>))]
+<a href=#582 id=582 data-nosnippet>582</a>#[cfg_attr(windows, <span class="kw">unsafe</span>(link_section = <span class="string">".rxbld"</span>))]
+<a href=#583 id=583 data-nosnippet>583</a>#[cfg_attr(
+<a href=#584 id=584 data-nosnippet>584</a>    all(unix, not(target_vendor = <span class="string">"apple"</span>)),
+<a href=#585 id=585 data-nosnippet>585</a>    <span class="kw">unsafe</span>(link_section = <span class="string">".rexx_build"</span>)
+<a href=#586 id=586 data-nosnippet>586</a>)]
+<a href=#587 id=587 data-nosnippet>587</a></span><span class="kw">pub static </span>correxxt_cli_build_v1: [u8; <span class="number">8</span>] = correxxt::launcher::CLI_BUILD_ID;
+<a href=#588 id=588 data-nosnippet>588</a>
+<a href=#589 id=589 data-nosnippet>589</a><span class="doccomment">/// Private CLI entry point. It answers the status of the command, all of which Windows keeps and
+<a href=#590 id=590 data-nosnippet>590</a>/// of which a Unix-like system keeps the low eight bits.
+<a href=#591 id=591 data-nosnippet>591</a>///
+<a href=#592 id=592 data-nosnippet>592</a>/// # Safety
+<a href=#593 id=593 data-nosnippet>593</a>/// `arguments` points to `length` readable bytes from the executable's
+<a href=#594 id=594 data-nosnippet>594</a>/// command line. Each argument ends with a NUL and its bytes use the host's
+<a href=#595 id=595 data-nosnippet>595</a>/// `OsString` encoding. The storage stays live for this call.
+<a href=#596 id=596 data-nosnippet>596</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#597 id=597 data-nosnippet>597</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>correxxt_main_v2(arguments: <span class="kw-2">*const </span>u8, length: usize) -&gt; i32 {
+<a href=#598 id=598 data-nosnippet>598</a>    <span class="comment">// SAFETY: the executable owns the bytes for the duration of the call.
+<a href=#599 id=599 data-nosnippet>599</a>    </span><span class="kw">let </span>arguments = <span class="kw">unsafe </span>{ std::slice::from_raw_parts(arguments, length) };
+<a href=#600 id=600 data-nosnippet>600</a>    <span class="kw">let </span>args = arguments
+<a href=#601 id=601 data-nosnippet>601</a>        .strip_suffix(<span class="string">b"\0"</span>)
+<a href=#602 id=602 data-nosnippet>602</a>        .map_or_else(Vec::new, |arguments| {
+<a href=#603 id=603 data-nosnippet>603</a>            arguments
+<a href=#604 id=604 data-nosnippet>604</a>                .split(|byte| <span class="kw-2">*</span>byte == <span class="number">0</span>)
+<a href=#605 id=605 data-nosnippet>605</a>                .map(&lt;[u8]&gt;::to_vec)
+<a href=#606 id=606 data-nosnippet>606</a>                .collect()
+<a href=#607 id=607 data-nosnippet>607</a>        });
+<a href=#608 id=608 data-nosnippet>608</a>    std::panic::catch_unwind(|| correxxt::launcher::run_cli(<span class="kw-2">&amp;</span>args)).unwrap_or(<span class="number">101</span>)
+<a href=#609 id=609 data-nosnippet>609</a>}
 </code></pre></div></section></main></body></html>

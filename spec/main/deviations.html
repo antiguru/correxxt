@@ -460,15 +460,26 @@ give rarely or not at all. This covers how a REPLY's sender and continuation
 interleave and the clause at which a HALT from another activity lands.</p>
 <p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.22"><code>conc.activities.deviation.22</code></a>. Cited in <a href="concurrency/locks.html">Locks</a>, <a href="concurrency/halt.html">Halt and program end</a>.</p>
 <h2 id="deviation-23"><a class="header" href="#deviation-23">23. Threads of native calls</a></h2>
-<p>Successive native calls of one activity may run on different threads, so a
-thread-affine extension sees more than one thread, and one thread may run the
-native calls of several activities. <code>RexxSetHalt</code>, <code>RexxSetTrace</code> and
-<code>RexxResetTrace</code> naming the thread of a native call that has returned therefore
-reach every activity whose native code has run on that thread. ooRexx keeps each
-activity on one thread, so that the thread names that activity alone. Once the
-program has ended, <code>RexxSetHalt</code> naming such a thread answers 1, where ooRexx
-answers 0 and halts nothing. The depth at which recursion through native
-callbacks raises <code>11.1</code> differs too.</p>
+<p>Successive native calls of an activity that <code>REPLY</code> or <code>start</code> began may run on
+different threads, and so may those of the main activity of a program that the
+<code>rexx</code> command runs. A thread-affine extension then sees more than one thread,
+and one thread may run the native calls of several activities. <code>RexxSetHalt</code>,
+<code>RexxSetTrace</code> and <code>RexxResetTrace</code> naming the thread of a native call that has
+returned therefore reach every activity whose native code has run on that
+thread. ooRexx keeps each activity on one thread, so that the thread names that
+activity alone. Once the program has ended, <code>RexxSetHalt</code> naming such a thread
+answers 1, where ooRexx answers 0 and halts nothing.</p>
+<p>The main activity of a program that <code>RexxStart</code> runs, and code that a host calls
+through a thread context, stay on the thread that called, as in ooRexx.
+<code>RexxStart</code> runs the program on another thread only where the calling one has
+less than about half a mebibyte of stack left. Such an activity nests on the
+stack of the host's thread. Calls, messages and <code>INTERPRET</code> take none of it. A
+method that the interpreter itself calls does, and more of it than in ooRexx: the
+compare method of a sort, <code>makeString</code>, <code>makeArray</code>, <code>hashCode</code> and an operator.
+With 8 MiB of stack, a recursion through one of them ends with <code>11.1</code> after about
+850 to 1,700 levels, and in ooRexx after about 4,200 to 9,500. The depth at which
+recursion through native callbacks raises <code>11.1</code> differs too. The lower depth was
+accepted by the owner on 2026-12-31.</p>
 <p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.named.deviation.23"><code>native.threads.named.deviation.23</code></a>.</p>
 <h2 id="deviation-24"><a class="header" href="#deviation-24">24. A call context used by another activity</a></h2>
 <p>A native call context kept and used from another activity's call answers its

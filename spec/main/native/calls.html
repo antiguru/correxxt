@@ -1368,6 +1368,16 @@ called for: the SAY clause for an <code>RXSIO</code> exit, the clause of an <cod
 <code>RXFNC</code>, <code>RXCMD</code>, <code>RXNOVAL</code> or <code>RXVALUE</code> exit, and for <code>RXHLT</code> and <code>RXTRC</code>,
 which are called after a clause, the clause that has just run. A CATCH clause
 around that clause takes it.</p>
+<div class="rule" id="r-native.calls.report.unrun"><a href="#r-native.calls.report.unrun">[native.calls.report.unrun]</a></div>
+<p>The report of an error that keeps a program from running goes to the <code>RXSIO</code>
+exit that the host names, one line at a time as <code>RXSIOTRC</code>, as the report of an
+error that ends a running program does. <code>RexxStart</code> reports a program that does
+not translate, a file that is not found or cannot be read, and a macro that is
+not in the macrospace this way, also where the argument <code>//T</code> asks for the
+translation alone. <code>RexxTranslateProgram</code> does so too, and reports an output
+file that it cannot write. A line that the exit does not handle goes to
+standard error. No program runs, so the <code>RXINI</code> and <code>RXTER</code> exits are not
+called. <code>RexxTranslateInstoreProgram</code> takes no exits and reports nothing.</p>
 <div class="rule" id="r-native.calls.halt.clear"><a href="#r-native.calls.halt.clear">[native.calls.halt.clear]</a></div>
 <p>A registered <code>RXHLT</code> exit is called with <code>RXHLTCLR</code>, to clear the halt it
 reports, where a trap or a CATCH clause takes a HALT condition, whether a halt

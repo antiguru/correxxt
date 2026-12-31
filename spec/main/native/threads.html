@@ -181,6 +181,19 @@ activities. This page states what a program sees of both. The examples use
 that start a thread run their program as a separate <code>rexx</code> command, so that
 the outcome is that program's output and return code.</p>
 <h2 id="attached-threads"><a class="header" href="#attached-threads">Attached threads</a></h2>
+<div class="rule" id="r-native.threads.start"><a href="#r-native.threads.start">[native.threads.start]</a></div>
+<p><code>RexxStart</code> runs the program's main activity on the thread that called it. The
+handlers of the system exits, the registered functions, the command handlers
+and the native routines and methods that the main activity calls run on that
+thread, so a host may keep what they need in the thread's own storage. This
+holds also while activities that <code>REPLY</code> or <code>start</code> began run; what those call
+runs on other threads. A method that the interpreter itself calls, such as the
+compare method of a sort, nests on that thread's stack, so where a recursion
+through it ends in <code>SYNTAX 11.1</code> depends on the stack that the host gave the
+thread (<a href="../deviations.html#deviation-23">Deviation 23</a>). A thread with less than about half a mebibyte of stack
+left has no room for a program: <code>RexxStart</code> then runs it on a thread of its
+own. Only a host calls <code>RexxStart</code>, so this rule has no example,
+and its tests run a host instead.</p>
 <div class="rule" id="r-native.threads.attach"><a href="#r-native.threads.attach">[native.threads.attach]</a></div>
 <p>A thread that native code starts may attach to the interpreter. It is then an
 <a href="../concurrency/activities.html">activity</a> of its own, which runs the Rexx code
