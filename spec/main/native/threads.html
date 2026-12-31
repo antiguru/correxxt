@@ -890,9 +890,15 @@ the clause after the one that made the call, which ends under the setting it
 started with. An <a href="#r-native.threads.attach">attached
 thread</a> whose activity runs no message when the trace
 is turned on or off is not reached: the next message it sends runs with its
-method's own setting. A request made after the interpreter has ended does
-nothing. The trace lines name the program's path, so the tests that witness
-this rule compare them outside this page.</p>
+method's own setting. The thread that created an instance runs no Rexx code
+while no call of the host's runs on it, so a request then reaches nothing
+there: the next call starts with its program's own setting, and <code>Terminate</code>
+traces no line and reads none from standard input. The same holds for an
+instance created with <a href="../environment/debugging.html#r-env.debugging.rxtrace"><code>RXTRACE</code></a> set to <code>ON</code>, where
+only the programs the host's calls run start as under <code>TRACE ?R</code>. A request
+made after the interpreter has ended does nothing. The trace lines name the
+program's path, so the tests that witness this rule compare them outside this
+page.</p>
 <div class="rule" id="r-native.threads.trace.deviation.166"><a href="#r-native.threads.trace.deviation.166">[native.threads.trace.deviation.166]</a> <a class="deviation-link" href="../deviations.html#deviation-166">Deviation 166</a></div>
 <p>Code that was already running when native code first turned the external trace
 of the interpreter, or of one activity, on or off (<a href="../deviations.html#deviation-166">Deviation
