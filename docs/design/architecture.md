@@ -521,8 +521,8 @@ held at its bound, as follows:
   lifetimes.
 * A `REXX_HEAP_LIMIT` past `usize::MAX` is refused as a value the host cannot address
   (`r[env.invocation.heap-limit]`), so the largest limit is just under 4 GiB.
-* The interpreter thread's stack is 192 MiB, as on a 64-bit target, so the address space holds only
-  a limited number of interpreter and pool threads.
+* The interpreter thread's stack is 192 MiB and a pool thread's 64 MiB, as on a 64-bit target, so
+  the address space holds only a limited number of them.
 * A map of names hashes as on a 64-bit target (`src/core/src/name_hash.rs`), so
   `Class~methods` and the other orders that follow a name map's come out the same.
 * `PARSE VERSION` names the width, `32-bit`, as `.RexxInfo~architecture` does.

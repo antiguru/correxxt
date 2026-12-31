@@ -848,6 +848,10 @@ const STACK_MARGIN: usize = if cfg!(target_family = "wasm") {
     32 * 1024 * 1024
 };
 
+/// [`STACK_MARGIN`] for a pool thread, whose stack is a third of the interpreter
+/// thread's. Half of it is there for the C code that a handler of 11.1 calls.
+const POOL_STACK_MARGIN: usize = 2 * 1024 * 1024;
+
 /// The measured bounds of one thread's stack. Its recovery ceiling is saved
 /// with its current admission limit, including when a callback lends the
 /// baton or a strand is set aside. Recovery never admits more than half
@@ -876,9 +880,14 @@ impl StackBounds {
         }
     }
 
-    /// An interpreter or pool thread made with a known stack size.
+    /// An interpreter thread made with a known stack size.
     fn owned(base: usize, bytes: usize) -> Self {
         Self::measured(base, bytes, STACK_MARGIN)
+    }
+
+    /// A pool thread made with a known stack size.
+    fn pooled(base: usize, bytes: usize) -> Self {
+        Self::measured(base, bytes, POOL_STACK_MARGIN)
     }
 
     /// A thread of the host's, which keeps a quarter of its own stack free.
@@ -3911,7 +3920,7 @@ impl Interp {
         self.activities.callbacks_lent += usize::from(callback);
         let stack = self.stack;
         self.stack = match recalled {
-            RecallStack::Pool(base) => StackBounds::owned(base, self.pool.stack()),
+            RecallStack::Pool(base) => StackBounds::pooled(base, self.pool.stack()),
             RecallStack::Measured(bounds) => bounds,
             RecallStack::Unknown => StackBounds::unknown(stack.base),
         };
@@ -4188,7 +4197,7 @@ impl Interp {
                 let probe = 0u8;
                 let mut lent = crate::island::Lent::wait(&baton);
                 let interp = lent.interp();
-                let stack = StackBounds::owned((&raw const probe).addr(), interp.pool.stack());
+                let stack = StackBounds::pooled((&raw const probe).addr(), interp.pool.stack());
                 if interp.serve_vacancy(stack) {
                     // The baton went on to another thread as the strand ended.
                     std::mem::forget(lent);
@@ -4554,7 +4563,7 @@ impl Interp {
                 let probe = 0u8;
                 let mut lent = crate::island::Lent::wait(&baton);
                 let interp = lent.interp();
-                let stack = StackBounds::owned((&raw const probe).addr(), interp.pool.stack());
+                let stack = StackBounds::pooled((&raw const probe).addr(), interp.pool.stack());
                 interp.run_unowned(stack);
                 // The baton went on to another thread as the strand ended.
                 std::mem::forget(lent);

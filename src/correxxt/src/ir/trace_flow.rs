@@ -121,6 +121,28 @@ struct Blocks {
     extra: Vec<Vec<usize>>,
 }
 
+/// What is left of a range of instructions once a block inside it has been
+/// walked: `[pc, end)`.
+struct Rest {
+    pc: usize,
+    end: usize,
+    /// Whether the range is inside an `IF` or a `SELECT`.
+    branchy: bool,
+    /// Whether the block walked before it is one a `LEAVE` can name.
+    leaves_block: bool,
+}
+
+impl Rest {
+    fn of(pc: usize, end: usize, branchy: bool) -> Rest {
+        Rest {
+            pc,
+            end,
+            branchy,
+            leaves_block: false,
+        }
+    }
+}
+
 impl Blocks {
     /// Walks `instructions` once and answers both.
     ///
@@ -132,43 +154,49 @@ impl Blocks {
             branchy: vec![true; len].into_boxed_slice(),
             extra: vec![Vec::new(); len],
         };
-        let mut enclosing = Vec::new();
-        blocks.scan(instructions, 0, len, false, &mut enclosing);
+        blocks.scan(instructions);
         blocks
     }
 
-    /// `[start, end)` at one nesting, marking each instruction and recording
-    /// each block's own edges.
-    fn scan(
-        &mut self,
-        instructions: &[Instruction],
-        start: usize,
-        end: usize,
-        branchy: bool,
-        enclosing: &mut Vec<(usize, usize)>,
-    ) {
+    /// Marks each instruction and records each block's own edges. The ranges
+    /// that hold the one being walked wait in a list, so the nesting of the
+    /// blocks costs no stack.
+    fn scan(&mut self, instructions: &[Instruction]) {
         let len = instructions.len();
-        let mut pc = start;
-        while pc < end {
+        let mut outer: Vec<Rest> = Vec::new();
+        let mut enclosing: Vec<(usize, usize)> = Vec::new();
+        let (mut pc, mut end, mut branchy) = (0, len, false);
+        loop {
+            if pc >= end {
+                let Some(rest) = outer.pop() else { return };
+                if rest.leaves_block {
+                    enclosing.pop();
+                }
+                (pc, end, branchy) = (rest.pc, rest.end, rest.branchy);
+                continue;
+            }
             self.branchy[pc] = branchy;
             match &instructions[pc].kind {
                 InstructionKind::If { false_target, .. } => {
                     let false_target = false_target.unwrap_or(len);
-                    self.scan(instructions, pc + 1, false_target, true, enclosing);
-                    pc = match instructions.get(false_target).map(|at| &at.kind) {
+                    match instructions.get(false_target).map(|at| &at.kind) {
                         Some(InstructionKind::Else { then_exit }) => {
                             let else_end = then_exit.unwrap_or(len);
-                            self.scan(instructions, false_target, else_end, true, enclosing);
-                            else_end
+                            outer.push(Rest::of(else_end, end, branchy));
+                            outer.push(Rest::of(false_target, else_end, true));
                         }
-                        _ => false_target,
-                    };
+                        _ => outer.push(Rest::of(false_target, end, branchy)),
+                    }
+                    (pc, end, branchy) = (pc + 1, false_target, true);
                 }
                 InstructionKind::Do(loop_) | InstructionKind::Loop(loop_) => {
                     // An unclosed `DO` is error 14.1/14.5, so a body that
                     // parsed has this set; a body that somehow does not keeps
                     // the `true` every entry was initialised to.
-                    let Some(end_index) = loop_.end else { return };
+                    let Some(end_index) = loop_.end else {
+                        pc = end;
+                        continue;
+                    };
                     // **The back edge and the zero-trip edge**, which are what
                     // lets a `TRACE` sit inside a loop. The header is reached
                     // both from before the loop and from the `END`, so it
@@ -185,22 +213,26 @@ impl Blocks {
                             self.extra[pc].push(end_index + 1);
                         }
                     }
-                    enclosing.push((pc, end_index));
-                    self.scan(instructions, pc + 1, end_index, branchy, enclosing);
-                    enclosing.pop();
                     if end_index < len {
                         self.branchy[end_index] = branchy;
                     }
-                    pc = end_index + 1;
+                    enclosing.push((pc, end_index));
+                    outer.push(Rest {
+                        leaves_block: true,
+                        ..Rest::of(end_index + 1, end, branchy)
+                    });
+                    (pc, end) = (pc + 1, end_index);
                 }
                 InstructionKind::Select {
                     end: select_end, ..
                 } => {
                     let select_end = select_end.unwrap_or(len);
                     enclosing.push((pc, select_end));
-                    self.scan(instructions, pc + 1, select_end, true, enclosing);
-                    enclosing.pop();
-                    pc = select_end + 1;
+                    outer.push(Rest {
+                        leaves_block: true,
+                        ..Rest::of(select_end + 1, end, branchy)
+                    });
+                    (pc, end, branchy) = (pc + 1, select_end, true);
                 }
                 // **Every enclosing block, not the innermost one**, and both
                 // of its ends: a named `LEAVE` or `ITERATE` reaches any block

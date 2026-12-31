@@ -256,6 +256,24 @@ pub(crate) fn case_sensitive(path: &std::path::Path) -> bool {
     }
 }
 
+/// Under a limit on the process's address space, caps the C library's malloc
+/// arenas at two, unless `MALLOC_ARENA_MAX` sets them. glibc otherwise
+/// reserves up to eight arenas of 64 MiB for each core as threads allocate, so
+/// that under a limit of 8 GB a burst of blocked native calls found no room for
+/// their threads' stacks; with two the burst runs as without a limit (#2312).
+/// Only the `rexx` program does this: a program that embeds the interpreter
+/// owns its allocator's settings.
+pub(crate) fn fit_malloc_to_address_limit() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    if rustix::process::getrlimit(rustix::process::Resource::As)
+        .current
+        .is_some()
+        && std::env::var_os("MALLOC_ARENA_MAX").is_none()
+    {
+        let _ = sys::cap_malloc_arenas(2);
+    }
+}
+
 /// A pipe of the interpreter's own, its two ends close-on-exec, as `(read,
 /// write)`; no child process inherits either. Where there is no `pipe2`,
 /// `std` sets the flag apart from the call, so the pipe is made while

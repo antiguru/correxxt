@@ -122,6 +122,53 @@ extern "C-unwind" fn here(
     std::ptr::null_mut()
 }
 
+/// The threads [`note`] and [`fill_stack`] ran on. Only one test calls these,
+/// so another one in the same process does not write here.
+#[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
+static DEEPEST: Mutex<Vec<(&str, ThreadId)>> = Mutex::new(Vec::new());
+
+/// Notes the thread it runs on.
+extern "C-unwind" fn note(
+    _context: *mut RexxCallContext_,
+    arguments: *mut ValueDescriptor,
+) -> *mut u16 {
+    if arguments.is_null() {
+        return SIGNATURE.as_ptr().cast_mut();
+    }
+    DEEPEST
+        .lock()
+        .expect("unpoisoned")
+        .push(("note", std::thread::current().id()));
+    std::ptr::null_mut()
+}
+
+/// The stack that [`fill_stack`] uses: half of what a pool thread keeps free
+/// ([`crate::scheduler::POOL_STACK_MARGIN`]).
+const FILLED: usize = 1024 * 1024;
+
+/// Uses [`FILLED`] bytes of stack a kibibyte at a time, as a deep recursion in C does.
+extern "C-unwind" fn fill_stack(
+    _context: *mut RexxCallContext_,
+    arguments: *mut ValueDescriptor,
+) -> *mut u16 {
+    /// Fills the levels below, and answers how many there are.
+    #[inline(never)]
+    fn walk(levels: usize) -> usize {
+        let level = std::hint::black_box([1_u8; 1024]);
+        let below = if levels == 0 { 0 } else { walk(levels - 1) };
+        below + usize::from(std::hint::black_box(&level)[levels % 1024])
+    }
+    if arguments.is_null() {
+        return SIGNATURE.as_ptr().cast_mut();
+    }
+    DEEPEST
+        .lock()
+        .expect("unpoisoned")
+        .push(("fill", std::thread::current().id()));
+    assert_eq!(walk(FILLED / 1024), FILLED / 1024 + 1);
+    std::ptr::null_mut()
+}
+
 fn library() -> correxxt_api::load::Library {
     correxxt_api::load::routines_only(&[
         ("MEET", meet::<0>),
@@ -132,6 +179,8 @@ fn library() -> correxxt_api::load::Library {
         ("AWAITTHENSEND", correxxt_api::load::await_then_send),
         ("NAP", nap),
         ("HERE", here),
+        ("FILLSTACK", fill_stack),
+        ("NOTE", note),
         ("SENDTHENAWAIT", correxxt_api::load::send_then_await),
         ("AWAITSENDTWICE", correxxt_api::load::await_send_twice),
         ("SIGNALAWAITSEND", correxxt_api::load::signal_await_send),
@@ -1555,7 +1604,7 @@ fn deep_pinned_recursion_on_a_pool_thread_raises_11() {
 }
 
 /// The same recursion on a pool thread of the shipped size runs each level's
-/// callback on that thread's stack, so the stack check ends it, past 10,000
+/// callback on that thread's stack, so the stack check ends it, past 6,000
 /// levels in the optimised test build. The depth bound would stop it within a
 /// few levels of the bound, so stopping well short of it shows that the stack
 /// check fired.
@@ -1566,9 +1615,52 @@ fn callback_recursion_on_a_pool_thread_goes_as_deep_as_its_stack() {
     assert!(ran.stderr().contains("Error 11.1:"), "{}", ran.stderr());
     let levels = ran.stderr().matches("SEND0").count();
     assert!(
-        levels > 10_000 && levels < crate::run::MAX_ACTIVATION_DEPTH * 9 / 10,
+        levels > 6_000 && levels < crate::run::MAX_ACTIVATION_DEPTH * 9 / 10,
         "{levels} levels"
     );
+}
+
+/// Native code that a handler of 11.1 calls at the deepest level of a recursion on a pool thread
+/// has a mebibyte of stack for its own frames, whichever method of the program recurses. The
+/// handler can also run a fragment of deeply nested blocks there.
+#[test]
+fn native_code_at_the_deepest_level_on_a_pool_thread_has_stack_left() {
+    for asked in [
+        "x = .array~of(2, 1)~sortWith(self)",
+        "x = '' || self",
+        "x = self + 1",
+        "do x over self; nop; end",
+        "x = .set~of(self)",
+    ] {
+        DEEPEST.lock().expect("unpoisoned").clear();
+        let ran = run(
+            &format!(
+                "m = .t~new~start('idle')\nsay AWAITTHENSEND('.', .k~new, 'GO')\n\
+                 ::requires 'pooltest' LIBRARY\n\
+                 ::class t\n::method idle\n  call SysSleep .1\n\
+                 ::class k\n::method go\n  expose code\n  code = ''\n  call NOTE\n\
+                   self~deeper\n  return code\n\
+                 ::method deeper\n  expose code\n  signal on syntax\n  {asked}\n  return 1\n\
+                   syntax: if code = '' then do\n  code = condition('o')~code\n\
+                   call FILLSTACK\n  interpret copies('do;', 20000) copies('end;', 20000)\n\
+                   end\n  return 1\n\
+                 ::method compare\n  self~deeper\n  return 0\n\
+                 ::method makeString\n  self~deeper\n  return ''\n\
+                 ::method makeArray\n  self~deeper\n  return .array~new\n\
+                 ::method hashCode\n  self~deeper\n  return 1\n\
+                 ::method '+'\n  self~deeper\n  return 0\n"
+            ),
+            None,
+        );
+        assert_eq!(ran.stdout(), "11.1\n", "{asked}: {}", ran.stderr());
+        let threads = DEEPEST.lock().expect("unpoisoned");
+        assert!(
+            matches!(threads[..], [("note", callback), ("fill", deepest)]
+                if callback == deepest && deepest != ran.thread),
+            "{asked}: {threads:?}, the interpreter on {:?}",
+            ran.thread
+        );
+    }
 }
 
 /// The same recursion bounded at 25 levels nests every native call on the

@@ -99,7 +99,7 @@ scripts/rss-cap.sh 8388608 COMMAND
 ```
 
 `ulimit -v` also works on Linux, but it caps address space, not memory used. correxxt reserves a
-192 MiB interpreter stack before running anything, and as much again for each thread of its pool.
+192 MiB interpreter stack before running anything, and 64 MiB for each thread of its pool.
 Under the same `ulimit -v` it therefore has that much less to allocate than ooRexx. correxxt's own
 bound, `REXX_HEAP_LIMIT`, does not replace the cap either: it bounds what a program's objects hold,
 not the process.
