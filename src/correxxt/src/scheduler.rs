@@ -365,10 +365,10 @@ pub(crate) struct Vacancy {
     served: bool,
     /// Whether its call has returned ([`Posted::Returned`]).
     returned: bool,
-    /// Whether the callback whose call it is was marked waiting before it,
-    /// where its activity is the innermost lend's callback: a callback that
-    /// arrives during the call is served rather than held.
-    waiting: Option<bool>,
+    /// What the callback whose call it is did before it, where its activity is
+    /// the innermost lend's callback: it waits during the call, so a callback
+    /// that arrives then is served rather than held.
+    progress: Option<Progress>,
 }
 
 impl crate::timer::Inbox<Posted> {
@@ -618,7 +618,7 @@ pub(crate) struct Activities {
     /// ([`Interp::native_token`]), until their completions are drained.
     abandoned: Vec<(u64, Box<crate::NativeFrame>)>,
     /// An embedding instance's root call, by its activity and native frame,
-    /// once it has left its driver: it waits until `Terminate`.
+    /// which waits until `Terminate`.
     root_call: Option<(ActivityId, u64)>,
     /// The lends that run an attached thread's callback.
     callbacks_lent: usize,
@@ -724,7 +724,7 @@ pub(crate) struct Strand {
     pub(crate) vacancies: Vec<Vacancy>,
     /// The lends of the baton to a callback ([`Interp::serve_recall`]),
     /// innermost last. Each lender runs again only once its lend has ended
-    /// (Deviation 178).
+    /// (Deviation 14).
     lends: Vec<Lend>,
     /// The recalls their own threads serve in a vacancy they claimed
     /// ([`Interp::serve_own_recall`]), innermost last, each with what its
@@ -778,14 +778,27 @@ struct ParkedStrand {
     returning: Option<u64>,
 }
 
+/// What a callback the baton is lent to does, which says what becomes of
+/// another that arrives meanwhile.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Progress {
+    /// It runs between two of its clauses: the other is held.
+    Runs,
+    /// Its slice ended: the other gets a strand of its own, or stays held
+    /// where there is none. Served on top it would stop this one where it may
+    /// hold a guard lock the other needs.
+    Yields,
+    /// It waits: the other gets a strand of its own, or is served on top.
+    Waits,
+}
+
 /// A lend of the baton to a callback: the activity it stopped, the one it
-/// runs, and whether that one waits, so that a callback arriving meanwhile is
-/// served on top of it rather than held.
+/// runs, and what that one does.
 #[derive(Clone, Copy)]
 struct Lend {
     lender: ActivityId,
     lendee: ActivityId,
-    waiting: bool,
+    progress: Progress,
     /// How many lends of any strand were made before it.
     number: u64,
 }
@@ -1112,7 +1125,7 @@ impl Activities {
         self.strand.lends.push(Lend {
             lender,
             lendee,
-            waiting: false,
+            progress: Progress::Runs,
             number: self.lends_made,
         });
         self.lends_made += 1;
@@ -1189,7 +1202,11 @@ impl Activities {
     /// The calls in flight whose run lies below a loop of any strand, under
     /// a callback ([`Strand::runs_below`]).
     fn runs_below(&self) -> usize {
-        self.strands().map(|strand| strand.runs_below.len()).sum()
+        // The root call lies below the lends of every strand, and counts once.
+        let calls: std::collections::BTreeSet<_> = (self.strands())
+            .flat_map(|strand| &strand.runs_below)
+            .collect();
+        calls.len()
     }
 
     /// [`crate::activity::Activity::running_programs`] of every activity
@@ -1353,7 +1370,7 @@ impl Activities {
     }
 
     /// Whether no message is held or to be sent again, and no call is in flight but those a
-    /// lend's callback runs above (`r[native.threads.attach.deviation.178]`).
+    /// lend's callback runs above (`r[conc.locks.deviation.14]`).
     fn nothing_held_or_in_flight(&self) -> bool {
         self.nothing_held_or_in_flight_but(0)
     }
@@ -2116,7 +2133,7 @@ impl Interp {
 
     /// The activity a lend to a callback stopped that a wait for `reason`
     /// waits on, through a chain of waits. It runs again only once that
-    /// callback has ended (Deviation 178).
+    /// callback has ended (Deviation 14).
     fn lender_waited_on(&self, reason: ParkReason) -> Option<ActivityId> {
         let lends = &self.activities.strand.lends;
         if lends.is_empty() {
@@ -2186,7 +2203,7 @@ impl Interp {
     /// Whether a wait for `reason` is refused at once: it waits on an activity
     /// a lend to a callback stopped, unless it waits for a guard lock and
     /// that activity is an attached activity's callback, a wait that goes on
-    /// (Deviation 178).
+    /// (Deviation 14).
     fn waits_on_a_lender(&self, reason: ParkReason) -> bool {
         self.lender_waited_on(reason).is_some_and(|lender| {
             !matches!(reason, ParkReason::Guard(_))
@@ -2212,7 +2229,7 @@ impl Interp {
     /// queue that the wait took when it began, at `place` for a wait that
     /// had queued, and its next recall is held until a release grants it the
     /// lock in that turn ([`Interp::queue_held_retry`]), as ooRexx has the
-    /// send wait for the lock (`r[native.threads.attach.deviation.178]`).
+    /// send wait for the lock (`r[conc.locks.deviation.14]`).
     /// The caller then fails the send with [`Loud::retried_send`], which the
     /// send answers no one. `entered` says whether the running activation is
     /// the method whose entry waits, rather than one the wait comes in the
@@ -2731,7 +2748,7 @@ impl Interp {
         let waited = if self.waits_on_a_lender(reason) {
             Ok(Waited::Blocked { inverted: true })
         } else {
-            let waiting = self.set_callback_waiting(true);
+            let progress = self.set_callback_progress(Progress::Waits);
             let replaced = if watched {
                 self.watch_stall_since(reason, false, began)
             } else {
@@ -2759,8 +2776,8 @@ impl Interp {
                 reported = self.activities.strand.stall.is_none();
                 self.activities.strand.stall = previous;
             }
-            if let Some(waiting) = waiting {
-                self.set_callback_waiting(waiting);
+            if let Some(progress) = progress {
+                self.set_callback_progress(progress);
             }
             match waited {
                 Ok(Waited::Woken) if self.activity.lock_to_lender => {
@@ -3130,16 +3147,12 @@ impl Interp {
         self.sim.is_none() && !self.activity.delivering && !self.activity.routing_trace
     }
 
-    /// Whether `recall` is the callback of a call made by an activity that is
-    /// not attached. It may run beside every other activity, where an attached
-    /// activity's callback stops the one it is served above
-    /// (`r[native.threads.attach.deviation.178]`).
+    /// Whether `recall` is the callback of a call or of an attached thread. It
+    /// may run beside every other activity (`r[native.threads.attach]`), where
+    /// one through no context, which runs no Rexx code, leaves the running
+    /// activity as it is.
     fn recalls_a_call(&self, recall: &Recall) -> bool {
-        let named = match recall.by {
-            Recaller::Call { activity, .. } => Some(activity),
-            Recaller::Context(address) => self.context_owner(address),
-        };
-        (named.and_then(|named| self.record(named))).is_some_and(|record| !record.attached)
+        !matches!(recall.by, Recaller::Context(0))
     }
 
     /// Whether a call's callback is held that nothing but
@@ -3147,6 +3160,21 @@ impl Interp {
     fn holds_a_calls_callback(&self) -> bool {
         !self.activities.held.is_empty()
             && !self.holds_callbacks()
+            && (self.activities.held.iter()).any(|(recall, waited)| {
+                waited.is_none() && self.recalls_a_call(recall) && !self.holds_back(recall)
+            })
+    }
+
+    /// Whether a callback is held that nothing but the running activity, a
+    /// callback too, keeps from being served. That one may never wait or
+    /// return before the held one has run, so it yields for it at the end of
+    /// its slice ([`Interp::pinned_yield`]).
+    fn running_callback_holds_another(&self) -> bool {
+        !self.activities.held.is_empty()
+            && self.yields_to_callbacks()
+            && (self.activities.strand.lends.last()).is_some_and(|lend| {
+                lend.progress == Progress::Runs && lend.lendee == self.activities.running
+            })
             && (self.activities.held.iter()).any(|(recall, waited)| {
                 waited.is_none() && self.recalls_a_call(recall) && !self.holds_back(recall)
             })
@@ -3199,21 +3227,21 @@ impl Interp {
     }
 
     /// Whether a callback that arrives now is held until the innermost
-    /// lend's callback on each strand returns or waits: that callback runs,
-    /// so one served meanwhile would stop it between two of its clauses,
-    /// holding what it holds (`r[native.threads.attach.deviation.178]`).
+    /// lend's callback on each strand returns, waits or yields: that callback
+    /// runs, so one served meanwhile would stop it between two of its clauses,
+    /// holding what it holds (`r[conc.locks.deviation.14]`).
     fn holds_callbacks(&self) -> bool {
         (self.activities.strands())
-            .any(|strand| strand.lends.last().is_some_and(|lend| !lend.waiting))
+            .any(|strand| (strand.lends.last()).is_some_and(|lend| lend.progress == Progress::Runs))
     }
 
-    /// Marks the innermost lend's callback, where it is the running activity,
-    /// as waiting or not, answering what it was.
-    fn set_callback_waiting(&mut self, waiting: bool) -> Option<bool> {
+    /// Notes what the innermost lend's callback does, where it is the running
+    /// activity, answering what it did.
+    fn set_callback_progress(&mut self, progress: Progress) -> Option<Progress> {
         let running = self.activities.running;
         let lend =
             (self.activities.strand.lends.last_mut()).filter(|lend| lend.lendee == running)?;
-        Some(std::mem::replace(&mut lend.waiting, waiting))
+        Some(std::mem::replace(&mut lend.progress, progress))
     }
 
     /// Starts watching a pinned wait for `reason` of the running activity,
@@ -3443,8 +3471,10 @@ impl Interp {
             return None;
         }
         let leaves = self.activities.leaves_callbacks;
+        let yields = (self.activities.strand.lends.last())
+            .is_some_and(|lend| lend.progress == Progress::Yields);
         (self.activities.held.iter()).position(|(recall, waited)| match *waited {
-            Some((key, held)) => self.activities.guards.owner(key) == Some(held),
+            Some((key, held)) => !yields && self.activities.guards.owner(key) == Some(held),
             #[cfg(test)]
             None if self.activities.hold_call_recalls == Some(recall.thread)
                 && self.recalls_a_call(recall) =>
@@ -3582,7 +3612,7 @@ impl Interp {
     /// only once those callbacks have ended, so their waits would never end.
     /// A wait ended so keeps its place in the lock's queue until it ends, and
     /// is sent again from that place or refused by its caller, as one that
-    /// found the lock held so at its start is (Deviation 178). A lender that
+    /// found the lock held so at its start is (Deviation 14). A lender that
     /// is an attached activity's callback leaves the waits as they are, as
     /// at their start.
     pub(crate) fn stop_callbacks_behind(
@@ -3868,11 +3898,9 @@ impl Interp {
                 .context_owner(address)
                 .or_else(|| self.file_attached(address)),
         };
-        // The callback of a call stops no activity whose state is all in its
-        // record: that one can go on in a loop above. An attached activity's
-        // callback stops it (Deviation 178).
-        let of_call = (named.and_then(|activity| self.record(activity)))
-            .is_some_and(|record| !record.attached);
+        // A callback stops no activity whose state is all in its record: that
+        // one can go on in a loop above.
+        let of_call = named.is_some();
         if parked == Some(self.activities.running) && of_call && named != parked {
             self.switch_to_nobody(false);
         }
@@ -3884,7 +3912,7 @@ impl Interp {
             .filter(|activity| *activity != outgoing);
         // On a thread serving a vacancy with nothing left to run, the
         // activity that made the vacated call is the one stopped until the
-        // callback has ended (`r[native.threads.attach.deviation.178]`),
+        // callback has ended (`r[conc.locks.deviation.14]`),
         // unless the callback is a call's own and the strand set aside for
         // the vacated call can go on beside it.
         let stopped = if outgoing == NOBODY {
@@ -4052,8 +4080,14 @@ impl Interp {
                 .and_then(Option::as_ref)
                 .map(|idle| &idle.activity)
         };
-        let call = record?.native_call.as_ref()?;
-        (call.frame() == frame && call.left()).then_some((activity, frame))
+        let pooled = record
+            .and_then(|record| record.native_call.as_ref())
+            .is_some_and(|call| call.frame() == frame && call.left());
+        let served = self
+            .activities
+            .vacancy(activity, frame)
+            .is_some_and(|vacancy| vacancy.served && !vacancy.returned);
+        (pooled || served).then_some((activity, frame))
     }
 
     /// Notes that the running activity's native call, in its native frame
@@ -4432,7 +4466,7 @@ impl Interp {
     /// its frames lie on that strand's thread, and the strand of a vacated
     /// call goes on only once the call has returned. An activity that a lend
     /// for a callback stopped goes on only once that lend has ended
-    /// (`r[native.threads.attach.deviation.178]`).
+    /// (`r[conc.locks.deviation.14]`).
     fn resumes_a_strand(&self, activity: ActivityId) -> bool {
         self.strand_resumed_by(activity) == Some(true) && !self.stopped_by_a_lend(activity)
     }
@@ -4514,7 +4548,8 @@ impl Interp {
     /// on once `me` is picked, puts `next`'s in force and hands its thread a
     /// turn, and waits until a thread hands the baton back. Answers whether
     /// `me` was picked to run then; otherwise its loop picks again. Either
-    /// way `me` is running.
+    /// way `me` is running. So does the loop of `next` pick again where it
+    /// waits on a message it runs itself ([`Interp::stuck_strand`]).
     fn take_turn(
         &mut self,
         me: ActivityId,
@@ -4533,7 +4568,7 @@ impl Interp {
         let here = std::mem::replace(&mut self.activities.strand, target.strand);
         let id = self.park_strand(here, std::thread::current().id(), me, None);
         self.stack = self.activities.strand.stack;
-        self.activities.resumed_woken = true;
+        self.activities.resumed_woken = !self.waits_on_a_message_it_runs(next);
         let baton = crate::sync::Arc::clone(&self.baton);
         let _ = baton.hand_turn(target.thread, crate::island::Island::of(self));
         self.turn_back(me, id)
@@ -4656,14 +4691,14 @@ impl Interp {
         #[cfg(test)]
         VACATES.with(|vacates| vacates.set(vacates.get() + 1));
         let activity = self.activities.running;
-        let waiting = self.set_callback_waiting(true);
+        let progress = self.set_callback_progress(Progress::Waits);
         self.activities.strand.vacancies.push(Vacancy {
             activity,
             frame,
             thread: std::thread::current().id(),
             served: false,
             returned: false,
-            waiting,
+            progress,
         });
     }
 
@@ -4677,8 +4712,8 @@ impl Interp {
                 .is_some_and(|vacancy| vacancy.frame == frame),
             "a vacancy dropped out of order"
         );
-        if let Some(waiting) = popped.and_then(|vacancy| vacancy.waiting) {
-            self.set_callback_waiting(waiting);
+        if let Some(progress) = popped.and_then(|vacancy| vacancy.progress) {
+            self.set_callback_progress(progress);
         }
     }
 
@@ -4777,6 +4812,9 @@ impl Interp {
                 break;
             }
         }
+        // An attached thread's message that ran beside this may have been
+        // refused a wait.
+        failures.extend(self.take_late_failures());
         failures
     }
 
@@ -4837,12 +4875,11 @@ impl Interp {
             let table = &self.activities;
             let me = table.running.index();
             // An attached activity idle between its callbacks does not hold
-            // the end (`r[native.threads.end]`). One running a callback holds
-            // the baton, so the end comes after it.
-            // One parked inside a callback holds it too: the callback's lend
-            // lasts until the callback returns, and this loop goes on only
-            // once the lend has ended, so an attached activity it finds here
-            // is between callbacks.
+            // the end (`r[native.threads.end]`). One inside a callback does:
+            // the callback's lend lasts until it returns, and while one lasts
+            // `run_others` waits for a post rather than answer that nothing
+            // can run, so an attached activity found here is between
+            // callbacks.
             let others = (table.idle.iter().enumerate()).any(|(index, idle)| {
                 index != me
                     && idle.as_ref().is_some_and(|idle| !idle.activity.attached)
@@ -4941,7 +4978,16 @@ impl Interp {
                     match self.start_strand(me, ended)? {
                         Some(true) => return Ok(Waited::Woken),
                         Some(false) => ended = false,
-                        None => leaves = false,
+                        None => {
+                            leaves = false;
+                            // No strand is left for the held callbacks, so
+                            // one that yields holds them again.
+                            if let Some(lend) = (self.activities.strand.lends.last_mut())
+                                .filter(|lend| lend.progress == Progress::Yields)
+                            {
+                                lend.progress = Progress::Runs;
+                            }
+                        }
                     }
                     continue;
                 }
@@ -5065,6 +5111,18 @@ impl Interp {
         })
     }
 
+    /// In a loop with nothing left to run: the activity of a strand set aside
+    /// that waits on a message it runs itself, and which may go on
+    /// now. Nothing can end that wait, and its own loop is what refuses it
+    /// (Deviation 20).
+    fn stuck_strand(&self) -> Option<ActivityId> {
+        (self.activities.parked.iter().rev())
+            .map(|parked| parked.resume)
+            .find(|&waiter| {
+                self.waits_on_a_message_it_runs(waiter) && self.resumes_a_strand(waiter)
+            })
+    }
+
     /// Whether `activity` is main whose root driver ended in a loop other than
     /// its own.
     fn root_ended(&self, activity: ActivityId) -> bool {
@@ -5172,6 +5230,11 @@ impl Interp {
                 // One held back until now.
                 self.drain_completions(DrainAt::Stopped);
             }
+            // Main may have ended in the loop of a callback served here, which
+            // no post follows where an attached thread sent the message.
+            if me != NOBODY && self.root_ended(me) {
+                return Ok(Some(me));
+            }
             if !self.activities.sleepers.is_empty() {
                 self.wake_due_sleepers();
             }
@@ -5229,7 +5292,7 @@ impl Interp {
                 // While an attached thread's callback runs, a later callback
                 // may end a wait, so a loop with nothing else to run or wait
                 // for idles for posts instead of refusing the wait
-                // (`r[native.threads.attach.deviation.178]`).
+                // (`r[conc.locks.deviation.14]`).
                 // No callback can end this loop's own wait on a message its
                 // activity runs, so that wait is refused even inside a
                 // callback, a host's call included (Deviation 20). A callback
@@ -5248,6 +5311,14 @@ impl Interp {
                             && !self.waits_for_attaching_threads(level)))
                 {
                     return Ok(None);
+                }
+                // A loop no activity owns has handed on above.
+                if me != NOBODY
+                    && sleeper.is_none()
+                    && self.activities.nothing_held_or_in_flight()
+                    && let Some(stuck) = self.stuck_strand()
+                {
+                    return Ok(Some(stuck));
                 }
                 // A watched wait is reported only once nothing else could
                 // end it, so a sleeper, which may, keeps it unreported. A
@@ -5756,6 +5827,7 @@ impl Interp {
             self.drain_completions(DrainAt::MidRun);
             due = self.holds_a_calls_callback();
         }
+        let holds = self.running_callback_holds_another();
         if !self.activities.sleepers.is_empty() {
             self.wake_due_sleepers();
         }
@@ -5773,7 +5845,7 @@ impl Interp {
             if due {
                 self.timer.requests().set(SLICE);
             }
-        } else if self.activities.ready.is_empty() && self.activities.in_flight == 0 {
+        } else if self.activities.ready.is_empty() && self.activities.in_flight == 0 && !holds {
             self.timer.disarm();
         } else {
             self.timer.arm();
@@ -5785,7 +5857,7 @@ impl Interp {
         if fresh {
             self.timer.requests().clear(SLICE);
         }
-        if self.activities.ready.is_empty() && !due {
+        if self.activities.ready.is_empty() && !due && !holds {
             self.slice_deferred = false;
             return Ok(());
         }
@@ -6027,7 +6099,12 @@ impl Interp {
         pinned_yield!(self);
         self.activity.delivery_clauses = 0;
         self.yield_at_slice();
-        let (_, set_aside) = self.run_round(true)?;
+        let progress = self.set_callback_progress(Progress::Yields);
+        let round = self.run_round(true);
+        if let Some(progress) = progress {
+            self.set_callback_progress(progress);
+        }
+        let (_, set_aside) = round?;
         if set_aside {
             inverted_yield!(self);
         }

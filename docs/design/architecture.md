@@ -57,7 +57,10 @@ loud refusal left is a compiler defect: an op naming a register outside its chun
 shape the parser never builds and the image decoder refuses.
 
 * **Variables.** A per-body plan maps each upcased name to a slot, built by one walk of the body
-  and cached on the interpreter. Names a body acquires at run time (`INTERPRET`, `DROP (v)`,
+  and cached on the interpreter. Retained parses can share immutable plan shapes and validated
+  code, not interpreter-local objects or memo state (see
+  [Reusing immutable compiler artifacts](expressions.md#reusing-immutable-compiler-artifacts)).
+  Names a body acquires at run time (`INTERPRET`, `DROP (v)`,
   exposed names) are resolved after the plan.
 * **Registers** live in a frame carved from the activity's frame arena (`src/core/src/frame.rs`),
   read with frame-local bounds checks under that module's invariants.
@@ -228,7 +231,7 @@ table, not guessed.
   (`Baton::lend_serving`, `Interp::start_vacancy_server`), and what it runs lies above the activity
   it stopped.
 
-  A callback of a call stops no activity but one that delivers a trace line
+  A callback, of a call or of an attached thread, stops no activity but one that delivers a trace line
   (`Interp::enter_recall`): one that comes in the middle of a run ends the running activity's slice,
   and one that comes to a loop whose activity waits from Rust frames below it is left to a strand of
   its own (`Activities::leaves_callbacks`), so that the activity can go on and give up what the
@@ -238,7 +241,9 @@ table, not guessed.
   `Pool::strand_bound` are under way is held back until one of them returns, unless one of them
   waits for it, or for a second if none returns (`Interp::holds_back`).
 
-  An attached activity's callback stops the one it interrupts (Deviation 178).
+  One that comes while another callback runs Rexx clauses is held until that one waits, returns or
+  ends its slice (`scheduler::Progress`). At a slice's end it needs a strand of its own: served above
+  the callback that yielded, it could wait for a guard lock that one holds.
 
   A vacancy handed to a server begins a strand of the baton (`baton.rs`), and the scheduler's state
   on the Rust stack below it, the loops' owners and set aside activities, vacancies, lends and
@@ -278,11 +283,9 @@ table, not guessed.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or
   during its call into an external library, and the callback's Rexx code runs on the attached
-  thread's stack. The interrupted activity makes no progress in Rexx clauses until the callback's
-  member finishes (Deviation 178).
-
-  A callback that arrives while another runs Rexx clauses is held until that one returns, waits or
-  calls an external library, the earliest first.
+  thread's stack, beside the other activities as a call's callback does. Where the pool gives no
+  strand and the interrupted activity is inside a nested construct, that activity makes no
+  progress until the callback's member finishes (Deviation 14).
 
   A send whose method needs at its entry a guard lock that a stopped activity holds gives the baton
   back and is sent again in the place in the lock's queue that its wait took when it began.
@@ -338,6 +341,10 @@ table, not guessed.
   start through `correxxt_forks::thread`, so that no fork comes into a thread's start or end, where
   `std` takes a lock of its own. For the C library's locks on its streams, they are flushed under
   `correxxt_forks::thread::apart`.
+
+  A thread that runs no Rexx starts through `crate::threads`, with the halting signals blocked in
+  its creator meanwhile. A thread begins with its creator's mask, so one that blocked them itself
+  could take the signal that `SysKill` sends just then, and the halt would come a clause late.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones

@@ -181,8 +181,7 @@ fn remote_wait(name: &[u8], posted: u64, arrived: Box<dyn FnOnce() + Send>) -> O
         wait: WAIT,
     };
     let (token, slot) = (wait.token.clone(), Arc::clone(&wait.slot));
-    correxxt_forks::thread::spawn(move || {
-        crate::signal::block();
+    crate::threads::spawn(move || {
         let reply = client.call_cancellable(request, &token);
         let (held, filled) = &*slot;
         *held

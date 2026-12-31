@@ -1326,6 +1326,24 @@ fn an_activity_without_a_native_call_retains_no_thread_context() {
     assert_eq!(kept, 0, "an ended activity's unmade context was kept");
 }
 
+/// An unowned vacancy server files an instance trace request without a
+/// running activation. It still makes subsequent compilation switchable.
+#[test]
+fn an_unowned_strand_files_an_instance_trace_request() {
+    use super::{MAIN, NOBODY};
+    let mut interp = Interp::new();
+    interp.switch_to_nobody(false);
+    assert_eq!(interp.activities.running, NOBODY);
+    assert!(interp.running_activation().is_none());
+    assert!(!interp.trace_switchable);
+    interp.set_external_trace_all(true);
+    assert!(interp.trace_switchable);
+    assert!(!interp.activity.clause_state.instance_trace_started);
+    interp.set_external_trace_all(false);
+    interp.switch_to(MAIN, false);
+    assert!(interp.terminate().is_empty());
+}
+
 /// `Halt` and `SetTrace` through the instance reach the interpreter while it
 /// is live and post nothing once it has terminated, though the kept root
 /// context still holds its requester (`r[native.threads.trace]`).
@@ -1427,7 +1445,7 @@ fn a_return_filed_before_its_vacancy_is_served_readies_the_caller() {
 
 /// Halt reaches the main and running attached activations. The second attached callback
 /// is already held at that point, but it has no running activation to halt yet.
-// spec: native.threads.halt, native.threads.attach.deviation.178
+// spec: native.threads.halt, conc.locks.deviation.14
 #[test]
 fn a_held_callback_runs_after_an_instance_halt() {
     use super::{DrainAt, Posted, Recall, Recaller};
@@ -1512,8 +1530,8 @@ fn a_held_callback_runs_after_an_instance_halt() {
 /// A pool thread's call back into the interpreter, from a native call that
 /// runs off the baton, waits in the same hold as an attached thread's
 /// callback while a callback runs, and the two are served in the order they
-/// arrived once it no longer runs (`r[native.threads.attach.deviation.178]`).
-// spec: native.threads.attach.deviation.178
+/// arrived once it no longer runs (`r[conc.locks.deviation.14]`).
+// spec: conc.locks.deviation.14
 #[test]
 fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
     use super::{DrainAt, Posted, Recall, Recaller};
@@ -3164,7 +3182,7 @@ mod spawn_failure;
 
 /// A callback whose send is to be sent again counts as held, so a loop with nothing else to run
 /// does not take its wait for one nothing can end before the recall arrives
-/// (`r[native.threads.attach.deviation.178]`).
+/// (`r[conc.locks.deviation.14]`).
 #[test]
 fn a_send_to_be_sent_again_counts_as_a_message_held() {
     let mut interp = Interp::new();
@@ -3191,7 +3209,7 @@ fn a_send_to_be_sent_again_counts_as_a_message_held() {
 /// A callback sent again that is still held when the interpreter's termination begins is refused
 /// when it is served, and the guard lock its place was granted passes on to the next waiter, so a
 /// guard wait in a last-chance `UNINIT` gets the lock and termination does not hang on it
-/// (`r[native.threads.attach.deviation.178]`, `r[native.threads.end]`).
+/// (`r[conc.locks.deviation.14]`, `r[native.threads.end]`).
 #[test]
 fn a_refused_recall_of_a_send_again_passes_its_lock_on() {
     use crate::guards::GuardKey;
@@ -3537,18 +3555,21 @@ fn message_halt_ends(wait: &str, run: fn(&str, Invocation) -> Outcome) {
 }
 
 /// A started activity that waits in `$WAIT` and is sent `Message~halt` 0.3 seconds in. `nap`
-/// answers after 0.6 seconds, and `holdmx` holds the mutex semaphore it is given for ten
-/// seconds. The program says whether the HALT came within three seconds of the request.
+/// answers after 0.6 seconds, and `holdmx` holds its mutex until the main program has
+/// observed the HALT. The program says whether the HALT came within three seconds of the request.
 #[cfg(unix)]
 const MESSAGE_HALTED_WAIT: &str = "\
+.environment~holdrelease = SysCreateEventSem()\n\
 m = .w~new~start('run')\ncall SysSleep 0.3\nt = time('r')\nm~halt\nm~wait\n\
 say 'halted' m~errorCondition~code (time('e') < 3)\n\
+call SysPostEventSem .holdrelease\n\
 ::class w\n::method run\n  $WAIT\n  say 'answered'\n\
 ::method nap unguarded\n  call SysSleep 0.6\n  return 0\n\
-::method holdmx unguarded\n  use arg h\n  call SysRequestMutexSem h\n  call SysSleep 10\n";
+::method holdmx unguarded\n  use arg h, ready\n  call SysRequestMutexSem h\n  \
+  call SysPostEventSem ready\n  call SysWaitEventSem .holdrelease\n  call SysReleaseMutexSem h\n";
 
 /// [`MESSAGE_HALTED_WAIT`] with `wait` as its wait: it ends with the HALT at once, where the
-/// wait itself would last ten seconds.
+/// wait itself would last ten seconds or wait for a post or release.
 #[cfg(unix)]
 fn message_halt_ends_wait(wait: &str) {
     let source = MESSAGE_HALTED_WAIT.replace("$WAIT", wait);
@@ -3577,8 +3598,10 @@ fn a_message_halt_ends_the_waits_a_signal_ends() {
         "r = SysSleep(10)",
         "h = SysCreateEventSem(); r = SysWaitEventSem(h)",
         "h = SysCreateEventSem(); r = SysWaitEventSem(h, 10000)",
-        "h = SysCreateMutexSem(); self~start('holdmx', h); call SysSleep 0.1; r = SysRequestMutexSem(h)",
-        "h = SysCreateMutexSem(); self~start('holdmx', h); call SysSleep 0.1; r = SysRequestMutexSem(h, 10000)",
+        "h = SysCreateMutexSem(); ready = SysCreateEventSem(); self~start('holdmx', h, ready); \
+         call SysWaitEventSem ready; r = SysRequestMutexSem(h)",
+        "h = SysCreateMutexSem(); ready = SysCreateEventSem(); self~start('holdmx', h, ready); \
+         call SysWaitEventSem ready; r = SysRequestMutexSem(h, 10000)",
         "e = .EventSemaphore~new; r = e~wait(10)",
         "address system 'sleep 10'",
         "r = self~start('nap')~result + SysSleep(10)",

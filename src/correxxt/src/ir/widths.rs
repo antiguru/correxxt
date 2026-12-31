@@ -48,7 +48,7 @@ impl Width {
 }
 
 /// How many of each counted thing a body may hold.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Widths {
     pub(crate) registers: u16,
     pub(crate) ops: u32,

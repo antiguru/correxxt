@@ -247,6 +247,7 @@ mod guards;
 mod semaphores;
 
 // The live-interpreter registry, the timer thread and the inbox.
+mod threads;
 mod timer;
 
 // The deterministic simulation mode: seed, streams and the clock seam.
@@ -1992,10 +1993,10 @@ struct Interp {
     /// objects of the native handlers, and the commands handlers written in
     /// Rexx are running.
     environments: command::Environments,
-    /// Whether the next native call leaves its driver whatever else runs:
-    /// an embedding instance's root call, which waits for the thread that
-    /// created the instance while the driver serves that thread's callbacks.
-    pub(crate) leave_next_native: bool,
+    /// Whether the next native call is an embedding instance's root call,
+    /// which waits on the interpreter thread with the baton vacated. A pool
+    /// worker is needed only when callbacks or other activities need it.
+    pub(crate) next_native_is_root: bool,
     /// Whether the main activity runs to its end on the thread it began on, one
     /// of the host's: its waits are pinned, so another thread runs what goes on
     /// meanwhile ([`RunStack::Host`]).
@@ -3154,7 +3155,7 @@ impl Interp {
             borrowed_native_handles: FxHashMap::default(),
             command_handlers: FxHashMap::default(),
             environments: command::Environments::default(),
-            leave_next_native: false,
+            next_native_is_root: false,
             main_stays: false,
             default_address: None,
             instance_root: None,
@@ -3796,8 +3797,11 @@ impl Interp {
         // not only the first: a called external program and a `::REQUIRES` prologue
         // each trace and prompt under `RXTRACE=ON` too. **Not the library
         // bootstrap**, whose programs are this crate's stand-in for the startup
-        // image and have no activation to trace.
-        let external_trace = !self.library_bootstrap && self.external_trace_enabled();
+        // image and have no activation to trace, and not an embedding's instance root, which
+        // stands in for the native code a host's calls run on (`r[native.threads.trace]`).
+        let external_trace = !self.library_bootstrap
+            && !self.is_instance_root(program_id)
+            && self.external_trace_enabled();
         // The caller's clause, which its `StackFrame` goes on reporting while
         // this runs and which a program this installs must not leave behind.
         let caller_clause = self.save_clause_state();
@@ -4425,7 +4429,7 @@ impl Interp {
             // Entry points, not objects.
             command_handlers: _,
             environments,
-            leave_next_native: _,
+            next_native_is_root: _,
             main_stays: _,
             default_address: _,
             instance_root: _,
@@ -6142,8 +6146,8 @@ const INSTANCE_LIBRARY: &[u8] = b"REXXEMBEDDING";
 /// Everything an embedding instance's interpreter thread does: the
 /// interpreter is built and bootstrapped, `options` applied, `started` told
 /// the root thread context, the instance and the inbox, and the root activity waits in a
-/// native call that leaves the driver free to serve the attached threads'
-/// callbacks; once it returns, the run ends as a program's does.
+/// native call with the baton vacated, which a worker serves on demand.
+/// Once it returns, the run ends as a program's does.
 pub(crate) fn run_instance(
     options: embedding::InstanceOptions,
     started: Box<dyn FnOnce(usize, usize, crate::sync::Arc<timer::Inbox<timer::Posted>>) + Send>,
@@ -6215,7 +6219,7 @@ pub(crate) fn run_instance(
             thread.instance_address(),
             interp.timer.inbox(),
         );
-        interp.leave_next_native = true;
+        interp.next_native_is_root = true;
         let program = Rc::new(LoadedProgram::from(program));
         let program_id = interp.load_program(Rc::clone(&program));
         interp.instance_root = Some(program_id);

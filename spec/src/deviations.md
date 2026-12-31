@@ -193,34 +193,38 @@ sort, a method that `run` runs, a package's prologue or the installation of a
 `::REQUIRES`, the other activities go on, as in ooRexx, on a thread that the
 interpreter gives them. At most 256 such waits get one at a time, 4 on a 32-bit
 platform and fewer where the process may use little address space. At a wait
-beyond these, where the system gives no further thread, and at a wait in a
-callback ([Deviation 178](r:native.threads.attach.deviation.178)), the
-activities suspended beneath the wait go on only once it has ended. A wait for
-something, such as a lock, a result, the change of a variable, a line of a
-queue or the end of a package's prologue, that only such an activity can
-provide is then refused, exit code 120. ooRexx runs each activity on its own
-thread and completes. The refusal comes once nothing else can run, and only
-where the wait provably never ends: while no native code from outside the
-interpreter can run, as [the rule of Deviation
-20](r:conc.activities.deviation.20) defines such code. Once such code is
-present, a thread it started may still end the wait, so the wait goes on. One
-wait is refused at once even then: where no thread is left, a wait in a
-callback of a library's call that only the activity which the callback stopped
-can end ([rule](r:native.threads.blocking)). A wait another process may end
-always goes on: for a line of a queue the API service holds, for a command's
-end, or for sockets without a timeout. Once it has waited five seconds with
-nothing else left to run, a line on stderr says so, and the program otherwise
-runs as it would without the line. A HALT the host asks for ends such a wait
-where it ends the same wait elsewhere. Under a `SIGNAL ON HALT` trap that HALT
-runs the trap's handler, while in ooRexx a wait for a result ends first in the
-error the activity beneath ends in, and the program ends with exit code 252. A
-HALT sent to an activity that is suspended so is taken only once the wait above
-it has ended, where ooRexx takes it at the activity's next clause, and two
+beyond these, or where the system gives no further thread, the activities
+suspended beneath the wait go on only once it has ended. A message that an
+attached thread sends is such a construct too where no thread is left: it runs
+above the activity it interrupts, where that one is itself inside a nested
+construct, and that activity goes on only once the message has ended. One that
+arrives while another callback runs Rexx clauses is then held until that one
+returns, waits or calls into a native library that is not built in. A wait for
+something, such as a lock, a result, the change of a variable, a line of a queue
+or the end of a package's prologue, that only such an activity can provide is
+then refused, exit code 120. ooRexx runs each activity on its own thread and
+completes. The refusal comes once nothing else can run, and only where the wait
+provably never ends: while no native code from outside the interpreter can run,
+as [the rule of Deviation 20](r:conc.activities.deviation.20) defines such code.
+Once such code is present, a thread it started may still end the wait, so the
+wait goes on. One wait is refused at once even then: where no thread is left, a
+wait for a guard lock or for a message's completion, in a callback of a
+library's call or in a message an attached thread sends, that only the activity
+which it stopped can end ([rule](r:native.threads.blocking)). A wait another
+process may end always goes on: for a line of a queue the API service holds, for
+a command's end, or for sockets without a timeout. Once it has waited five
+seconds with nothing else left to run, a line on stderr says so, and the program
+otherwise runs as it would without the line. A HALT the host asks for ends such
+a wait where it ends the same wait elsewhere. Under a `SIGNAL ON HALT` trap that
+HALT runs the trap's handler, while in ooRexx a wait for a result ends first in
+the error the activity beneath ends in, and the program ends with exit code 252.
+A HALT sent to an activity that is suspended so is taken only once the wait
+above it has ended, where ooRexx takes it at the activity's next clause, and two
 activities that then busy-wait on each other never end. A trace line's delivery
 that holds a guard and spins inside a nested construct until another activity
-acts ([the locks page's rule](r:conc.locks.trace.deviation.14)) keeps the
-others from running whether or not a thread is left, and follows the same
-switch: it is refused only while no such code is present.
+acts ([the locks page's rule](r:conc.locks.trace.deviation.14)) keeps the others
+from running whether or not a thread is left, and follows the same switch: it is
+refused only while no such code is present.
 
 On a 32-bit platform the stack of each thread that such a wait gets takes the
 address space of about 255 activities. There about 3,770 activities can be
@@ -1684,50 +1688,13 @@ a message the attached thread runs. Halting or tracing the interpreter from
 another thread remains the work of the instance's `Halt` and `SetTrace`.
 ooRexx aborts the process or hangs in these cases.
 
-## 178. A message from an attached thread stops the activity it interrupts
+## 178. Withdrawn
 
-While a message that a thread attached to the interpreter sends runs, the
-activity that was running when it arrived, the main program or another, makes no
-progress in Rexx clauses. The message runs at that activity's next clause
-boundary, or during a wait of the activity, such as `SysSleep`, a semaphore's
-`wait`, a guard or a message's `result`, or during a call it makes into a native
-library that is not built into the interpreter. The activity goes on only once
-the message has finished, even where its wait or its call ended first. A message
-that arrives while another runs is held until that one has returned, waits or
-calls into such a library, the earliest held first, and so is a call back into
-the interpreter that a routine of such a library makes then, among the messages
-in the order they arrive. A message that arrives while another waits runs on top
-of it, and the earlier goes on only once the later has finished; a library
-routine's call back runs beside it. A message the thread sends with
-`SendMessage` or one of its variants, whose method needs at its entry a guard
-lock that a stopped activity holds, waits for the lock as in ooRexx: nothing of
-the message has run yet, so the interpreter sends it again, in the place in the
-lock's queue that its wait took when it began, and `TRACE` announces its
-method's entry once. A guard lock that a stopped activity acquires after a
-message began to wait for it counts from then as one it holds. Any other wait
-for a guard lock counts as one of a message that has begun: a wait in a method
-or routine the message's own code reaches, and a wait of a routine the thread
-calls with `CallRoutine` or of a method that another of the thread's API calls
-sends to, such as the `MAKESTRING` that `ObjectToString` sends. Once a message
-has begun, a wait of it for something only a stopped activity can give never
-ends. Where it waits for a guard lock that such an activity holds and no other
-message does, or for the completion of a message whose send such an activity
-runs, directly or through a chain of such waits, the wait is refused at once as
-Deviation 14 refuses an inverted wait: the thread's send answers nothing, and
-the program, which runs on to its end, ends with exit code 120. Any other such
-wait, such as a `GUARD WHEN`, a semaphore's `wait` with no timeout, or a wait
-for a guard lock another message holds, goes on for ever. Once it has waited
-five seconds, and nothing else is left that could end it, a line on stderr says
-so and says how many seconds it has waited: no activity is ready, none is asleep
-but one a message stopped, no message is held or to be sent again, and no call
-is in flight but those the waiting messages run above. A stopped activity's
-sleep does not hold the line back, since the activity cannot go on when it
-wakes. A wait that another sleeping activity or a call in flight may still end
-is not reported until they are gone. A loop that polls for such a change runs
-for ever, and nothing is said. ooRexx runs each attached thread's messages on
-that thread, alongside the other activities, and each such program completes.
-Issue #681 tracks doing the same. Holding a library routine's call back with the
-messages was ruled by the owner on 2026-12-11 (#765).
+A message from an attached thread stopped the activity it interrupted: it now
+runs beside the program's other activities, as in ooRexx
+([rule](r:native.threads.attach)). Withdrawn by the owner on 2026-12-31 (#681).
+Where no thread is left for that, [Deviation 14](r:conc.locks.deviation.14) says
+what happens.
 
 ## 179. Withdrawn
 
@@ -2371,12 +2338,11 @@ A load of a package by native code through the interface's `LoadPackage` or
 `LoadPackageFromData`, while another activity runs that package's prologue,
 answers the package at once, before the prologue has ended
 ([rule](r:env.search.required.deviation.238)). ooRexx waits until the prologue
-has ended. A call into the interface is a callback from native code, so such
-a wait would be made with native code from outside the interpreter present and
-could keep the activity that runs the prologue from running; Deviation
-14 does not refuse a wait
-while such code is present, so the load could wait for ever. Ruled by the owner
-on 2026-12-17 (#1788); #681, which lets a buried activity run on, revisits it.
+has ended. A call into the interface is a callback from native code, so such a
+wait would be made with native code from outside the interpreter present and
+could keep the activity that runs the prologue from running; Deviation 14 does
+not refuse a wait while such code is present, so the load could wait for ever.
+Ruled by the owner on 2026-12-17 (#1788).
 
 ## 239. An answer used as a truth value is read as an IF reads it
 

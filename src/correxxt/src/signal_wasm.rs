@@ -39,6 +39,9 @@ pub(crate) fn unblocked<R>(wait: impl FnOnce() -> R) -> R {
 }
 
 pub(crate) fn block() {}
+pub(crate) fn blocked<R>(start: impl FnOnce() -> R) -> R {
+    start()
+}
 pub(crate) fn receive() {}
 
 /// A thread whose system call a halt breaks off, of which there is none.

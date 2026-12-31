@@ -1,16 +1,20 @@
 /* As handoffturn.rex, with a third activity that keeps calling a routine that pauses for longer
    than a scheduling slice, inside a comparator, so that another thread runs the two that take turns
    with the guard. POKE still gets its turn.
-   spec: native.threads.attach.deviation.178, native.threads.blocking */
-o = .contended~new
-call AtSendAfter o, 'POKE', 200
-a = o~start('SPIN')
-b = o~start('SPIN')
-p = o~start('PAUSE')
-say a~result
-say b~result
-say p~result
+   With CROWD=1 no thread is left for a wait and the main program is in a comparator.
+   spec: native.threads.attach, native.threads.blocking */
+call either .routines~body
+::requires 'crowd.cls'
 ::requires 'attach' LIBRARY
+::routine body
+  o = .contended~new
+  call AtSendAfter o, 'POKE', 200
+  a = o~start('SPIN')
+  b = o~start('SPIN')
+  p = o~start('PAUSE')
+  say a~result
+  say b~result
+  say p~result
 ::class contended
 ::method init
   expose poked

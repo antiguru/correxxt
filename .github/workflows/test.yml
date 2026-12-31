@@ -127,6 +127,12 @@ jobs:
           REXX="$PWD/target/debug/rexx" bash scripts/check_standalone_filter_tests.sh
           target/debug/rexx scripts/check_standalone_filter.rex .config/nextest.toml \
             < "$RUNNER_TEMP/test-list.txt"
+      - name: Plan the six standalone shards
+        # Reuse the extracted archive; each mask is checked against nextest's own listing.
+        run: |
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" scripts/plan_nextest_shards_tests.sh
+          REXX="$PWD/target/debug/rexx" scripts/plan-nextest-shards.sh "$RUNNER_TEMP/list" nextest-shards
       - name: Compile the headers in include/ as C and as C++
         # Each header on its own, with the warnings an embedder's build commonly turns on.
         # `-Wextern-c-compat` flags a C++ handle type declared inside an `extern "C"` block,
@@ -141,14 +147,15 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: nextest-archive
-          path: ${{ env.ARCHIVE }}
+          path: |
+            ${{ env.ARCHIVE }}
+            nextest-shards/*.filter
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
 
-  # Each shard runs every sixth test of the workspace's list, dealt round-robin. Tests that are
-  # shards of one big test have consecutive names, so this spreads them over the shards, which a
-  # hash of the name left to chance (all four sweep shards landed on one runner).
+  # Six masks from the same archive, planned by estimated resource cost instead of test count.
+  # The build validates that the effective masks partition the ordinary standalone tests exactly.
   shard:
     name: nextest shard ${{ matrix.shard }}/6
     needs: [third-party, build]
@@ -197,9 +204,13 @@ jobs:
         # tests/udp_send_timeout.rs needs one, and fails where it is refused.
         run: scripts/allow-network-namespaces.sh
       - name: Cargo nextest
-        run: >
-          cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
-          --partition slice:${{ matrix.shard }}/6 --profile standalone
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mask=$(cat "nextest-shards/$SHARD.filter")
+          test -n "$mask"
+          cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap . \
+            --profile standalone --run-ignored default --no-tests=fail -E "$mask"
       - name: Tests that need root
         # Only the test binary runs under sudo (`docs/ci.md`, Tests that need root).
         if: matrix.shard == 1
@@ -766,17 +777,15 @@ jobs:
       # retain the full standalone suite, including expensive architecture-independent stress tests.
       - name: Cargo nextest (pull request)
         if: github.event_name == 'pull_request'
-        run: >-
-          cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
-          -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_cases) | binary(=metaclasses) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
+        run: scripts/test-i686.sh pull-request
       - name: Allow unprivileged network namespaces
         # tests/udp_send_timeout.rs needs one, fails where it is refused, and runs on this nightly
-        # build. The pull-request filter above leaves it out.
+        # build. The pull-request filter in test-i686.sh leaves it out.
         if: github.event_name != 'pull_request'
         run: scripts/allow-network-namespaces.sh
       - name: Cargo nextest (full standalone)
         if: github.event_name != 'pull_request'
-        run: cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
+        run: scripts/test-i686.sh full
       - name: The jit feature compiles nothing on a 32-bit host
         # Cranelift has no 32-bit x86 backend, so every loop runs on the driver
         # (`docs/user-guide.md`). The JIT's other tests expect loops to compile.
@@ -977,6 +986,8 @@ jobs:
         run: scripts/check-workflow-warnings.sh
       - name: Check APT package-cache controls
         run: scripts/apt_install_tests.sh
+      - name: Check i686 test-target selection
+        run: scripts/test_i686_tests.sh
 
   clippy:
     name: Cargo clippy

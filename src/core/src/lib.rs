@@ -42,7 +42,8 @@ pub use body::{
 pub use bytes::{Bytes, INLINE_BYTES};
 pub use frame::{FrameArena, FrameBlock, ParkedFrame, RegFrame};
 pub use handle::{
-    Decoded, GENERATION_MAX, INLINE_TEXT, InlineText, ObjRef, SMALL_INT_MAX, SMALL_INT_MIN,
+    CarriedText, Decoded, GENERATION_MAX, INLINE_TEXT, InlineText, ObjRef, SMALL_INT_MAX,
+    SMALL_INT_MIN,
 };
 pub use hash_seed::{HashSeed, KeyedHasher};
 pub use hash_table::{HashEntry, HashTable, NO_ENTRY, SLOT_DELETED, SLOT_EMPTY};

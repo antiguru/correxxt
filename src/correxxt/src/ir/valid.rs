@@ -7,6 +7,10 @@ use super::{Op, Refused, UseArgOp};
 pub(crate) struct ValidOps(Vec<Op>);
 
 impl ValidOps {
+    pub(super) fn cache_bytes(&self) -> usize {
+        self.0.capacity() * size_of::<Op>()
+    }
+
     /// Accepts `ops` only if every register it names is below `registers`,
     /// and answers [`Refused::Operand`] otherwise: the compiler emitted an
     /// operand it never allocated.
