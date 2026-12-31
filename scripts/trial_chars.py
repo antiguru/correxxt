@@ -26,7 +26,7 @@ do i = 1 to tries
   end
   d = p~charin(, size)
   if d \\== 'ab'copies('.', size - 3)'c' then do
-    say 'LOST: try' i 'reads' length(d) left(d, 5) right(d, 3) p~state p~description
+    say 'LOST: try' i 'reads' length(d) left(d, 5)~c2x right(d, 3)~c2x p~state p~description
     d = p~charin(, 2)
     say 'then' length(d) d p~state p~description
     exit 4
@@ -59,6 +59,20 @@ def run(mode, machine, size, delay, tries, how="", act="CHARS", limit=20):
     except subprocess.TimeoutExpired:
         p.kill(); out = p.communicate()[0] + b"(stopped)"
     return out.decode("latin1").replace("\r\n", " / ")
+if len(sys.argv) > 4:
+    source.write_text('''parse arg name tries size how act
+p = .stream~new(name)
+say p~open('both' how)
+p~charout('?')
+c = p~chars
+say 'chars' c
+do i = 1 to 4; say i p~charin~c2x p~state; end
+''')
+    for mode, machine in ((0, "."), (4, ".")):
+        for size in (4,):
+            print("one by one", mode, machine, run(mode, machine, size, lambda: 0.4, 1, "nobuffer", "CHARS", 5), flush=True)
+            print("one by one, buffered", mode, machine, run(mode, machine, size, lambda: 0.4, 1, "shared", "CHARS", 5), flush=True)
+    os._exit(0)
 kinds = ((4, "localhost"), (4, "."), (0, "localhost"))
 for how in ("shared", "nobuffer"):
     for mode, machine in kinds:
