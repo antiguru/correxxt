@@ -3,8 +3,9 @@
    and a halt ends the wait. The server answers each line that it reads half a second later: with the
    rest of a line `send ...`, a `/` standing for the line end, and by closing after `close`. A `~`
    parts two writes, of which the first can be of no bytes, and `count` asks for the lines 1 to 200,
-   each a write of its own a few milliseconds after the last. Each failed check ends the program with
-   its number. */
+   each a write of its own a few milliseconds after the last. `quick` asks for `qrs` 1000 times, each
+   a write of its own within a millisecond of the last. Each failed check ends the program with its
+   number. */
 /* spec: bif.chars.transient, bif.lines.transient, bif.linein.transient, bif.charin.transient */
 use arg name
 pipe = .stream~new(name)
@@ -47,6 +48,12 @@ call ask 'send ~op/'
 if pipe~chars \== 1 then call fail 22
 if \waited() then call fail 23
 if pipe~linein \== 'op' then call fail 24
+/* What comes just as CHARS looks for it stays for the next read. */
+call ask 'quick'
+do 1000
+  if pipe~chars \== 1 then call fail 40
+  if pipe~charin(, 3) \== 'qrs' then call fail 41
+end
 /* A line that is longer than any one read of the pipe. */
 /* spec: bif.index.stream.transient.message.deviation.325 */
 long = copies('x', 9000)

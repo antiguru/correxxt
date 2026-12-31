@@ -344,6 +344,7 @@ jobs:
                 Start-Sleep -Milliseconds 500
                 if ($request.Result -eq 'close') { break }
                 if ($request.Result -eq 'count') { $writes = 1..200 | ForEach-Object { "$_/" } }
+                elseif ($request.Result -eq 'quick') { $writes = @('qrs') * 1000 }
                 else { $writes = $request.Result.Substring(5).Split('~') }
                 # The program has ended at a check that failed.
                 try {
@@ -352,6 +353,8 @@ jobs:
                     $server.Write($bytes, 0, $bytes.Length)
                     if ($text -eq '') { Start-Sleep -Milliseconds 500 }
                     if ($request.Result -eq 'count') { Start-Sleep -Milliseconds 3 }
+                    # At odd times, so that some come just as the program looks for them.
+                    if ($request.Result -eq 'quick') { [Threading.Thread]::SpinWait((Get-Random -Maximum 20000)) }
                   }
                 } catch { break }
               }
