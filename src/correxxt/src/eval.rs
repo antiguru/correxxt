@@ -1515,11 +1515,15 @@ impl Interp {
         if is_concatenation(op) && self.is_acyclic_stem(left) {
             return self.concat_reference(op, left, right);
         }
+        // The receiver's truth value is checked before the argument is asked for
+        // its string (r[class.string.operators.order]).
+        if is_logical(op) {
+            return self.logical_values(op, left, right);
+        }
         let right = self.required_string_value(right)?;
         match op {
             Operator::Concatenate | Operator::Abuttal => self.concat_values(left, right, None),
             Operator::Blank => self.concat_values(left, right, Some(b' ')),
-            Operator::And | Operator::Or | Operator::Xor => self.logical_values(op, left, right),
             op => Err(Loud::binary_operator(op).into()),
         }
     }

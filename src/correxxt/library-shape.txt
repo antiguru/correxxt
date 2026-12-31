@@ -59,15 +59,6 @@ class BAG public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLL
   instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_ASK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_DIFFERENCE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_INTERSECTION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_PUT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_READ private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_SUBSET private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_UNION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_WALK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_XOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance DIFFERENCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
@@ -93,15 +84,6 @@ class BAG public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLL
   class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class OF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
 class BAGMIXIN public=0 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=none
-  instance CORREXXT_ASK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_DIFFERENCE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_INTERSECTION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_PUT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_READ private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_SUBSET private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_UNION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_WALK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_XOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance DIFFERENCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance PUTALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
@@ -903,14 +885,6 @@ class SET public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLL
   instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_ASK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_INTERSECTION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_PUT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_READ private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_SUBSET private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_UNION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_WALK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_XOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
@@ -934,14 +908,6 @@ class SET public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLL
   class OF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
 class SETCOLLECTION public=1 mixin=1 abstract=0 metaclass=CLASS supers=COLLECTION annotations=- identity=1 env=same
 class SETMIXIN public=0 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=none
-  instance CORREXXT_ASK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_INTERSECTION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_PUT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_READ private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_SUBSET private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_UNION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_WALK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance CORREXXT_XOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance PUTALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance SUBSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-

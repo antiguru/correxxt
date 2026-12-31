@@ -4,17 +4,11 @@
 //! program not-oracle-bytes=do-with-refused
 //! ```
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::{Invocation, Outcome, run_program};
 use support::oracle::{Oracle, assert_finished, locate};
@@ -49,14 +43,7 @@ fn gate_mode() -> bool {
 /// directory of unrelated `.rex` files can execute one of them instead of
 /// failing. `support::oracle::Oracle::run`'s doc has the measured consequence.
 fn fresh_run_dir() -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("ir-dual-oracle-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
-    dir
+    support::run_dir::fresh("ir-dual-oracle")
 }
 
 /// One case's program, rendered in the tagged form the case files record,
