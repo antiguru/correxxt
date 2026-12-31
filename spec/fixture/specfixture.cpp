@@ -843,6 +843,21 @@ RexxRoutine2(RexxObjectPtr, FxCallRoutine, RexxObjectPtr, routine, RexxArrayObje
     return answer == NULLOBJECT ? context->String("no result") : answer;
 }
 
+// Calls the routine object `routine` with the items of `arguments` and answers the condition
+// object of a condition it raised, which is cleared, or `no condition`.
+// Serves r[native.calls.condition-object.place].
+RexxRoutine2(RexxObjectPtr, FxCallCondition, RexxObjectPtr, routine, RexxArrayObject, arguments)
+{
+    context->CallRoutine((RexxRoutineObject)routine, arguments);
+    if (!context->CheckCondition())
+    {
+        return context->String("no condition");
+    }
+    RexxDirectoryObject condition = context->GetConditionInfo();
+    context->ClearCondition();
+    return condition;
+}
+
 // Sends NEW to `source`, and releases the reference to the object that answers where `release` is
 // true. Then sends RUN to `collector` and answers whether the object still lives.
 // Serves r[native.calls.released].
@@ -1009,6 +1024,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxNewArray, FxNewArray),
     REXX_TYPED_ROUTINE(FxRequest, FxRequest),
     REXX_TYPED_ROUTINE(FxCallRoutine, FxCallRoutine),
+    REXX_TYPED_ROUTINE(FxCallCondition, FxCallCondition),
     REXX_TYPED_ROUTINE(FxStillLives, FxStillLives),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
     REXX_TYPED_ROUTINE(FxGetVar, FxGetVar),

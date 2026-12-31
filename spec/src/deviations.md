@@ -3327,8 +3327,8 @@ CHARIN after CHARS or LINES returns the characters that were sent, in order
 ([rule](r:bif.charin.deviation.328)), as it does on a buffered stream and as
 CHARINs of one character do in ooRexx too. In ooRexx a CHARIN of two or more
 characters returns the first one, then one that was never sent, and loses the
-last one that it was asked for. It does so on Linux and on Windows. Ruled by the
-owner on 2026-12-31.
+last one that it was asked for. It does so on Linux and on Windows (upstream bug
+#2363). Ruled by the owner on 2026-12-31.
 
 ## 329. The items of ADDITIONAL that native code leaves out
 
@@ -3339,3 +3339,16 @@ SYNTAX error of a command handler's condition that has no description or no retu
 ([rule](r:native.handlers.escalated.deviation.329)). ooRexx counts the empty places too,
 though `hasIndex` answers 0 for them and `allItems` leaves them out (upstream bug
 #2364). Ruled by the owner on 2026-12-31.
+
+## 330. The place of a condition from a native routine that native code called
+
+A `SYNTAX` or thrown condition that leaves a native routine is placed at the clause of
+Rexx code that runs, also where native code called the routine with `CallRoutine` and
+holds the condition ([rule](r:native.calls.condition-object.place.deviation.330)).
+ooRexx's condition object has no `POSITION`, `PROGRAM` or `PACKAGE` there, though it has
+them where the native code sends the same routine `CALL`, and `DecodeConditionInfo`
+gives a null pointer for the program (upstream bug #2365). Where a native method that
+`start` began raises the condition, and no Rexx code runs, `PROGRAM` is the null string,
+as for a method of the class library
+([rule](r:cond.information.object.unpositioned.deviation.330)). ooRexx's object has no
+`PROGRAM` then, as in Deviation 296. Ruled by the owner on 2026-12-31.

@@ -1,7 +1,7 @@
 ---
 element: "Native routines and methods"
 kind: concept
-deviations: [95, 173, 297, 324, 327, 329]
+deviations: [95, 173, 297, 324, 327, 329, 330]
 ---
 
 # Native routines and methods
@@ -715,15 +715,53 @@ x Array
 ```
 
 r[native.calls.condition-object.place]
-A condition that a native routine or method raises, or that a method or routine
-without Rexx code that it called raises, arose in the native code. While the
-routine or method holds it, the condition object's `PACKAGE` and `PROGRAM` are
-those of the package whose `EXTERNAL` directive declares the native code, and
-it has no `POSITION`, as native code has no line. Once the call returns with a
-`SYNTAX` condition, the condition is the caller's: the three entries are those
-of the clause that made the call. Native code that no directive declares, such
-as a routine that `loadExternalRoutine` answers, has its caller's from the
-start.
+A condition that a native routine or method raises, or that a method of the class
+library that it called raises, arose in the native code. While the routine or
+method holds it, the condition object's `PACKAGE` and `PROGRAM` are those of the
+package whose `EXTERNAL` directive declares the native code, and it has no
+`POSITION`, as native code has no line. Once the call returns with a `SYNTAX` or
+thrown condition, the condition is the caller's: the three entries are those of
+the clause that made the call, or, where other native code made it, of the clause
+that called that code. Native code that no directive declares, such as a routine
+that `loadExternalRoutine` answers, has its caller's from the start.
+
+```rexx
+o = .n8zqp~new
+r = .context~package~findRoutine('FXRAISE')
+p = .context~package
+say 'library' entry(.array~new, 'put', 'POSITION') (entry(.array~new, 'put', 'PACKAGE') == p)
+say 'method' entry(o, 'bad', 'POSITION') (entry(o, 'bad', 'PACKAGE') == p)
+say 'routine' entry(r, 'call', 'POSITION') (entry(r, 'call', 'PACKAGE') == p)
+signal on syntax
+x = entry(o)
+syntax: say 'caller' condition('o')~position
+::requires 'specfixture' LIBRARY
+::routine entry external 'LIBRARY specfixture FxSendEntry'
+::class n8zqp
+::method bad external 'LIBRARY specfixture FxMethodRaise'
+```
+
+```output
+library (none) 1
+method 5 1
+routine 6 1
+caller 8
+```
+
+r[native.calls.condition-object.place.deviation.330]
+That holds however the native code made the call. ooRexx's condition object has none
+of the three entries where native code calls a native routine with `CallRoutine`.
+
+```rexx
+r = .context~package~findRoutine('FXRAISE')
+c = fxcallcondition(r, .array~of('told'))
+say c~code c~position (c~package == .context~package) (c~program == .context~package~name)
+::requires 'specfixture' LIBRARY
+```
+
+```output
+40.900 2 1 1
+```
 
 r[native.calls.condition-object.shared]
 The object that `GetConditionInfo` gives a routine is the condition object
