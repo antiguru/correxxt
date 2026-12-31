@@ -6358,6 +6358,27 @@ call sysfiledelete f
 three 0
 three
 </code></pre>
+<div class="rule" id="r-instr.address.with.stream.refused"><a href="instructions/address.html#r-instr.address.with.stream.refused">[instr.address.with.stream.refused]</a></div>
+<p>When the file cannot take a line of an output or error stream that <code>STREAM</code> or a
+<code>File</code> object of <code>USING</code> names, as on a full disk, the command goes on, and so
+does the writing of its later lines. The code that issued the command gets one
+<a href="instructions/../builtins/index.html#r-bif.index.stream.notready">NOTREADY</a> for each such stream once the command is
+over, as the stream is closed, however many lines the file refused. <code>RC</code> has the
+command's return code then where the trap is one of <code>CALL ON</code>, and the value it
+had before the command where it is one of <code>SIGNAL ON</code>.</p>
+<pre><code class="language-rexx">call on notready name full
+told = 0
+address system 'i=0; while [ $i -lt 3000 ]; do echo $i; i=$((i+1)); done; exit 3',
+  with output stream '/dev/full'
+say rc told
+exit
+full: told = told + 1
+  say condition('i') condition('d') rc
+  return
+</code></pre>
+<pre><code class="language-output">CALL /dev/full 3
+3 1
+</code></pre>
 <div class="rule" id="r-instr.address.with.using"><a href="instructions/address.html#r-instr.address.with.using">[instr.address.with.using]</a></div>
 <p>For output and error, <code>USING</code> names the object that receives the lines. An
 ordered collection, an Array, a List, a Queue or a subclass of one, gets each
@@ -35986,7 +36007,7 @@ sends 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="method-search"><a class="header" href="#method-search">Method search</a></h1>
 <p class="references">rexxref: Objects and Classes &gt; Default Search Order for Method Selection; Objects and Classes &gt; Changing the Search Order for Methods; Objects and Classes &gt; Defining an UNKNOWN Method; Objects and Classes &gt; Mixin Classes; Objects and Classes &gt; Metaclasses; Objects and Classes &gt; Defining Instance Methods with SETMETHOD or ENHANCED; Objects and Classes &gt; Public, Package-Scope, and Private Methods; Special Variables &gt; SUPER; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; setMethod; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; unsetMethod; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; define; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; defineMethods; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; delete; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; enhanced; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; inherit; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; uninherit</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-32">D32</a>, <a href="classes/../deviations.html#deviation-105">D105</a>, <a href="classes/../deviations.html#deviation-110">D110</a>, <a href="classes/../deviations.html#deviation-117">D117</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-32">D32</a>, <a href="classes/../deviations.html#deviation-105">D105</a>, <a href="classes/../deviations.html#deviation-110">D110</a>, <a href="classes/../deviations.html#deviation-117">D117</a>, <a href="classes/../deviations.html#deviation-323">D323</a></p>
 <p>Every message goes to an object, and the object's class decides which method
 answers it. This page specifies the whole search: which methods an object
 has of its own, in which order its class and the classes it descends from are
@@ -36586,7 +36607,9 @@ own method of that name stands, and is seen after <code>unsetMethod</code>, as
 <a href="classes/methods.html#r-class.methods.late">the rule on changes</a> says; the second example shows the
 object's own method and the class's method of the same name.
 <a href="classes/methods.html#r-class.methods.deviation.110">Deviation 110</a> has the example for the
-<code>define</code> that is seen after <code>unsetMethod</code>.</p>
+<code>define</code> that is seen after <code>unsetMethod</code>. A class object keeps its own methods
+when it inherits a mixin class or gives one up (<a href="classes/methods.html#r-class.methods.deviation.323">Deviation
+323</a>).</p>
 <pre><code class="language-rexx">o = .k~new
 o~put('m', 'return "from a string"')
 o~put('a', .array~of('parse arg x', 'return x * 2'))
@@ -37956,6 +37979,43 @@ t:
 <pre><code class="language-output">unknown M
 base m
 base m
+</code></pre>
+<div class="rule" id="r-class.methods.deviation.323"><a href="classes/methods.html#r-class.methods.deviation.323">[class.methods.deviation.323]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-323">Deviation 323</a></div>
+<p>A class object keeps a method that <code>setMethod</code> gave it when the class, or a class
+it is a subclass of, is sent <code>inherit</code> or <code>uninherit</code>, as it does after a
+<code>define</code>, a <code>delete</code> and a <code>subclass</code>, and as an instance of the class keeps its
+own methods after each of these. In ooRexx the class object loses the method at
+an <code>inherit</code> or an <code>uninherit</code>, without an error, and the name is looked up in the
+classes from then on. The example sends the name after each message; the last one
+goes to the superclass of the class that has the method.</p>
+<pre><code class="language-rexx">say 'define' .a~go('define', 'X', 'return 1')
+say 'inherit' .b~go('inherit', .m)
+say 'uninherit' .c~go('uninherit', .n)
+say 'before' .d~go('later')
+.e~inherit(.m)
+say 'superclass inherits' .d~who
+::class m mixinclass object
+::class n mixinclass object
+::class k
+::method who class
+  return 'class'
+::method later class
+::method go class
+  use arg message
+  self~setMethod('WHO', 'return "own"')
+  self~sendWith(message, arg(2, 'A'))
+  return self~who
+::class a subclass k
+::class b subclass k
+::class c subclass k inherit n
+::class e subclass k
+::class d subclass e
+</code></pre>
+<pre><code class="language-output">define own
+inherit own
+uninherit own
+before own
+superclass inherits own
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="object"><a class="header" href="#object">Object</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Fundamental Classes &gt; Object Class; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; new (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; Comparison Methods; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; Concatenation Methods; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; class; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; copy; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; defaultName; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; hashCode; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; hasMethod; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; identityHash; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; init; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; instanceMethod; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; instanceMethods; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; isA; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; isInstanceOf; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; isNil; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; objectName; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; objectName=; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; request; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; run (Private Method); Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; send; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; sendWith; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; setMethod (Private Method); Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; start; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; startWith; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; string; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; unsetMethod (Private Method)</p>
@@ -63317,7 +63377,7 @@ xor [a+x] 34.901 34.901
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="directory"><a class="header" href="#directory">Directory</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Directory Class; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; []; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; at; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; entry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; hasEntry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; index; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; items; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; put; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; removeEntry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; setEntry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; setMethod; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; unknown; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; unsetMethod</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-33">D33</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a>, <a href="classes/../deviations.html#deviation-123">D123</a>, <a href="classes/../deviations.html#deviation-319">D319</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-33">D33</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a>, <a href="classes/../deviations.html#deviation-123">D123</a>, <a href="classes/../deviations.html#deviation-326">D326</a></p>
 <p>A <code>Directory</code> maps string indexes to items. An index is a string compared in
 full and by its exact characters, so <code>ab</code> and <code>AB</code> are two indexes, and an
 item is any object. A directory can also hold methods: a method that
@@ -64462,18 +64522,22 @@ say d~unknown('X', .ml~of('a'))
 <pre><code class="language-output">request ARRAY
 held
 </code></pre>
-<div class="rule" id="r-class.directory.makearray.deviation.319"><a href="classes/directory.html#r-class.directory.makearray.deviation.319">[class.directory.makearray.deviation.319]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-319">Deviation 319</a></div>
+<div class="rule" id="r-class.directory.makearray.deviation.326"><a href="classes/directory.html#r-class.directory.makearray.deviation.326">[class.directory.makearray.deviation.326]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-326">Deviation 326</a></div>
 <p>Where a method that <code>setMethod</code> associated returns nothing, the array that
 <a href="classes/directory.html#r-class.directory.makearray"><code>allItems</code></a> answers holds <code>.nil</code> for it, the
-answer of <a href="classes/directory.html#r-class.directory.at"><code>at</code></a> and of the supplier (<a href="classes/../deviations.html#deviation-319">Deviation 319</a>).
-ooRexx leaves its place in the array empty, so that the array counts one item
-and has no index.</p>
+answer of <a href="classes/directory.html#r-class.directory.at"><code>at</code></a> and of the supplier (<a href="classes/../deviations.html#deviation-326">Deviation 326</a>).
+ooRexx leaves its place in the array empty, so that <code>items</code> counts the place,
+<code>hasIndex</code> answers 0 for it and a DO OVER leaves it out.</p>
 <pre><code class="language-rexx">d = .directory~new
 d~setMethod('A', .method~new('', 'x = 1'))
 a = d~allItems
 say a~items a~hasIndex(1) d~at('A') d~supplier~item
+do item over a
+  say 'over' item
+end
 </code></pre>
 <pre><code class="language-output">1 1 The NIL object The NIL object
+over The NIL object
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="stringtable"><a class="header" href="#stringtable">StringTable</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; StringTable Class; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; []; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; at; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; entry; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; hasEntry; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; index; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; items; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; put; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; removeEntry; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; setEntry; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; unknown</p>
@@ -96386,9 +96450,9 @@ rule</a>). The method of a target that takes the line
 runs as one that <code>lineOut</code> called: a SYNTAX that it raises leaves <code>lineOut</code> and
 goes on to the handler, and any other condition that it raises for its caller
 meets no trap. When a file or an object of the class <code>Stream</code> cannot write a
-line, its NOTREADY is raised in the code that sent the command, once the command
-is over, so that a full disk is not hidden, and once for each write that fails
-(<a href="classes/../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>). A condition that ended the
+line, the code that sent the command gets <a href="classes/../instructions/address.html#r-instr.address.with.stream.refused">one
+NOTREADY</a> once the command is over (<a href="classes/../builtins/stream.html#r-bif.stream.deviation.265">Deviation
+265</a> for the object). A condition that ended the
 method is raised in its place.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_co_written', .writer~new)
 address spec_co_written 'stem' with output stem o.
@@ -99862,7 +99926,7 @@ say condition('o')~code
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="stream"><a class="header" href="#stream">Stream</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Stream Classes &gt; Stream Class; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; new (Inherited Class Method); Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; chars; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; close; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; command; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; description; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; flush; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; init; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lines; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; makeArray; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; open; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; position; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; qualify; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; query; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; say; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; seek; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; state; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; string; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; supplier; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; uninit</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-40">D40</a>, <a href="classes/../deviations.html#deviation-55">D55</a>, <a href="classes/../deviations.html#deviation-58">D58</a>, <a href="classes/../deviations.html#deviation-59">D59</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-135">D135</a>, <a href="classes/../deviations.html#deviation-139">D139</a>, <a href="classes/../deviations.html#deviation-140">D140</a>, <a href="classes/../deviations.html#deviation-142">D142</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-40">D40</a>, <a href="classes/../deviations.html#deviation-55">D55</a>, <a href="classes/../deviations.html#deviation-58">D58</a>, <a href="classes/../deviations.html#deviation-59">D59</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-135">D135</a>, <a href="classes/../deviations.html#deviation-139">D139</a>, <a href="classes/../deviations.html#deviation-140">D140</a>, <a href="classes/../deviations.html#deviation-142">D142</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-320">D320</a></p>
 <p>A <code>Stream</code> is an object that stands for a stream: the file, or the standard
 stream, that its name denotes. Its methods do what the stream built-in
 functions do, with the stream as the receiver in place of a name argument, and
@@ -103026,6 +103090,27 @@ bad: say 'SYNTAX' condition('o')~code
 <pre><code class="language-output">SYNTAX 98.907
 SYNTAX 98.907
 SYNTAX 98.907
+</code></pre>
+<div class="rule" id="r-class.stream.chars.deviation.320"><a href="classes/stream.html#r-class.stream.chars.deviation.320">[class.stream.chars.deviation.320]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-320">Deviation 320</a></div>
+<p>A stream that holds characters which its device refuses reads nothing, as <a href="classes/../builtins/stream.html#r-bif.stream.write.failed.read">the
+rule of a failed write</a> says, also where
+<code>chars</code> has found that a character is there to read (<a href="classes/../deviations.html#deviation-320">Deviation 320</a>). ooRexx
+answers that one character to the next <code>charIn</code>, and only then fails. <code>arrayIn</code>
+of characters <a href="classes/stream.html#r-class.stream.arrayin.sends">sends <code>chars</code> first</a>, so its array
+is empty here and has one item on ooRexx.</p>
+<pre><code class="language-rexx">s = .stream~new('/dev/full')
+s~open('both')
+s~charOut('abc')
+say s~chars s~state
+say length(s~charIn) s~state
+s = .stream~new('/dev/full')
+s~open('both')
+s~charOut('abc')
+say s~arrayIn('C')~items s~state
+</code></pre>
+<pre><code class="language-output">1 READY
+0 ERROR
+0 ERROR
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="inputstream"><a class="header" href="#inputstream">InputStream</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Stream Classes &gt; InputStream Class; Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; arrayIn; Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; charIn (Abstract Method); Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; charOut; Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; chars (Abstract Method); Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; close; Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; lineIn (Abstract Method); Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; lineOut; Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; lines (Abstract Method); Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; open; Builtin Classes &gt; Stream Classes &gt; InputStream Class &gt; position</p>
@@ -159733,9 +159818,11 @@ LAST
 <div class="rule" id="r-bif.stream.deviation.57"><a href="builtins/stream.html#r-bif.stream.deviation.57">[bif.stream.deviation.57]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-57">Deviation 57</a></div>
 <p><code>QUERY POSITION ... LINE</code> answers the line that the position is in, and 0 for
 the write position of a stream open for reading only. ooRexx answers a line
-number it tracks. So the lines that a file had before count on a standard output
-or error that is appended to it too, as on a stream that the program opens, where
-ooRexx counts them for the latter only.</p>
+number it tracks. It counts the part line at the end of a stream's first <code>charOut</code>
+as a whole line, for all later answers too, and leaves out the line ends that
+later <code>charOut</code> calls write. The lines that a file had before count on a standard
+output or error that is appended to it too, as on a stream that the program opens,
+where ooRexx counts them for the latter only.</p>
 <pre><code class="language-rexx">f = 'spec-stream-dev57.tmp'
 call sysfiledelete f
 call charout f, 'ab' || '0a'x || 'cd' || '0a'x || 'ef'
@@ -159747,12 +159834,23 @@ say stream(f, 'c', 'open read')
 say stream(f, 'c', 'query position write line') stream(f, 'c', 'query position read line')
 call stream f, 'c', 'close'
 call sysfiledelete f
+call charout f, 'ab'
+say stream(f, 'c', 'query position write line')
+call lineout f, 'cd'
+say stream(f, 'c', 'query position write line')
+call charout f, 'ef' || '0a'x || 'gh' || '0a'x
+say stream(f, 'c', 'query position write line')
+call stream f, 'c', 'close'
+call sysfiledelete f
 </code></pre>
 <pre><code class="language-output">READY:
 3 9
 READY:
 READY:
 0 1
+1
+2
+4
 </code></pre>
 <pre><code class="language-rexx">p = 'spec-stream-dev57.rex'
 o = 'spec-stream-dev57.out'
@@ -160012,13 +160110,39 @@ depending on what the stream did before. A LINEOUT and a <code>SEEK</code> by li
 refused in the same way for a record that would start at such a position; there
 ooRexx's <code>SEEK</code> answers the line and leaves the state <code>READY</code>.</p>
 <div class="rule" id="r-bif.stream.deviation.265"><a href="builtins/stream.html#r-bif.stream.deviation.265">[bif.stream.deviation.265]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-265">Deviation 265</a></div>
-<p>The stream that a <a href="builtins/../instructions/address.html#r-instr.address.with.stream">redirection</a> writes, or that a
-command handler written in Rexx writes, raises
-<a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a> in the code that sent the command, once
-for each <a href="builtins/stream.html#r-bif.stream.write.failed">write that fails</a>, so one command can raise
-it several times (<a href="builtins/../classes/commandoutput.html#r-class.commandoutput.written">the rule for handlers</a>). ooRexx
-raises it once for a stream that the instruction names, as it closes the stream,
-and never for an instance of <code>Stream</code>, which it leaves in the state <code>ERROR</code>.</p>
+<p>An instance of <code>Stream</code> that <a href="builtins/../instructions/address.html#r-instr.address.with.using">a redirection</a> writes
+and that cannot take a line raises <a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a> in the
+code that sent the command, once for the command, as <a href="builtins/../instructions/address.html#r-instr.address.with.stream.refused">a stream that the
+instruction names</a> does. Lines that the
+instance still holds when the command is over fail later, at <a href="builtins/stream.html#r-bif.stream.write.failed">the operation that
+writes them</a>. ooRexx never raises it for an instance,
+which it leaves in the state <code>ERROR</code>. A stream that the instruction names, for the
+error as for the output, has the state <code>ERROR</code> in a <code>CALL ON NOTREADY</code> handler
+too. ooRexx answers <code>UNKNOWN</code> there when both go to one stream, and <code>ERROR</code> when
+only one does or a SIGNAL ON trap takes the condition.</p>
+<pre><code class="language-rexx">call on notready name full
+told = 0
+s = .stream~new('/dev/full')
+s~open('write')
+address system 'i=0; while [ $i -lt 3000 ]; do echo $i; i=$((i+1)); done; exit 3',
+  with output using (s)
+say rc told s~state
+exit
+full: told = told + 1
+  say condition('i') condition('d') rc
+  return
+</code></pre>
+<pre><code class="language-output">CALL /dev/full 3
+3 1 ERROR
+</code></pre>
+<pre><code class="language-rexx">call on notready name full
+address system 'echo a; echo b &gt;&amp;2' with output stream '/dev/full' error stream '/dev/full'
+exit
+full: say condition('d') condition('o')~additional~state
+  return
+</code></pre>
+<pre><code class="language-output">/dev/full ERROR
+</code></pre>
 <div class="rule" id="r-bif.stream.deviation.272"><a href="builtins/stream.html#r-bif.stream.deviation.272">[bif.stream.deviation.272]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-272">Deviation 272</a></div>
 <p>Where two streams write to one open file, one of them a <code>HANDLE:n</code> stream, each
 counts only what was written through itself. A LINEOUT or CHAROUT that names a
@@ -164726,10 +164850,11 @@ standard output by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.56"><code>bif.stream.deviation.56</code></a>.</p>
 <h2 id="deviation-57"><a class="header" href="#deviation-57">57. QUERY POSITION by line</a></h2>
 <p><code>QUERY POSITION ... LINE</code> answers the line the position is in, and 0 for a
-READ stream's write position. ooRexx answers its tracked line number. On a
-standard output or error that the system appends to a file, that number leaves
-out the lines that the file already had, which ooRexx counts for a file that the
-program opens itself. Ruled for appended output by the owner on 2026-12-25.</p>
+READ stream's write position. ooRexx answers its tracked line number, which
+counts the part line at the end of a first <code>charOut</code> as a whole line and leaves out
+the line ends of later ones. On a standard output or error that the system appends
+to a file, that number leaves out the lines that the file already had, which ooRexx
+counts for a file that the program opens itself. Ruled for appended output by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.57"><code>bif.stream.deviation.57</code></a>.</p>
 <h2 id="deviation-58"><a class="header" href="#deviation-58">58. LINES Count</a></h2>
 <p><code>lines(name, 'C')</code> answers the lines that remain after the read position.
@@ -166500,18 +166625,23 @@ unguarded, so <code>isGuarded</code> answers <code>0</code> for them; nothing th
 it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).</p>
 <p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.264"><code>class.commandcontext.deviation.264</code></a>.</p>
 <h2 id="deviation-265"><a class="header" href="#deviation-265">265. A write that fails is not hidden</a></h2>
-<p>The code that sent a command gets NOTREADY for each write to a stream that a
-<a href="builtins/stream.html#r-bif.stream.deviation.265">redirection</a> or a command handler makes and the file
-cannot take. ooRexx raises it once, as it closes a stream that the instruction
-names, and says nothing for an instance of <code>Stream</code>. A <code>SysFileMove</code> to another
-file system that cannot write the whole file removes the part it wrote
-(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. When the last
-write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</code> answer the system's
-number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for both, and
-its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on 2026-12-23
-(#2096), on 2026-12-24 for <code>SysFileCopy</code>, and on 2026-12-25 for command handlers.
-Narrowed for the operations of a stream itself, which fail as ooRexx's do (ooRexx
-r14385, upstream bug #2326).</p>
+<p>The code that sent a command gets one NOTREADY where a
+<a href="builtins/stream.html#r-bif.stream.deviation.265">redirection</a> writes an instance of <code>Stream</code> and the
+file cannot take a line, as it does for a stream that the instruction names.
+ooRexx says nothing for the instance. The stream that the condition gives has the
+state <code>ERROR</code>, also in a CALL ON handler where output and error go to one stream,
+for which ooRexx answers <code>UNKNOWN</code>. A <code>SysFileMove</code> to another file system
+that cannot write the whole file removes the part it wrote
+(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. When the
+last write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</code> answer the
+system's number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for
+both, and its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on
+2026-12-23 (#2096), and on 2026-12-24 for <code>SysFileCopy</code>. Narrowed for the
+operations of a stream itself, which fail as ooRexx's do (ooRexx r14385,
+upstream bug #2326), on 2026-12-28 to one NOTREADY for a stream that the
+instruction names and a command writes itself, as in ooRexx (#2409), and on
+2026-12-30 to one for an instance and for what a command handler writes. The state
+was ruled by the owner on 2026-12-31.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/commandoutput.html">CommandOutput</a>.</p>
 <h2 id="deviation-266"><a class="header" href="#deviation-266">266. Withdrawn</a></h2>
 <p>A negative fraction that rounds to -1 as the exponent of <code>**</code> is the exponent
@@ -166949,23 +167079,30 @@ of the other. Whether a line is in the file twice, once or not at all then
 follows from how much was in the buffer at the call. Ruled by the owner on
 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.streams.deviation.318"><code>util.sysfork.streams.deviation.318</code></a>.</p>
-<h2 id="deviation-319"><a class="header" href="#deviation-319">319. A borrowed method's error is the error of its own class</a></h2>
+<h2 id="deviation-319"><a class="header" href="#deviation-319">319. A borrowed method answers as it does in its own class</a></h2>
 <p>A method that <code>define</code> or a message with a scope runs on an object of another
 class raises the error, or answers the missing value, that its own class gives.
-A receiver that lacks a message which a set operation of <code>Set</code> or <code>Bag</code> sends it
-raises <code>SYNTAX 97.1</code> (<a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319">rule</a>),
-where ooRexx raises <code>SYNTAX 93.948</code> for an argument that is a collection. The
-<code>new</code> of <code>Object</code> raises <code>SYNTAX 93.967</code> for every built-in class with instances
-of a kind of their own (<a href="classes/object.html#r-class.object.new.own-kind.deviation.319">rule</a>), where
-ooRexx raises <code>SYNTAX 97.1</code> for four of them. <code>Array</code>'s <code>delete</code>, <code>Object</code>'s <code>||</code>
-and <code>Supplier</code>'s <code>allItems</code> and <code>allIndexes</code> answer alike for each receiver that
-lacks the entry, the string value or the message
-(<a href="classes/object.html#r-class.object.borrowed-native.deviation.319">rule</a>), where ooRexx's answer
-depends on the class. The <code>allItems</code> of a <code>Directory</code> holds <code>.nil</code> for a method
-that returns nothing (<a href="classes/directory.html#r-class.directory.makearray.deviation.319">rule</a>), as <code>at</code>
-answers, where ooRexx leaves a gap that <code>items</code> counts. Ruled by the owner on
-2026-12-30 (#2311).</p>
-<p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.319"><code>class.directory.makearray.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-native.deviation.319"><code>class.object.borrowed-native.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319"><code>class.object.borrowed-set-operations.deviation.319</code></a>, <a href="classes/object.html#r-class.object.new.own-kind.deviation.319"><code>class.object.new.own-kind.deviation.319</code></a>.</p>
+This covers more than error codes: for some receivers one side raises a condition
+and the other answers. A receiver that lacks a message which a set operation of
+<code>Set</code> or <code>Bag</code> sends it raises <code>SYNTAX 97.1</code>
+(<a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319">rule</a>), where ooRexx raises
+<code>SYNTAX 93.948</code> for an argument that is a collection. The <code>new</code> of <code>Object</code> raises
+<code>SYNTAX 93.967</code> for every built-in class with instances of a kind of their own
+(<a href="classes/object.html#r-class.object.new.own-kind.deviation.319">rule</a>), where ooRexx raises <code>SYNTAX 97.1</code> for four of them. <code>Array</code>'s <code>delete</code>, <code>Object</code>'s <code>||</code> and <code>Supplier</code>'s
+<code>allItems</code> and <code>allIndexes</code> treat every receiver that lacks the entry, the string
+value or the message alike (<a href="classes/object.html#r-class.object.borrowed-native.deviation.319">rule</a>).
+On ooRexx the class of the receiver decides: <code>delete</code> raises <code>SYNTAX 93.966</code> for an
+empty <code>Queue</code> and answers <code>.nil</code> here, <code>||</code> answers for a <code>Stem</code> and raises NOSTRING
+here, and <code>allItems</code> answers <code>ITEMS</code> for a <code>Directory</code> and raises <code>SYNTAX 97.1</code> here.
+Ruled by the owner on 2026-12-30 (#2311) and 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="classes/object.html#r-class.object.borrowed-native.deviation.319"><code>class.object.borrowed-native.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319"><code>class.object.borrowed-set-operations.deviation.319</code></a>, <a href="classes/object.html#r-class.object.new.own-kind.deviation.319"><code>class.object.new.own-kind.deviation.319</code></a>.</p>
+<h2 id="deviation-320"><a class="header" href="#deviation-320">320. A character found before a write fails</a></h2>
+<p>A stream that cannot write what it holds reads nothing, whether or not <code>chars</code>
+found a character to read before
+(<a href="classes/stream.html#r-class.stream.chars.deviation.320">rule</a>). ooRexx answers the character that
+<code>chars</code> found to the next <code>charIn</code>, so that <code>arrayIn('C')</code> answers one item, and
+fails after it. Ruled by the owner on 2026-12-30 (#2319).</p>
+<p class="deviation-uses">Stated in <a href="classes/stream.html#r-class.stream.chars.deviation.320"><code>class.stream.chars.deviation.320</code></a>.</p>
 <h2 id="deviation-321"><a class="header" href="#deviation-321">321. The parent of a device on Windows</a></h2>
 <p>On Windows the absolute path of a file whose name is that of a device is that
 name alone, so it has no parent: <code>parent</code> and <code>parentFile</code> answer <code>.nil</code> for
@@ -166983,6 +167120,21 @@ number as it stands, also where it has a placeholder, such as the <code>%1</code
 for each such number, 34, 106 and 129 among them, as it does for a number that
 has no description (upstream bug #2357). Ruled by the owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/sysgeterrortext.html#r-util.sysgeterrortext.deviation.322"><code>util.sysgeterrortext.deviation.322</code></a>.</p>
+<h2 id="deviation-323"><a class="header" href="#deviation-323">323. A class object's own method after inherit</a></h2>
+<p>A class object keeps a method that <code>setMethod</code> gave it when it or one of its
+superclasses inherits a mixin class or gives one up with <code>uninherit</code>
+(<a href="classes/methods.html#r-class.methods.deviation.323">rule</a>). In ooRexx the method is gone, without an
+error, though it stays after a <code>define</code>, a <code>delete</code> and a <code>subclass</code>, and an
+instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
+owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="classes/methods.html#r-class.methods.deviation.323"><code>class.methods.deviation.323</code></a>.</p>
+<h2 id="deviation-326"><a class="header" href="#deviation-326">326. The value of a Directory's method that returns nothing</a></h2>
+<p>The array that <code>allItems</code> of a <code>Directory</code> answers holds <code>.nil</code> for a method that
+returns nothing (<a href="classes/directory.html#r-class.directory.makearray.deviation.326">rule</a>), as <code>at</code> and the
+supplier answer. ooRexx leaves its place in the array empty. The array's <code>items</code>
+counts that place, but <code>hasIndex</code> answers 0 for it and a DO OVER leaves it out. Ruled
+by the owner on 2026-12-31 (#2311).</p>
+<p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.326"><code>class.directory.makearray.deviation.326</code></a>.</p>
 
                     </main>
 

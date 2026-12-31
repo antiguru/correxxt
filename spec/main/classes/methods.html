@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="method-search"><a class="header" href="#method-search">Method search</a></h1>
 <p class="references">rexxref: Objects and Classes &gt; Default Search Order for Method Selection; Objects and Classes &gt; Changing the Search Order for Methods; Objects and Classes &gt; Defining an UNKNOWN Method; Objects and Classes &gt; Mixin Classes; Objects and Classes &gt; Metaclasses; Objects and Classes &gt; Defining Instance Methods with SETMETHOD or ENHANCED; Objects and Classes &gt; Public, Package-Scope, and Private Methods; Special Variables &gt; SUPER; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; setMethod; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; unsetMethod; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; define; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; defineMethods; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; delete; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; enhanced; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; inherit; Builtin Classes &gt; Fundamental Classes &gt; Class Class (Metaclass) &gt; uninherit</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-32">D32</a>, <a href="../deviations.html#deviation-105">D105</a>, <a href="../deviations.html#deviation-110">D110</a>, <a href="../deviations.html#deviation-117">D117</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-32">D32</a>, <a href="../deviations.html#deviation-105">D105</a>, <a href="../deviations.html#deviation-110">D110</a>, <a href="../deviations.html#deviation-117">D117</a>, <a href="../deviations.html#deviation-323">D323</a></p>
 <p>Every message goes to an object, and the object's class decides which method
 answers it. This page specifies the whole search: which methods an object
 has of its own, in which order its class and the classes it descends from are
@@ -775,7 +775,9 @@ own method of that name stands, and is seen after <code>unsetMethod</code>, as
 <a href="#r-class.methods.late">the rule on changes</a> says; the second example shows the
 object's own method and the class's method of the same name.
 <a href="#r-class.methods.deviation.110">Deviation 110</a> has the example for the
-<code>define</code> that is seen after <code>unsetMethod</code>.</p>
+<code>define</code> that is seen after <code>unsetMethod</code>. A class object keeps its own methods
+when it inherits a mixin class or gives one up (<a href="#r-class.methods.deviation.323">Deviation
+323</a>).</p>
 <pre><code class="language-rexx">o = .k~new
 o~put('m', 'return "from a string"')
 o~put('a', .array~of('parse arg x', 'return x * 2'))
@@ -2145,6 +2147,43 @@ t:
 <pre><code class="language-output">unknown M
 base m
 base m
+</code></pre>
+<div class="rule" id="r-class.methods.deviation.323"><a href="#r-class.methods.deviation.323">[class.methods.deviation.323]</a> <a class="deviation-link" href="../deviations.html#deviation-323">Deviation 323</a></div>
+<p>A class object keeps a method that <code>setMethod</code> gave it when the class, or a class
+it is a subclass of, is sent <code>inherit</code> or <code>uninherit</code>, as it does after a
+<code>define</code>, a <code>delete</code> and a <code>subclass</code>, and as an instance of the class keeps its
+own methods after each of these. In ooRexx the class object loses the method at
+an <code>inherit</code> or an <code>uninherit</code>, without an error, and the name is looked up in the
+classes from then on. The example sends the name after each message; the last one
+goes to the superclass of the class that has the method.</p>
+<pre><code class="language-rexx">say 'define' .a~go('define', 'X', 'return 1')
+say 'inherit' .b~go('inherit', .m)
+say 'uninherit' .c~go('uninherit', .n)
+say 'before' .d~go('later')
+.e~inherit(.m)
+say 'superclass inherits' .d~who
+::class m mixinclass object
+::class n mixinclass object
+::class k
+::method who class
+  return 'class'
+::method later class
+::method go class
+  use arg message
+  self~setMethod('WHO', 'return "own"')
+  self~sendWith(message, arg(2, 'A'))
+  return self~who
+::class a subclass k
+::class b subclass k
+::class c subclass k inherit n
+::class e subclass k
+::class d subclass e
+</code></pre>
+<pre><code class="language-output">define own
+inherit own
+uninherit own
+before own
+superclass inherits own
 </code></pre>
 
                     </main>

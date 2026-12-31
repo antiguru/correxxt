@@ -710,10 +710,11 @@ standard output by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.56"><code>bif.stream.deviation.56</code></a>.</p>
 <h2 id="deviation-57"><a class="header" href="#deviation-57">57. QUERY POSITION by line</a></h2>
 <p><code>QUERY POSITION ... LINE</code> answers the line the position is in, and 0 for a
-READ stream's write position. ooRexx answers its tracked line number. On a
-standard output or error that the system appends to a file, that number leaves
-out the lines that the file already had, which ooRexx counts for a file that the
-program opens itself. Ruled for appended output by the owner on 2026-12-25.</p>
+READ stream's write position. ooRexx answers its tracked line number, which
+counts the part line at the end of a first <code>charOut</code> as a whole line and leaves out
+the line ends of later ones. On a standard output or error that the system appends
+to a file, that number leaves out the lines that the file already had, which ooRexx
+counts for a file that the program opens itself. Ruled for appended output by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.57"><code>bif.stream.deviation.57</code></a>.</p>
 <h2 id="deviation-58"><a class="header" href="#deviation-58">58. LINES Count</a></h2>
 <p><code>lines(name, 'C')</code> answers the lines that remain after the read position.
@@ -2484,18 +2485,23 @@ unguarded, so <code>isGuarded</code> answers <code>0</code> for them; nothing th
 it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).</p>
 <p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.264"><code>class.commandcontext.deviation.264</code></a>.</p>
 <h2 id="deviation-265"><a class="header" href="#deviation-265">265. A write that fails is not hidden</a></h2>
-<p>The code that sent a command gets NOTREADY for each write to a stream that a
-<a href="builtins/stream.html#r-bif.stream.deviation.265">redirection</a> or a command handler makes and the file
-cannot take. ooRexx raises it once, as it closes a stream that the instruction
-names, and says nothing for an instance of <code>Stream</code>. A <code>SysFileMove</code> to another
-file system that cannot write the whole file removes the part it wrote
-(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. When the last
-write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</code> answer the system's
-number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for both, and
-its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on 2026-12-23
-(#2096), on 2026-12-24 for <code>SysFileCopy</code>, and on 2026-12-25 for command handlers.
-Narrowed for the operations of a stream itself, which fail as ooRexx's do (ooRexx
-r14385, upstream bug #2326).</p>
+<p>The code that sent a command gets one NOTREADY where a
+<a href="builtins/stream.html#r-bif.stream.deviation.265">redirection</a> writes an instance of <code>Stream</code> and the
+file cannot take a line, as it does for a stream that the instruction names.
+ooRexx says nothing for the instance. The stream that the condition gives has the
+state <code>ERROR</code>, also in a CALL ON handler where output and error go to one stream,
+for which ooRexx answers <code>UNKNOWN</code>. A <code>SysFileMove</code> to another file system
+that cannot write the whole file removes the part it wrote
+(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. When the
+last write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</code> answer the
+system's number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for
+both, and its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on
+2026-12-23 (#2096), and on 2026-12-24 for <code>SysFileCopy</code>. Narrowed for the
+operations of a stream itself, which fail as ooRexx's do (ooRexx r14385,
+upstream bug #2326), on 2026-12-28 to one NOTREADY for a stream that the
+instruction names and a command writes itself, as in ooRexx (#2409), and on
+2026-12-30 to one for an instance and for what a command handler writes. The state
+was ruled by the owner on 2026-12-31.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/commandoutput.html">CommandOutput</a>.</p>
 <h2 id="deviation-266"><a class="header" href="#deviation-266">266. Withdrawn</a></h2>
 <p>A negative fraction that rounds to -1 as the exponent of <code>**</code> is the exponent
@@ -2933,23 +2939,30 @@ of the other. Whether a line is in the file twice, once or not at all then
 follows from how much was in the buffer at the call. Ruled by the owner on
 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.streams.deviation.318"><code>util.sysfork.streams.deviation.318</code></a>.</p>
-<h2 id="deviation-319"><a class="header" href="#deviation-319">319. A borrowed method's error is the error of its own class</a></h2>
+<h2 id="deviation-319"><a class="header" href="#deviation-319">319. A borrowed method answers as it does in its own class</a></h2>
 <p>A method that <code>define</code> or a message with a scope runs on an object of another
 class raises the error, or answers the missing value, that its own class gives.
-A receiver that lacks a message which a set operation of <code>Set</code> or <code>Bag</code> sends it
-raises <code>SYNTAX 97.1</code> (<a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319">rule</a>),
-where ooRexx raises <code>SYNTAX 93.948</code> for an argument that is a collection. The
-<code>new</code> of <code>Object</code> raises <code>SYNTAX 93.967</code> for every built-in class with instances
-of a kind of their own (<a href="classes/object.html#r-class.object.new.own-kind.deviation.319">rule</a>), where
-ooRexx raises <code>SYNTAX 97.1</code> for four of them. <code>Array</code>'s <code>delete</code>, <code>Object</code>'s <code>||</code>
-and <code>Supplier</code>'s <code>allItems</code> and <code>allIndexes</code> answer alike for each receiver that
-lacks the entry, the string value or the message
-(<a href="classes/object.html#r-class.object.borrowed-native.deviation.319">rule</a>), where ooRexx's answer
-depends on the class. The <code>allItems</code> of a <code>Directory</code> holds <code>.nil</code> for a method
-that returns nothing (<a href="classes/directory.html#r-class.directory.makearray.deviation.319">rule</a>), as <code>at</code>
-answers, where ooRexx leaves a gap that <code>items</code> counts. Ruled by the owner on
-2026-12-30 (#2311).</p>
-<p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.319"><code>class.directory.makearray.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-native.deviation.319"><code>class.object.borrowed-native.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319"><code>class.object.borrowed-set-operations.deviation.319</code></a>, <a href="classes/object.html#r-class.object.new.own-kind.deviation.319"><code>class.object.new.own-kind.deviation.319</code></a>.</p>
+This covers more than error codes: for some receivers one side raises a condition
+and the other answers. A receiver that lacks a message which a set operation of
+<code>Set</code> or <code>Bag</code> sends it raises <code>SYNTAX 97.1</code>
+(<a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319">rule</a>), where ooRexx raises
+<code>SYNTAX 93.948</code> for an argument that is a collection. The <code>new</code> of <code>Object</code> raises
+<code>SYNTAX 93.967</code> for every built-in class with instances of a kind of their own
+(<a href="classes/object.html#r-class.object.new.own-kind.deviation.319">rule</a>), where ooRexx raises <code>SYNTAX 97.1</code> for four of them. <code>Array</code>'s <code>delete</code>, <code>Object</code>'s <code>||</code> and <code>Supplier</code>'s
+<code>allItems</code> and <code>allIndexes</code> treat every receiver that lacks the entry, the string
+value or the message alike (<a href="classes/object.html#r-class.object.borrowed-native.deviation.319">rule</a>).
+On ooRexx the class of the receiver decides: <code>delete</code> raises <code>SYNTAX 93.966</code> for an
+empty <code>Queue</code> and answers <code>.nil</code> here, <code>||</code> answers for a <code>Stem</code> and raises NOSTRING
+here, and <code>allItems</code> answers <code>ITEMS</code> for a <code>Directory</code> and raises <code>SYNTAX 97.1</code> here.
+Ruled by the owner on 2026-12-30 (#2311) and 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="classes/object.html#r-class.object.borrowed-native.deviation.319"><code>class.object.borrowed-native.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319"><code>class.object.borrowed-set-operations.deviation.319</code></a>, <a href="classes/object.html#r-class.object.new.own-kind.deviation.319"><code>class.object.new.own-kind.deviation.319</code></a>.</p>
+<h2 id="deviation-320"><a class="header" href="#deviation-320">320. A character found before a write fails</a></h2>
+<p>A stream that cannot write what it holds reads nothing, whether or not <code>chars</code>
+found a character to read before
+(<a href="classes/stream.html#r-class.stream.chars.deviation.320">rule</a>). ooRexx answers the character that
+<code>chars</code> found to the next <code>charIn</code>, so that <code>arrayIn('C')</code> answers one item, and
+fails after it. Ruled by the owner on 2026-12-30 (#2319).</p>
+<p class="deviation-uses">Stated in <a href="classes/stream.html#r-class.stream.chars.deviation.320"><code>class.stream.chars.deviation.320</code></a>.</p>
 <h2 id="deviation-321"><a class="header" href="#deviation-321">321. The parent of a device on Windows</a></h2>
 <p>On Windows the absolute path of a file whose name is that of a device is that
 name alone, so it has no parent: <code>parent</code> and <code>parentFile</code> answer <code>.nil</code> for
@@ -2967,6 +2980,21 @@ number as it stands, also where it has a placeholder, such as the <code>%1</code
 for each such number, 34, 106 and 129 among them, as it does for a number that
 has no description (upstream bug #2357). Ruled by the owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/sysgeterrortext.html#r-util.sysgeterrortext.deviation.322"><code>util.sysgeterrortext.deviation.322</code></a>.</p>
+<h2 id="deviation-323"><a class="header" href="#deviation-323">323. A class object's own method after inherit</a></h2>
+<p>A class object keeps a method that <code>setMethod</code> gave it when it or one of its
+superclasses inherits a mixin class or gives one up with <code>uninherit</code>
+(<a href="classes/methods.html#r-class.methods.deviation.323">rule</a>). In ooRexx the method is gone, without an
+error, though it stays after a <code>define</code>, a <code>delete</code> and a <code>subclass</code>, and an
+instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
+owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="classes/methods.html#r-class.methods.deviation.323"><code>class.methods.deviation.323</code></a>.</p>
+<h2 id="deviation-326"><a class="header" href="#deviation-326">326. The value of a Directory's method that returns nothing</a></h2>
+<p>The array that <code>allItems</code> of a <code>Directory</code> answers holds <code>.nil</code> for a method that
+returns nothing (<a href="classes/directory.html#r-class.directory.makearray.deviation.326">rule</a>), as <code>at</code> and the
+supplier answer. ooRexx leaves its place in the array empty. The array's <code>items</code>
+counts that place, but <code>hasIndex</code> answers 0 for it and a DO OVER leaves it out. Ruled
+by the owner on 2026-12-31 (#2311).</p>
+<p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.326"><code>class.directory.makearray.deviation.326</code></a>.</p>
 
                     </main>
 

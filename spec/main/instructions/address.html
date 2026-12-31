@@ -511,6 +511,27 @@ call sysfiledelete f
 three 0
 three
 </code></pre>
+<div class="rule" id="r-instr.address.with.stream.refused"><a href="#r-instr.address.with.stream.refused">[instr.address.with.stream.refused]</a></div>
+<p>When the file cannot take a line of an output or error stream that <code>STREAM</code> or a
+<code>File</code> object of <code>USING</code> names, as on a full disk, the command goes on, and so
+does the writing of its later lines. The code that issued the command gets one
+<a href="../builtins/index.html#r-bif.index.stream.notready">NOTREADY</a> for each such stream once the command is
+over, as the stream is closed, however many lines the file refused. <code>RC</code> has the
+command's return code then where the trap is one of <code>CALL ON</code>, and the value it
+had before the command where it is one of <code>SIGNAL ON</code>.</p>
+<pre><code class="language-rexx">call on notready name full
+told = 0
+address system 'i=0; while [ $i -lt 3000 ]; do echo $i; i=$((i+1)); done; exit 3',
+  with output stream '/dev/full'
+say rc told
+exit
+full: told = told + 1
+  say condition('i') condition('d') rc
+  return
+</code></pre>
+<pre><code class="language-output">CALL /dev/full 3
+3 1
+</code></pre>
 <div class="rule" id="r-instr.address.with.using"><a href="#r-instr.address.with.using">[instr.address.with.using]</a></div>
 <p>For output and error, <code>USING</code> names the object that receives the lines. An
 ordered collection, an Array, a List, a Queue or a subclass of one, gets each
