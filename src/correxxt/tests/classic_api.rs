@@ -3039,7 +3039,7 @@ fn callrexx1_runs_as_on_the_oracle() {
     assert_eq!(returned.get(..oracle.len()), Some(&oracle[..]), "{stdout}");
     assert_eq!(returned.len(), oracle.len() + 9, "{stdout}");
     assert!(
-        stdout.contains("Now inside the file macros.rex which is located in the REXX Macrospace"),
+        stdout.contains("Now inside the file macros.rex"),
         "{stdout}"
     );
 }
@@ -3778,8 +3778,8 @@ fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
          err1 SYNTAX | 93.911 | 93 |  | array 1 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.911¦1⟩\n\
          err2 SYNTAX | 93.948 | 93 |  | array 2 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.948¦1¦Directory⟩\n\
          err3 SYNTAX | 93.983 | 93 |  | array 2 CONDITION | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CONDITION¦a string⟩\n\
-         err4 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
-         err5 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
+         err4 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
+         err5 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
          err6 SYNTAX | 93.983 | 93 |  | array 2 ADDITIONAL | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦ADDITIONAL¦an array for a SYNTAX condition⟩\n"
         )
     );

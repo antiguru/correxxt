@@ -24,20 +24,22 @@
 -- r[class.commandhandler.register], r[class.commandhandler.name],
 -- r[class.commandhandler.register.sends]: the name is read first, then the
 -- handler is asked isA, once; `.nil` is told apart without a send to it.
--- A name that `request` answers is read by its own characters, so it is the
--- argument of the comparison, not its receiver
--- (r[class.commandhandler.deviation.109]).
+-- An instance of a String subclass, given or answered by `request`, is read
+-- by its own characters (r[class.commandhandler.deviation.109]).
 ::method register class
-  use strict arg name, handler
-  if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
-  else name = name~request('String')
-  if \name~isInstanceOf:.Object(.string) then raise syntax 93.911 array(1)
-  if '' == name then raise syntax 93.911 array(1)
-  if .nil == handler then raise syntax 93.903 array(2)
-  -- the answer is read as the value of an IF (r[expr.logical.truth]), with
-  -- `\`'s 34.901 (r[class.commandhandler.register])
-  if \ ('' || handler~isA(.CommandHandler)) then raise syntax 93.948 array(2, 'CommandHandler')
-  return self~!register(name, handler)
+  use strict arg environment, candidate
+  if \environment~isInstanceOf:.Object(.string) then environment = environment~request('String')
+  -- From here on the name is a plain string, so comparing it runs no code of
+  -- the program.
+  if environment~isInstanceOf:.Object(.string) then environment = environment~makeString:.string
+  else environment = ''
+  if environment == '' then raise syntax 93.911 array(1)
+  if .nil == candidate then raise syntax 93.903 array(2)
+  -- `isA` is asked once, and its answer is read as a truth value
+  -- (r[class.commandhandler.deviation.239]).
+  if \ ('' || candidate~isA(.CommandHandler)) then
+    raise syntax 93.948 array(2, 'CommandHandler')
+  return self~!register(environment, candidate)
 
 -- r[class.commandhandler.deregister],
 -- r[class.commandhandler.deregister.sends]: the handler in use is told apart

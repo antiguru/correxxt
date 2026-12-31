@@ -525,12 +525,11 @@ void LanguageParser::optionsDirective()
     }
 }
 
-void LanguageParser::resourceDirective()
+void LanguageParser::pauseDirective()
 {
-    if (token->subDirective() != SUBDIRECTIVE_END)
-    {
-        syntaxError(Error_Invalid_subkeyword_resource, token);
-    }
+    Word *last = words.last();
+    if (last->option() == SUBDIRECTIVE_STOP) { return; }
+    complain(last);
 }
 "#;
 
@@ -578,9 +577,9 @@ void LanguageParser::resourceDirective()
     /// A token tested outside a `switch` is still an arm of the grammar.
     #[test]
     fn a_comparison_outside_a_switch_is_recorded_as_one() {
-        let arms = arms_of("resourceDirective");
+        let arms = arms_of("pauseDirective");
         assert_eq!(arms.len(), 1);
-        assert_eq!(arms[0].keyword, "END");
+        assert_eq!(arms[0].keyword, "STOP");
         assert_eq!(arms[0].form, "comparison");
         assert_eq!(arms[0].position, Position::Subkeyword);
     }

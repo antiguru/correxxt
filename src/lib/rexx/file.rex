@@ -214,10 +214,14 @@
   use strict arg
   if self~exists then return .false
   if self~makeDir then return .true
-  parent = self~parentFile
-  if .nil == parent then return .false
-  parent~makeDirs
-  return self~makeDir
+  above = self~parentFile
+  if .nil \== above then do
+    -- What the directory above answers plays no part: this one can be made
+    -- when that one is there, whoever made it.
+    above~makeDirs
+    return self~makeDir
+  end
+  return .false
 
 -- r[class.file.renameto], r[class.file.renameto.directory]
 ::method renameTo
@@ -283,12 +287,13 @@
 
 ::method listFiles
   use strict arg
-  names = self~list
-  if .nil == names then return .nil
-  class = self~class
-  files = .array~new(names~items)
-  do name over names
-    files~append(class~new(name, self))
+  files = .nil
+  entries = self~list
+  if .nil \== entries then do
+    files = .array~new(entries~items)
+    do entry over entries
+      files~append(self~class~new(entry, self))
+    end
   end
   return files
 

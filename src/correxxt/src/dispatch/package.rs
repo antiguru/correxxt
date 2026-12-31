@@ -354,20 +354,16 @@ fn whole_argument(interp: &mut Interp, value: ObjRef) -> Option<i64> {
         .and_then(|number| number.whole_value(correxxt_num::ARGUMENT_DIGITS))
 }
 
-/// The "incorrect method list" error for an option name `~options` does not
-/// accept, in two spellings: the list a no-value send names and the list a
-/// setting send names are not the same set.
+/// The error 93.914 for an option name that `~options` does not accept. It
+/// lists the names that do, which `class.package.options.names` gives: `All`
+/// only a setting send accepts, and `X` only a send without a value.
 fn unknown_option(name: &[u8], setting: bool) -> Failure {
-    let list = if setting {
-        "\"A[ll], D[igits], E[rror], FA[ilure], FO[rm], FU[zz], I[nitialOptions], \
-         L[ostdigits], NU[meric], NOS[tring], NOT[ready], NOV[alue], P[rolog], \
-         R[esetOptions], S[etOptions] or T[race]\""
-    } else {
-        "\"D[igits], E[rror], FA[ilure], FO[rm], FU[zz], I[nitialOptions], L[ostdigits], \
-         NU[meric], NOS[tring], NOT[ready], NOV[alue], P[rolog], R[esetOptions], \
-         S[etOptions], T[race] or X[explicitlyDefined]\""
-    };
-    Raised::method_argument_not_in_list(1, list, name).into()
+    let last = if setting { "ALL" } else { "X" };
+    let list = format!(
+        "DIGITS, FORM, FUZZ, TRACE, NUMERIC, ERROR, FAILURE, LOSTDIGITS, NOSTRING, NOTREADY, \
+         NOVALUE, PROLOG, RESET, INITIALPACKAGESETTINGS, SETPACKAGESETTINGS, or {last}"
+    );
+    Raised::method_argument_not_in_list(1, &list, name).into()
 }
 
 /// The override settings a package compiled while the override count is not

@@ -34,8 +34,11 @@
 
 -- r[class.datetime.today]
 ::method today class
-  use strict arg offset = (time('O') / 60000000)
-  return self~fromStandardDate(date('S'), , offset)
+  numeric digits 18
+  -- One clause reads the day and the zone, so both are of the same moment.
+  parse value date('S') time('O') with day zone
+  use strict arg minutes = (zone / 60000000)
+  return self~fromStandardDate(day, , minutes)
 
 -- r[class.datetime.fromdate]: the B form.
 ::method fromBaseDate class
@@ -583,7 +586,7 @@ whole: procedure
       when 'START'~caselessAbbrev(timeOption, 1) then nop
       when 'END'~caselessAbbrev(timeOption, 1) then count += daySize - 1
       when 'RESPECT'~caselessAbbrev(timeOption, 1) then count += stamp // daySize
-      otherwise raise syntax 40.920 array('StartOf/EndOf', 'TimeOption', 'Respect, Start or End', timeOption)
+      otherwise raise syntax 40.920 array('STARTOF or ENDOF', 'timeOption', 'START, END, or RESPECT', timeOption)
     end
   if count < 0 | count >= limit then signal outside
   answer = self~class~new(count, self~offset)
