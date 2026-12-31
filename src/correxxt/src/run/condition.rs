@@ -241,7 +241,7 @@ impl Interp {
         {
             write
                 .refused
-                .push(crate::command::environments::RefusedWrite {
+                .get_or_insert_with(|| crate::redirect::RefusedWrite {
                     name: name.to_vec(),
                     stream,
                     result,

@@ -2,7 +2,7 @@
 element: "Directory"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > Directory Class; Builtin Classes > Collection Classes > Directory Class > new (Class Method); Builtin Classes > Collection Classes > Directory Class > []; Builtin Classes > Collection Classes > Directory Class > []=; Builtin Classes > Collection Classes > Directory Class > allIndexes; Builtin Classes > Collection Classes > Directory Class > allItems; Builtin Classes > Collection Classes > Directory Class > at; Builtin Classes > Collection Classes > Directory Class > empty; Builtin Classes > Collection Classes > Directory Class > entry; Builtin Classes > Collection Classes > Directory Class > hasEntry; Builtin Classes > Collection Classes > Directory Class > hasIndex; Builtin Classes > Collection Classes > Directory Class > hasItem; Builtin Classes > Collection Classes > Directory Class > index; Builtin Classes > Collection Classes > Directory Class > isEmpty; Builtin Classes > Collection Classes > Directory Class > items; Builtin Classes > Collection Classes > Directory Class > makeArray; Builtin Classes > Collection Classes > Directory Class > put; Builtin Classes > Collection Classes > Directory Class > remove; Builtin Classes > Collection Classes > Directory Class > removeEntry; Builtin Classes > Collection Classes > Directory Class > removeItem; Builtin Classes > Collection Classes > Directory Class > setEntry; Builtin Classes > Collection Classes > Directory Class > setMethod; Builtin Classes > Collection Classes > Directory Class > supplier; Builtin Classes > Collection Classes > Directory Class > unknown; Builtin Classes > Collection Classes > Directory Class > unsetMethod"
-deviations: [33, 109, 118, 123, 319]
+deviations: [33, 109, 118, 123, 326]
 ---
 
 # Directory
@@ -1340,20 +1340,24 @@ request ARRAY
 held
 ```
 
-r[class.directory.makearray.deviation.319]
+r[class.directory.makearray.deviation.326]
 Where a method that `setMethod` associated returns nothing, the array that
 [`allItems`](r:class.directory.makearray) answers holds `.nil` for it, the
-answer of [`at`](r:class.directory.at) and of the supplier (Deviation 319).
-ooRexx leaves its place in the array empty, so that the array counts one item
-and has no index.
+answer of [`at`](r:class.directory.at) and of the supplier (Deviation 326).
+ooRexx leaves its place in the array empty, so that `items` counts the place,
+`hasIndex` answers 0 for it and a DO OVER leaves it out.
 
 ```rexx
 d = .directory~new
 d~setMethod('A', .method~new('', 'x = 1'))
 a = d~allItems
 say a~items a~hasIndex(1) d~at('A') d~supplier~item
+do item over a
+  say 'over' item
+end
 ```
 
 ```output
 1 1 The NIL object The NIL object
+over The NIL object
 ```

@@ -2,7 +2,7 @@
 element: "Stream"
 kind: class
 rexxref: "Builtin Classes > Stream Classes > Stream Class; Builtin Classes > Stream Classes > Stream Class > new (Inherited Class Method); Builtin Classes > Stream Classes > Stream Class > arrayIn; Builtin Classes > Stream Classes > Stream Class > arrayOut; Builtin Classes > Stream Classes > Stream Class > charIn; Builtin Classes > Stream Classes > Stream Class > charOut; Builtin Classes > Stream Classes > Stream Class > chars; Builtin Classes > Stream Classes > Stream Class > close; Builtin Classes > Stream Classes > Stream Class > command; Builtin Classes > Stream Classes > Stream Class > description; Builtin Classes > Stream Classes > Stream Class > flush; Builtin Classes > Stream Classes > Stream Class > init; Builtin Classes > Stream Classes > Stream Class > lineIn; Builtin Classes > Stream Classes > Stream Class > lineOut; Builtin Classes > Stream Classes > Stream Class > lines; Builtin Classes > Stream Classes > Stream Class > makeArray; Builtin Classes > Stream Classes > Stream Class > open; Builtin Classes > Stream Classes > Stream Class > position; Builtin Classes > Stream Classes > Stream Class > qualify; Builtin Classes > Stream Classes > Stream Class > query; Builtin Classes > Stream Classes > Stream Class > say; Builtin Classes > Stream Classes > Stream Class > seek; Builtin Classes > Stream Classes > Stream Class > state; Builtin Classes > Stream Classes > Stream Class > string; Builtin Classes > Stream Classes > Stream Class > supplier; Builtin Classes > Stream Classes > Stream Class > uninit"
-deviations: [40, 55, 58, 59, 109, 135, 139, 140, 142, 183, 206]
+deviations: [40, 55, 58, 59, 109, 135, 139, 140, 142, 183, 206, 320]
 ---
 
 # Stream
@@ -3493,4 +3493,30 @@ bad: say 'SYNTAX' condition('o')~code
 SYNTAX 98.907
 SYNTAX 98.907
 SYNTAX 98.907
+```
+
+r[class.stream.chars.deviation.320]
+A stream that holds characters which its device refuses reads nothing, as [the
+rule of a failed write](r:bif.stream.write.failed.read) says, also where
+`chars` has found that a character is there to read (Deviation 320). ooRexx
+answers that one character to the next `charIn`, and only then fails. `arrayIn`
+of characters [sends `chars` first](r:class.stream.arrayin.sends), so its array
+is empty here and has one item on ooRexx.
+
+```rexx
+s = .stream~new('/dev/full')
+s~open('both')
+s~charOut('abc')
+say s~chars s~state
+say length(s~charIn) s~state
+s = .stream~new('/dev/full')
+s~open('both')
+s~charOut('abc')
+say s~arrayIn('C')~items s~state
+```
+
+```output
+1 READY
+0 ERROR
+0 ERROR
 ```
