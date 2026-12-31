@@ -1182,9 +1182,8 @@ mod detached_tests {
         assert!(state(&heap, reference).local);
         assert!(copy.detached_with_local_streams().is_none());
 
-        for change in [
-            (|s: &mut crate::StreamState| s.handle = Some(StandardStream::Out))
-                as fn(&mut crate::StreamState),
+        let changes: [fn(&mut crate::StreamState); 9] = [
+            |s| s.handle = Some(StandardStream::Out),
             |s| s.descriptor = true,
             |s| s.status = StreamStatus::Unknown,
             |s| s.name = b"other".to_vec(),
@@ -1196,7 +1195,8 @@ mod detached_tests {
                 let file = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
                 s.open = Some(crate::OpenFile::new(file, 0, false, false));
             },
-        ] {
+        ];
+        for change in changes {
             let mut bad = ready_stdout();
             change(&mut bad);
             let mut heap = Heap::new();
