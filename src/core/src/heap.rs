@@ -239,13 +239,18 @@ impl Heap {
     fn detach_with_local(&self, local: bool) -> Option<Heap> {
         // Its other fields are checked above, in a build with `--cfg sendable_refs`.
         let mut copy = self.clone();
+        let mut held_bytes = 0;
         for (source, slot) in self.slots.iter().zip(&mut copy.slots) {
-            if let (Slot::Live { object: source, .. }, Slot::Live { object, .. }) = (source, slot)
-                && !object.body.detach(&source.body, local)
-            {
-                return None;
+            if let (Slot::Live { object: source, .. }, Slot::Live { object, .. }) = (source, slot) {
+                if !object.body.detach(&source.body, local) {
+                    return None;
+                }
+                // Cloning may shrink a body's reserved capacity. Count the
+                // bytes held by the copy, not those held by the source.
+                held_bytes += object.body.held_bytes();
             }
         }
+        copy.held_bytes = held_bytes;
         Some(copy)
     }
 
@@ -1121,6 +1126,21 @@ mod detached_tests {
             panic!("the native object is gone");
         };
         assert_eq!(native.string_value(), &*text);
+    }
+
+    #[test]
+    fn detached_heaps_account_for_cloned_body_capacity() {
+        let mut slots = Vec::with_capacity(64);
+        slots.push(Some(ObjRef::NIL));
+        let mut heap = Heap::new();
+        let array = heap.alloc_immortal(BehaviourId::ARRAY, Body::array(slots));
+        for mut copy in [
+            heap.detached().unwrap(),
+            heap.detached_with_local_streams().unwrap(),
+        ] {
+            assert_eq!(copy.held_bytes, copy.get(array).unwrap().body.held_bytes());
+            copy.collect(&RootSet::new());
+        }
     }
 
     #[test]

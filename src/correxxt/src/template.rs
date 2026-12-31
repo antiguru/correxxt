@@ -562,6 +562,14 @@ mod tests {
             assert!(local_candidate(&a));
             assert!(adopt(&mut a, true));
             assert!(adopt(&mut b, true));
+            // Check before route lookup can lazily mint an owed entry.
+            assert!(a.bootstrap_stdout.is_some());
+            assert!(a.bootstrap_stderr.is_some());
+            assert!(b.bootstrap_stdout.is_some());
+            assert!(b.bootstrap_stderr.is_some());
+            // Exercise the first sweep with every adopted root in place.
+            a.collect_now();
+            b.collect_now();
             let names: &[&[u8]] = &[
                 b"SYSCARGS",
                 b"STDIN",

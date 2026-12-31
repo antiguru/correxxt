@@ -227,10 +227,9 @@ const _: fn(&Body) = |body| {
                 Some(NativeState::Text(bytes)) => sendable(bytes),
                 Some(NativeState::Package(state)) => sendable(state),
                 Some(NativeState::Executable(package)) => sendable(package),
+                Some(NativeState::Stream(state)) => sendable(state),
                 // Refused.
-                Some(
-                    NativeState::Stream(_) | NativeState::Pointer(_) | NativeState::Extension(_),
-                ) => {}
+                Some(NativeState::Pointer(_) | NativeState::Extension(_)) => {}
             }
         }
         Body::Native(object) => {
