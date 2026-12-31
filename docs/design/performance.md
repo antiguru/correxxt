@@ -74,10 +74,12 @@ loop retired about 3,800 instructions at `73a74f5`, 2,200 of them around the bod
 send took 270, building the activation 940, switching the driver to the callee's body and back 560,
 and ending the activation and delivering the answer 450. Two methods sent in turn cost more: the
 name and the plan were kept for the last send only, so every send allocated its name and hashed for
-its plan. In a parser written in Rexx, 82% of the sends did. Keeping the name on the body's plan,
+its plan. In an exploratory, unpublished parser workload written in Rexx, 82% of the sends did.
+The exact workload and invocation are not included here, so this observation is not independently
+reproducible from the repository. Keeping the name on the body's plan,
 finding the plan by index and reusing ended calls' argument lists brought the 940 to 670, or from
-1,230 to 670 for two methods in turn. That saved 5% on the first shape, 12% on the second and 6% on
-the parser. The rest is spread over some forty field writes with nothing that stands out, so the
+1,230 to 670 for two methods in turn. That saved 5% on the first shape, 12% on the second and an
+exploratory 6% on the unpublished parser workload. The rest is spread over some forty field writes with nothing that stands out, so the
 switch between bodies is the next place to look.
 
 ## Tried and rejected
