@@ -3205,9 +3205,9 @@ and the other answers. A receiver that lacks a message which a set operation of
 `allItems` and `allIndexes` treat every receiver that lacks the entry, the string
 value or the message alike ([rule](r:class.object.borrowed-native.deviation.319)).
 On ooRexx the class of the receiver decides: `delete` raises `SYNTAX 93.966` for an
-empty `Queue` where ours answers `.nil`, `||` answers for a `Stem` where ours raises
-NOSTRING, and `allItems` answers `ITEMS` for a `Directory` where ours raises `SYNTAX
-97.1`. Ruled by the owner on 2026-12-30 (#2311) and 2026-12-31.
+empty `Queue` and answers `.nil` here, `||` answers for a `Stem` and raises NOSTRING
+here, and `allItems` answers `ITEMS` for a `Directory` and raises `SYNTAX 97.1` here.
+Ruled by the owner on 2026-12-30 (#2311) and 2026-12-31.
 
 ## 320. A character found before a write fails
 
@@ -3223,8 +3223,8 @@ A class object keeps a method that `setMethod` gave it when it or one of its
 superclasses inherits a mixin class or gives one up with `uninherit`
 ([rule](r:class.methods.deviation.323)). In ooRexx the method is gone, without an
 error, though it stays after a `define`, a `delete` and a `subclass`, and an
-instance keeps its own methods after all of them. Ruled by the owner on
-2026-12-30.
+instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
+owner on 2026-12-30.
 
 ## 326. The value of a Directory's method that returns nothing
 
