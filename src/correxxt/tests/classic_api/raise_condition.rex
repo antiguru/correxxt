@@ -97,12 +97,12 @@ byObject: procedure
 
 /* Raises it in a routine with the option, after the clause `before`. */
 strictly: procedure
-  use arg t, object, before
+  use arg t, given, before
   signal on syntax name shown
-  source = .array~of("use arg t, object", before, "t~TestRaiseConditionObject(object)", -
-    "return 'nothing'", "taken: return 'the trap took' condition('C') rc", -
-    "::options error syntax")
-  say " " .routine~new("strict", source)~call(t, object)
+  code = "use strict arg t, given;" before"; t~TestRaiseConditionObject(given); return 'nothing'"
+  handler = "taken: return 'the trap took' condition('C') 'and rc' rc"
+  careful = .routine~new("careful", .array~of(handler, "::options error syntax")~~insert(code, .nil))
+  say " " careful~call(t, given)
   return
 
 shown:

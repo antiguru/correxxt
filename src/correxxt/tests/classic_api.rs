@@ -3651,22 +3651,37 @@ fn call_routine_runs_without_a_rexx_caller() {
     );
     assert_eq!(
         stdout,
-        "condition: sandbags 1 USER FLOOD rising north\n\
-         condition: The NIL object 1 USER FLOOD falling The NIL object\n\
-         condition: The NIL object 1 USER FLOOD steady The NIL object\n\
-         condition: The NIL object 1 USER FLOOD passed on The NIL object\n\
-         condition: evacuated 1 USER FLOOD over The NIL object\n\
-         condition: The NIL object 1 USER FLOOD from inside The NIL object\n\
-         native: SYNTAX 88.907 3\n\
-         \x20 frame: ROUTINE 1 1\n\
-         \x20 frame: METHOD 0 1\n\
-         \x20 frame: PROGRAM 0 0\n\
-         rexx: SYNTAX 41.1 2 rr 3\n\
-         \x20 frame: ROUTINE 2 0\n\
-         \x20 frame: METHOD The NIL object 1\n\
-         \x20 frame: PROGRAM 24 0\n\
+        "ending []\n\
+         \x20 alone: result The NIL object raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 own trap: result The NIL object raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 passed on: result The NIL object raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 internal: result The NIL object raised 1 USER FLOOD / rising / The NIL object\n\
+         ending [additional ('north')]\n\
+         \x20 alone: result The NIL object raised 1 USER FLOOD / rising / north\n\
+         \x20 own trap: result The NIL object raised 1 USER FLOOD / rising / north\n\
+         \x20 passed on: result The NIL object raised 1 USER FLOOD / rising / north\n\
+         \x20 internal: result The NIL object raised 1 USER FLOOD / rising / north\n\
+         ending [return 'sandbags']\n\
+         \x20 alone: result sandbags raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 own trap: result sandbags raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 passed on: result sandbags raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 internal: result dry raised 0 The NIL object / The NIL object / The NIL object\n\
+         ending [exit 'evacuated']\n\
+         \x20 alone: result evacuated raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 own trap: result evacuated raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 passed on: result evacuated raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 internal: result evacuated raised 1 USER FLOOD / rising / The NIL object\n\
+         SYNTAX 88.907 with 3 frames\n\
+         \x20 0 ROUTINE without a context of the routine\n\
+         \x20 1 METHOD without a context\n\
+         \x20 2 PROGRAM at 19\n\
+         SYNTAX 41.1 with 3 frames\n\
+         \x20 0 ROUTINE at 2 of the routine\n\
+         \x20 1 METHOD without a context\n\
+         \x20 2 PROGRAM at 19\n\
+         the Rexx one is at 2 of gauge\n\
          variables: The NIL object The NIL object The NIL object 0 0 0 144 mine\n\
-         syntax: 34 1\n"
+         syntax: 36 1\n"
     );
 }
 
@@ -3684,18 +3699,18 @@ fn decode_condition_info_gives_what_the_structure_declares() {
     );
     assert_eq!(
         stdout,
-        "USER BOOM | 0 | 0 | d | The NIL object | 0\n\
-         NOTREADY | 0 | 0 | n | The NIL object | 0\n\
-         ERROR | 0 | 5 |  | The NIL object | 0\n\
+        "SYNTAX | 41001 | 41 |  | array of 1 | 0\n\
+         FAILURE | 0 | -9 |  | The NIL object | 0\n\
          ERROR | 0 | 0 |  | The NIL object | 0\n\
-         ERROR | 0 | -3 |  | The NIL object | 0\n\
-         ERROR | 0 | 127 |  | The NIL object | 0\n\
+         ERROR | 0 | 255 |  | The NIL object | 0\n\
          ERROR | 0 | 0 |  | The NIL object | 0\n\
-         FAILURE | 0 | -1 |  | The NIL object | 0\n\
-         USER BOOM | 0 | 0 |  | array of 2 | 0\n\
-         USER BOOM | 0 | 0 | 5 | The NIL object | 0\n\
-         USER BOOM | 0 | 0 | 1 | The NIL object | 0\n\
-         SYNTAX | 41001 | 41 |  | array of 1 | 0\n"
+         ERROR | 0 | -40 |  | The NIL object | 0\n\
+         ERROR | 0 | 3 |  | The NIL object | 0\n\
+         USER JAM | 0 | 0 | 42 | The NIL object | 0\n\
+         USER JAM | 0 | 0 | top | The NIL object | 0\n\
+         USER JAM | 0 | 0 |  | array of 3 | 0\n\
+         NOTREADY | 0 | 0 | no paper | The NIL object | 0\n\
+         USER JAM | 0 | 0 | stuck | The NIL object | 0\n"
     );
 }
 
@@ -3787,8 +3802,8 @@ fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
              \x20 SYNTAX at 94 traceback List code=93.948 rc=93 description= additional=2 from 1 propagated=1 errortext=⟨93⟩ message=⟨93.948¦1¦Directory⟩\n\
              \x20 SYNTAX at 93 traceback List code=93.911 rc=93 description= additional=1 from 1 propagated=1 errortext=⟨93⟩ message=⟨93.911¦1⟩\n\
              - ::OPTIONS ERROR SYNTAX in the caller\n\
-             \x20 SYNTAX at 3 traceback List code=98.970 rc=98 description= additional=2 from ring twice propagated=1 errortext=⟨98⟩ message=⟨98.970¦ring twice¦⟩\n\
-             \x20 the trap took ERROR 127\n\
+             \x20 SYNTAX at 1 traceback List code=98.970 rc=98 description= additional=2 from ring twice propagated=1 errortext=⟨98⟩ message=⟨98.970¦ring twice¦⟩\n\
+             \x20 the trap took ERROR and rc 127\n\
              \x20 nothing\n"
         )
     );
@@ -3830,8 +3845,9 @@ fn load_package_from_data_is_found_by_requires() {
         stdout,
         "the pantry opens\n\
          Package pantry-of-the-day.cls 1\n\
-         toast thick\n\
-         toast again thick\n\
+         breakfast thick\n\
+         lunch thick\n\
+         supper thick\n\
          pantry-of-the-day.cls 1\n\
          the cellar opens\n\
          cellar.cls 0\n"

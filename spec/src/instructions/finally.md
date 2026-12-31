@@ -525,8 +525,8 @@ take a condition the clause raises. A RAISE without RETURN or EXIT in the clause
 ends it as well, as RAISE does, and what was waiting is lost.
 
 ```rexx
-say f()
-signal on syntax
+say 'to pay:' price('tea')
+signal on syntax name late
 do
   x = 1/0
 finally
@@ -534,19 +534,23 @@ finally
   y = 'a' + 1
 end
 exit
-f: procedure
-  signal on syntax
+late: say 'not reached'
+exit
+price: procedure
+  parse arg item
+  signal on syntax name unpriced
   do
-    return 'result'
+    return 3
   finally
-    x = 1/0
+    tax = item * 0.2
+    say 'not reached'
   end
-syntax:
-  return 'error' rc 'instead of the result'
+unpriced:
+  return 'nothing, for error' rc
 ```
 
 ```output rc=215
-error 42 instead of the result
+to pay: nothing, for error 41
 cleanup
 ```
 

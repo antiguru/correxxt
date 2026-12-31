@@ -1312,10 +1312,10 @@ nothing.
 
 ```rexx
 o = .w~new
-say o~send('hello', 'W', 'F')
-say o~send('HeLLo', 'W', 'F')
+say o~send('route', 'Chur', 'Bern')
+say o~send('RouTe', 'Chur', 'Bern')
 say o~send('count') '|' o~send('count', 1, , 3) '|' o~send('count', 1, )
-say o~send(.array~of('hello', .w), 'A', 'B')
+say o~send(.array~of('route', .w), 'Genf', 'Thun')
 u = .watcher~new
 say u~send('nosuchzz', 1, 2)
 say o~send('inside', 'secret') o~send('pack')
@@ -1342,9 +1342,9 @@ try:
 bad: say arg(1) '=>' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ::method secret private
@@ -1362,10 +1362,10 @@ bad: say arg(1) '=>' condition('o')~code
 ```
 
 ```output
-Hello W, I am F
-Hello W, I am F
+from Chur to Bern
+from Chur to Bern
 0 | 0 0 0 | 3 | 1 0 1 | 1 | 1 0 0
-Hello A, I am B
+from Genf to Thun
 unknown NOSUCHZZ 2
 secret ran pack ran
 ran 12 a ran 12 b ran 12 c
@@ -1491,7 +1491,7 @@ of them, as [the precedence rule](r:conv.error.precedence) says.
 
 ```rexx
 o = .w~new
-say o~sendWith('hello', .array~of('W', 'F'))
+say o~sendWith('route', .array~of('Chur', 'Bern'))
 say o~sendWith('count', .array~of(1, , 3))
 say o~sendWith('count', .array~new(3)~~put(5, 2))
 say o~sendWith('count', .array~new(3))
@@ -1514,9 +1514,9 @@ try:
 bad: say arg(1) '=>' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ::class holder
@@ -1525,7 +1525,7 @@ bad: say arg(1) '=>' condition('o')~code
 ```
 
 ```output
-Hello W, I am F
+from Chur to Bern
 3 | 1 0 1
 2 | 0 1 0
 0 | 0 0 0
@@ -1587,7 +1587,7 @@ that no scheduling changes.
 
 ```rexx
 o = .w~new
-m = o~start('hello', 'W', 'F')
+m = o~start('route', 'Chur', 'Bern')
 say m~class~id m~result
 m = o~start(.array~of('count', .w), 1, , 3)
 say m~result
@@ -1613,16 +1613,16 @@ try:
 bad: say arg(1) '=>' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ::method nothing
 ```
 
 ```output
-Message Hello W, I am F
+Message from Chur to Bern
 3 | 1 0 1
 1
 Message Message
@@ -1645,7 +1645,7 @@ The errors of the array are raised at the call, with two differences from
 
 ```rexx
 o = .w~new
-m = o~startWith('hello', .array~of('W', 'F'))
+m = o~startWith('route', .array~of('Chur', 'Bern'))
 say m~class~id m~result
 m = o~startWith('count', .array~of(1, , 3))
 say m~result
@@ -1663,15 +1663,15 @@ try:
 bad: say arg(1) '=>' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ```
 
 ```output
-Message Hello W, I am F
+Message from Chur to Bern
 3 | 1 0 1
 o~startWith => 88.901
 o~startWith("count") => 93.903

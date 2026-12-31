@@ -1653,23 +1653,21 @@ syntax:
   return condition('o')~code
 ::class changer
 ::method init
-  expose array change done
-  use arg array, change
-  done = .false
+  expose victim way due
+  use strict arg victim, way
+  due = .true
 ::method compare
-  expose array change done
-  use arg left, right
-  if \done then do
-    done = .true
-    select case change
-      when 'remove' then array~remove(5)
-      when 'empty' then array~empty
-      when 'delete' then array~delete(1)
-      when 'append' then array~append(0)
-      when 'error' then raise syntax 93.900 array ('no comparison')
-    end
+  expose victim way due
+  use strict arg one, other
+  if due then select case way
+    when 'remove' then victim~remove(4)
+    when 'empty' then victim~empty
+    when 'delete' then victim~delete(2)
+    when 'append' then victim~append(0)
+    otherwise raise syntax 93.900 array('stop')
   end
-  return left - right
+  due = .false
+  return sign(one - other)
 ::class it
 ::method compareTo
   .local~n = .n + 1

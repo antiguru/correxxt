@@ -1,31 +1,33 @@
+/* A RAISE with each ending: as the routine's only clause, in a routine with a
+   trap for it, passed on by that trap, and in an internal routine. */
 t = .methodtester~new
-sources = .array~of( -
-  "raise user flood description 'rising' additional ('north') return 'sandbags'", -
-  "signal on user flood; raise user flood description 'falling'; flood: return 'taken'", -
-  "raise user flood description 'steady'", -
-  .array~of("signal on user flood", "call upstream", "return 'not reached'", -
-    "flood: raise propagate", "::routine upstream", "  raise user flood description 'passed on'"), -
-  "raise user flood description 'over' exit 'evacuated'", -
-  .array~of("call upstream", "return 'not reached'", "upstream: procedure", -
-    "  raise user flood description 'from inside'"))
 signal on user flood name again
-do source over sources
-  report = t~TestCallRoutineCondition(.routine~new("r", source), .array~new)
-  say 'condition:' report[1] report[2] report[3] report[4] report[5]
+do ending over "", "additional ('north')", "return 'sandbags'", "exit 'evacuated'"
+  say "ending" "["ending"]"
+  clause = "raise user flood description 'rising'" ending
+  call attempt "alone", clause
+  call attempt "own trap", "signal on user flood;" clause"; flood: return 'taken'"
+  call attempt "passed on", .array~of("signal on user flood", "call upstream", -
+    "return 'dry'", "flood: raise propagate", "::routine upstream", clause)
+  call attempt "internal", .array~of("call upstream", "return 'dry'", "upstream: procedure", clause)
 end
 signal off user flood
-r = .context~package~findRoutine("ONEINTARG")
-c = t~TestCallRoutineConditionObject(r, .array~of("abc"))
-say 'native:' c~condition c~code c~stackFrames~items
-do f over c~stackFrames
-  say '  frame:' f~type (f~executable == r) (f~context == .nil)
+
+/* The condition objects of a native routine and of a Rexx one. */
+own = .array~of("height = 'wet'", "return height + 1")
+do r over .context~package~findRoutine("ONEINTARG"), .routine~new("gauge", own)
+  c = t~TestCallRoutineConditionObject(r, .array~of("deep"))
+  say c~condition c~code "with" c~stackFrames~items "frames"
+  do with index depth item f over c~stackFrames
+    kind = f~type
+    if .nil \== f~line then kind = kind "at" f~line
+    if f~context == .nil then kind = kind "without a context"
+    if f~executable == r then kind = kind "of the routine"
+    say " " depth kind
+  end
 end
-r = .routine~new("rr", .array~of("nop", "x = 1 + 'a'"))
-c = t~TestCallRoutineConditionObject(r, .array~new)
-say 'rexx:' c~condition c~code c~position c~program c~stackFrames~items
-do f over c~stackFrames
-  say '  frame:' f~type f~line (f~context == .nil)
-end
+say "the Rexx one is at" c~position "of" c~program
+
 x = 'mine'
 r = .context~package~findRoutine("CALLERVARIABLES")
 report = t~TestCallRoutine(r, .array~of("X"))
@@ -38,6 +40,13 @@ exit
 syntax:
 say 'syntax:' condition('o')~position condition('o')~stackFrames~items
 exit
+
+/* Runs the source from native code and shows what is kept of its condition. */
+attempt:
+  report = t~TestCallRoutineCondition(.routine~new("gauge", arg(2)), .array~new)
+  say " " arg(1)": result" report[1] "raised" report[2] report[3] "/" report[4] "/" report[5]
+  return
+
 ::requires 'METHODPackage.cls'
 ::routine oneIntArg EXTERNAL "LIBRARY orxfunction TestOneIntArg"
 ::routine callerVariables EXTERNAL "LIBRARY orxfunction TestCallerVariables"
