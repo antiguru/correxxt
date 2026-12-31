@@ -2920,8 +2920,8 @@ impl Interp {
 }
 
 /// The argument lists of ended activations, by length, kept for the next
-/// activations entered with as many arguments: a call made again and again
-/// allocates none, whatever calls run in between.
+/// activations entered with as many arguments. Repeated calls with a kept
+/// length can reuse a list regardless of calls with other lengths in between.
 #[derive(Default)]
 struct SpareArguments([Vec<Rc<[Option<ObjRef>]>>; SpareArguments::LENGTHS]);
 
@@ -2937,9 +2937,9 @@ impl SpareArguments {
         self.0.get_mut(length.wrapping_sub(1))
     }
 
-    /// Keeps `arguments`, whose activation has ended. Something may hold them
-    /// still: the call's own convention for a moment, or a stack frame the
-    /// program kept. [`SpareArguments::reuse`] finds out.
+    /// Keeps `arguments` whose activation has ended. The call's own convention
+    /// may still share the list for a moment; [`SpareArguments::reuse`] only
+    /// overwrites a uniquely owned list.
     #[inline]
     fn keep(&mut self, arguments: Rc<[Option<ObjRef>]>) {
         if let Some(lists) = self.of_length(arguments.len())

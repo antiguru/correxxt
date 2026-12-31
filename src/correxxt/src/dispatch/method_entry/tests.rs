@@ -372,9 +372,8 @@ fn sends_of_different_methods_in_turn_reuse_their_argument_lists() {
     );
 }
 
-/// An argument list something still holds after its call is not written over
-/// by later calls of as many arguments, and an omitted argument is not the
-/// value an earlier call left in its place.
+/// A retained stack frame keeps its copied arguments across later sends.
+/// An omitted argument is not the value an earlier call left in its place.
 #[test]
 fn a_held_argument_list_outlives_later_sends() {
     let lists = said(
@@ -405,6 +404,7 @@ fn a_held_argument_list_outlives_later_sends() {
 
 /// What runs after a `REPLY` reads the arguments its method was entered with,
 /// while the sender goes on to send as many arguments to other methods.
+/// This checks the still-live replying activation, not a shared ended list.
 #[test]
 fn a_method_reads_its_own_arguments_after_a_reply() {
     let seen = said(
