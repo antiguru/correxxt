@@ -97,6 +97,9 @@ pub static PROGRAMS: &[&str] = &[
     "bigdigits",
     // Conditions that a `SIGNAL ON` and a `CALL ON` trap take.
     "traps",
+    // Short methods that send one another in turn, where `dispatch` and
+    // `sendloop` send one method over and over.
+    "exprtree",
 ];
 
 /// Programs in `bench/programs/` that the criterion harness deliberately does

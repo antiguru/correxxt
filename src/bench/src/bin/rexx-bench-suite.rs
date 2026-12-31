@@ -129,6 +129,10 @@ const AXES: &[Axis] = &[
         role: Role::Loop,
     },
     Axis {
+        name: "exprtree",
+        role: Role::Loop,
+    },
+    Axis {
         name: "extcall",
         role: Role::Loop,
     },

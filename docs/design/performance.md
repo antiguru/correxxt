@@ -45,6 +45,7 @@ budget is a small whole-process percentage per program, so cumulative drift is v
 ## The bench suite
 
 `bench/programs/` holds one program per dimension: `dispatch`, `dispatchclass`, `sendloop`,
+`exprtree` (short methods that send one another in turn),
 `varlookup`, `compound`, `strings`, `arith`, `bigdigits` (`NUMERIC DIGITS 1000`), `textnum`,
 `decloop`, `decrender`, `parse`, `alloc`, `alloc4c`, `churn`, `heapshape` (full-GC pause), `nop`
 and `assign` (per-clause cost), `fibcall`,
@@ -74,10 +75,10 @@ loop retired about 3,800 instructions at `73a74f5`, 2,200 of them around the bod
 send took 270, building the activation 940, switching the driver to the callee's body and back 560,
 and ending the activation and delivering the answer 450. Two methods sent in turn cost more: the
 name and the plan were kept for the last send only, so every send allocated its name and hashed for
-its plan. In a parser written in Rexx, 82% of the sends did. Keeping the name on the body's plan,
+its plan. In `exprtree`, 82% of the sends did. Keeping the name on the body's plan,
 finding the plan by index and reusing ended calls' argument lists brought the 940 to 670, or from
-1,230 to 670 for two methods in turn. That saved 5% on the first shape, 12% on the second and 6% on
-the parser. The rest is spread over some forty field writes with nothing that stands out, so the
+1,230 to 670 for two methods in turn. That saved 5% on the first shape, 12% on the second and 7% on
+`exprtree`. The rest is spread over some forty field writes with nothing that stands out, so the
 switch between bodies is the next place to look.
 
 ## Tried and rejected
