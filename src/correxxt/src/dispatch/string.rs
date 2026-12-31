@@ -1457,6 +1457,9 @@ fn native_string_x2c(
 ) -> Result<Option<ObjRef>, Failure> {
     let rendered = interp.render(receiver);
     let bytes = rendered.text(interp);
+    if let Some(inline) = crate::builtin::convert::x2c_inline_pair(bytes) {
+        return Ok(Some(inline));
+    }
     let out = crate::builtin::convert::x2c_bytes(bytes)?;
     Ok(Some(interp.text_built(out)))
 }

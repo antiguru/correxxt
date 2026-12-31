@@ -37,6 +37,13 @@ fn refuse(interp: &mut Interp, value: ObjRef, raise: impl Fn(&[u8]) -> Raised) -
 /// The whole number that `value` is, by way of its string value where it is another object
 /// (r[conv.string.object]). `None` where it is none of up to 18 digits.
 fn whole_number(interp: &mut Interp, value: ObjRef) -> Result<Option<i64>, Failure> {
+    // Match the builtin path: a tagged integer already holds the whole
+    // number. Values needing the rounding rule still take the full path.
+    if let correxxt_core::Decoded::SmallInt(small) = value.decode()
+        && let Some(whole) = correxxt_num::whole_i64(small, WHOLE_DIGITS)
+    {
+        return Ok(Some(whole));
+    }
     let number = match interp.to_number(value) {
         Ok(number) => Some(number),
         Err(_) => interp.requested_argument_number(value)?,

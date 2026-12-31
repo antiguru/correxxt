@@ -233,3 +233,32 @@ fn a_number_past_the_addresses_is_the_largest_length() {
     let count = optional_non_negative_argument(interp, &args, 0);
     assert_eq!(count.ok(), Some(Some(expected)));
 }
+
+/// The guarded method fast path agrees with the full Number conversion,
+/// including above-18-digit tagged values that must still follow rounding.
+#[test]
+fn tagged_method_arguments_keep_the_whole_digit_rule() {
+    let mut interp = Interp::new();
+    for value in [
+        correxxt_core::SMALL_INT_MIN,
+        -1_000_000_000_000_000_000,
+        -999_999_999_999_999_999,
+        -1,
+        0,
+        1,
+        7,
+        50,
+        4096,
+        999_999_999_999_999_999,
+        1_000_000_000_000_000_000,
+        correxxt_core::SMALL_INT_MAX,
+    ] {
+        let handle = ObjRef::small_int(value).expect("a tagged integer");
+        let expected = correxxt_num::Number::from_i64(value).whole_value(WHOLE_DIGITS);
+        assert_eq!(
+            whole_number(&mut interp, handle).expect("conversion"),
+            expected,
+            "{value}"
+        );
+    }
+}
