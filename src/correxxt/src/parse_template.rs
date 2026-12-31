@@ -66,16 +66,6 @@ fn unfolded(parse: &Parse, bytes: &[u8]) -> bool {
     }
 }
 
-/// Where one `PARSE` clause's templates get their strings.
-enum ParseStrings {
-    /// A single-string source. The slot empties on the first take, so a
-    /// template past the first parses the null string -- which is the rule
-    /// [`Interp::next_template`] wants and gets here for free.
-    One(Option<(SourceText, Option<ObjRef>)>),
-    /// `PARSE ARG`: the index of the argument the next template reads.
-    Arg(usize),
-}
-
 /// Where one template's parse string lives while its triggers walk it.
 enum SourceText {
     /// Bytes this walk owns, from [`Interp::parse_buffers`].
@@ -190,14 +180,6 @@ impl Interp {
     fn give_source(&mut self, source: SourceText) {
         if let Some(buffer) = source.into_buffer() {
             self.give_parse_buffer(buffer);
-        }
-    }
-
-    /// Hands back the string a template walk did not consume.
-    fn give_parse_strings(&mut self, strings: ParseStrings) {
-        match strings {
-            ParseStrings::One(Some((source, _))) => self.give_source(source),
-            ParseStrings::One(None) | ParseStrings::Arg(_) => {}
         }
     }
 
@@ -345,28 +327,6 @@ impl Interp {
         (piece, value)
     }
 
-    /// `PARSE ARG`'s string for the template at argument position `at`.
-    fn argument_text(
-        &mut self,
-        at: usize,
-        parse: &Parse,
-    ) -> Result<(SourceText, Option<ObjRef>), Failure> {
-        let argument = match self.activity.call_context.arguments.get(at) {
-            Some(Some(argument)) => Some(*argument),
-            Some(None) | None => None,
-        };
-        match argument {
-            // `PARSE ARG` converts each argument through the same
-            // initialisation the other sources reach, and traces no `>K>` of
-            // its own to disagree with.
-            Some(value) => {
-                let value = self.required_string_value(value)?;
-                Ok(self.source_text(value, parse))
-            }
-            None => Ok((SourceText::Owned(self.take_parse_buffer()), None)),
-        }
-    }
-
     /// One `PARSE` instruction: resolve the source, then walk the template.
     /// `evaluated` is the source already in hand: `PARSE VALUE`'s expression
     /// as the stream evaluated it, or a simple `PARSE VAR` name as the
@@ -405,20 +365,13 @@ impl Interp {
         evaluated: Option<ObjRef>,
     ) -> Result<(), Failure> {
         let indent = self.activity.clause_state.current_value_indent;
-        let mut strings = self.parse_strings(code, parse, indent, evaluated)?;
-        let (mut source, mut cursor) = self.next_template(&mut strings, parse, indent)?;
+        let source = self.parse_string(code, parse, indent, evaluated)?;
+        let (source, mut cursor) = self.open_template(source, parse, indent)?;
 
         for entry in &parse.template {
+            // A template with a comma is the compiled walk's.
             let Some(trigger) = entry else {
-                // The comma fence is a template boundary and not a trigger:
-                // it advances to the next parse string, which for `PARSE ARG`
-                // is the next argument and for every other source is the null
-                // string.
-                let (next_source, next_cursor) = self.next_template(&mut strings, parse, indent)?;
-                cursor = next_cursor;
-                let spent = std::mem::replace(&mut source, next_source);
-                self.give_source(spent);
-                continue;
+                return Err(Loud::parse_part_not_walked().into());
             };
             self.apply_trigger(code, trigger, parse.caseless, &source, &mut cursor, indent)?;
             // A refused line of the pattern stops the clause before the
@@ -436,7 +389,6 @@ impl Interp {
         // through `?` above drops its buffers instead, which is the same
         // trade every lender in this interpreter makes.
         self.give_source(source);
-        self.give_parse_strings(strings);
         self.serve_posted_halt();
         Ok(())
     }
@@ -524,28 +476,13 @@ impl Interp {
         value
     }
 
-    /// Steps to the next parse string, applying `UPPER`/`LOWER` and tracing
-    /// the result.
-    fn next_template(
+    /// Applies `UPPER`/`LOWER` to the parse string and traces the result.
+    fn open_template(
         &mut self,
-        strings: &mut ParseStrings,
+        (mut source, origin): (SourceText, Option<ObjRef>),
         parse: &Parse,
         indent: usize,
     ) -> Result<(SourceText, Cursor), Failure> {
-        let (mut source, origin) = match strings {
-            // A template past the single string parses the null string, and
-            // an empty `Vec` is that with nothing taken from the pool -- one
-            // of zero capacity is what `give_parse_buffer` declines to park
-            // anyway.
-            ParseStrings::One(source) => source
-                .take()
-                .unwrap_or((SourceText::Owned(Vec::new()), None)),
-            ParseStrings::Arg(index) => {
-                let at = *index;
-                *index += 1;
-                self.argument_text(at, parse)?
-            }
-        };
         // A borrowed string is one the fold leaves unchanged;
         // `Interp::source_text` is where that is decided.
         if let SourceText::Owned(buffer) = &mut source {
@@ -564,34 +501,22 @@ impl Interp {
         Ok((source, cursor))
     }
 
-    /// The strings this `PARSE` will consume, in template order, and the
-    /// source's own `>K>` line.
-    fn parse_strings(
+    /// The string this `PARSE` walks and the source's own `>K>` line. The
+    /// compiled walk hands over a `PARSE VAR` and a `PARSE VALUE` of a literal
+    /// alone.
+    fn parse_string(
         &mut self,
         code: &Code<'_>,
         parse: &Parse,
         indent: usize,
         evaluated: Option<ObjRef>,
-    ) -> Result<ParseStrings, Failure> {
-        // Which of the two the source produces is what decides whether the
-        // required-string protocol runs at all: a source that builds its own
-        // bytes never had an object to convert.
-        enum Subject {
-            Bytes(Vec<u8>),
-            Value(ObjRef),
-        }
+    ) -> Result<(SourceText, Option<ObjRef>), Failure> {
         let (keyword, value) = match &parse.source {
-            // `PARSE VALUE WITH template`, with no expression at all, is
-            // legal and parses the null string.
-            ParseSource::Value(None) => {
-                self.trace_literal(indent, b"");
-                ("VALUE", Subject::Bytes(Vec::new()))
-            }
             // Held by the register the compiled stream evaluated it into, for
             // the whole clause. The stream evaluates every `PARSE VALUE`'s
             // expression before the clause reaches this engine.
             ParseSource::Value(Some(_)) => match evaluated {
-                Some(value) => ("VALUE", Subject::Value(value)),
+                Some(value) => ("VALUE", value),
                 None => return Err(Loud::op_not_driven("a PARSE VALUE with no value").into()),
             },
             // An ordinary variable read, with everything that implies: `>C>`
@@ -607,50 +532,38 @@ impl Interp {
                         value
                     }
                 };
-                ("VAR", Subject::Value(value))
+                ("VAR", value)
             }
-            // No `>K>` line of any kind, and the one source with more than one
-            // string (the `ARG` source, which is the only one that does not
-            // trace a keyword result).
-            ParseSource::Arg => return Ok(ParseStrings::Arg(0)),
-            ParseSource::LineIn
+            ParseSource::Value(None)
+            | ParseSource::Arg
+            | ParseSource::LineIn
             | ParseSource::Pull
             | ParseSource::Source
             | ParseSource::Version => {
-                let (keyword, line) = self.source_line(&parse.source)?;
-                (keyword, Subject::Bytes(line))
+                return Err(Loud::op_not_driven("a PARSE source of the compiled walk").into());
             }
         };
-        let value = match value {
-            Subject::Bytes(bytes) => {
-                self.trace_parse_keyword(indent, keyword, &bytes)?;
-                (SourceText::Owned(bytes), None)
-            }
-            // **`>K>` names the object and the template walks the conversion.**
-            // `value` is traced and the same object is handed to the target,
-            // which asks for its string. With `trace r` over `parse value .K
-            // with a b` with a class-side `makeString` returning `'p q'`: `>K>
-            // "VALUE" => "The K class"` and then `>>> "p q"`.
-            Subject::Value(value) => {
-                // The rendering exists for that line and for nothing else, so
-                // it is taken under the line's own gate.
-                if self.traced_mode().results {
-                    let traced = self.traced_into_parse_buffer(value)?;
-                    let result = self.trace_parse_keyword(indent, keyword, &traced);
-                    self.give_parse_buffer(traced);
-                    result?;
-                }
-                let converted = self.required_string_value(value)?;
-                self.source_text(converted, parse)
-            }
-        };
-        Ok(ParseStrings::One(Some(value)))
+        // **`>K>` names the object and the template walks the conversion.**
+        // `value` is traced and the same object is handed to the target,
+        // which asks for its string. With `trace r` over `parse value .K
+        // with a b` with a class-side `makeString` returning `'p q'`: `>K>
+        // "VALUE" => "The K class"` and then `>>> "p q"`.
+        //
+        // The rendering exists for that line and for nothing else, so it is
+        // taken under the line's own gate.
+        if self.traced_mode().results {
+            let traced = self.traced_into_parse_buffer(value)?;
+            let result = self.trace_parse_keyword(indent, keyword, &traced);
+            self.give_parse_buffer(traced);
+            result?;
+        }
+        let converted = self.required_string_value(value)?;
+        Ok(self.source_text(converted, parse))
     }
 
     /// The parse string of a source read as a line or built by the
     /// interpreter, in a pool buffer, and the keyword its `>K>` line names;
-    /// for any other source, the null string. The compiled walk and the
-    /// template engine both take it from here.
+    /// for any other source, the null string.
     fn source_line(&mut self, source: &ParseSource) -> Result<(&'static str, Vec<u8>), Failure> {
         Ok(match source {
             // The second word is the *calling context* rather than the call

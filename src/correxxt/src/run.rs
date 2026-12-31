@@ -866,48 +866,6 @@ impl Interp {
                 Ok(Flow::Next)
             }
 
-            // A label is a traced no-op: executing a label instruction only
-            // traces it (a `Label` clause is echoed here via `Op::Clause`'s
-            // region, same as any other instruction) and does nothing else
-            // besides. `SIGNAL`/`CALL` reach a label by jumping to the
-            // instruction after it; nothing ever executes the label node for
-            // its own effect.
-            InstructionKind::Label { .. } => Ok(Flow::Next),
-
-            InstructionKind::Nop => Ok(Flow::Next),
-
-            // `IF`/`THEN`/`ELSE`. This arm resolves the whole construct
-            // itself rather than leaving the outer loop to fall through the
-            // flat list -- see `Interp::ops_loop`'s doc comment for why that is
-            // not optional. `false_target`'s own doc comment: "the ELSE if
-            // there is one, otherwise the instruction after the THEN
-            // branch". It is the
-            // `Else` instruction's own index when there is one, landing
-            // *on* it rather than past it.
-
-            // A pure marker: only ever reached inside `If`'s own bounded
-            // sub-loop (the true branch, right after the `IF`) or via
-            // ordinary fallthrough on the false path. Never independently
-            // dispatched for a decision of its own.
-            InstructionKind::Then => Ok(Flow::Next),
-
-            // Also a pure marker (`ast.rs`'s own doc comment: "executing an
-            // ELSE only traces"). Reached only by ordinary fallthrough on
-            // the false path -- the true path's `Goto` in the `If` arm above
-            // skips straight past it to `then_exit`, so this is never asked
-            // to decide anything.
-            InstructionKind::Else { .. } => Ok(Flow::Next),
-
-            // `SELECT`/`SELECT CASE`. Evaluates `case` at most once (if this
-            // is a `SELECT CASE`), then tests each of its own *listed*
-            // `whens` in source order by reading the `When`/`WhenCase` node
-            // directly as data (`condition`/`values`, `false_target`,
-            // `exit`) rather than dispatching through `Op::Clause`'s region
-            // -- a *listed* `When`/`WhenCase` node (one collected into this
-            // `whens` list, `ast.rs`'s own doc comment) must never be
-            // independently stepped for a decision of its own, only ever
-            // run past inside a bounded sub-loop.
-            InstructionKind::Otherwise => Ok(Flow::Next),
             // A CATCH clause runs only when its block caught a condition,
             // which is how control reaches it (`r[instr.catch.variable]`).
             InstructionKind::Catch(catch) => {
@@ -941,18 +899,6 @@ impl Interp {
             | InstructionKind::Select { .. }
             | InstructionKind::When { .. }
             | InstructionKind::WhenCase { .. } => Err(Loud::instruction(&instruction.kind).into()),
-
-            // `LEAVE`/`ITERATE`, bare or by name. Resolves to
-            // data, not a failure (`Flow::Leave`'s own doc comment): whether
-            // this instruction's own name matches anything is answered by
-            // whichever `Do`/`Select` (or `run_activation`'s own top level,
-            // if none does) inspects the `Flow` this returns, never here.
-            InstructionKind::Leave { name } => {
-                Ok(Flow::Leave(*name, self.leave_origin(code, index)))
-            }
-            InstructionKind::Iterate { name } => {
-                Ok(Flow::Iterate(*name, self.leave_origin(code, index)))
-            }
 
             // The END of a SELECT without an OTHERWISE is reached only when no
             // WHEN was true, which is error 7.3 (r[instr.select.none]). Every
@@ -991,18 +937,10 @@ impl Interp {
                 Ok(Flow::Next)
             }
 
-            // `EXPOSE`: binds this method's names to the receiving object's
-            // pool for the scope the method was declared in. See
-            // `exec_expose`.
-            InstructionKind::Expose { variables } => {
-                self.exec_expose(code, variables)?;
-                Ok(Flow::Next)
-            }
-
             // `USE LOCAL`. See `exec_use_local`.
             InstructionKind::Use(use_) => match &**use_ {
                 Use::Local { variables } => {
-                    self.exec_use_local(code, variables, first_instruction)?;
+                    self.exec_use_local(code, variables)?;
                     Ok(Flow::Next)
                 }
                 // A `USE ARG` runs from its ops (`Op::UseArg`), so nothing
@@ -1028,7 +966,9 @@ impl Interp {
             // expression compiled to (`SAY`, an assignment, `EXIT`, `RETURN`,
             // `SIGNAL`, `PUSH`/`QUEUE`, `INTERPRET`, `OPTIONS`, `NUMERIC`
             // with a value, the `CALL` forms but `ON`/`OFF`), so none reaches
-            // here.
+            // here. Nor does `EXPOSE` (`Op::Expose`), `LEAVE` or `ITERATE`
+            // (`Op::Escape`), or a clause that is only traced and has no op of
+            // its own: a label, `NOP`, `THEN`, `ELSE` and `OTHERWISE`.
             other => Err(Loud::instruction(other).into()),
         }
     }
@@ -1948,28 +1888,6 @@ impl Interp {
         }
         self.activity.value_buffer = values;
         Ok(ExecOutcome::Forward(Box::new(send)))
-    }
-
-    /// A `FORWARD`'s send run on this Rust stack, under a pinned frame, for a
-    /// driver that cannot enter the target's body itself.
-    pub(crate) fn send_forward_nested(&mut self, send: ForwardSend) -> Result<Flow, Failure> {
-        let ForwardSend {
-            target,
-            message,
-            start_scope,
-            mark,
-            continue_,
-            indent,
-        } = send;
-        let values = std::mem::take(&mut self.activity.value_buffer);
-        let caller = self.caller();
-        let sent = pinned!(
-            self,
-            crate::pinning::PinKind::Forward,
-            self.send_message(target, &message, start_scope, &values[mark..], caller)
-        );
-        self.give_value_buffer(values, mark);
-        self.settle_forwarded(sent?, continue_, indent)
     }
 
     /// A `FORWARD`'s answer `sent` as the forwarding clause's `Flow`: without

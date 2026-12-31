@@ -146,9 +146,9 @@ pub(crate) mod regexp_methods;
 mod array;
 use array::{
     IndexUse, MAX_FIXED_ARRAY_SIZE, array_dimensions, array_position, array_slots,
-    array_slots_owned, native_array_at, native_array_at_for, native_array_dimension,
-    native_array_items, native_array_make_string, native_array_new, native_array_of,
-    native_array_put, native_array_size, positive_index, unsigned_index,
+    array_slots_owned, native_array_at_for, native_array_dimension, native_array_make_string,
+    native_array_new, native_array_of, native_array_put, native_array_size, positive_index,
+    unsigned_index,
 };
 
 // `MutableBuffer`'s primitive methods, and the argument and byte-search helpers
@@ -776,15 +776,9 @@ enum Arity {
 /// The primitive methods every run of this crate implements, as (class id,
 /// method name, declared parameter count, implementation).
 static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
-    // `Array`'s lookup under both of its names, at an uncounted arity in each
-    // row -- the same both-names-one-function
-    // shape `MAKESTRING`/`TOSTRING` below have, and for the same reason: a
-    // second function is where the two could come to disagree. Measured, the
-    // two agree on every shape `array_list_expression.rex` and
-    // `array_index_refusals.rex` ask.
-    ("Array", "[]", Arity::Counted, native_array_at),
-    ("Array", "AT", Arity::Counted, native_array_at),
-    // `Array`'s store under both of its names, the same shape again. `t[i] = v` sends `t~"[]="(v, i)`, so
+    // `Array`'s lookup under both of its names and its `items` are `Queue`'s
+    // rows (`collection::queue`): the two classes have one method for each.
+    // `Array`'s store under both of its names, one function for both. `t[i] = v` sends `t~"[]="(v, i)`, so
     // the value leads the subscript list here too.
     ("Array", "[]=", Arity::Counted, native_array_put),
     ("Array", "PUT", Arity::Counted, native_array_put),
@@ -796,7 +790,6 @@ static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
         Arity::Fixed(1),
         native_array_dimension,
     ),
-    ("Array", "ITEMS", Arity::Fixed(0), native_array_items),
     (
         "Array",
         "MAKESTRING",

@@ -1016,10 +1016,8 @@ fn a_callers_arguments_survive_a_nested_call() {
     );
 }
 
-/// `USE LOCAL` as a program's own first instruction is 98.993 -- the one
-/// shape that reaches `exec_use_local` at all, since `correxxt-parse` rejects the
-/// rest at parse time. `exec_use_local`'s own doc comment lists the eight
-/// shapes that were tried and why the 99.910 arm carries no test.
+/// `USE LOCAL` as a program's own first instruction is 98.993. `correxxt-parse`
+/// refuses it anywhere else than first.
 #[test]
 fn use_local_as_a_programs_first_instruction_raises_98_993() {
     let outcome = crate::run_program(
