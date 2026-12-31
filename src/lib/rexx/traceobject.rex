@@ -57,7 +57,7 @@
       end
     end
   end
-  raise syntax 93.914 array (1, '"N" (normal), "T" (thread), "S" (standard), "F" (full) or "P" (profiling)', arg(1))
+  raise syntax 93.914 array (1, 'FULL, NORMAL, PROFILING, STANDARD, or THREAD', arg(1))
 
 /* r[class.traceobject.new]: the object, then its three entries, then the
    collector. */

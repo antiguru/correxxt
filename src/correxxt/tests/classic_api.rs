@@ -2994,7 +2994,9 @@ fn a_thrown_halt_calls_the_halt_exits_clear_where_it_is_taken() {
 /// answers as on the oracle -- results the program returns into a null, a large enough and a
 /// too-small buffer, arguments, an in-store source and then its image alone -- through the
 /// eighth call, which loads a macro. The oracle then ends with SIGSEGV running that macro from
-/// the macrospace, where ours runs it and goes on to delete it.
+/// the macrospace, where ours runs it and goes on to delete it. The macro is the test's own
+/// `macros.rex`, which prints the name it runs under: the one it has in the macrospace, which no
+/// file has, and not the path of the file it was loaded from.
 #[test]
 fn callrexx1_runs_as_on_the_oracle() {
     let sample = repository().join("third_party/ooRexx/samples/api/classic/unix/callrexx");
@@ -3007,6 +3009,13 @@ fn callrexx1_runs_as_on_the_oracle() {
             std::fs::copy(&path, dir.join(path.file_name().expect("a name"))).expect("a copy");
         }
     }
+    let macro_file = dir.join("macros.rex");
+    std::fs::remove_file(&macro_file).expect("the sample's macro");
+    std::fs::write(
+        &macro_file,
+        "parse source . . origin\nsay 'macro started as' origin\n",
+    )
+    .expect("the test's macro");
     let service = api_socket::private_service();
     let api = service.dir().to_path_buf();
     let mut child = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
@@ -3040,8 +3049,11 @@ fn callrexx1_runs_as_on_the_oracle() {
     let oracle: Vec<&str> = CALLREXX1_RETURNS.lines().collect();
     assert_eq!(returned.get(..oracle.len()), Some(&oracle[..]), "{stdout}");
     assert_eq!(returned.len(), oracle.len() + 9, "{stdout}");
+    assert!(!dir.join("upload.rex").exists());
     assert!(
-        stdout.contains("Now inside the file macros.rex which is located in the REXX Macrospace"),
+        stdout
+            .lines()
+            .any(|line| line == "macro started as upload.rex"),
         "{stdout}"
     );
 }
@@ -3780,8 +3792,8 @@ fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
          err1 SYNTAX | 93.911 | 93 |  | array 1 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.911¦1⟩\n\
          err2 SYNTAX | 93.948 | 93 |  | array 2 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.948¦1¦Directory⟩\n\
          err3 SYNTAX | 93.983 | 93 |  | array 2 CONDITION | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CONDITION¦a string⟩\n\
-         err4 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
-         err5 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
+         err4 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
+         err5 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
          err6 SYNTAX | 93.983 | 93 |  | array 2 ADDITIONAL | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦ADDITIONAL¦an array for a SYNTAX condition⟩\n"
         )
     );

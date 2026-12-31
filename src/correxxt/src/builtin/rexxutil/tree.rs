@@ -130,7 +130,7 @@ fn checked_options(
                     return Err(Raised::routine_option_combination(
                         ROUTINE,
                         "options",
-                        "F, D, B, S, T, L, I, O, or H",
+                        "B, D, F, H, I, L, O, S, and T",
                         options,
                     )
                     .into());
