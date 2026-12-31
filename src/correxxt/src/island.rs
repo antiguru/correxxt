@@ -234,7 +234,14 @@ pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Le
                 // the vacancy, which waits while this thread holds it by its
                 // claim. No other thread holds the baton meanwhile. The borrow
                 // ends before the vacancy is handed on or freed below.
-                let started = unsafe { island.0.as_ref() }.start_vacancy_server();
+                // SAFETY: as above, the vacancy claim excludes every
+                // other interpreter user. A lone root callback may take
+                // the existing self-lend path without starting a worker.
+                let mut root = island.0;
+                if unsafe { root.as_mut() }.try_serve_own_root_recall() {
+                    return Some(lend_in_claim(baton, island));
+                }
+                let started = unsafe { root.as_ref() }.start_vacancy_server();
                 if let Some(server) = started {
                     baton.hand_vacancy(server);
                     continue;

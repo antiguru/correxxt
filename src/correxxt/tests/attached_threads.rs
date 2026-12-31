@@ -2351,13 +2351,14 @@ routine SYNTAX holds SYNTAX 88.0 [] PROGRAM [{program}]
 
 /// An unused instance needs no worker to wait for its host. Its root context and a context
 /// attached by another thread still answer as soon as the host calls them.
+/// Root data and guest calls need no worker; started activities still progress while the host is idle.
 #[cfg(target_os = "linux")]
 #[test]
 fn an_idle_embedding_instance_has_no_pool_worker() {
     assert_eq!(
         run_driver("hostidle", &[]),
         (
-            "idle instance has no pool worker\nroot context answers\nattached context answers\n"
+            "idle instance has no pool worker\nroot context answers without a pool worker\nstarted activity progresses while host is idle\nattached context answers\n"
                 .to_owned(),
             String::new(),
             0,

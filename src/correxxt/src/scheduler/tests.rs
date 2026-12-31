@@ -1599,6 +1599,66 @@ fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
     }
 }
 
+/// The direct root recall is an optimization, not a low-resource fallback.
+/// A claimant must not synchronously serve another host's earlier recall:
+/// that host may wait for a callback only this claimant can make.
+#[test]
+fn only_a_lone_own_root_recall_can_skip_the_vacancy_server() {
+    use super::{Asks, Posted, Recall, RecallStack, Recaller};
+
+    let mut interp = Interp::new();
+    let root = interp.thread_context().address();
+    interp.push_attached_frame();
+    let frame = interp.native_token();
+    interp.note_root_call(frame);
+    interp.push_vacancy(frame);
+    let foreign = std::thread::spawn(|| std::thread::current().id())
+        .join()
+        .expect("foreign thread id");
+    let here = std::thread::current().id();
+    let recall = |thread| {
+        Posted::Recall(Recall {
+            by: Recaller::Context(root),
+            thread,
+            stack: RecallStack::Unknown,
+            asks: Asks::Data,
+        })
+    };
+    let inbox = interp.timer.inbox();
+    inbox.post(recall(foreign));
+    inbox.post(Posted::TraceAll(true));
+    inbox.post(recall(here));
+    assert!(!interp.try_serve_own_root_recall());
+    assert!(interp.activities.held.is_empty());
+    let mut posted = interp.timer.drain();
+    assert!(matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == foreign));
+    assert!(matches!(posted.pop_front(), Some(Posted::TraceAll(true))));
+    assert!(matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == here));
+    assert!(posted.is_empty());
+    inbox.post(recall(here));
+    assert!(interp.try_serve_own_root_recall());
+    assert!(interp.activities.held.is_empty());
+    interp.leave_own_recall();
+    let attached = interp
+        .pending_attached_context()
+        .expect("pending attachment");
+    interp.timer.inbox().post(Posted::Recall(Recall {
+        by: Recaller::Context(attached),
+        thread: here,
+        stack: RecallStack::Unknown,
+        asks: Asks::Run,
+    }));
+    assert!(!interp.try_serve_own_root_recall());
+    assert!(interp.activities.held.is_empty());
+    let mut posted = interp.timer.drain();
+    assert!(matches!(posted.pop_front(), Some(Posted::Recall(r))
+        if matches!(r.by, Recaller::Context(address) if address == attached)));
+    assert!(posted.is_empty());
+    interp.pop_vacancy(frame);
+    interp.end_root_call(frame);
+    interp.pop_attached_frame();
+}
+
 /// A thread that claimed a vacancy no pool thread serves, and lends the baton
 /// there to a held callback ahead of its own (`Interp::serve_own_recall`),
 /// runs on a stack the interpreter has not measured: a vacancy that callback

@@ -3528,6 +3528,56 @@ impl Interp {
         false
     }
 
+    /// A lone callback through the idle embedding root can be served by
+    /// its claimant. Unlike the low-resource fallback, this never serves a
+    /// different thread's callback before its own: that callback could wait
+    /// for the claimant, which must then remain available to accept a lend.
+    /// Neither an attached activity nor a nested native vacancy qualifies.
+    /// If this host callback starts another activity, the existing vacancy
+    /// watcher takes over when the claim is released.
+    pub(crate) fn try_serve_own_root_recall(&mut self) -> bool {
+        if !self.can_serve_own_root_recall()
+            || !self.activities.held.is_empty()
+            || !self.activities.retrying.is_empty()
+            || self.sim.is_some()
+        {
+            return false;
+        }
+        // Preserve the worker's event order on refusal: it serves the
+        // first eligible recall before filing posts that follow it. Only
+        // a drain consisting of our own root recall can skip that worker.
+        let posted = self.timer.drain();
+        let own = posted.len() == 1
+            && matches!(posted.front(), Some(Posted::Recall(recall))
+                if recall.thread == std::thread::current().id()
+                && matches!(recall.by, Recaller::Context(address)
+                    if self.activity.thread.as_ref().is_some_and(|thread| thread.address() == address)));
+        if !own {
+            self.timer.requeue(posted);
+            return false;
+        }
+        self.file_posts(posted, DrainAt::Stopped, true);
+        if self.next_held() != Some(0) {
+            return false;
+        }
+        let (recall, waited) = self
+            .activities
+            .held
+            .pop_front()
+            .expect("a lone root recall");
+        let served = self.enter_recall(recall, DrainAt::Stopped);
+        self.activities.strand.own_recalls.push((served, waited));
+        true
+    }
+
+    fn can_serve_own_root_recall(&self) -> bool {
+        self.activities.strand.vacancies.last().is_some_and(|v| {
+            self.activities.root_call == Some((v.activity, v.frame))
+                && self.activities.running == v.activity
+                && !v.returned
+        }) && !self.others_live()
+    }
+
     /// On a vacated call's own thread, which holds by its claim a vacancy
     /// made above a lend from a claim of the call's vacancy
     /// ([`crate::island::serve_above`]): enters `recall`, its callback's, as

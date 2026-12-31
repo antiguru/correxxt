@@ -67,6 +67,70 @@ static bool root_answers(RexxThreadContext *root)
     return text != nullptr && strcmp(root->StringData(text), "root") == 0;
 }
 
+// Root data members and a pure guest call do not require a vacancy server.
+static bool root_without_worker(RexxThreadContext *root)
+{
+    std::set<std::string> before;
+    if (!pool_workers(before) || !root_answers(root))
+        return false;
+    const char *source = "return 6 * 7";
+    RexxRoutineObject routine = root->NewRoutine("root", source, strlen(source));
+    if (routine == nullptr)
+        return false;
+    RexxObjectPtr value = root->CallRoutine(routine, NULLOBJECT);
+    if (value == nullptr || strcmp(root->ObjectToStringValue(value), "42") != 0)
+        return false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(120));
+    return no_new_worker(before);
+}
+
+// A guest activity must still run even while no host callback is active.
+// It waits for a file created only after CallRoutine has returned; the
+// host then waits for its answer without calling the interpreter.
+static bool async_while_idle(RexxThreadContext *root)
+{
+    const char *go = "hostidle-go", *done = "hostidle-done";
+    remove(go);
+    remove(done);
+    const char *source =
+        "m = .worker~new~start('work'); return 'started'\n"
+        "::class worker\n"
+        "::method work\n"
+        "  do while \\.File~new('hostidle-go')~exists\n"
+        "    call SysSleep 0.02\n"
+        "  end\n"
+        "  call lineout 'hostidle-done', 'done'\n"
+        "  call lineout 'hostidle-done'\n";
+    RexxRoutineObject routine = root->NewRoutine("asyncroot", source, strlen(source));
+    if (routine == nullptr)
+        return false;
+    RexxObjectPtr value = root->CallRoutine(routine, NULLOBJECT);
+    if (value == nullptr || strcmp(root->ObjectToStringValue(value), "started") != 0)
+        return false;
+    FILE *file = fopen(go, "w");
+    if (file == nullptr)
+        return false;
+    fclose(file);
+    bool answered = false;
+    for (int attempt = 0; attempt < 250; ++attempt)
+    {
+        file = fopen(done, "r");
+        if (file != nullptr)
+        {
+            char answer[16] = {};
+            answered = fgets(answer, sizeof answer, file) != nullptr && strcmp(answer, "done\n") == 0;
+            fclose(file);
+            if (answered)
+                break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    // Keep the gate present until Terminate joins the started activity.
+    // If the witness fails, the caller exits promptly instead of leaving
+    // a guest blocked forever on a file we just removed.
+    return answered;
+}
+
 static bool attached_answers(RexxInstance *instance)
 {
     bool answered = false;
@@ -96,11 +160,22 @@ int main()
     // attached thread. Each instance acquires no worker before either.
     if (!new_idle(&instance, &root))
         return 4;
-    bool root_first = root_answers(root) && attached_answers(instance);
-    instance->Terminate();
+    bool root_first = root_without_worker(root);
     if (!root_first)
+    {
+        instance->Terminate();
         return 5;
-    puts("root context answers");
+    }
+    puts("root context answers without a pool worker");
+    if (!async_while_idle(root))
+        return 8;
+    bool attached = attached_answers(instance);
+    instance->Terminate();
+    remove("hostidle-go");
+    remove("hostidle-done");
+    if (!attached)
+        return 8;
+    puts("started activity progresses while host is idle");
     if (!new_idle(&instance, &root))
         return 6;
     bool attached_first = attached_answers(instance) && root_answers(root);
