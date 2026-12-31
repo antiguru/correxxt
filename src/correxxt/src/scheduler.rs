@@ -618,7 +618,7 @@ pub(crate) struct Activities {
     /// ([`Interp::native_token`]), until their completions are drained.
     abandoned: Vec<(u64, Box<crate::NativeFrame>)>,
     /// An embedding instance's root call, by its activity and native frame,
-    /// once it has left its driver: it waits until `Terminate`.
+    /// which waits until `Terminate`.
     root_call: Option<(ActivityId, u64)>,
     /// The lends that run an attached thread's callback.
     callbacks_lent: usize,
@@ -4080,8 +4080,14 @@ impl Interp {
                 .and_then(Option::as_ref)
                 .map(|idle| &idle.activity)
         };
-        let call = record?.native_call.as_ref()?;
-        (call.frame() == frame && call.left()).then_some((activity, frame))
+        let pooled = record
+            .and_then(|record| record.native_call.as_ref())
+            .is_some_and(|call| call.frame() == frame && call.left());
+        let served = self
+            .activities
+            .vacancy(activity, frame)
+            .is_some_and(|vacancy| vacancy.served && !vacancy.returned);
+        (pooled || served).then_some((activity, frame))
     }
 
     /// Notes that the running activity's native call, in its native frame
