@@ -605,6 +605,8 @@ impl Plan {
         if let Some(last) = &*self.entered_as.borrow()
             && **last == *name
         {
+            #[cfg(test)]
+            tests::count_reused_invocation_name();
             return Rc::clone(last);
         }
         self.new_invocation_name(name)

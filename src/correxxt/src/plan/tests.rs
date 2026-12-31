@@ -1189,3 +1189,46 @@ fn a_plan_is_filed_under_one_program_and_one_body() {
     assert_eq!(plans.values().count(), 0);
     assert!(!plans.holds_program(new));
 }
+
+thread_local! {
+    static REUSED_INVOCATION_NAMES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub(super) fn count_reused_invocation_name() {
+    REUSED_INVOCATION_NAMES.with(|count| count.set(count.get() + 1));
+}
+
+/// Two bodies sent in turn retain their own invocation name allocation.
+/// Count actual warm RC clones rather than timing the calls or checking
+/// their contents, which would also pass if every send allocated afresh.
+#[test]
+fn alternating_method_sends_reuse_their_invocation_names() {
+    let before = REUSED_INVOCATION_NAMES.with(std::cell::Cell::get);
+    let outcome = crate::execute(
+        "/names.rex",
+        br#"
+o = .k~new
+do i = 1 to 500
+  total = o~one(i) + o~two(i)
+end
+say total
+::class k
+::method one
+  use arg a
+  return a + 1
+::method two
+  use arg a
+  return a + 2
+"#
+        .to_vec(),
+        false,
+        crate::Invocation::none(),
+    );
+    assert_eq!(outcome.exit_code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout, b"1003\n", "{outcome:?}");
+    let reused = REUSED_INVOCATION_NAMES.with(std::cell::Cell::get) - before;
+    assert!(
+        reused >= 998,
+        "reused {reused} names in 1000 alternating sends"
+    );
+}
