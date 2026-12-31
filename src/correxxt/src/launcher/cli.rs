@@ -158,8 +158,14 @@ fn write_rest(outcome: &Outcome, status: i32) -> i32 {
         crate::standard_streams::write_error_now(&report);
         halted
     } else {
-        let _ = std::io::stderr().write_all(&outcome.stderr);
-        status
+        let written = crate::standard_streams::write_last_error(&outcome.stderr);
+        if written.is_err_and(|error| error.kind() == std::io::ErrorKind::Interrupted) {
+            let (report, halted) = super::positionless(crate::error::Raised::halt());
+            crate::standard_streams::write_error_now(&report);
+            halted
+        } else {
+            status
+        }
     }
 }
 
@@ -188,7 +194,7 @@ fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
             }),
             stderr: Box::new(|bytes| {
                 crate::flush_c_streams();
-                crate::standard_streams::write_error(bytes)
+                crate::standard_streams::write_error_until_halted(bytes)
             }),
             stdout_terminal: std::io::stdout().is_terminal(),
             unbuffered: unbuffered || crate::unbuffered_requested(),

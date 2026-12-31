@@ -2242,6 +2242,10 @@ struct Interp {
     /// standard error's bytes, which every stream write to that descriptor
     /// answers from then on.
     pub(crate) sink_errors: [Option<i32>; 2],
+    /// How many halting signals had come when this interpreter was last given their HALT, or
+    /// began: that of a later one is still to come, so a write to standard error does not wait for
+    /// room then ([`Interp::hand_over_stderr`]).
+    pub(crate) halts_given: u32,
     /// Where the two output buffers go before a read that would wait on a
     /// live standard input, or `None` for an embedding that reads them out of
     /// the `Outcome` at the end. See [`crate::Sinks`].
@@ -3155,6 +3159,7 @@ impl Interp {
             // caller owns real descriptors.
             standard_transient: [true; 3],
             sink_errors: [None; 2],
+            halts_given: standard_streams::halts(),
             sinks: None,
             command_words: Vec::new(),
             command_words_base: Some(1),
@@ -3828,7 +3833,7 @@ impl Interp {
                     Ok(value) | Err(Failure::Exited(value)) => *value,
                     Err(_) => None,
                 },
-                matches!(exit, Ok(_) | Err(Failure::Exited(_))),
+                exit.as_ref().err(),
             );
         }
         let exit = self.leave_main(exit, nested);
@@ -4463,6 +4468,7 @@ impl Interp {
             // here is reachable from the collector.
             standard_transient: _,
             sink_errors: _,
+            halts_given: _,
             command_words: _,
             hash_seed_named: _,
             command_words_base: _,
@@ -5391,7 +5397,7 @@ fn report_late_failures(
                 // destination that refuses a report line, so switching to
                 // stdout after a refusal (`r[env.objects.error.report]`) is
                 // covered only at the started-activity site.
-                interp.write_trace_report_lines(&raised.report_lines(&site));
+                interp.write_trace_report_lines(&raised.report_lines(&site), &raised);
             }
         }
     }
@@ -5829,7 +5835,7 @@ fn conclude(interp: &mut Interp, result: Result<Option<ObjRef>, Failure>, path: 
                 sites: &failure_sites,
             };
             let raised = raised.uncaught();
-            interp.write_trace_report_lines(&raised.report_lines(&site));
+            interp.write_trace_report_lines(&raised.report_lines(&site), &raised);
             raised.exit_code()
         }
         // No report and no status here: the run may still have activities
@@ -5995,7 +6001,7 @@ pub(crate) fn run_instance(
         }),
         stderr: Box::new(|bytes| {
             signal::flush_c_streams();
-            standard_streams::write_error(bytes)
+            standard_streams::write_error_until_halted(bytes)
         }),
         stdout_terminal,
         unbuffered,

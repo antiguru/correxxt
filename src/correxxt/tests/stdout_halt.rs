@@ -707,3 +707,188 @@ fn a_write_goes_on_while_a_slow_reader_makes_room() {
         );
     }
 }
+
+/// The writes to standard error that SIGINT ends with a halt, each with what it answers then.
+const ERROR_WRITES: [(&str, &str, &str); 3] = [
+    ("charout", "r = charout('STDERR', x)", "1000"),
+    ("lineout", "r = lineout('STDERR', x)", "1"),
+    ("method", "r = .error~charout(x)", "1000"),
+];
+
+/// **SIGINT ends a write to standard error that waits for room**, as it ends one to standard
+/// output (Deviation 10): the writing clause takes the HALT, a `CALL ON HALT` handler runs as it
+/// ends, ahead of the NOTREADY handler, and the write fails with the state `ERROR:4`. ooRexx goes
+/// on waiting.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_write_to_standard_error_that_waits_for_room() {
+    for (name, write, answer) in ERROR_WRITES {
+        let dir = fixture(
+            &format!("error-{name}"),
+            &format!(
+                "call on halt name h; call on notready name n\n\
+                 call lineout 'begun', 'x'; call lineout 'begun'\n\
+                 x = copies('x', 1000)\n\
+                 do until halted = 1\n\
+                 \x20 {write}\n\
+                 end\n\
+                 call lineout 'log', 'answer' r 'state' stream('STDERR', 'd')\n\
+                 exit 3\n\
+                 h: call lineout 'log', 'halt at' sigl; halted = 1; return\n\
+                 n: call lineout 'log', 'notready at' sigl; return\n"
+            ),
+        );
+        let ended = run(&dir, None);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (ended.code, ended.log.as_str()),
+            (
+                Some(3),
+                format!(
+                    "halt at 5\nnotready at 5\nanswer {answer} state ERROR:4 Interrupted system \
+                     call\n"
+                )
+                .as_str()
+            ),
+            "{name}"
+        );
+    }
+}
+
+/// **SIGINT ends a program whose trace lines wait for room in standard error**: the program ends
+/// with `Error 4.1`, whose report nobody reads either, so the run ends without it.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_program_whose_trace_waits_for_room() {
+    let dir = fixture(
+        "error-trace",
+        "call lineout 'begun', 'x'; call lineout 'begun'\n\
+         trace r\n\
+         do i = 1 to 100000000; x = i; end\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+}
+
+/// **The report of an error that SIGINT raised does not keep the program waiting**: standard
+/// error is full when the HALT ends the program, so its `Error 4.1` report is left out where
+/// nobody reads it, and the run ends with the HALT's code.
+// spec: bif.charout.std.halt
+#[test]
+fn the_report_of_a_halt_that_nobody_reads_does_not_wait() {
+    let dir = fixture(
+        "error-report",
+        "call lineout 'begun', 'x'; call lineout 'begun'\n\
+         call lineout 'STDERR', copies('y', 200000)\n\
+         say 'not here'\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+    assert!(!ended.stderr.contains("Error 4.1"), "{}", ended.stderr);
+}
+
+/// A program that calls itself 2,000 deep and then runs `last`, so that a report of what ends it
+/// there is longer than a pipe takes.
+fn deep(first: &str, last: &str) -> String {
+    format!(
+        "{first}\n\
+         call f 2000\n\
+         exit 0\n\
+         f: procedure; arg n\n\
+         \x20 if n = 0 then do; {last}; end\n\
+         \x20 call f n - 1\n\
+         \x20 return\n\
+         h: trapped = 1; return\n"
+    )
+}
+
+/// **The long report of a halt that nobody reads does not wait line by line**: the first line that
+/// waits for room ends the report.
+// spec: bif.charout.std.halt
+#[test]
+fn the_long_report_of_a_halt_that_nobody_reads_does_not_wait() {
+    let dir = fixture(
+        "deep-halt-report",
+        &deep(
+            "",
+            "call lineout 'begun', 'x'; call lineout 'begun'; do forever; call syssleep 1; end",
+        ),
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+    assert!(!ended.stderr.contains("Error 4.1"));
+}
+
+/// **An error report after a halt that the program took is written whole**, though standard error
+/// is read only a second after the report has filled the pipe: the signal is over by then.
+// spec: bif.charout.std.halt
+#[test]
+fn an_error_report_after_a_trapped_signal_is_whole() {
+    let dir = fixture(
+        "report-after-trap",
+        &deep(
+            "call on halt name h; trapped = 0\n\
+             call lineout 'begun', 'x'; call lineout 'begun'\n\
+             do until trapped; call syssleep 0.05; end\n\
+             call lineout 'log', 'trapped'; call lineout 'log'",
+            "x = 1 / 0",
+        ),
+    );
+    let mut command = host_process::with_default_halting_signals();
+    let mut owned = Owned::new(
+        command
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let pid = rustix::process::Pid::from_raw(owned.child().id().try_into().expect("a pid"))
+        .expect("a positive pid");
+    let there = |name: &str| {
+        let deadline = Instant::now() + BOUND;
+        while !dir.join(name).exists() {
+            assert!(Instant::now() < deadline, "no file {name}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    there("begun");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+    there("log");
+    std::thread::sleep(Duration::from_millis(1500));
+    let mut report = String::new();
+    let mut stderr = owned.child().stderr.take().expect("the error pipe");
+    stderr.read_to_string(&mut report).expect("the report read");
+    let status = owned.child().wait().expect("the program waited for");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(status.code(), Some(214));
+    assert_eq!(report.matches("call f n - 1").count(), 2000);
+    assert!(report.contains("Error 42.3"));
+}
+
+/// **A halt that no trap takes ends the traced routines it leaves, though nobody reads the
+/// trace**: their `<I<` lines do not wait for room, each in turn or at all.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_traced_routines_that_nobody_reads() {
+    let dir = fixture(
+        "trace-routines",
+        "call r 100\n\
+         exit 0\n\
+         ::routine r\n\
+         \x20 use arg n\n\
+         \x20 if n > 0 then call r n - 1\n\
+         \x20 call lineout 'begun', 'x'; call lineout 'begun'\n\
+         \x20 do forever; n = n + 1; end\n\
+         ::options trace r\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(ended.code, Some(252));
+}

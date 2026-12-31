@@ -463,14 +463,38 @@ impl Interp {
     /// `LINEOUT` per line -- three for an uncaught `1/0` -- and not one for the
     /// report.
     pub(crate) fn write_trace_report(&mut self, report: &[u8]) {
+        self.forget_broken_off();
         let body = report.strip_suffix(b"\n").unwrap_or(report);
         for line in body.split(|&byte| byte == b'\n') {
             self.write_trace_report_line(line);
+            if self.report_broken_off() {
+                break;
+            }
+        }
+    }
+
+    /// Whether a halting signal broke off the last write to standard error. The rest of a report,
+    /// or of the `<I<` lines of a HALT that no trap takes, is then not written: each line would
+    /// wait for room again.
+    pub(crate) fn report_broken_off(&self) -> bool {
+        #[cfg(unix)]
+        return self.sink_errors[1] == Some(libc::EINTR);
+        #[cfg(not(unix))]
+        return false;
+    }
+
+    /// Has [`Interp::report_broken_off`] answer for the writes from here on alone, also where a
+    /// destination of the program's takes them and none reaches standard error.
+    fn forget_broken_off(&mut self) {
+        if self.report_broken_off() {
+            self.sink_errors[1] = None;
         }
     }
 
     /// [`Interp::write_trace_report`] over the report's own lines, each
-    /// delivered whole, with any line end it holds.
+    /// delivered whole, with any line end it holds. `raised` is what they
+    /// report: where that is a signal's HALT, they do not wait for room, so
+    /// that a program that Ctrl-C ends does end though nobody reads it.
     ///
     /// **The levels the failure left are cleared first.** The lines are
     /// already rendered and hold all they report, and nothing reads the levels
@@ -478,14 +502,26 @@ impl Interp {
     ///
     /// Once the destination refuses a line, the rest of the report goes to
     /// stdout without it (r[env.objects.error.report]).
-    pub(crate) fn write_trace_report_lines(&mut self, lines: &[Vec<u8>]) {
+    pub(crate) fn write_trace_report_lines(&mut self, lines: &[Vec<u8>], raised: &crate::Raised) {
         self.clear_failure_levels();
+        if raised.is_untrapped_halt() && self.activity.halted_by_signal {
+            crate::standard_streams::without_waiting(|| self.write_report_lines(lines));
+        } else {
+            self.write_report_lines(lines);
+        }
+    }
+
+    fn write_report_lines(&mut self, lines: &[Vec<u8>]) {
+        self.forget_broken_off();
         let mut direct = false;
         for line in lines {
             if direct {
                 self.write_out_line(line);
             } else {
                 direct = self.write_trace_report_line(line);
+                if self.report_broken_off() {
+                    break;
+                }
             }
         }
     }

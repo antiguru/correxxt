@@ -23,33 +23,12 @@ mod own {
         stream.get().lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// A descriptor to write to. One that is closed takes everything, as `std`'s do.
-    struct Descriptor<'a>(BorrowedFd<'a>);
-
-    impl io::Write for Descriptor<'_> {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            match rustix::io::write(self.0, bytes) {
-                Err(rustix::io::Errno::BADF) => Ok(bytes.len()),
-                written => Ok(written?),
-            }
-        }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
     pub(super) fn read(buffer: &mut [u8]) -> io::Result<usize> {
         let _turn = turn(&INPUT);
         match rustix::io::read(io::stdin().as_fd(), buffer) {
             Err(rustix::io::Errno::BADF) => Ok(0),
             read => Ok(read?),
         }
-    }
-
-    pub(super) fn write_error(bytes: &[u8]) -> io::Result<()> {
-        let _turn = turn(&ERROR);
-        io::Write::write_all(&mut Descriptor(io::stderr().as_fd()), bytes)
     }
 
     pub(super) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
@@ -59,6 +38,44 @@ mod own {
     pub(super) fn write_last_output(bytes: &[u8]) -> io::Result<()> {
         let begun = crate::signal::halts();
         crate::signal::unblocked(|| write_output_since(begun, bytes))
+    }
+
+    pub(super) fn write_error_until_halted(bytes: &[u8]) -> io::Result<()> {
+        let begun = COUNTED_FROM
+            .with(std::cell::Cell::get)
+            .unwrap_or_else(crate::signal::halts);
+        write_error_since(begun, bytes)
+    }
+
+    std::thread_local! {
+        /// The count of halting signals that this thread's writes to standard error go by
+        /// ([`super::counting_from`]).
+        static COUNTED_FROM: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+    }
+
+    pub(super) fn counting_from<R>(since: u32, write: impl FnOnce() -> R) -> R {
+        // An outer scope's count stays.
+        let outer = COUNTED_FROM.with(|cell| {
+            let outer = cell.get();
+            cell.set(Some(outer.unwrap_or(since)));
+            outer
+        });
+        let answer = write();
+        COUNTED_FROM.with(|cell| cell.set(outer));
+        answer
+    }
+
+    pub(super) fn error_has_room() -> bool {
+        const NOW: rustix::time::Timespec = rustix::time::Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        takes_within(io::stderr().as_fd(), &NOW)
+    }
+
+    pub(super) fn write_last_error(bytes: &[u8]) -> io::Result<()> {
+        let begun = crate::signal::halts();
+        crate::signal::unblocked(|| write_error_since(begun, bytes))
     }
 
     pub(super) fn write_error_now(bytes: &[u8]) {
@@ -90,14 +107,15 @@ mod own {
     /// output, or reports an error or a hang-up, which the write then answers. A signal during the
     /// wait answers no, as a second halt.
     fn takes_soon(fd: BorrowedFd<'_>) -> bool {
+        takes_within(fd, &ROOM_AFTER_A_HALT)
+    }
+
+    fn takes_within(fd: BorrowedFd<'_>, wait: &rustix::time::Timespec) -> bool {
         let mut ready = [rustix::event::PollFd::new(
             &fd,
             rustix::event::PollFlags::OUT,
         )];
-        matches!(
-            rustix::event::poll(&mut ready, Some(&ROOM_AFTER_A_HALT)),
-            Ok(1)
-        )
+        matches!(rustix::event::poll(&mut ready, Some(wait)), Ok(1))
     }
 
     /// The start of `bytes` that a descriptor that [`takes_soon`] takes without waiting: a pipe
@@ -111,6 +129,12 @@ mod own {
     fn write_output_since(begun: u32, bytes: &[u8]) -> io::Result<()> {
         let _turn = turn(&OUTPUT);
         write_since(io::stdout().as_fd(), begun, bytes)
+    }
+
+    /// [`write_output_since`] for standard error.
+    fn write_error_since(begun: u32, bytes: &[u8]) -> io::Result<()> {
+        let _turn = turn(&ERROR);
+        write_since(io::stderr().as_fd(), begun, bytes)
     }
 
     /// Writes all of `bytes` to `fd`, or breaks off where `fd` takes nothing in time once the
@@ -144,11 +168,11 @@ mod own {
         Ok(())
     }
 
-    /// The watch on a write to standard output that may wait for room. A halting signal that a
-    /// thread other than the writer takes, as a host's own thread can, leaves the write waiting:
-    /// so while such a write lasts, a thread of its own looks every `SLICE` at the count of
-    /// halting signals and, once it is no longer the one the write began with, signals the writer,
-    /// which breaks the write off as a signal it takes itself does.
+    /// The watch on a write to standard output or standard error that may wait for room. A halting
+    /// signal that a thread other than the writer takes, as a host's own thread can, leaves the
+    /// write waiting: so while such a write lasts, a thread of its own looks every `SLICE` at the
+    /// count of halting signals and, once it is no longer the one the write began with, signals
+    /// the writer, which breaks the write off as a signal it takes itself does.
     mod watch {
         use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
         use std::time::Duration;
@@ -168,13 +192,21 @@ mod own {
         /// each write of a steady output a switch to the watch's thread.
         const LINGER: u32 = 10;
 
+        /// A write under the watch: its thread, the count of halting signals it began with, and
+        /// how often the watch has signalled it.
+        struct Writer {
+            mark: u64,
+            thread: Interrupter,
+            begun: u32,
+            tries: u32,
+        }
+
         #[derive(Default)]
         struct State {
-            /// The writing thread and the count of halting signals its write began with, for as
-            /// long as the write lasts.
-            writer: Option<(Interrupter, u32)>,
-            /// How often the watch has signalled the write.
-            tries: u32,
+            /// The writes that last, one for each standard stream at most.
+            writers: Vec<Writer>,
+            /// The mark of the next write.
+            next: u64,
             /// Whether this process's watch thread has started.
             started: bool,
             /// Whether the watch waits to be woken, rather than looking each [`SLICE`].
@@ -190,7 +222,7 @@ mod own {
         }
 
         /// A write under the watch, which ends when this is dropped.
-        pub(super) struct Watched;
+        pub(super) struct Watched(u64);
 
         impl Watched {
             /// Puts this thread's write, begun with `begun` halting signals, under the watch;
@@ -204,18 +236,24 @@ mod own {
                         .ok()?;
                     state.started = true;
                 }
-                state.writer = Some((Interrupter::here(), begun));
-                state.tries = 0;
+                let mark = state.next;
+                state.next = state.next.wrapping_add(1);
+                state.writers.push(Writer {
+                    mark,
+                    thread: Interrupter::here(),
+                    begun,
+                    tries: 0,
+                });
                 if state.idle {
                     WATCH.get().1.notify_one();
                 }
-                Some(Watched)
+                Some(Watched(mark))
             }
         }
 
         impl Drop for Watched {
             fn drop(&mut self) {
-                state().writer = None;
+                state().writers.retain(|writer| writer.mark != self.0);
             }
         }
 
@@ -230,20 +268,25 @@ mod own {
             let mut state = lock.lock().unwrap_or_else(PoisonError::into_inner);
             loop {
                 let held = &mut *state;
-                let looks = match &held.writer {
-                    None => {
-                        held.quiet += 1;
-                        held.quiet < LINGER
-                    }
-                    Some(_) if held.tries >= TRIES => false,
-                    Some((writer, begun)) => {
-                        held.quiet = 0;
-                        if crate::signal::halts() != *begun {
-                            writer.interrupt();
-                            held.tries += 1;
+                let looks = if held.writers.is_empty() {
+                    held.quiet += 1;
+                    held.quiet < LINGER
+                } else {
+                    held.quiet = 0;
+                    let halts = crate::signal::halts();
+                    let mut looks = false;
+                    for writer in held
+                        .writers
+                        .iter_mut()
+                        .filter(|writer| writer.tries < TRIES)
+                    {
+                        looks = true;
+                        if halts != writer.begun {
+                            writer.thread.interrupt();
+                            writer.tries += 1;
                         }
-                        true
                     }
+                    looks
                 };
                 held.idle = !looks;
                 state = if looks {
@@ -286,6 +329,18 @@ mod own {
         write_output(bytes)
     }
 
+    pub(super) fn write_error_until_halted(bytes: &[u8]) -> io::Result<()> {
+        write_error(bytes)
+    }
+
+    pub(super) fn write_last_error(bytes: &[u8]) -> io::Result<()> {
+        write_error(bytes)
+    }
+
+    pub(super) fn counting_from<R>(_since: u32, write: impl FnOnce() -> R) -> R {
+        write()
+    }
+
     pub(super) fn write_error_now(bytes: &[u8]) {
         let _ = write_error(bytes);
     }
@@ -326,15 +381,47 @@ pub(crate) fn write_last_output(bytes: &[u8]) -> io::Result<()> {
 
 /// Writes `bytes` to standard error as far as it takes them, for what a run reports once a signal
 /// has broken off its last write: standard error may be the same full pipe, so the write stops
-/// where it takes nothing for half a second. Off Unix this is [`write_error`], whose
-/// failure it drops.
+/// where it takes nothing for half a second. Off Unix the write is whole, and its failure is
+/// dropped.
 pub(crate) fn write_error_now(bytes: &[u8]) {
     own::write_error_now(bytes)
 }
 
-/// Writes all of `bytes` to standard error.
-pub(crate) fn write_error(bytes: &[u8]) -> io::Result<()> {
-    own::write_error(bytes)
+/// [`write_output_until_halted`] for standard error: what CHAROUT and
+/// LINEOUT to `STDERR`, `.ERROR`, trace lines and error reports write (`r[bif.charout.std.halt]`).
+/// Off Unix the write is whole.
+pub(crate) fn write_error_until_halted(bytes: &[u8]) -> io::Result<()> {
+    own::write_error_until_halted(bytes)
+}
+
+/// Runs `write`, in which a write to standard error through [`write_error_until_halted`] is broken
+/// off by a halting signal that came since `since`, a count of halting signals ([`halts`]), where
+/// the stream takes nothing for half a second. With the count of the signals whose HALT the
+/// program has been given, a write that begins before it has taken a later one's, such as the
+/// trace line of the clause that takes it, does not wait for room. Within another such scope the
+/// outer count holds. Off Unix this runs `write`.
+pub(crate) fn counting_from<R>(since: u32, write: impl FnOnce() -> R) -> R {
+    own::counting_from(since, write)
+}
+
+/// [`counting_from`] with a count that says that a halting signal has come: a write to standard
+/// error breaks off where the stream takes nothing for half a second. For what a HALT that no trap
+/// takes leaves to write as it ends the program's code.
+pub(crate) fn without_waiting<R>(write: impl FnOnce() -> R) -> R {
+    own::counting_from(halts().wrapping_sub(1), write)
+}
+
+/// Whether standard error takes a write now. Off Unix it always does.
+pub(crate) fn error_has_room() -> bool {
+    #[cfg(unix)]
+    return own::error_has_room();
+    #[cfg(not(unix))]
+    true
+}
+
+/// [`write_last_output`] for standard error.
+pub(crate) fn write_last_error(bytes: &[u8]) -> io::Result<()> {
+    own::write_last_error(bytes)
 }
 
 #[cfg(all(test, unix))]

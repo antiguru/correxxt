@@ -964,8 +964,31 @@ impl Interp {
         if let Some(sinks) = &mut self.sinks
             && !self.trace.is_empty()
         {
-            if let Err(error) = (sinks.stderr)(&self.trace) {
-                self.sink_errors[1] = Some(error.raw_os_error().unwrap_or(0));
+            // A write that a halt broke off failed that write alone: this one tries the
+            // descriptor again, as for standard output.
+            #[cfg(unix)]
+            if self.sink_errors[1] == Some(libc::EINTR) {
+                self.sink_errors[1] = None;
+            }
+            // A signal whose HALT this activity has yet to take is one that came, so this write
+            // does not wait for room; one that it has taken, or that another interpreter of the
+            // process takes, is not.
+            let since = if crate::scheduler::owes_a_signals_halt(&self.activity) {
+                crate::standard_streams::halts().wrapping_sub(1)
+            } else {
+                self.halts_given
+            };
+            let written =
+                crate::standard_streams::counting_from(since, || (sinks.stderr)(&self.trace));
+            if let Err(error) = written {
+                let errno = error.raw_os_error().unwrap_or(0);
+                self.sink_errors[1] = Some(errno);
+                // A halting signal broke the write off: its halt is posted now, so that the
+                // clause or the call that wrote takes it as it ends, as for standard output.
+                #[cfg(unix)]
+                if errno == libc::EINTR {
+                    crate::timer::serve_signal();
+                }
             }
             self.trace.clear();
         }
