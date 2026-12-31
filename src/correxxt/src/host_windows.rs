@@ -43,7 +43,16 @@ pub(crate) fn transient(file: &std::fs::File) -> bool {
     matches!(file_kind(file), FILE_TYPE_CHAR | FILE_TYPE_PIPE)
 }
 
-pub(crate) fn bytes_waiting(pipe: &impl std::os::windows::io::AsRawHandle) -> Option<u32> {
+/// What a pipe holds for a read.
+pub(crate) enum PipeState {
+    /// This many bytes, none included, with its writers still there.
+    Holds(u32),
+    /// No bytes, and no writer that could send more.
+    Ended,
+}
+
+/// What `pipe` holds, without waiting; `None` where that cannot be learned.
+pub(crate) fn pipe_state(pipe: &impl std::os::windows::io::AsRawHandle) -> Option<PipeState> {
     use windows_sys::Win32::System::Pipes::PeekNamedPipe;
     let mut available = 0;
     // SAFETY: the handle is live and the only non-null out parameter points to u32.
@@ -58,11 +67,23 @@ pub(crate) fn bytes_waiting(pipe: &impl std::os::windows::io::AsRawHandle) -> Op
         )
     };
     if result != 0 {
-        Some(available)
+        Some(PipeState::Holds(available))
     } else if std::io::Error::last_os_error().raw_os_error() == Some(109) {
-        Some(0) // ERROR_BROKEN_PIPE
+        Some(PipeState::Ended) // ERROR_BROKEN_PIPE
     } else {
         None
+    }
+}
+
+/// Whether `pipe` holds no bytes, and a writer could still send some.
+pub(crate) fn pipe_is_empty(pipe: &std::fs::File) -> bool {
+    matches!(pipe_state(pipe), Some(PipeState::Holds(0)))
+}
+
+pub(crate) fn bytes_waiting(pipe: &impl std::os::windows::io::AsRawHandle) -> Option<u32> {
+    match pipe_state(pipe)? {
+        PipeState::Holds(bytes) => Some(bytes),
+        PipeState::Ended => Some(0),
     }
 }
 

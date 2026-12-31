@@ -152,6 +152,18 @@ by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's `halt` ends the other waits, on
 2026-12-26 (#2305); that a `halt` ends the command, and that it ends a wait for
 the standard input (#2358), on 2026-12-27.
+A halting signal ends a write to the standard error that waits for room, as it
+ends one to the standard output, where ooRexx r14451 goes on waiting: CHAROUT
+and LINEOUT to `STDERR`, the methods of `.ERROR`, trace lines and error reports
+([the rule](r:bif.charout.std.halt)). What the program still writes there
+before it has taken the HALT, or as a HALT that no trap takes ends it, breaks off
+where the standard error takes nothing for half a second, so a program whose
+standard error nobody reads ends on Ctrl-C. A `halt` sent to the
+message an activity runs, or one that native code asks for, ends that
+activity's SAY, CHAROUT, LINEOUT, method of `.OUTPUT` or `.ERROR` or trace line
+that waits for room in the standard output or standard error, as a halting
+signal does, where ooRexx goes on waiting; it does not end an error report that
+waits, since the activity's code has ended by then. This was ruled by the owner on 2026-12-30.
 
 ## 11. SIGPIPE in a command's child
 
@@ -237,13 +249,18 @@ megabyte or more or to a pipe or FIFO that has no room
 holds a megabyte or more ([rule](r:util.sysfilecopy.apart)), nor SysWait,
 SysGetKey waiting for a key, and SysFileCopy from or to a named pipe or a device
 such as a terminal ([SysWait](r:util.syswait.waiting),
-[SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)).
+[SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)),
+nor SAY, CHAROUT, LINEOUT and the methods of `.OUTPUT` and `.ERROR` that wait for
+room in the program's own standard output or standard error, once they have waited
+10 to 20 ms ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)), nor a trace
+line or an error report that waits there as long.
 SysFileSearch, SysDumpVariables, SysAddRexxMacro and SysLoadRexxMacroSpace on a
 named pipe, and SysFileMove of one to another file system, still hold the others
 up. Narrowed by the
 owner on 2026-12-25, for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for
 streams of records; narrowed on 2026-12-28 for long writes and copies, and on
-2026-12-30 for SysWait, SysGetKey and the copy of a named pipe.
+2026-12-30 for SysWait, SysGetKey and the copy of a named pipe, and for writes to
+the standard streams.
 
 ## 17. Withdrawn
 
@@ -2304,18 +2321,11 @@ for ever. ooRexx begins every callback at once. Ruled by the owner on 2026-12-16
 the redesign that ruling called for narrowed it, and then every call a callback
 made, until the owner ruled on 2026-12-24 that those go on too (#2080).
 
-## 236. A macro package that two activities load at once is installed once
+## 236. Withdrawn
 
-When a `::REQUIRES` directive, or `new` or `loadPackage` of `Package`, in one
-activity loads a macro from the macrospace as its package while a load of the
-same name in another activity waits for the macrospace and has not installed
-it, the later load is answered the package that the earlier installs: one
-package is installed, its prologue runs once, and both loads answer it
-([rule](r:env.search.required.deviation.236)). ooRexx installs a package for
-each such load, for a macro of either order, so that the two loads answer
-different packages, and runs the prologue of one of them or of both. Loads of
-the name that do not overlap answer one package on both. Ruled by the
-owner on 2026-12-17 (#1757).
+Two loads of one macro that overlap in two activities install one package and
+run its prologue once, as in ooRexx r14451 ([rule](r:env.search.required)).
+Withdrawn on 2026-12-30.
 
 ## 237. A HALT inside a method correxxt writes in Rexx
 

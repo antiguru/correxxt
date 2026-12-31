@@ -11,7 +11,7 @@ use correxxt_forks::{Mutex, MutexGuard, OnceLock, Order};
 use crate::compiled::{Restore, restore};
 use crate::invocation::{ProgramInput, Sinks, StartType};
 use crate::scheduler::{ActivityId, MAIN, Named};
-use crate::standard_streams::{write_error, write_output_until_halted};
+use crate::standard_streams::{write_error_until_halted, write_output_until_halted};
 use crate::{Invocation, launcher, run_program_named};
 
 /// What `RexxStart` runs: the program `name`, or the in-store pair `instore`.
@@ -149,13 +149,12 @@ fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)>
 }
 
 /// Writes a run's output to this process's standard output and error, after what the C
-/// program wrote through stdio. A halting signal breaks off the write to standard output where it
-/// waits for room, as it does a program's own, so a host whose output nobody reads does not hang
-/// there.
+/// program wrote through stdio. A halting signal breaks off a write that waits for room, as it
+/// does a program's own.
 fn write_outcome(outcome: &crate::Outcome) {
     crate::signal::flush_c_streams();
     let _ = write_output_until_halted(&outcome.stdout);
-    let _ = write_error(&outcome.stderr);
+    let _ = write_error_until_halted(&outcome.stderr);
 }
 
 /// Runs `start` in an interpreter of its own, its output on this process's standard output
@@ -182,7 +181,7 @@ pub fn rexx_start(start: Start) -> Started {
     let loaded = match load(&name, instore) {
         Ok(loaded) => loaded,
         Err((report, code)) => {
-            let _ = write_error(&report);
+            let _ = write_error_until_halted(&report);
             return Started {
                 code,
                 result: None,
@@ -222,11 +221,11 @@ pub fn rexx_start(start: Start) -> Started {
             // After what the C program wrote through stdio, in that order.
             stdout: Box::new(|bytes| {
                 crate::signal::flush_c_streams();
-                crate::standard_streams::write_output_until_halted(bytes)
+                crate::standard_streams::write_output_movable(bytes)
             }),
             stderr: Box::new(|bytes| {
                 crate::signal::flush_c_streams();
-                write_error(bytes)
+                crate::standard_streams::write_error_movable(bytes)
             }),
             stdout_terminal: std::io::stdout().is_terminal(),
             unbuffered: crate::unbuffered_requested(),
@@ -270,7 +269,7 @@ pub fn translate_file(input: &[u8], output: Option<&[u8]>, encode: bool) -> i32 
     let loaded = match load(input, None) {
         Ok(loaded) => loaded,
         Err((report, code)) => {
-            let _ = write_error(&report);
+            let _ = write_error_until_halted(&report);
             return code;
         }
     };
@@ -292,7 +291,7 @@ pub fn translate_file(input: &[u8], output: Option<&[u8]>, encode: bool) -> i32 
     {
         let _ = std::fs::remove_file(path);
         let (report, _) = launcher::output_unwritable(output);
-        let _ = write_error(&report);
+        let _ = write_error_until_halted(&report);
         return UNREADABLE;
     }
     0
@@ -812,7 +811,7 @@ fn end(shared: &Shared) {
         .take();
     if let Some(outcome) = outcome {
         let _ = write_output_until_halted(&outcome.stdout);
-        let _ = write_error(&outcome.stderr);
+        let _ = write_error_until_halted(&outcome.stderr);
     }
     shared
         .signals

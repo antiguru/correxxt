@@ -559,6 +559,9 @@ pub(crate) struct Activity {
     pub(crate) asleep: Option<u64>,
     /// Whether a halt ended its park early.
     pub(crate) woken_by_halt: bool,
+    /// Whether the last HALT raised in it was a signal's, whose report does not wait for room in
+    /// standard error ([`crate::Interp::write_trace_report_lines`]).
+    pub(crate) halted_by_signal: bool,
     /// A `RexxQueue~lineIn` waiting for its line.
     pub(crate) queue_wait: Option<Box<crate::queue::QueueWait>>,
     /// The guard lock the running scoped native method holds, which it may give up
@@ -975,6 +978,7 @@ impl Activity {
             when_parked: _,
             asleep: _,
             woken_by_halt: _,
+            halted_by_signal: _,
             queue_wait: _,
             scoped_guard: _,
             semaphore_wait: _,
@@ -1171,6 +1175,7 @@ impl Activity {
             when_parked: false,
             asleep: None,
             woken_by_halt: false,
+            halted_by_signal: false,
             queue_wait: None,
             scoped_guard: None,
             semaphore_wait: None,
@@ -1404,6 +1409,7 @@ impl Activity {
             #[cfg(windows)]
                 windows_util_wait: _,
             woken_by_halt: _,
+            halted_by_signal: _,
             queue_wait: _,
             scoped_guard: _,
             semaphore_wait: _,
