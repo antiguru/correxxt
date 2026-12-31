@@ -1486,7 +1486,7 @@ fn a_held_callback_runs_after_an_instance_halt() {
         by: Recaller::Context(held),
         thread: worker.thread().id(),
         stack: crate::scheduler::RecallStack::Unknown,
-        ends: false,
+        asks: crate::scheduler::Asks::Run,
     }));
     interp.drain_completions(DrainAt::MidRun);
     assert_eq!(interp.activities.held.len(), 1);
@@ -1541,7 +1541,7 @@ fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
             by,
             thread: worker.thread().id(),
             stack: crate::scheduler::RecallStack::Unknown,
-            ends: false,
+            asks: crate::scheduler::Asks::Run,
         }));
         worker
     }
@@ -1633,7 +1633,7 @@ fn a_callback_lent_in_a_claimed_vacancy_does_not_hand_its_lender_a_nested_one() 
             },
             thread,
             stack: crate::scheduler::RecallStack::Unknown,
-            ends: false,
+            asks: crate::scheduler::Asks::Run,
         }));
     }
     let depth = baton.vacate(Island::of(&mut interp));
@@ -2433,7 +2433,7 @@ fn recovery_bounds_follow_recalls_and_their_lends() {
         by,
         thread,
         stack,
-        ends: false,
+        asks: crate::scheduler::Asks::Run,
     };
 
     interp.within_stack_margin(|interp| {
@@ -3222,7 +3222,7 @@ fn a_refused_recall_of_a_send_again_passes_its_lock_on() {
         by: Recaller::Context(1),
         thread: thread.thread().id(),
         stack: crate::scheduler::RecallStack::Unknown,
-        ends: false,
+        asks: crate::scheduler::Asks::Run,
     };
     interp
         .activities
@@ -3271,7 +3271,7 @@ fn an_own_recall_held_for_a_guard_lock_is_not_served_in_a_claimed_vacancy() {
         by: Recaller::Context(1),
         thread: std::thread::current().id(),
         stack: crate::scheduler::RecallStack::Unknown,
-        ends: false,
+        asks: crate::scheduler::Asks::Run,
     };
     interp
         .activities
@@ -3633,21 +3633,25 @@ fn a_message_halt_ends_an_rxsock_wait_begun_after_it_or_pinned() {
 /// thread's, and a recall that ends a call, as they are (#1795).
 #[test]
 fn a_withdrawn_recall_is_taken_from_the_inbox_and_the_held_callbacks() {
-    use crate::scheduler::{Posted, Recall, Recaller};
+    use crate::scheduler::{Asks, Posted, Recall, Recaller};
     let mut interp = Interp::new();
     let me = std::thread::current().id();
     let other = std::thread::spawn(|| ()).thread().id();
     let running = interp.activities.running;
-    let recall = |thread, ends| Recall {
+    let recall = |thread, asks| Recall {
         by: Recaller::Call {
             activity: running,
             frame: 1,
         },
         thread,
         stack: crate::scheduler::RecallStack::Unknown,
-        ends,
+        asks,
     };
-    let (mine, theirs, ending) = (recall(me, false), recall(other, false), recall(me, true));
+    let (mine, theirs, ending) = (
+        recall(me, Asks::Run),
+        recall(other, Asks::Run),
+        recall(me, Asks::End),
+    );
     let inbox = interp.timer.inbox();
     inbox.post(Posted::Recall(theirs));
     inbox.post(Posted::Recall(ending));
@@ -3655,17 +3659,17 @@ fn a_withdrawn_recall_is_taken_from_the_inbox_and_the_held_callbacks() {
     interp.withdraw_recall(me);
     let left: Vec<_> = (inbox.drain().into_iter())
         .map(|posted| match posted {
-            Posted::Recall(recall) => (recall.thread, recall.ends),
+            Posted::Recall(recall) => (recall.thread, recall.asks),
             _ => panic!("only recalls were posted"),
         })
         .collect();
-    assert_eq!(left, [(other, false), (me, true)]);
+    assert_eq!(left, [(other, Asks::Run), (me, Asks::End)]);
 
-    let held = recall(me, false);
+    let held = recall(me, Asks::Run);
     interp
         .activities
         .held
-        .push_back((recall(other, false), None));
+        .push_back((recall(other, Asks::Run), None));
     interp.activities.held.push_back((held, None));
     interp.withdraw_recall(me);
     let left: Vec<_> = (interp.activities.held.iter())
