@@ -245,16 +245,19 @@ that a condition no one traps brings. A loop's own iterations do not leave it,
 so the clause of a loop runs once, after the last one.
 
 ```rexx
-loop i = 1 to 3
-  do
-    if i = 2 then leave i
+stock = .queue~of('pear', 'fig', 'plum')
+loop while \stock~isEmpty
+  fruit = stock~pull
+  select
+    when fruit~length > 3 then say 'keep' fruit
+    otherwise leave
   finally
-    say 'inner' i
+    say 'weighed' fruit
   end
+  say 'next'
 finally
-  say 'loop' i
+  say 'left over' stock~items
 end
-say 'after' i
 do j = 1 to 0
   nop
 finally
@@ -279,10 +282,11 @@ f:
 ```
 
 ```output rc=214
-inner 1
-inner 2
-loop 2
-after 2
+keep pear
+weighed pear
+next
+weighed fig
+left over 1
 zero iterations 1
 leaving f
 the value

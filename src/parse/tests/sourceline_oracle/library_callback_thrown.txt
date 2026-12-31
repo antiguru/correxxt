@@ -1,8 +1,9 @@
-count 57
+count 58
 /* A condition thrown in Rexx code a native method calls back into crosses the
    native call: r[instr.throw.propagation], r[instr.throw.kind]. */
 t = .t~new
-r = .routine~new("r", "throw user boom description 'd1' additional ('a1')")
+r = .routine~new("alarm", .array~of("code = 7", -
+  "throw user boom description ('door' code) additional ('left open')", "return code"))
 c = t~TestCallRoutineConditionObject(r, .array~new)
 say "object" c~condition c~description c~additional c~thrown
 do

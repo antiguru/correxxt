@@ -18,11 +18,12 @@ end
 m2 = .message~new(.t~new, "m")
 m2~start
 m2~wait
-say m2~completed m2~hasError m2~errorCondition~thrown
+say "m2 completed" m2~completed "failed" m2~hasError "with" m2~errorCondition~condition
 do
-  x = m2~result
-catch c = user snd
-  say "result2" c~thrown c~propagated c~position
+  answer = m2~result
+  say "m2 answered" answer
+catch again = any
+  say "m2 threw" again~condition again~thrown again~propagated again~position
 end
 ::class t
 ::method m

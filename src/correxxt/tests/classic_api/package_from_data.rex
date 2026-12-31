@@ -1,18 +1,19 @@
 t = .methodtester~new
-name = "bug2108-package-from-data.cls"
-data = "::class Bug2108Thing public" || .endOfLine || "::method hi" || .endOfLine || "  return 'hi'" || .endOfLine
-p = t~TestLoadPackageFromData(name, data)
-say p~isA(.Package) p~name
-drop p
-code = "return .Bug2108Thing~new~hi", "::requires '"name"'"
-say .routine~new("before", code)~call
+name = "pantry-of-the-day.cls"
+shelf = .array~of("say 'the pantry opens'", "::class jam public", "::method spread", "  return 'thick'")
+pantry = t~TestLoadPackageFromData(name, shelf~makeString)
+say pantry~class~id pantry~name pantry~publicClasses~items
+drop pantry
+toast = .array~of("return .jam~new~spread", "::requires '"name"'")
+say "toast" .routine~new("breakfast", toast)~call
+-- enough garbage for a collection
 do 100
-  x = .array~new(100)~fill(copies("x", 100))
+  crumbs = .array~new(100)~fill(copies("crumb", 20))
 end
-drop x
-say .routine~new("after", code)~call
-q = t~TestLoadPackageFromData(name, "say 'second prologue'")
-say q~name q~classes~items
-q = t~TestLoadPackageFromData("other.cls", "say 'other prologue'; return 1")
-say q~name
+drop crumbs
+say "toast again" .routine~new("supper", toast)~call
+again = t~TestLoadPackageFromData(name, "say 'a second pantry opens'")
+say again~name again~publicClasses~items
+cellar = t~TestLoadPackageFromData("cellar.cls", "say 'the cellar opens'; return 'dark'")
+say cellar~name cellar~publicClasses~items
 ::requires 'METHODPackage.cls'

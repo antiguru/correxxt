@@ -12,15 +12,12 @@ do source over sources
 end
 exit
 ::requires 'METHODPackage.cls'
+/* The condition object of what the source raises, in itself or in its caller. */
 ::routine conditionOf
-  signal on user boom name caught
-  signal on error name caught
-  signal on failure name caught
-  signal on notready name caught
-  signal on syntax name caught
-  call raiseFrom arg(1)
+  use strict arg source
+  do
+    .routine~new("snippet", source)~call
+  catch met = any
+    return met
+  end
   return .nil
-caught:
-  return condition("O")
-::routine raiseFrom
-  interpret arg(1)

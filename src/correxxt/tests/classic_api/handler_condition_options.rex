@@ -1,17 +1,17 @@
 call TestAddCommandEnvironment "rc-condition", "condition"
-cases = .array~of( -
-  .array~of("signal on user foo", "address 'rc-condition' 'USER FOO'", -
-    "return 'no condition'", "foo: return condition('C') rc", "::options error syntax"), -
-  .array~of("call on user foo", "address 'rc-condition' 'USER FOO'", -
-    "return 'after' rc", "foo: say '  handler' condition('C'); return", "::options error syntax"), -
-  .array~of("address 'rc-condition' 'USER FOO'", "return rc", "::options error syntax"), -
-  .array~of("address 'rc-condition' 'NOTREADY'", "return rc", "::options error syntax"), -
-  .array~of("address 'rc-condition' 'USER FOO'", "return rc", "::options failure syntax"), -
-  .array~of("address 'rc-condition' 'NOTREADY'", "return rc", "::options notready syntax"), -
-  .array~of("address 'rc-condition' 'ERROR'", "return rc", "::options error syntax"), -
-  .array~of("address 'rc-condition' 'ERROR'", "return rc", "::options failure syntax"))
-do i = 1 to cases~items
-  say i run(cases[i])
+do condition over "USER STORM", "NOTREADY", "ERROR"
+  say condition
+  do options over "", "error syntax", "failure syntax", "notready syntax"
+    say "  ["options"]"
+    do trap over "", "call on", "signal on"
+      source = .array~of("address 'rc-condition'" "'"condition"'", "return 'went on' rc", -
+        "heard:", ".local~heard = 'heard' condition('C') condition('D')", "return 'left' rc")
+      if trap \== "" then source[1] = trap condition "name heard;" source[1]
+      if options \== "" then source~append("::options" options)
+      .local~heard = "no handler"
+      say "    trap ["trap"]:" run(source)"," .heard
+    end
+  end
 end
 exit
 run: procedure

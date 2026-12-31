@@ -1,17 +1,26 @@
 /* The trap a condition takes on its way out of nested blocks with FINALLY
    clauses is the one that took it first, though another trap would take it
    once that one is off (r[instr.finally.replace]). */
-signal on syntax name syntaxTrap
-signal on any name anyTrap
-do
-  do
-    x = 1/0
+signal on any name general
+signal on syntax name specific
+do label street
+  do label house
+    do label room
+      width = "wide" * 2
+      say "not reached"
+    finally
+      say "left the room"
+    end
   finally
-    say 'inner'
+    say "left the house"
   end
 finally
-  say 'outer'
+  say "left the street"
 end
-exit
-syntaxTrap: say 'syntax trap' condition('o')~code; exit
-anyTrap: say 'any trap' condition('o')~code; exit
+say "not reached"
+specific:
+say "the SYNTAX trap has" condition("O")~code
+width = "wide" * 2
+say "not reached"
+general:
+say "the ANY trap has" condition("O")~code "from line" sigl

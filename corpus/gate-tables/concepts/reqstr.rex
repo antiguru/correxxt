@@ -1,7 +1,6 @@
-/* provide.xml `reqstr`: to obtain a string value the language processor sends
-   request("STRING"); an object with a makeString method answers it, and one
-   without gets the NOSTRING condition when it is trapped and a `string`
-   message when it is not. */
+/* provide.xml `reqstr`: SAY of an object that has a MAKESTRING shows what that
+   answers, and SAY of one that has none shows its `string`, or raises NOSTRING
+   where a trap for it is on. */
 say .k
 say 'request-with' .k~request("STRING")
 say 'request-without' .p~request("STRING")

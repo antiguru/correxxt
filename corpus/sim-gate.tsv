@@ -197,7 +197,7 @@ corpus/lang/guard_when_attribute_setter.rex	program	2	70	14	25	30	-	-
 corpus/lang/guard_when_drop_wakes.rex	program	3	70	14	25	30	-	-
 corpus/lang/guard_when_traces_each_evaluation.rex	program	4	70	14	25	35	-	-
 corpus/lang/guard_when_trace_object_waiting.rex	program	2	70	14	25	30	-	-
-corpus/lang/guard_when_replies_take_turns.rex	program	55	70	14	25	25	-	-
+corpus/lang/guard_when_replies_take_turns.rex	program	61	70	14	25	25	-	-
 corpus/lang/guard_when_posted_while_evaluating.rex	program	0	70	0	25	30	-	-
 corpus/lang/native_guard_on_when_updated.rex	program	4	70	14	25	30	-	-
 corpus/lang/native_guard_off_keeps_the_count.rex	program	2	70	14	25	30	-	-
@@ -238,7 +238,7 @@ corpus/lang/trace_destinations_two_threads.rex	program	20012	70	0	60	56	-	-
 corpus/lang/trace_destination_waits_calling_a_method.rex	program	414110	70	0	110	475	-	-
 corpus/lang/trace_destination_waits_calling_a_label.rex	program	414110	70	0	110	253	-	-
 corpus/lang/trace_guarded_destination_two_tracers.rex	program	9356	70	14	10	10	-	-
-corpus/lang/throw_started.rex	program	1	70	14	16	17	-	-
+corpus/lang/throw_started.rex	program	173	70	14	16	17	-	-
 corpus/lang/throw_message_state.rex	program	1	70	14	12	21	-	-
 corpus/lang/throw_after_reply.rex	program	1	70	14	21	14	-	-
 corpus/lang/throw_after_reply_caught.rex	program	1	70	14	18	16	-	-

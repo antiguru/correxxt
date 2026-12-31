@@ -806,10 +806,16 @@ fn a_compiled_sources_package_finds_through_its_parent() {
         )),
         (
             0,
-            "none    1 1 1 1 ClassPublic RoutinePublic Class Routine\n\
-             this    1 1 1 1 ClassPublic RoutinePublic Class Routine\n\
-             routine 1 1 1 1 ClassPublic RoutinePublic Class Routine\n\
-             imp     0 0\n"
+            "default: Lantern1100 Rope1000 Ferry0011 Anchor0011\n\
+             \x20 bright dull crossed held\n\
+             package: Lantern1100 Rope1000 Ferry0011 Anchor0011\n\
+             \x20 bright dull crossed held\n\
+             routine: Lantern1100 Rope1000 Ferry0011 Anchor0011\n\
+             \x20 bright dull crossed held\n\
+             nested: Lantern1100 Rope1000 Ferry0011 Anchor0011\n\
+             \x20 bright dull crossed held\n\
+             import: Lantern1100 Rope0000 Ferry0011 Anchor0000\n\
+             library: Lantern0000 Rope0000 Ferry0000 Anchor0000\n"
                 .to_owned(),
             String::new()
         )

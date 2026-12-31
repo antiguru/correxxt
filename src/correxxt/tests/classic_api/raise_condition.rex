@@ -1,87 +1,127 @@
 t = .methodtester~new
-call show 'haltX', t~TestRaiseConditionX("HALT", "halt description")
-call show 'nomX', t~TestRaiseConditionX("NOMETHOD")
-call show 'haltS', t~TestRaiseConditionSyntaxX("HALT")
-call show 'nomS', t~TestRaiseConditionSyntaxX("NOMETHOD")
-call show 'nomS2', t~TestRaiseConditionSyntaxX("NOMETHOD", "FOO", .array~of("receiver"))
-call show 'userS', t~TestRaiseConditionSyntaxX("USER MINE")
-say 'continue' t~TestGetObjectVariableOrNil("CONTINUE")
-call show 'syntaxX', t~TestRaiseConditionX("SYNTAX", "no number")
-say 'ret1' t~TestRaiseCondition("USER MINE")
-say 'ret2' t~TestRaiseCondition("USER MINE", , , 7)
-call on user mine name handler
-say 'ret3' t~TestRaiseCondition("USER MINE")
-say 'ret4' t~TestRaiseCondition("USER MINE", , , 7)
-call off user mine
-c0 = rco_syntaxCondition()
-call show 'rcoSyntax', t~TestRaiseConditionObjectX(c0)
-say 'same' (c~identityHash == c0~identityHash) (rco_syntaxCondition()~position == c0~position)
-call show 'rcoErr', t~TestRaiseConditionObjectX(rco_errorCondition())
-call show 'rcErr', t~TestRaiseConditionX("ERROR", "a command")
-d = .directory~new; d~condition = "user mine"; d~description = "hand made"
-call show 'hand1', t~TestRaiseConditionObjectX(d)
-d = .directory~new; d~condition = "SYNTAX"; d~code = "40.1"; d~additional = .array~of("HAND")
-call show 'hand2', t~TestRaiseConditionObjectX(d)
-c0 = rco_haltCondition()
-call show 'rcoHalt', t~TestRaiseConditionObjectX(c0)
-call show 'rcoHaltS', t~TestRaiseConditionObjectSyntaxX(c0)
-c0 = rco_nomethodCondition()
-call show 'rcoNom', t~TestRaiseConditionObjectX(c0)
-call show 'rcoNomS', t~TestRaiseConditionObjectSyntaxX(c0)
-src = .array~of("use arg tester, c", "signal on syntax", "tester~TestRaiseConditionObject(c)", -
-  "return .nil", "syntax: return condition('o')", "::options error syntax")
-r = .routine~new("optionsErrorSyntax", src)
-call show 'opt1', r~call(t, rco_errorCondition())
-call show 'opt2', r~call(t, rco_userCondition())
-call show 'err1', t~TestRaiseConditionObjectX()
-call show 'err2', t~TestRaiseConditionObjectX("not a directory")
-call show 'err3', t~TestRaiseConditionObjectX(.directory~new)
-d = .directory~new; d~condition = "SYNTAX"
-call show 'err4', t~TestRaiseConditionObjectX(d)
-d~code = "100.1"
-call show 'err5', t~TestRaiseConditionObjectX(d)
-d~code = "40.1"; d~additional = "not an array"
-call show 'err6', t~TestRaiseConditionObjectX(d)
+
+say "- RaiseCondition, the condition trapped"
+call byName t, "HALT", "HALT", "the bell rang"
+call byName t, "NOMETHOD", "NOMETHOD"
+call byName t, "ERROR", "ERROR", "ring twice"
+say "- only SYNTAX trapped"
+call byName t, "SYNTAX", "HALT"
+call byName t, "SYNTAX", "NOMETHOD"
+call byName t, "SYNTAX", "NOMETHOD", "SWIM", .set~new
+call byName t, "SYNTAX", "USER IGNORED"
+say "  went on after the raise:" t~TestGetObjectVariable("CONTINUE")
+call byName t, "SYNTAX", "SYNTAX"
+
+say "- the answer of the call"
+say "  untrapped" t~TestRaiseCondition("USER POST")
+say "  untrapped, with a result" t~TestRaiseCondition("USER POST", , , "a parcel")
+call on user post name postman
+say "  trapped" t~TestRaiseCondition("USER POST")
+say "  trapped, with a result" t~TestRaiseCondition("USER POST", , , "a parcel")
+call off user post
+
+say "- RaiseConditionObject, an object that a trap got"
+given = trapped("raise syntax 40.1 array ('FERRY') description 'cannot sail'")
+got = byObject(t, "SYNTAX", given)
+say "  the same object" (got == given) "the same ADDITIONAL" (got~additional == given~additional)
+call byObject t, "ERROR", trapped("raise error 127 description 'ring twice'")
+call byObject t, "HALT", trapped("raise halt description 'the bell rang'")
+call byObject t, "SYNTAX", trapped("raise halt description 'the bell rang'")
+call byObject t, "NOMETHOD", trapped(".set~new~swim")
+call byObject t, "SYNTAX", trapped(".set~new~swim")
+
+say "- a directory made by hand"
+note = .directory~new
+note~condition = "user note"
+note~description = "written by hand"
+call byObject t, "USER NOTE", note
+note = .directory~new
+note~condition = "SYNTAX"
+note~code = 40.1
+note~additional = .array~of("PENCIL")
+call byObject t, "SYNTAX", note
+note~setEntry("ADDITIONAL")
+note~additional = "PENCIL"
+call byObject t, "SYNTAX", note
+note~code = "four"
+call byObject t, "SYNTAX", note
+note~code = "100.1"
+call byObject t, "SYNTAX", note
+note~setEntry("CODE")
+call byObject t, "SYNTAX", note
+call byObject t, "SYNTAX", .directory~new
+call byObject t, "SYNTAX", "a string"
+call byObject t, "SYNTAX"
+
+say "- ::OPTIONS ERROR SYNTAX in the caller"
+failure = trapped("raise error 127 description 'ring twice'")
+call strictly t, failure, "nop"
+call strictly t, failure, "signal on error name taken"
+call strictly t, trapped("raise user calm description 'all is well' additional ('still')"), "nop"
 exit
-handler: say '  handler ran'; return
-show: procedure expose c
-  use arg label, c
-  if c == .nil then do; say label 'NIL'; return; end
-  add = c~additional
-  if add~isA(.array) then add = 'array' add~items add[1]
-  say label c~condition '|' c~code '|' c~rc '|' c~description '|' add '|' c~result '|' c~traceback~isA(.list) '|' c~errortext '|' c~message
+
+postman:
+  say "  the postman came for" condition("C")
   return
-::requires 'METHODPackage.cls'
-::routine rco_syntaxCondition
-  signal on syntax
-  call rco_raise "SYNTAX"
-  syntax:
-  return condition('o')
-::routine rco_errorCondition
-  signal on error
-  call rco_raise "ERROR"
-  error:
-  return condition('o')
-::routine rco_userCondition
-  signal on user mine
-  call rco_raise "USER"
-  mine:
-  return condition('o')
-::routine rco_haltCondition
-  signal on halt
-  call rco_raise "HALT"
-  halt:
-  return condition('o')
-::routine rco_nomethodCondition
-  signal on nomethod
-  .object~new~noSuchMethod
-  nomethod:
-  return condition('o')
-::routine rco_raise
-  use arg which
-  select
-    when which = "SYNTAX" then raise syntax 40.1 array ("XYZ") description "the description"
-    when which = "ERROR" then raise error 127 description "a command"
-    when which = "USER" then raise user mine description "user description" additional "user additional"
-    when which = "HALT" then raise halt description "halt description"
+
+/* The condition object that a trap gets for what the source raises, in itself or
+   in its caller. */
+trapped: procedure
+  signal on any name taken
+  source = .array~of("signal on any name taken", arg(1), "return .nil", -
+    "taken: return condition('O')")
+  return .routine~new("raiser", source)~call
+
+/* Raises the condition with the name and the operands after `trap`, where only
+   `trap` is on. */
+byName: procedure
+  use arg t, trap, name
+  interpret "signal on" trap "name shown"
+  select case arg()
+    when 3 then t~TestRaiseCondition(name)
+    when 4 then t~TestRaiseCondition(name, arg(4))
+    otherwise t~TestRaiseCondition(name, arg(4), arg(5))
   end
+  say "  nothing for" name
+  return
+
+/* Raises the condition that `object` describes, where only `trap` is on, and
+   answers the condition object that the trap gets. */
+byObject: procedure
+  use arg t, trap, object
+  interpret "signal on" trap "name shown"
+  if arg(3, "o") then t~TestRaiseConditionObject()
+  else t~TestRaiseConditionObject(object)
+  say "  nothing"
+  return .nil
+
+/* Raises it in a routine with the option, after the clause `before`. */
+strictly: procedure
+  use arg t, object, before
+  signal on syntax name shown
+  source = .array~of("use arg t, object", before, "t~TestRaiseConditionObject(object)", -
+    "return 'nothing'", "taken: return 'the trap took' condition('C') rc", -
+    "::options error syntax")
+  say " " .routine~new("strict", source)~call(t, object)
+  return
+
+shown:
+  o = condition("O")
+  line = "  "o~condition "at" o~position "traceback" o~traceback~class~id
+  do entry over "CODE", "RC", "DESCRIPTION", "ADDITIONAL", "RESULT", "PROPAGATED", "ERRORTEXT", "MESSAGE"
+    if \o~hasIndex(entry) then iterate
+    value = o[entry]
+    -- the message shows the items after the first
+    if value~isA(.array) then do
+      if value~isEmpty then value = "no items"
+      else value = value~items "from" value[1]
+    end
+    line = line entry~lower"="value
+  end
+  say line
+  return o
+
+taken:
+  return condition("O")
+
+::requires "METHODPackage.cls"

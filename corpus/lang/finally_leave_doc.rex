@@ -1,11 +1,13 @@
 /* f01: r[instr.finally.runs]. */
-loop i = 1 to 3
-  do
-    if i = 2 then leave i
+do label packing
+  loop crate = 1 to 3
+    if crate = 2 then leave packing
+    say crate "in"
   finally
-    say "inner" i
+    say crate "swept"
   end
+  say "late"
 finally
-  say "loop" i
+  say "locked"
 end
-say "after" i
+say "home"
