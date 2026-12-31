@@ -1427,7 +1427,7 @@ fn a_return_filed_before_its_vacancy_is_served_readies_the_caller() {
 
 /// Halt reaches the main and running attached activations. The second attached callback
 /// is already held at that point, but it has no running activation to halt yet.
-// spec: native.threads.halt, native.threads.attach.deviation.178
+// spec: native.threads.halt, conc.locks.deviation.14
 #[test]
 fn a_held_callback_runs_after_an_instance_halt() {
     use super::{DrainAt, Posted, Recall, Recaller};
@@ -1512,8 +1512,8 @@ fn a_held_callback_runs_after_an_instance_halt() {
 /// A pool thread's call back into the interpreter, from a native call that
 /// runs off the baton, waits in the same hold as an attached thread's
 /// callback while a callback runs, and the two are served in the order they
-/// arrived once it no longer runs (`r[native.threads.attach.deviation.178]`).
-// spec: native.threads.attach.deviation.178
+/// arrived once it no longer runs (`r[conc.locks.deviation.14]`).
+// spec: conc.locks.deviation.14
 #[test]
 fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
     use super::{DrainAt, Posted, Recall, Recaller};
@@ -3164,7 +3164,7 @@ mod spawn_failure;
 
 /// A callback whose send is to be sent again counts as held, so a loop with nothing else to run
 /// does not take its wait for one nothing can end before the recall arrives
-/// (`r[native.threads.attach.deviation.178]`).
+/// (`r[conc.locks.deviation.14]`).
 #[test]
 fn a_send_to_be_sent_again_counts_as_a_message_held() {
     let mut interp = Interp::new();
@@ -3191,7 +3191,7 @@ fn a_send_to_be_sent_again_counts_as_a_message_held() {
 /// A callback sent again that is still held when the interpreter's termination begins is refused
 /// when it is served, and the guard lock its place was granted passes on to the next waiter, so a
 /// guard wait in a last-chance `UNINIT` gets the lock and termination does not hang on it
-/// (`r[native.threads.attach.deviation.178]`, `r[native.threads.end]`).
+/// (`r[conc.locks.deviation.14]`, `r[native.threads.end]`).
 #[test]
 fn a_refused_recall_of_a_send_again_passes_its_lock_on() {
     use crate::guards::GuardKey;

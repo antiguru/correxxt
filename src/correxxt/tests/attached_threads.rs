@@ -189,20 +189,23 @@ fn run_ours(name: &str, program: &str) -> Answer {
     run_against(name, program, Oracle::Not, SECONDS, &[]).0
 }
 
+/// [`run_ours`] with no thread left for a wait and the main program in a comparator
+/// (`crowd.cls`), so that a message an attached thread sends stops it. The oracle is not asked: it
+/// cannot start the crowd's threads under [`MEMORY_LIMIT_KIB`].
+fn run_crowded(name: &str, program: &str) -> Answer {
+    run_against(name, program, Oracle::Not, SECONDS, &[("CROWD", "1")]).0
+}
+
+/// [`run`], which [`run_crowded`] must answer the same.
+fn run_both_ways(name: &str, program: &str) -> Answer {
+    let answer = run(name, program);
+    assert_eq!(run_crowded(name, program), answer, "with a crowd");
+    answer
+}
+
 /// [`run_ours`], killed after `seconds` rather than [`SECONDS`]: the program waits for ever.
 fn run_ours_for(name: &str, program: &str, seconds: &str) -> Answer {
     run_against(name, program, Oracle::Not, seconds, &[]).0
-}
-
-/// [`run`] where the oracle, under `REXX_CORPUS_GATE`, must answer the same stderr and exit status
-/// only: its stdout differs as a Deviation says.
-fn run_agreeing_on_status(name: &str, program: &str) -> Answer {
-    let asked = if gate_mode() {
-        Oracle::Status
-    } else {
-        Oracle::Not
-    };
-    run_against(name, program, asked, SECONDS, &[]).0
 }
 
 /// [`run`] where the oracle, under `REXX_CORPUS_GATE`, must answer the same stdout only: its
@@ -233,7 +236,6 @@ fn run_up_to_refusal(name: &str, program: &str) -> Answer {
 enum Oracle {
     Not,
     Whole,
-    Status,
     Stdout,
     /// Everything our run printed before the refusal of a wait nothing can end, the oracle having
     /// waited for ever instead.
@@ -352,11 +354,6 @@ fn run_in(
                 (&theirs.0, cut(&theirs.1), theirs.2),
                 (&ours.0, cut(&ours.1), ours.2),
                 "the oracle"
-            ),
-            Oracle::Status => assert_eq!(
-                (cut(&theirs.1), theirs.2),
-                (cut(&ours.1), ours.2),
-                "the oracle's status"
             ),
             Oracle::Stdout => assert_eq!(theirs.0, ours.0, "the oracle's stdout"),
             Oracle::Not | Oracle::UpToRefusal => {}
@@ -543,14 +540,14 @@ fn a_callback_arriving_inside_another_is_held_until_it_returns() {
 
 /// A second attached thread's `LATER` arrives while the first thread's message runs Rexx code in a
 /// guarded method of an object, and `LATER` sends `TICK` to that object from inside its own method:
-/// it is held until the first message has returned, so its `TICK` finds the guard free. Served
-/// on top of the first message instead, its `TICK` would wait, in the middle of its message, for a
-/// guard only the stopped message can release.
-// spec: native.threads.attach
+/// the `TICK` runs once the first message has returned. With no thread left, `LATER` is held until
+/// then. Served on top of the first message instead, its `TICK` would wait, in the middle of its
+/// message, for a guard only the stopped message can release.
+// spec: native.threads.attach, conc.locks.deviation.14
 #[test]
-fn a_callback_arriving_inside_another_is_held_before_it_runs_anything() {
+fn a_callback_that_needs_a_guard_a_running_one_holds_gets_it_after_it() {
     assert_eq!(
-        run("attach-busylater", "busylater.rex"),
+        run_both_ways("attach-busylater", "busylater.rex"),
         ("ticked 1\n".to_owned(), String::new(), 0)
     );
 }
@@ -731,15 +728,13 @@ fn an_idle_attached_thread_does_not_hold_program_end() {
 }
 
 /// A message an attached thread sent before the main program ends, still running when it does,
-/// holds the program's end until it finishes, and the program ends with rc 0. The main program
-/// says it ends only once the message has finished, as it makes no progress while the message runs
-/// (Deviation 178). The oracle says so first, so it is asked for the exit status only.
-// spec: native.threads.end, native.threads.attach.deviation.178
+/// holds the program's end until it finishes, and the program ends with rc 0.
+// spec: native.threads.end, native.threads.attach
 #[test]
 fn a_running_callback_holds_program_end() {
     assert_eq!(
-        run_agreeing_on_status("attach-slow", "slow.rex"),
-        ("slow done\nmain ends\n".to_owned(), String::new(), 0)
+        run("attach-slow", "slow.rex"),
+        ("main ends\nslow done\n".to_owned(), String::new(), 0)
     );
 }
 
@@ -767,7 +762,7 @@ fn a_running_callback_holds_program_end_a_hundred_times() {
     for run in 0..100 {
         assert_eq!(
             run_built(&dir, "slow.rex"),
-            ("slow done\nmain ends\n".to_owned(), String::new(), 0),
+            ("main ends\nslow done\n".to_owned(), String::new(), 0),
             "run {run}"
         );
     }
@@ -775,69 +770,117 @@ fn a_running_callback_holds_program_end_a_hundred_times() {
 }
 
 /// A message an attached thread sent sleeps a second while the main program loops on
-/// `SysSleep 0.05`: the main program makes no progress meanwhile, its sleeps included, and counts
-/// fewer than five (Deviation 178). The oracle runs it meanwhile and says `main ran`, so it is asked
-/// for the exit status only.
-// spec: native.threads.attach.deviation.178
+/// `SysSleep 0.05`: the main program goes on meanwhile, and counts at least five sleeps.
+// spec: native.threads.attach
 #[test]
 fn a_callback_runs_while_main_runs_rexx() {
     assert_eq!(
-        run_agreeing_on_status("attach-nap", "nap.rex"),
-        ("main stopped\n".to_owned(), String::new(), 0)
+        run("attach-nap", "nap.rex"),
+        ("main ran\n".to_owned(), String::new(), 0)
     );
 }
 
 /// A message an attached thread sends while the main program is in a call into the extension,
-/// which blocks for a second, runs during the call and sleeps two seconds. The call returns
-/// first, but the main program goes on only once the message has finished (Deviation 178). The
-/// oracle goes on at the return, so it is asked for the exit status only.
-// spec: native.threads.attach.deviation.178
+/// which blocks for a second, runs during the call and sleeps two seconds. The main program goes
+/// on as the call returns, before the message ends.
+// spec: native.threads.attach
 #[test]
-fn a_callback_during_a_native_call_holds_its_return() {
+fn a_callback_during_a_native_call_does_not_hold_its_return() {
     assert_eq!(
-        run_agreeing_on_status("attach-pause", "pause.rex"),
-        ("slow done\nmain returned\n".to_owned(), String::new(), 0)
+        run("attach-pause", "pause.rex"),
+        ("main returned\nslow done\n".to_owned(), String::new(), 0)
     );
 }
 
 /// A message an attached thread sends while the main program waits on an event semaphore runs
-/// during the wait and posts the semaphore, then sleeps a second. The main program wakes only once
-/// the message has finished (Deviation 178). The oracle wakes it at the post, so it is asked for
-/// the exit status only.
-// spec: native.threads.attach.deviation.178
+/// during the wait and posts the semaphore, then sleeps a second. The main program wakes at the
+/// post, before the message ends.
+// spec: native.threads.attach
 #[test]
-fn a_callback_during_a_wait_holds_its_wake() {
+fn a_callback_during_a_wait_does_not_hold_its_wake() {
     assert_eq!(
-        run_agreeing_on_status("attach-semwait", "semwait.rex"),
-        ("callback ends\nsem seen\n".to_owned(), String::new(), 0)
+        run("attach-semwait", "semwait.rex"),
+        ("sem seen\ncallback ends\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A callback sent again is granted its guard while another runs Rexx code between two slices: it
+/// begins once that one has ended, as it may need a guard that one holds. Served on top of it, it
+/// would wait for ever.
+// spec: native.threads.attach, conc.locks.deviation.14
+#[test]
+fn a_callback_granted_its_guard_while_another_runs_begins_after_it() {
+    assert_eq!(
+        run_both_ways("attach-grantrun", "grantrun.rex"),
+        (
+            "outer ends\nvisit\npoke ends\ndone\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// An attached thread's message loops in Rexx clauses, without a wait, until a second thread's
+/// message sets a flag: the second begins while the first runs. So it does where the main program
+/// waits, and nothing but the first is ready.
+// spec: native.threads.attach
+#[test]
+fn a_callback_begins_while_another_loops_until_it_has_run() {
+    for waits in ["0", "1"] {
+        let asked = if gate_mode() {
+            Oracle::Whole
+        } else {
+            Oracle::Not
+        };
+        let environment = [("WAITS", waits)];
+        assert_eq!(
+            run_against(
+                "attach-busyflag",
+                "busyflag.rex",
+                asked,
+                SECONDS,
+                &environment
+            )
+            .0,
+            ("flag set\nflag seen\ndone\n".to_owned(), String::new(), 0),
+            "WAITS={waits}"
+        );
+    }
+}
+
+/// Forty attached threads' messages wait at once for a flag the main program sets once all of them
+/// have begun: each runs beside the others and beside the main program.
+// spec: native.threads.attach
+#[test]
+fn many_callbacks_wait_at_once_beside_the_main_program() {
+    assert_eq!(
+        run("attach-together", "together.rex"),
+        ("all begun\nall ended\n".to_owned(), String::new(), 0)
     );
 }
 
 /// A second attached thread's message is sent once the first's has started, which waits for it to
-/// start, then sleeps a second, while the second sleeps two. Here the second runs on top of the
-/// waiting first, so the first sees that the second started only once the second has finished,
-/// and its one-second sleep comes after: `b a` (Deviation 178).
-/// On the oracle the two run side by side, the first's sleep ends a second after the second
-/// starts, before the second's does, and they finish `a b`, so the oracle is asked for the exit
-/// status only. Both waits are on the other message's start, not on a time, so the overlap holds
-/// on a loaded machine (#1100).
-// spec: native.threads.attach.deviation.178
+/// start, then sleeps a second, while the second sleeps two. The two run side by side, so the
+/// first's sleep ends before the second's does, and they finish `a b`. Both waits are on the other
+/// message's start, not on a time, so the overlap holds on a loaded machine (#1100).
+// spec: native.threads.attach
 #[test]
-fn callbacks_are_served_one_on_top_of_another() {
+fn callbacks_run_side_by_side() {
     assert_eq!(
-        run_agreeing_on_status("attach-lifo", "lifo.rex"),
-        ("b a\n".to_owned(), String::new(), 0)
+        run("attach-lifo", "lifo.rex"),
+        ("a b\n".to_owned(), String::new(), 0)
     );
 }
 
 /// An attached thread's `TICK` needs the guard of an object whose guarded method the main program
-/// runs, the method that started the thread. The `TICK` gives the interpreter back before it runs
-/// anything, and runs once the method has returned.
-// spec: native.threads.attach
+/// runs, the method that started the thread: it runs once the method has returned. With no thread
+/// left and the main program in a comparator, the message stops the main program, so the `TICK`
+/// gives the interpreter back before it runs anything, and is sent again.
+// spec: native.threads.attach, conc.locks.deviation.14
 #[test]
 fn a_callback_waiting_for_a_guard_the_main_program_holds_runs_after_it() {
     assert_eq!(
-        run("attach-guard", "guard.rex"),
+        run_both_ways("attach-guard", "guard.rex"),
         ("ticked 1\n".to_owned(), String::new(), 0)
     );
 }
@@ -856,15 +899,15 @@ fn a_callback_that_runs_again_for_a_guard_is_traced_once() {
 }
 
 /// A started activity holds an object's guard while it sleeps, and the main program waits for it.
-/// An attached thread's guarded `POKE` arrives during that wait, stops the main program, and
-/// queues behind it. The release grants the guard to the main program, which only runs once
-/// `POKE`'s message has ended, so `POKE` gives the interpreter back and is sent again behind the
-/// main program: `g` runs, then `POKE` (Deviation 178). The oracle agrees under the gate.
-// spec: native.threads.attach.deviation.178
+/// An attached thread's guarded `POKE` arrives during that wait and queues behind the main
+/// program: `g` runs, then `POKE`. With no thread left and the main program in a comparator, the
+/// message stops the main program: the release grants it the guard, but it runs only once `POKE`'s
+/// message has ended, so `POKE` gives the interpreter back and is sent again behind it.
+// spec: native.threads.attach, conc.locks.deviation.14
 #[test]
 fn a_guard_granted_to_the_activity_a_callback_stopped_sends_the_callback_again_behind_it() {
     assert_eq!(
-        run("attach-handoff", "handoff.rex"),
+        run_both_ways("attach-handoff", "handoff.rex"),
         ("hold\ng\npoke\n".to_owned(), String::new(), 0)
     );
 }
@@ -872,8 +915,8 @@ fn a_guard_granted_to_the_activity_a_callback_stopped_sends_the_callback_again_b
 /// [`a_guard_granted_to_the_activity_a_callback_stopped_sends_the_callback_again_behind_it`] with
 /// a third activity queued for the guard after the main program: the guard goes to the main
 /// program, then to the third activity, and `POKE`, sent again, comes last, as the order of the
-/// queue says. The oracle agrees under the gate.
-// spec: native.threads.attach.deviation.178
+/// queue says.
+// spec: native.threads.attach
 #[test]
 fn a_callback_sent_again_for_a_guard_queues_behind_the_activities_already_waiting() {
     assert_eq!(
@@ -886,11 +929,11 @@ fn a_callback_sent_again_for_a_guard_queues_behind_the_activities_already_waitin
 /// attached thread's guarded `POKE` arrives while the main program runs. `POKE` is sent again
 /// from the place its wait took, behind the two, so they get the guard first, as in the oracle,
 /// which agrees under the gate. A retry that went ahead of the queue would run before them.
-// spec: native.threads.attach.deviation.178
+// spec: native.threads.attach
 #[test]
 fn a_callback_sent_again_for_a_guard_does_not_pass_the_activities_queued_before_it() {
     assert_eq!(
-        run("attach-handoffqueued", "handoffqueued.rex"),
+        run_both_ways("attach-handoffqueued", "handoffqueued.rex"),
         ("hold\nA\nB\npoke\n".to_owned(), String::new(), 0)
     );
 }
@@ -898,13 +941,13 @@ fn a_callback_sent_again_for_a_guard_does_not_pass_the_activities_queued_before_
 /// [`a_guard_granted_to_the_activity_a_callback_stopped_sends_the_callback_again_behind_it`] with
 /// two started activities that queue for the guard after `POKE` has arrived. `POKE`, sent again
 /// once the main program has the guard, keeps the place its wait took when it arrived, ahead of
-/// them, so it gets the guard before them (Deviation 178). A retry that joined the back of the
-/// queue would run after them. The oracle agrees under the gate.
-// spec: native.threads.attach.deviation.178
+/// them, so it gets the guard before them. A retry that joined the back of the
+/// queue would run after them.
+// spec: native.threads.attach
 #[test]
 fn a_callback_sent_again_once_its_lender_has_the_guard_keeps_its_place_ahead_of_later_waiters() {
     assert_eq!(
-        run("attach-handoffbehind", "handoffbehind.rex"),
+        run_both_ways("attach-handoffbehind", "handoffbehind.rex"),
         ("hold\ng\npoke\nM\nN\n".to_owned(), String::new(), 0)
     );
 }
@@ -914,11 +957,11 @@ fn a_callback_sent_again_once_its_lender_has_the_guard_keeps_its_place_ahead_of_
 /// hundred times. `POKE`, sent again, gets its turn in the queue while they take theirs, and each
 /// loop ends because it ran: a retry that waited for the guard to be free would run only once
 /// both loops had ended. The oracle agrees under the gate.
-// spec: native.threads.attach.deviation.178
+// spec: native.threads.attach
 #[test]
 fn a_callback_sent_again_for_a_guard_others_keep_taking_runs_before_they_stop() {
     assert_eq!(
-        run("attach-handoffturn", "handoffturn.rex"),
+        run_both_ways("attach-handoffturn", "handoffturn.rex"),
         (
             "poke\nended by poke\nended by poke\n".to_owned(),
             String::new(),
@@ -930,11 +973,11 @@ fn a_callback_sent_again_for_a_guard_others_keep_taking_runs_before_they_stop() 
 /// An attached thread's guarded `POKE` is served while the main program's guarded method waits in a
 /// call into the extension, so no activity runs as the thread becomes the second one, and the lock
 /// the method took before counts all the same: `POKE` waits for the method's end.
-// spec: native.threads.attach.deviation.178
+// spec: native.threads.attach
 #[test]
 fn a_callback_served_during_a_call_waits_for_a_guard_the_caller_holds() {
     assert_eq!(
-        run("attach-callguard", "callguard.rex"),
+        run_both_ways("attach-callguard", "callguard.rex"),
         (
             "hold ends\npoke, held is 0\ndone\n".to_owned(),
             String::new(),
@@ -1156,16 +1199,15 @@ fn library_methods_that_wait_for_a_lock_take_turns() {
 }
 
 /// An attached thread's message arrives during the main program's call into the extension and makes
-/// a longer one, which other activities run during. The main program, whose call returns first, is
-/// not one of them until the message has ended. The oracle lets it go on at once, so it is not
-/// asked.
-// spec: native.threads.attach.deviation.178
+/// a longer one. The main program goes on as its call returns, and takes the guard that the message
+/// needs once its own call has returned: the message waits for it.
+// spec: native.threads.attach
 #[test]
-fn a_callbacks_own_call_keeps_the_activity_it_stopped_waiting() {
+fn a_callbacks_own_call_does_not_keep_the_main_program_waiting() {
     assert_eq!(
-        run_ours("attach-callcalls", "callcalls.rex"),
+        run("attach-callcalls", "callcalls.rex"),
         (
-            "message begins\nguarded\nmessage ends\nmain goes on\nhold ends\ndone\n".to_owned(),
+            "message begins\nmain goes on\nhold ends\nguarded\nmessage ends\ndone\n".to_owned(),
             String::new(),
             0
         )
@@ -1175,11 +1217,11 @@ fn a_callbacks_own_call_keeps_the_activity_it_stopped_waiting() {
 /// [`a_callback_sent_again_for_a_guard_others_keep_taking_runs_before_they_stop`] while a third
 /// activity's calls, which outlast a slice, have another thread run the two that take turns: the
 /// guard is released there to the activity that `POKE` stopped. The oracle agrees under the gate.
-// spec: native.threads.attach.deviation.178, native.threads.blocking
+// spec: native.threads.attach, native.threads.blocking
 #[test]
 fn a_callback_waiting_for_a_guard_is_sent_again_where_another_thread_releases_it() {
     assert_eq!(
-        run("attach-handoffserved", "handoffserved.rex"),
+        run_both_ways("attach-handoffserved", "handoffserved.rex"),
         (
             "poke\nended by poke\nended by poke\npaused until poke\n".to_owned(),
             String::new(),
@@ -1192,25 +1234,28 @@ fn a_callback_waiting_for_a_guard_is_sent_again_where_another_thread_releases_it
 /// a thread of the extension calls `Halt` through the instance while `POKE` waits: the started
 /// activity and the main program each trap their HALT, and `POKE`, sent again, runs. The oracle
 /// agrees under the gate.
-// spec: native.threads.attach.deviation.178, native.threads.halt
+// spec: native.threads.attach, native.threads.halt
 #[test]
 fn a_halt_while_a_callback_waits_for_a_guard_its_lender_is_granted_ends_the_program() {
     assert_eq!(
-        run("attach-handoffhalt", "handoffhalt.rex"),
+        run_both_ways("attach-handoffhalt", "handoffhalt.rex"),
         ("hold halted\ng halted\npoke\n".to_owned(), String::new(), 0)
     );
 }
 
 /// [`a_guard_granted_to_the_activity_a_callback_stopped_sends_the_callback_again_behind_it`] where
 /// the guarded `POKE` is sent from inside the attached thread's unguarded message, after it has
-/// said a line. When the release grants the guard to the main program, which the message stopped,
-/// the wait is refused as an inverted wait (Deviation 178), and the program ends with rc 120. The
-/// oracle runs `POKE` after `g`, so it is not asked.
-// spec: native.threads.attach.deviation.178
+/// said a line. `POKE` runs after `g`. With no thread left, the release grants the guard to the main
+/// program, which the message stopped, and the wait is refused as an inverted wait.
+// spec: native.threads.attach, conc.locks.deviation.14
 #[test]
 fn a_callbacks_wait_within_its_message_for_a_guard_its_lender_is_granted_is_refused() {
     assert_eq!(
-        run_ours("attach-handofflater", "handofflater.rex"),
+        run("attach-handofflater", "handofflater.rex"),
+        ("later\nhold\ng\npoke\n".to_owned(), String::new(), 0)
+    );
+    assert_eq!(
+        run_crowded("attach-handofflatercrowd", "handofflater.rex"),
         ("later\nhold\ng\n".to_owned(), inverted_wait("a guard"), 120)
     );
 }
@@ -1219,7 +1264,7 @@ fn a_callbacks_wait_within_its_message_for_a_guard_its_lender_is_granted_is_refu
 /// between turns, while an attached thread's guarded `POKE` needs it, a hundred runs in a row.
 /// Whichever activity `POKE`'s message stops, and whenever the guard is granted to it, `POKE` runs
 /// once and every run ends. CI runs it in a job of its own.
-// spec: native.threads.attach.deviation.178
+// spec: native.threads.attach
 #[test]
 #[ignore = "a hundred runs; CI runs it with --run-ignored ignored-only"]
 fn a_callback_contending_with_two_activities_for_a_guard_runs_a_hundred_times() {
@@ -1235,30 +1280,37 @@ fn a_callback_contending_with_two_activities_for_a_guard_runs_a_hundred_times() 
 }
 
 /// An attached thread's unguarded message sends `TICK` to an object whose guarded method the main
-/// program runs. The `TICK`'s wait comes after its message has begun, so the message cannot give
-/// the interpreter back, and only the main program, which makes no progress while the message
-/// runs, can end it: the wait is refused at once as an inverted wait (Deviation 178), and the
-/// program ends with rc 120. The oracle says `ticked 1`, so it is not asked.
-// spec: native.threads.attach.deviation.178
+/// program runs: the `TICK` runs once that method has returned. With no thread left and the main
+/// program in a comparator, the message stops the main program, and as the `TICK`'s wait comes
+/// after its message has begun, the message cannot give the interpreter back: the wait is refused
+/// at once as an inverted wait.
+// spec: native.threads.attach, conc.locks.deviation.14
 #[test]
-fn a_callback_waiting_within_its_message_for_a_guard_the_main_program_holds_is_refused() {
+fn a_callback_waiting_within_its_message_for_a_guard_the_main_program_holds_gets_it() {
     assert_eq!(
-        run_ours("attach-later", "later.rex"),
+        run("attach-later", "later.rex"),
+        ("ticked 1\n".to_owned(), String::new(), 0)
+    );
+    assert_eq!(
+        run_crowded("attach-latercrowd", "later.rex"),
         ("ticked 0\n".to_owned(), inverted_wait("a guard"), 120)
     );
 }
 
 /// An attached thread's unguarded message says a line, then reads an attribute through its guarded
-/// getter while the main program, stopped by the message, runs a guarded method of the same
-/// object. The read comes after the message has begun, so the message cannot give the
-/// interpreter back and send again, which would say the line twice: the wait is refused as an
-/// inverted wait (Deviation 178), the line is said once, and the program ends with rc 120. The
-/// oracle's read waits for the method to return, so it is asked for the stdout only.
-// spec: native.threads.attach.deviation.178
+/// getter while the main program runs a guarded method of the same object: the read waits for that
+/// method. With no thread left and the main program in a comparator, the message stops the main
+/// program, and it cannot give the interpreter back and send again, which would say the line twice:
+/// the wait is refused as an inverted wait, and the line is said once.
+// spec: native.threads.attach, conc.locks.deviation.14
 #[test]
 fn a_callback_reading_a_guarded_attribute_within_its_message_runs_it_once() {
     assert_eq!(
-        run_agreeing_on_stdout("attach-getter", "getter.rex"),
+        run("attach-getter", "getter.rex"),
+        ("getlater runs\ndone\n".to_owned(), String::new(), 0)
+    );
+    assert_eq!(
+        run_crowded("attach-gettercrowd", "getter.rex"),
         (
             "getlater runs\ndone\n".to_owned(),
             inverted_wait("a guard"),
@@ -1268,16 +1320,20 @@ fn a_callback_reading_a_guarded_attribute_within_its_message_runs_it_once() {
 }
 
 /// An attached thread calls a routine through `CallRoutine` that says a line, then reads an
-/// attribute through its guarded getter while the main program, stopped by the call, runs a
-/// guarded method of the same object. Only a send gives the interpreter back and sends again, so
-/// the read is refused as an inverted wait (Deviation 178), the line is said once, and the
-/// thread's next send, a `TICK` to a second object, runs once. The oracle's read waits for the
-/// method to return, so it is asked for the stdout only.
-// spec: native.threads.attach.deviation.178
+/// attribute through its guarded getter while the main program runs a guarded method of the same
+/// object: the read waits for that method, and the thread's next send, a `TICK` to a second object,
+/// runs once. With no thread left and the main program in a comparator, the call stops the main
+/// program, and as only a send gives the interpreter back and sends again, the read is refused as
+/// an inverted wait, with the line said once.
+// spec: native.threads.attach, conc.locks.deviation.14
 #[test]
 fn a_routine_an_attached_thread_calls_runs_once_and_so_does_its_next_send() {
     assert_eq!(
-        run_agreeing_on_stdout("attach-call", "call.rex"),
+        run("attach-call", "call.rex"),
+        ("routine runs\nticked 1\n".to_owned(), String::new(), 0)
+    );
+    assert_eq!(
+        run_crowded("attach-callcrowd", "call.rex"),
         (
             "routine runs\nticked 1\n".to_owned(),
             inverted_wait("a guard"),
@@ -1531,22 +1587,21 @@ fn a_callback_waiting_for_a_post_after_a_native_call_is_not_refused() {
 }
 
 /// An attached thread's message waits with `GUARD OFF WHEN` for a flag the main program sets once
-/// the message is about to wait. The main program makes no progress while the message runs,
-/// so the wait never ends (Deviation 178). After five seconds stderr says so, and the wait goes on
-/// until the run is killed. The oracle says `flag seen`, so it is not asked.
-// spec: native.threads.attach.deviation.178
+/// the message is about to wait: the main program goes on beside the message, so the wait ends.
+// spec: native.threads.attach
 #[test]
-fn a_callback_waiting_for_a_flag_the_main_program_sets_waits_for_ever() {
-    let (stdout, stderr, status) = run_ours_for("attach-flag", "flag.rex", "10");
-    assert_eq!((stdout.as_str(), status), ("", KILLED));
-    assert_stalled_on_flag(&stderr);
+fn a_callback_waiting_for_a_flag_the_main_program_sets_sees_it() {
+    assert_eq!(
+        run("attach-flag", "flag.rex"),
+        ("flag seen\ndone\n".to_owned(), String::new(), 0)
+    );
 }
 
-/// [`a_callback_waiting_for_a_flag_the_main_program_sets_waits_for_ever`] with the message arriving
-/// while the main program sleeps for an hour before it sets the flag. The main program makes no
-/// progress while the message runs, so its sleep cannot end the wait either, and stderr says so
-/// after five seconds, as it does where the main program runs Rexx code.
-// spec: native.threads.attach.deviation.178
+/// An attached thread's message waits with `GUARD OFF WHEN` for a flag, with no thread left. It
+/// arrives while the main program sleeps in a comparator for an hour before it sets the flag, and
+/// stops it, so the sleep cannot end the wait. Stderr says so after five seconds, and the wait goes
+/// on until the run is killed.
+// spec: conc.locks.deviation.14
 #[test]
 fn a_callback_waiting_for_a_flag_a_sleeping_main_program_sets_is_reported() {
     let (stdout, stderr, status) = run_ours_for("attach-flagsleep", "flagsleep.rex", "10");
@@ -1559,7 +1614,7 @@ fn a_callback_waiting_for_a_flag_a_sleeping_main_program_sets_is_reported() {
 /// semaphore nothing posts. The message stops the main program where it is parked, and that
 /// pinned wait, no callback's, leaves the message's watch in place, so stderr still names the
 /// callback's wait for the flag after five seconds.
-// spec: native.threads.attach.deviation.178, conc.locks.deviation.14
+// spec: conc.locks.deviation.14
 #[test]
 fn a_callback_waiting_for_a_flag_is_reported_past_a_pinned_wait_in_its_loop() {
     let (stdout, stderr, status) = run_ours_for("attach-flagpinned", "flagpinned.rex", "10");
@@ -1572,7 +1627,7 @@ fn a_callback_waiting_for_a_flag_is_reported_past_a_pinned_wait_in_its_loop() {
 /// the flag was reported while the pinned wait went on, and stderr does not report it a second
 /// time once that wait ends. The line names a wait shorter than the time to that message, so a
 /// run too late to have been reported during the pinned wait fails instead of passing.
-// spec: native.threads.attach.deviation.178, conc.locks.deviation.14
+// spec: conc.locks.deviation.14
 #[test]
 fn a_callback_wait_reported_during_a_pinned_wait_in_its_loop_is_reported_once() {
     let (stdout, stderr, status) = run_ours_for("attach-flagrelease", "flagrelease.rex", "20");
@@ -1601,13 +1656,17 @@ fn assert_stalled_on_flag(stderr: &str) -> u64 {
 }
 
 /// An attached thread's message waits for the result of the message whose send the main program
-/// runs. The wait is refused at once as an inverted wait, as a wait for a guard the main program
-/// holds is (Deviation 178). The oracle says `got served`, so it is not asked.
-// spec: native.threads.attach.deviation.178
+/// runs: the main program goes on and gives it. With no thread left and the main program in a
+/// comparator, the message stops it, and the wait is refused at once as an inverted wait.
+// spec: native.threads.attach, conc.locks.deviation.14
 #[test]
-fn a_callback_waiting_for_a_result_the_main_program_gives_is_refused() {
+fn a_callback_waiting_for_a_result_the_main_program_gives_gets_it() {
     assert_eq!(
-        run_ours("attach-reply", "reply.rex"),
+        run("attach-reply", "reply.rex"),
+        ("got served\ndone\n".to_owned(), String::new(), 0)
+    );
+    assert_eq!(
+        run_crowded("attach-replycrowd", "reply.rex"),
         (
             "done\n".to_owned(),
             inverted_wait("a message's completion"),
@@ -1617,13 +1676,11 @@ fn a_callback_waiting_for_a_result_the_main_program_gives_is_refused() {
 }
 
 /// A thread of the extension attaches and sends a message while the main program runs Rexx clauses
-/// until a flag is set, so the callback stops the main program. The method waits on an event semaphore that a thread of the
-/// extension attaches and posts a second later. The wait is inverted, but with an external library
-/// loaded it goes on (Deviation 14), and the post ends it before stderr would say that it waits.
-/// The oracle prints the same.
-// spec: conc.locks.deviation.14
+/// until a flag is set. The method waits on an event semaphore that a thread of the extension
+/// attaches and posts a second later, and then sets the flag.
+// spec: native.threads.attach
 #[test]
-fn an_inverted_wait_above_an_interrupted_activity_goes_on_with_a_library_loaded() {
+fn a_callbacks_wait_beside_a_looping_main_program_ends_at_a_later_post() {
     assert_eq!(
         run("attach-pausecall", "pausecall.rex"),
         (
@@ -1634,14 +1691,15 @@ fn an_inverted_wait_above_an_interrupted_activity_goes_on_with_a_library_loaded(
     );
 }
 
-/// [`an_inverted_wait_above_an_interrupted_activity_goes_on_with_a_library_loaded`] with the post
-/// fifteen seconds after the wait begins. After five seconds stderr says that the callback waits
-/// while the main program it stopped makes no progress, and the post then ends the wait: stdout
-/// and the exit status are those of the run without the line. The oracle prints the same stdout.
+/// [`a_callbacks_wait_beside_a_looping_main_program_ends_at_a_later_post`] with no thread left and
+/// the main program in a comparator, so that the message stops it, and the post fifteen seconds
+/// after the wait begins. The wait is inverted, but with an external library loaded it goes on
+/// (Deviation 14). After five seconds stderr says that the callback waits while the main program it
+/// stopped makes no progress, and the post then ends the wait.
 // spec: conc.locks.deviation.14
 #[test]
 fn an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it() {
-    let (stdout, stderr, status) = run_agreeing_on_stdout("attach-pausestall", "pausestall.rex");
+    let (stdout, stderr, status) = run_ours("attach-pausestall", "pausestall.rex");
     assert_eq!(
         (stdout.as_str(), status),
         ("main saw done, result posted\n", 0)
@@ -1659,7 +1717,7 @@ fn an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it() {
 /// another process makes then to a listening socket, with no timeout. The wait is on something
 /// outside the process, so it goes on (Deviation 14); after five seconds stderr says that the
 /// callback waits while the main program it stopped makes no progress, and the other process then
-/// ends the wait. The oracle prints the same stdout.
+/// ends the wait.
 // spec: conc.locks.deviation.14
 #[test]
 fn a_callbacks_outside_wait_is_reported_and_the_other_process_ends_it() {
@@ -1677,7 +1735,7 @@ fn a_callbacks_outside_wait_is_reported_and_the_other_process_ends_it() {
             "accepted 1",
         ),
     ] {
-        let (stdout, stderr, status) = run_agreeing_on_stdout(name, program);
+        let (stdout, stderr, status) = run_ours(name, program);
         assert_eq!(
             (stdout, status),
             (format!("main saw done, result {result}\n"), 0),
@@ -1693,7 +1751,7 @@ fn a_callbacks_outside_wait_is_reported_and_the_other_process_ends_it() {
 }
 
 /// The method of a message sent as in
-/// [`an_inverted_wait_above_an_interrupted_activity_goes_on_with_a_library_loaded`] waits on an
+/// [`an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it`] waits on an
 /// event semaphore nothing posts, while the main program runs Rexx clauses for ever. The inverted
 /// wait goes on and is reported, and fifteen seconds in a thread of the extension attaches and
 /// sends a message that calls `Halt` through the instance: the HALT still ends the wait, the
@@ -1749,9 +1807,21 @@ const RETESTED_WAITS: [(&str, &str, &str); 4] = [
 /// Runs [`RETESTED_WAITS`]' program `index` with the re-test `steal` seconds and the end `give`
 /// seconds after the wait begins, and asserts that it ends as the run without a re-test would,
 /// and that stderr is the one stall line, which names five or six seconds: it is written five
-/// seconds after the wait began, whenever it re-tested. The oracle prints the same stdout.
+/// seconds after the wait began, whenever it re-tested. Under `REXX_CORPUS_GATE` the program also
+/// runs with threads left, where the main program goes on beside the wait and stderr says nothing,
+/// as in the oracle.
 fn assert_retested_wait_reported_once(index: usize, steal: u64, give: u64) {
     let (program, what, expected) = RETESTED_WAITS[index];
+    if gate_mode() {
+        let (steal, give) = ((steal * 1000).to_string(), (give * 1000).to_string());
+        let name = format!("attach-free-{}", program.trim_end_matches(".rex"));
+        let environment = [("STEAL", steal.as_str()), ("GIVE", give.as_str())];
+        assert_eq!(
+            run_against(&name, program, Oracle::Whole, SECONDS, &environment).0,
+            (expected.to_owned(), String::new(), 0),
+            "{program} with threads left"
+        );
+    }
     assert_reported_once(
         (program, expected, steal, give),
         &format!(
@@ -1794,27 +1864,18 @@ fn assert_aside_retested_wait_reported_once(index: usize, steal: u64, give: u64)
     );
 }
 
-/// The programs that first have more activities wait than the oracle, which gives each a thread,
-/// can start under [`MEMORY_LIMIT_KIB`].
-const PAST_THE_ORACLES_THREADS: [&str; 2] = ["asideretestsem.rex", "asideretestqueue.rex"];
-
 /// Runs `program` with the re-test `steal` seconds and the end `give` seconds after its wait
 /// begins, and asserts that it prints `expected` and ends with 0, and that stderr is `line` once,
-/// with five or six seconds in place of its `{}`. The oracle prints the same stdout, unless
-/// `program` is one of [`PAST_THE_ORACLES_THREADS`].
+/// with five or six seconds in place of its `{}`. The oracle is not asked: more activities wait
+/// first than it, which gives each a thread, can start under [`MEMORY_LIMIT_KIB`].
 fn assert_reported_once((program, expected, steal, give): (&str, &str, u64, u64), line: &str) {
-    let asked = if gate_mode() && !PAST_THE_ORACLES_THREADS.contains(&program) {
-        Oracle::Stdout
-    } else {
-        Oracle::Not
-    };
     let (steal, give) = ((steal * 1000).to_string(), (give * 1000).to_string());
     let ((stdout, stderr, status), _) = run_against(
         &format!("attach-{}", program.trim_end_matches(".rex")),
         program,
-        asked,
+        Oracle::Not,
         SECONDS,
-        &[("STEAL", &steal), ("GIVE", &give)],
+        &[("STEAL", &steal), ("GIVE", &give), ("CROWD", "1")],
     );
     assert_eq!(
         (stdout.as_str(), status),
@@ -2960,6 +3021,21 @@ fn a_wait_on_the_activitys_own_message_in_an_attached_callback_is_refused() {
     // The wait runs in the attached thread's callback, and no later callback can end it.
     assert_eq!(
         run_up_to_refusal("attach-selfsend", "selfsend.rex"),
+        (
+            "in run\nmain done\n".to_owned(),
+            UNENDING_WAIT.to_owned(),
+            120
+        )
+    );
+}
+
+/// As above, but the main program is inside a call of the extension until the method waits, so the
+/// wait is refused only while the main program ends: the refusal is reported all the same.
+// spec: conc.activities.deviation.20
+#[test]
+fn a_wait_on_the_activitys_own_message_met_before_the_main_program_ends_is_refused() {
+    assert_eq!(
+        run_up_to_refusal("attach-selfsendcall", "selfsendcall.rex"),
         (
             "in run\nmain done\n".to_owned(),
             UNENDING_WAIT.to_owned(),
