@@ -627,7 +627,7 @@ impl Interp {
     /// Waits on this Rust stack until no other activity runs `package`'s
     /// prologue; 98.905 where the wait would close a ring of waits
     /// (`r[conc.locks.deadlock]`).
-    fn await_prologue_pinned(&mut self, package: ProgramId) -> Result<(), Failure> {
+    pub(crate) fn await_prologue_pinned(&mut self, package: ProgramId) -> Result<(), Failure> {
         while let Some(runner) = self.prologue_runner_elsewhere(package) {
             if self.deadlocks(runner) {
                 return Err(Raised::deadlock().into());

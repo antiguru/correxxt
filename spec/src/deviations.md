@@ -208,9 +208,9 @@ provably never ends: while no native code from outside the interpreter can run,
 as [the rule of Deviation 20](r:conc.activities.deviation.20) defines such code.
 Once such code is present, a thread it started may still end the wait, so the
 wait goes on. One wait is refused at once even then: where no thread is left, a
-wait for a guard lock or for a message's completion, in a callback of a
-library's call or in a message an attached thread sends, that only the activity
-which it stopped can end ([rule](r:native.threads.blocking)). A wait another
+wait for a guard lock, for a message's completion or for the end of a package's
+prologue, in a callback of a library's call or in a message or a load of an
+attached thread, that only the activity which it stopped can end ([rule](r:native.threads.blocking)). A wait another
 process may end always goes on: for a line of a queue the API service holds, for
 a command's end, or for sockets without a timeout. Once it has waited five
 seconds with nothing else left to run, a line on stderr says so, and the program
@@ -2332,17 +2332,13 @@ both
 those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
 on 2026-12-23 (#2106).
 
-## 238. A package native code loads is answered before another activity's prologue ends
+## 238. Withdrawn
 
-A load of a package by native code through the interface's `LoadPackage` or
-`LoadPackageFromData`, while another activity runs that package's prologue,
-answers the package at once, before the prologue has ended
-([rule](r:env.search.required.deviation.238)). ooRexx waits until the prologue
-has ended. A call into the interface is a callback from native code, so such a
-wait would be made with native code from outside the interpreter present and
-could keep the activity that runs the prologue from running; Deviation 14 does
-not refuse a wait while such code is present, so the load could wait for ever.
-Ruled by the owner on 2026-12-17 (#1788).
+A load of a package that native code makes through the interface answered the
+package before another activity's prologue of it had ended: it now waits for
+that, as in ooRexx ([rule](r:env.search.required)). Withdrawn by the owner on
+2026-12-31 (#2481). Where no thread is left for the wait, [Deviation
+14](r:conc.locks.deviation.14) says what happens.
 
 ## 239. An answer used as a truth value is read as an IF reads it
 

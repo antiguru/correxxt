@@ -754,8 +754,7 @@ impl Surface for Interp {
     fn load_package(&mut self, name: &[u8]) -> Option<ObjRef> {
         let loaded = self.load_package_global(name);
         let program = self.held(loaded)?;
-        let package = self.package_object(Package::Program(program));
-        self.held(package)
+        self.loaded_package(program)
     }
 
     fn load_package_source(&mut self, name: &[u8], lines: &[Vec<u8>]) -> Option<ObjRef> {
@@ -781,10 +780,9 @@ impl Surface for Interp {
             }
             BufferKind::Routine => crate::compiled::program_source(data.to_vec(), name),
             // A package this instance already loaded under the name, from
-            // data or a file, is answered as it is.
+            // data or a file, is answered as it is, once its prologue has ended.
             BufferKind::Package if let Some(&program) = self.required_packages.get(name) => {
-                let package = self.package_object(Package::Program(program));
-                return Some(self.held(package));
+                return Some(self.loaded_package(program));
             }
             BufferKind::Package => match crate::compiled::restore(data) {
                 crate::compiled::Restore::Source => return None,
@@ -1382,6 +1380,18 @@ impl Interp {
                 .and_then(|program| self.package_object(Package::Program(program))),
         });
         self.held(built)
+    }
+
+    /// The package object of `program`, which a callback's load found, once no
+    /// other activity runs its prologue (`r[env.search.required]`).
+    fn loaded_package(&mut self, program: crate::plan::ProgramId) -> Option<ObjRef> {
+        let package = self.package_object(Package::Program(program));
+        let package = self.held(package)?;
+        // Only the weak cache may reach the package during the wait.
+        self.roots.activity_mut().push_temp(package);
+        let waited = self.await_prologue_pinned(program);
+        self.held(waited)?;
+        Some(package)
     }
 
     /// The value `result` carries, or `None` with its condition held on the
