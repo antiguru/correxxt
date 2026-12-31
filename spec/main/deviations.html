@@ -2920,6 +2920,23 @@ of the other. Whether a line is in the file twice, once or not at all then
 follows from how much was in the buffer at the call. Ruled by the owner on
 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.streams.deviation.318"><code>util.sysfork.streams.deviation.318</code></a>.</p>
+<h2 id="deviation-319"><a class="header" href="#deviation-319">319. A borrowed method's error is the error of its own class</a></h2>
+<p>A method that <code>define</code> or a message with a scope runs on an object of another
+class raises the error, or answers the missing value, that its own class gives.
+A receiver that lacks a message which a set operation of <code>Set</code> or <code>Bag</code> sends it
+raises <code>SYNTAX 97.1</code> (<a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319">rule</a>),
+where ooRexx raises <code>SYNTAX 93.948</code> for an argument that is a collection. The
+<code>new</code> of <code>Object</code> raises <code>SYNTAX 93.967</code> for every built-in class with instances
+of a kind of their own (<a href="classes/object.html#r-class.object.new.own-kind.deviation.319">rule</a>), where
+ooRexx raises <code>SYNTAX 97.1</code> for four of them. <code>Array</code>'s <code>delete</code>, <code>Object</code>'s <code>||</code>
+and <code>Supplier</code>'s <code>allItems</code> and <code>allIndexes</code> answer alike for each receiver that
+lacks the entry, the string value or the message
+(<a href="classes/object.html#r-class.object.borrowed-native.deviation.319">rule</a>), where ooRexx's answer
+depends on the class. The <code>allItems</code> of a <code>Directory</code> holds <code>.nil</code> for a method
+that returns nothing (<a href="classes/directory.html#r-class.directory.makearray.deviation.319">rule</a>), as <code>at</code>
+answers, where ooRexx leaves a gap that <code>items</code> counts. Ruled by the owner on
+2026-12-30 (#2311).</p>
+<p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.319"><code>class.directory.makearray.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-native.deviation.319"><code>class.object.borrowed-native.deviation.319</code></a>, <a href="classes/object.html#r-class.object.borrowed-set-operations.deviation.319"><code>class.object.borrowed-set-operations.deviation.319</code></a>, <a href="classes/object.html#r-class.object.new.own-kind.deviation.319"><code>class.object.new.own-kind.deviation.319</code></a>.</p>
 
                     </main>
 

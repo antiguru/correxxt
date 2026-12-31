@@ -266,20 +266,20 @@
 <a href=#266 id=266 data-nosnippet>266</a><span class="doccomment">/// The shared body of the two above: the receiver's string value, then
 <a href=#267 id=267 data-nosnippet>267</a>/// [`Interp::apply_binary`] on it, which concatenates the receiver's string
 <a href=#268 id=268 data-nosnippet>268</a>/// with the other operand and converts the other operand exactly as every
-<a href=#269 id=269 data-nosnippet>269</a>/// other concatenation does.
-<a href=#270 id=270 data-nosnippet>270</a></span><span class="kw">fn </span>concat_through_string_value(
-<a href=#271 id=271 data-nosnippet>271</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#272 id=272 data-nosnippet>272</a>    op: Operator,
-<a href=#273 id=273 data-nosnippet>273</a>    receiver: ObjRef,
-<a href=#274 id=274 data-nosnippet>274</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#275 id=275 data-nosnippet>275</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#276 id=276 data-nosnippet>276</a>    <span class="kw">let </span>other = operator_argument(args)<span class="question-mark">?</span>;
+<a href=#269 id=269 data-nosnippet>269</a>/// other concatenation does. The receiver is asked for its string before a
+<a href=#270 id=270 data-nosnippet>270</a>/// missing operand is refused.
+<a href=#271 id=271 data-nosnippet>271</a></span><span class="kw">fn </span>concat_through_string_value(
+<a href=#272 id=272 data-nosnippet>272</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#273 id=273 data-nosnippet>273</a>    op: Operator,
+<a href=#274 id=274 data-nosnippet>274</a>    receiver: ObjRef,
+<a href=#275 id=275 data-nosnippet>275</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#276 id=276 data-nosnippet>276</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
 <a href=#277 id=277 data-nosnippet>277</a>    <span class="kw">let </span>frame = interp.roots.activity_mut().push_frame();
 <a href=#278 id=278 data-nosnippet>278</a>    <span class="kw">let </span>joined = interp
 <a href=#279 id=279 data-nosnippet>279</a>        .required_string_value(receiver)
 <a href=#280 id=280 data-nosnippet>280</a>        .and_then(|alias| {
 <a href=#281 id=281 data-nosnippet>281</a>            interp.roots.activity_mut().push_temp(alias);
-<a href=#282 id=282 data-nosnippet>282</a>            interp.apply_binary(op, alias, other)
+<a href=#282 id=282 data-nosnippet>282</a>            interp.apply_binary(op, alias, operator_argument(args)<span class="question-mark">?</span>)
 <a href=#283 id=283 data-nosnippet>283</a>        })
 <a href=#284 id=284 data-nosnippet>284</a>        .map(<span class="prelude-val">Some</span>);
 <a href=#285 id=285 data-nosnippet>285</a>    interp.roots.activity_mut().pop_frame(frame);

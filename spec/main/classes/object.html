@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="object"><a class="header" href="#object">Object</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Fundamental Classes &gt; Object Class; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; new (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; Comparison Methods; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; Concatenation Methods; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; class; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; copy; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; defaultName; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; hashCode; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; hasMethod; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; identityHash; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; init; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; instanceMethod; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; instanceMethods; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; isA; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; isInstanceOf; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; isNil; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; objectName; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; objectName=; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; request; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; run (Private Method); Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; send; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; sendWith; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; setMethod (Private Method); Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; start; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; startWith; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; string; Builtin Classes &gt; Fundamental Classes &gt; Object Class &gt; unsetMethod (Private Method)</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-4">D4</a>, <a href="../deviations.html#deviation-28">D28</a>, <a href="../deviations.html#deviation-32">D32</a>, <a href="../deviations.html#deviation-33">D33</a>, <a href="../deviations.html#deviation-36">D36</a>, <a href="../deviations.html#deviation-105">D105</a>, <a href="../deviations.html#deviation-107">D107</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-110">D110</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-4">D4</a>, <a href="../deviations.html#deviation-28">D28</a>, <a href="../deviations.html#deviation-32">D32</a>, <a href="../deviations.html#deviation-33">D33</a>, <a href="../deviations.html#deviation-36">D36</a>, <a href="../deviations.html#deviation-105">D105</a>, <a href="../deviations.html#deviation-107">D107</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-110">D110</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-319">D319</a></p>
 <p><code>Object</code> is the root of the class hierarchy: every class has it among its
 ancestors, so every object understands the methods of this page, and every
 class but those that <code>Class~new</code> makes understands its class method <code>new</code>. The
@@ -447,8 +447,10 @@ string value of the receiver, then (for the blank method) one blank, then the
 string value of the argument. The string value of the receiver is found as <a href="index.html#r-class.index.string">the
 string rule</a> says, and the same goes for
 the argument; <code>.nil</code> has the string value <code>The NIL object</code>. The three methods
-take one argument: none raises <code>SYNTAX 93.903</code> and two raise <code>93.902</code>. They
-are the messages that the concatenation operators send (<a href="../expressions/messages.html#r-expr.messages.operator">the operator
+take one argument: none raises <code>SYNTAX 93.903</code> and two raise <code>93.902</code>. The
+receiver is read before a missing argument is found, so a receiver that is no
+string offers <a href="../conditions/nostring.html#r-cond.nostring.raise">NOSTRING</a> first. They are the messages
+that the concatenation operators send (<a href="../expressions/messages.html#r-expr.messages.operator">the operator
 rule</a>), and a class that declares one of them
 changes only that operator.</p>
 <pre><code class="language-rexx">a = .box~new
@@ -492,6 +494,39 @@ a~"||" =&gt; 93.903
 a~" " =&gt; 93.903
 a~"" =&gt; 93.903
 a~"||"(1, 2) =&gt; 93.902
+</code></pre>
+<pre><code class="language-rexx">a = .object~new
+call try a, .array~new
+call try a, .array~of('b')
+call try a, .array~of('b', 'c')
+call try 'x', .array~new
+exit
+try: procedure
+  use arg receiver, args
+  do name over .array~of('||', ' ', '')
+    say attempt(receiver, name, args)
+  end
+  return
+attempt: procedure
+  use arg receiver, name, args
+  signal on syntax name bad
+  signal on nostring name ns
+  return receiver~sendWith(name, args)
+bad: return condition('o')~code
+ns: return 'NOSTRING' condition('d')
+</code></pre>
+<pre><code class="language-output">NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+NOSTRING an Object
+93.902
+93.902
+93.902
+93.903
+93.903
+93.903
 </code></pre>
 <h3 id="class-names-and-strings"><a class="header" href="#class-names-and-strings">Class, names and strings</a></h3>
 <div class="rule" id="r-class.object.class"><a href="#r-class.object.class">[class.object.class]</a></div>
@@ -2193,6 +2228,45 @@ Method Routine SOURCE 98.901
 Set Object OBJECTNAME a B
 List Class ID 98.901
 </code></pre>
+<div class="rule" id="r-class.object.borrowed-set-operations"><a href="#r-class.object.borrowed-set-operations">[class.object.borrowed-set-operations]</a></div>
+<p>The set operations that <code>Set</code> and <code>Bag</code> declare themselves, such as
+<a href="set.html#r-class.set.union"><code>union</code></a> and <a href="bag.html#r-class.bag.subset"><code>subset</code></a>, work on an
+object of any class that understands the messages that their rules send to the
+receiver and to its copy, such as <code>copy</code>, <code>hasIndex</code>, <code>put</code> with one argument
+and <code>remove</code>. A <code>Table</code>, a <code>Relation</code> or a <code>StringTable</code> answers a borrowed
+<code>subset</code>, and a borrowed <code>union</code> whose members are all indexes that it has. A
+<code>union</code> with another member raises the error of the class's own <code>put</code> without an
+index, <code>SYNTAX 88.901</code>.</p>
+<pre><code class="language-rexx">do class over .table, .relation, .stringTable
+  call try class, .set, 'UNION', 'a'
+  call try class, .bag, 'SUBSET', 'a'
+  call try class, .set, 'UNION', 'b'
+end
+exit
+try: procedure
+  use arg class, from, name, member
+  c = class~subclass('C')
+  c~define('BORROWED', from~method(name))
+  o = c~new
+  o['a'] = 1
+  signal on syntax name bad
+  answer = o~borrowed(.array~of(member))
+  if name == 'UNION' then answer = answer~items (answer \== o)
+  say class~id name member '=&gt;' answer
+  return
+bad: say class~id name member '=&gt;' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">Table UNION a =&gt; 1 1
+Table SUBSET a =&gt; 1
+Table UNION b =&gt; 88.901
+Relation UNION a =&gt; 1 1
+Relation SUBSET a =&gt; 1
+Relation UNION b =&gt; 88.901
+StringTable UNION a =&gt; 1 1
+StringTable SUBSET a =&gt; 1
+StringTable UNION b =&gt; 88.901
+</code></pre>
 <div class="rule" id="r-class.object.deviation.206"><a href="#r-class.object.deviation.206">[class.object.deviation.206]</a> <a class="deviation-link" href="../deviations.html#deviation-206">Deviation 206</a></div>
 <p>An instance method of a class that the interpreter's library writes in Rexx,
 and that uses its object's state, raises <code>SYNTAX 98.907</code> before it does
@@ -2304,6 +2378,84 @@ bad: say 'SYNTAX' condition('o')~code
 2024
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
+<div class="rule" id="r-class.object.borrowed-set-operations.deviation.319"><a href="#r-class.object.borrowed-set-operations.deviation.319">[class.object.borrowed-set-operations.deviation.319]</a> <a class="deviation-link" href="../deviations.html#deviation-319">Deviation 319</a></div>
+<p>A receiver that lacks a message which <a href="#r-class.object.borrowed-set-operations">a borrowed set
+operation</a> sends it raises <code>SYNTAX 97.1</code>, the error of the message (<a href="../deviations.html#deviation-319">Deviation 319</a>). ooRexx raises <code>SYNTAX 93.948</code>,
+which says that argument 1 is not a collection, though it is one.</p>
+<pre><code class="language-rexx">do class over .object, .mutableBuffer
+  c = class~subclass('C')
+  c~define('BORROWED', .set~method('UNION'))
+  call try class, c~new
+end
+exit
+try: procedure
+  use arg class, o
+  signal on syntax name bad
+  say class~id o~borrowed(.array~of('b'))
+  return
+bad: say class~id condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">Object 97.1
+MutableBuffer 97.1
+</code></pre>
+<div class="rule" id="r-class.object.new.own-kind.deviation.319"><a href="#r-class.object.new.own-kind.deviation.319">[class.object.new.own-kind.deviation.319]</a> <a class="deviation-link" href="../deviations.html#deviation-319">Deviation 319</a></div>
+<p>The <code>new</code> of <code>Object</code> raises <code>SYNTAX 93.967</code> for <a href="#r-class.object.new.own-kind">every built-in class whose
+instances are of a kind of their own</a>, <code>Method</code>,
+<code>Package</code>, <code>MutableBuffer</code> and <code>Routine</code> among them (<a href="../deviations.html#deviation-319">Deviation 319</a>). ooRexx
+raises <code>SYNTAX 97.1</code> for these four, though not for their subclasses.</p>
+<pre><code class="language-rexx">do class over .method, .package, .mutableBuffer, .routine, .table
+  call try class
+end
+exit
+try: procedure
+  use arg class
+  signal on syntax name bad
+  say class~id class~new:.object
+  return
+bad: say class~id condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">Method 93.967
+Package 93.967
+MutableBuffer 93.967
+Routine 93.967
+Table 93.967
+</code></pre>
+<div class="rule" id="r-class.object.borrowed-native.deviation.319"><a href="#r-class.object.borrowed-native.deviation.319">[class.object.borrowed-native.deviation.319]</a> <a class="deviation-link" href="../deviations.html#deviation-319">Deviation 319</a></div>
+<p>A borrowed native method answers for a receiver that lacks what it reads as it
+does for one of its own class (<a href="../deviations.html#deviation-319">Deviation 319</a>). <code>Array</code>'s <code>delete</code> answers <code>.nil</code>
+for an entry that is not there, on an empty <code>Queue</code> as on an <code>Array</code>, where
+ooRexx raises <code>SYNTAX 93.966</code> for the queue. <code>Object</code>'s <code>||</code> raises <code>NOSTRING</code>
+for a <code>Stem</code>, as <a href="../conditions/nostring.html#r-cond.nostring.stem">any other use of a stem as a string</a>
+does, where ooRexx raises no condition. <code>Supplier</code>'s <code>allItems</code> and <code>allIndexes</code>
+raise <code>SYNTAX 97.1</code> on a <code>StringTable</code> or a <code>Directory</code>, as on a <code>Table</code>; ooRexx
+answers the strings <code>ITEMS</code> and <code>INDEXES</code>.</p>
+<pre><code class="language-rexx">call try 'queue delete', .queue, .array~method('DELETE'), 1
+call try 'directory allItems', .directory, .supplier~method('ALLITEMS')
+call try 'table allItems', .table, .supplier~method('ALLITEMS')
+call try 'stem ||', .stem, .object~method('||'), 'c'
+exit
+try: procedure
+  use arg text, class, method
+  c = class~subclass('C')
+  c~define('BORROWED', method)
+  signal on syntax name bad
+  signal on nostring
+  if arg() = 4 then answer = c~new~borrowed(arg(4))
+  else answer = c~new~borrowed
+  say text '=&gt;' answer~string
+  return
+bad: say text '=&gt;' condition('o')~code
+  return
+nostring: say text '=&gt; NOSTRING'
+  return
+</code></pre>
+<pre><code class="language-output">queue delete =&gt; The NIL object
+directory allItems =&gt; 97.1
+table allItems =&gt; 97.1
+stem || =&gt; NOSTRING
+</code></pre>
 <div class="rule" id="r-class.object.library-scope"><a href="#r-class.object.library-scope">[class.object.library-scope]</a></div>
 <p>A method runs in its class's own scope where it is reached through the class:
 by an ordinary send to an instance of the class or of a subclass, by a message
