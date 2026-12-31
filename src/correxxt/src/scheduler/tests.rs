@@ -120,6 +120,38 @@ fn a_started_method_nothing_waits_on_runs_after_mains_last_line() {
     assert_eq!(stdout(&outcome), "main done\nstarted\n");
 }
 
+/// Three activities that run for four milliseconds each and wait for nothing run
+/// one after the other in the order they were started, and the sender of a method
+/// that replies goes on before the code after its `REPLY`. The end of a slice can
+/// fall into a run, so most of the runs have to show the order and not all.
+// spec: conc.activities.deviation.22
+#[test]
+fn short_activities_run_one_after_the_other_in_the_order_they_became_ready() {
+    let started = "log = .array~new\nsent = .array~new\n\
+         do name over .array~of('a', 'b', 'c')\n  sent~append(.busy~new~start('WORK', log, name))\nend\n\
+         log~append('main')\ndo m over sent\n  m~wait\nend\n\
+         last = ''\ndo entry over log\n  if entry \\== last then call charout , entry' '\n  last = entry\nend\n\
+         ::class busy\n::method work unguarded\n  use arg log, name\n  call time 'R'\n\
+         do until time('E') > 0.004\n    log~append(name)\n  end\n";
+    let replied = "o = .r~new\no~go\ndo 3\n  call charout , 'sender '\nend\no~done~wait\n\
+         ::class r\n::attribute done\n::method init\n  expose done\n  done = .eventSemaphore~new\n\
+         ::method go\n  expose done\n  reply\n  do 3\n    call charout , 'rest '\n  end\n  done~post\n";
+    for (program, order) in [
+        (started, "main a b c "),
+        (replied, "sender sender sender rest rest rest "),
+    ] {
+        let answers: Vec<String> = (0..20)
+            .map(|_| {
+                let outcome = run(program);
+                assert_eq!(outcome.exit_code, 0, "{}", stderr(&outcome));
+                stdout(&outcome)
+            })
+            .collect();
+        let shown = answers.iter().filter(|answer| *answer == order).count();
+        assert!(shown > 10, "{answers:?}");
+    }
+}
+
 /// The activities a message's send wakes run in the order they parked,
 /// after the activity that completed it parks or ends.
 #[test]

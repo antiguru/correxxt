@@ -2,7 +2,7 @@
 element: "Activities"
 kind: concept
 rexxref: "Concurrency; Concurrency > Early Reply; Concurrency > Message Objects"
-deviations: [16, 20, 67]
+deviations: [16, 20, 22, 67]
 ---
 
 # Activities
@@ -1049,6 +1049,16 @@ call sysfiledelete 'a7zqself.rex'
 rc 120
 running
 ```
+
+r[conc.activities.deviation.22]
+An activity goes on until it waits, ends or has run for some time while another
+is ready, and the ones that are ready then run in the order in which they became
+ready (Deviation 22). So activities that run for a short time each run one after
+the other, in the order in which the program started them, and the code after a
+`reply` runs once the sender waits or has run for some time. How long that time is
+is not specified, so a program still has to order its activities as [the order
+rule](r:conc.activities.order) says. On ooRexx their order differs from run to
+run, and their clauses mix.
 
 r[conc.activities.deviation.67]
 An error that ends a started message and that nothing traps is reported by the
