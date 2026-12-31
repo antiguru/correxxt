@@ -1659,6 +1659,117 @@ fn only_a_lone_own_root_recall_can_skip_the_vacancy_server() {
     interp.pop_attached_frame();
 }
 
+/// Sets up only the native root, without running guest code or starting a
+/// server. The check can file synthetic posts in a chosen order without a
+/// real thread draining them first.
+fn direct_root_recall_check(check: impl FnOnce(&mut Interp, usize) -> bool) -> bool {
+    let mut interp = Interp::new();
+    let root = interp.thread_context().address();
+    interp.push_attached_frame();
+    let frame = interp.native_token();
+    interp.note_root_call(frame);
+    interp.push_vacancy(frame);
+    let passed = check(&mut interp, root);
+    interp.pop_vacancy(frame);
+    interp.end_root_call(frame);
+    interp.pop_attached_frame();
+    passed
+}
+
+fn root_data_recall(root: usize, thread: std::thread::ThreadId) -> super::Recall {
+    super::Recall {
+        by: super::Recaller::Context(root),
+        thread,
+        stack: super::RecallStack::Unknown,
+        asks: super::Asks::Data,
+    }
+}
+
+/// Even with the claimant's own recall first, serving it directly must not
+/// file a later trace or HALT request early, before the worker serves it.
+#[test]
+fn direct_root_recall_rejects_posts_after_its_own() {
+    use super::Posted;
+    assert!(direct_root_recall_check(|interp, root| {
+        let here = std::thread::current().id();
+        let inbox = interp.timer.inbox();
+        inbox.post(Posted::Recall(root_data_recall(root, here)));
+        inbox.post(Posted::TraceAll(true));
+        inbox.post(Posted::Halt(None));
+        let served = interp.try_serve_own_root_recall();
+        if served {
+            interp.leave_own_recall();
+        }
+        let mut posted = interp.timer.drain();
+        !served
+            && interp.activities.held.is_empty()
+            && matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == here)
+            && matches!(posted.pop_front(), Some(Posted::TraceAll(true)))
+            && matches!(posted.pop_front(), Some(Posted::Halt(None)))
+            && posted.is_empty()
+    }));
+}
+
+/// A live attached activity is enough to require a vacancy server, even
+/// when the only post on the inbox is the root's own callback.
+#[test]
+fn direct_root_recall_rejects_another_live_activity() {
+    use super::Posted;
+    assert!(direct_root_recall_check(|interp, root| {
+        let attached = interp.pending_attached_context().expect("an attachment");
+        interp.file_attached(attached).expect("a live activity");
+        assert!(interp.others_live());
+        let here = std::thread::current().id();
+        interp
+            .timer
+            .inbox()
+            .post(Posted::Recall(root_data_recall(root, here)));
+        let served = interp.try_serve_own_root_recall();
+        if served {
+            interp.leave_own_recall();
+        }
+        let mut posted = interp.timer.drain();
+        let unchanged = matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == here)
+            && posted.is_empty()
+            && interp.activities.held.is_empty();
+        assert!(interp.detach_activity(attached));
+        !served && unchanged
+    }));
+}
+
+/// A callback already held by the scheduler precedes an own recall that
+/// is now the inbox's only post: a claimant must not serve that foreign
+/// callback itself or move its own recall into the hold on refusal.
+#[test]
+fn direct_root_recall_rejects_an_earlier_held_callback() {
+    use super::Posted;
+    assert!(direct_root_recall_check(|interp, root| {
+        let foreign = std::thread::spawn(|| std::thread::current().id())
+            .join()
+            .expect("foreign thread id");
+        let here = std::thread::current().id();
+        interp
+            .activities
+            .held
+            .push_back((root_data_recall(root, foreign), None));
+        interp
+            .timer
+            .inbox()
+            .post(Posted::Recall(root_data_recall(root, here)));
+        let served = interp.try_serve_own_root_recall();
+        if served {
+            interp.leave_own_recall();
+        }
+        let held = std::mem::take(&mut interp.activities.held);
+        let mut posted = interp.timer.drain();
+        !served
+            && held.len() == 1
+            && held[0].0.thread == foreign
+            && matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == here)
+            && posted.is_empty()
+    }));
+}
+
 /// A thread that claimed a vacancy no pool thread serves, and lends the baton
 /// there to a held callback ahead of its own (`Interp::serve_own_recall`),
 /// runs on a stack the interpreter has not measured: a vacancy that callback

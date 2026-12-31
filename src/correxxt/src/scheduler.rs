@@ -4145,6 +4145,11 @@ impl Interp {
         (pooled || served).then_some((activity, frame))
     }
 
+    /// Whether this native call is the embedding instance's root vacancy.
+    pub(crate) fn is_embedding_root_call(&self, frame: u64) -> bool {
+        self.activities.root_call == Some((self.activities.running, frame))
+    }
+
     /// Notes that the running activity's native call, in its native frame
     /// `frame`, is the embedding instance's root call, which waits until
     /// `Terminate`.

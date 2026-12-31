@@ -793,9 +793,13 @@ impl Interp {
     pub(crate) fn vacated(&mut self, frame: u64) -> Vacated {
         let watched = !self.delivery_keeps_the_kernel();
         let watch = watched.then(|| (self.timer.handle(), self.others_live()));
+        let signal_watch = self
+            .is_embedding_root_call(frame)
+            .then(|| self.timer.handle());
         self.push_vacancy(frame);
         Vacated {
             watch,
+            signal_watch,
             baton: Arc::clone(&self.baton),
             inbox: self.timer.inbox(),
             activity: self.running_activity(),
@@ -2182,6 +2186,8 @@ pub(crate) struct Vacated {
     /// ([`crate::island::serve_late`]), and whether another activity was
     /// alive as the call began: where none was, the watch starts once one is.
     watch: Option<(crate::timer::TimerHandle, bool)>,
+    /// A root waiting in the host must serve a signal even while it is idle.
+    signal_watch: Option<crate::timer::TimerHandle>,
     baton: Arc<InterpBaton>,
     inbox: Arc<Inbox<Posted>>,
     activity: ActivityId,
@@ -2247,6 +2253,9 @@ impl Vacated {
             None => self.baton.vacate(self.own),
         };
         self.vacancy.set(Some(vacancy));
+        if let Some(timer) = self.signal_watch {
+            timer.watch_signal(Arc::clone(&self.baton), vacancy);
+        }
         let answer = call();
         if !self.baton.reclaim_free(vacancy) {
             self.inbox.post(Posted::Returned {

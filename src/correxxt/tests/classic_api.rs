@@ -3304,6 +3304,18 @@ fn a_hosts_signals_are_its_own_once_its_programs_have_ended() {
             format!("{live}at the end: {before}"),
         ),
         (
+            "untouched",
+            TERMINATE,
+            true,
+            "at the end: installed installed installed ignored\n".to_owned(),
+        ),
+        (
+            "untouched",
+            INTERRUPT,
+            false,
+            "at the end: installed installed installed ignored\nalive\n".to_owned(),
+        ),
+        (
             "forks",
             TERMINATE,
             true,

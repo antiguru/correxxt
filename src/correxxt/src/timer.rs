@@ -264,6 +264,9 @@ struct Live {
     /// The vacancies the timer thread serves once their instant is due
     /// ([`TimerHandle::watch`]).
     watches: Vec<(Instant, Watch)>,
+    /// An idle embedding root needs a server to pass a host signal on even
+    /// where no guest activity has started. It starts one only on a signal.
+    signal_vacancy: Option<Watch>,
 }
 
 /// A native call's vacancy for the timer thread to have served once a slice
@@ -307,6 +310,28 @@ impl TimerHandle {
             baton,
             number,
         });
+    }
+
+    /// Registers the embedding root's vacancy for the first host signal.
+    /// If the signal was posted before the vacancy was registered, arm it
+    /// now. Both the post and registration are serialized by the timer lock.
+    pub(crate) fn watch_signal(self, baton: Arc<crate::island::InterpBaton>, number: u64) {
+        let mut live = live();
+        let Some(entry) = live.entry(self.id) else {
+            return;
+        };
+        let watch = Watch {
+            handle: self,
+            baton,
+            number,
+        };
+        if entry.inbox.requests().pending(HALT) {
+            file_watch(&mut entry.watches, now(), watch);
+            drop(live);
+            registry().wake.notify();
+        } else {
+            entry.signal_vacancy = Some(watch);
+        }
     }
 
     /// Files `watch` to fall due a slice from now ([`file_watch`]).
@@ -527,6 +552,7 @@ impl Registration {
             slice_began: None,
             idle_until: None,
             watches: Vec::new(),
+            signal_vacancy: None,
         });
         Registration {
             id,
@@ -567,6 +593,7 @@ impl Registration {
             slice_began: self.armed.then(now),
             idle_until: None,
             watches: Vec::new(),
+            signal_vacancy: None,
         });
         drop(live);
         crate::signal::wake_through(registry().wake.writer());
@@ -693,14 +720,20 @@ impl Drop for Registration {
 
 /// Posts a halt to every live interpreter if a signal arrived since the
 /// last take.
-fn post_signal_halts(wake: &Wake, live: &State) {
+fn post_signal_halts(wake: &Wake, live: &mut State) -> bool {
+    let mut armed = false;
     if let Some(arrived) = wake.take_signal() {
         let arrived: Arrived = Arc::new(arrived);
-        for entry in &live.live {
+        for entry in &mut live.live {
             entry.inbox.post(halt(&arrived));
             entry.inbox.requests().set(HALT);
+            if let Some(watch) = entry.signal_vacancy.take() {
+                file_watch(&mut entry.watches, now(), watch);
+                armed = true;
+            }
         }
     }
+    armed
 }
 
 /// What the timer thread does for a signal, done now on this thread: a
@@ -709,7 +742,9 @@ fn post_signal_halts(wake: &Wake, live: &State) {
 #[cfg(not(all(loom, test)))]
 pub(crate) fn serve_signal() {
     let registry = registry();
-    post_signal_halts(&registry.wake, &lock(&registry.state));
+    if post_signal_halts(&registry.wake, &mut lock(&registry.state)) {
+        registry.wake.notify();
+    }
 }
 
 /// The timer thread: posts a halt to every interpreter if a signal arrived,
@@ -730,7 +765,7 @@ fn run_timer() {
                 live.timer_running = false;
                 return;
             }
-            post_signal_halts(&registry.wake, &live);
+            post_signal_halts(&registry.wake, &mut live);
             let now = now();
             let next = live.tick(now, &mut due);
             if !due.is_empty() {
