@@ -45,19 +45,29 @@ add_archive() {
 # A restored archive is not trusted merely because it has the right size or came
 # from Actions. Match its identity and SHA256 against the freshly read indexes
 # before placing it where APT might reuse it. Invalid/obsolete packages are
-# ignored, so the normal download is the fallback.
+# ignored, so the normal download is the fallback. `reason` says which check
+# failed, for the log: a cache that serves nothing otherwise looks like one that works.
 valid_package() {
+  reason='not a regular file'
   [ -f "$1" ] && [ ! -L "$1" ] || return 1
+  reason='not a package'
   package=$(dpkg-deb -f "$1" Package) || return 1
   version=$(dpkg-deb -f "$1" Version) || return 1
   arch=$(dpkg-deb -f "$1" Architecture) || return 1
-  # APT escapes the version epoch in archive file names. Refuse a
-  # different file name even if the contents are a valid other package.
+  variant=$(dpkg-deb -f "$1" Architecture-Variant) || return 1
+  # APT escapes the version epoch in archive file names, and a package built for a
+  # variant of its architecture has the variant there: amd64v3, where its
+  # Architecture field and the index say amd64. Refuse a different file name even
+  # if the contents are a valid other package.
+  reason='not the file name APT gives this package'
   encoded_version=$(printf '%s' "$version" | sed 's/:/%3a/g')
-  [ "${1##*/}" = "${package}_${encoded_version}_${arch}.deb" ] || return 1
+  [ "${1##*/}" = "${package}_${encoded_version}_${variant:-$arch}.deb" ] || return 1
+  reason='invalid control field'
   case "$package" in '' | *[!a-z0-9.+-]*) return 1 ;; esac
   case "$arch" in '' | *[!a-z0-9-]*) return 1 ;; esac
+  case "$variant" in *[!a-z0-9-]*) return 1 ;; esac
   case "$version" in '' | *[!a-zA-Z0-9.+:~-]*) return 1 ;; esac
+  reason='version or SHA256 not in the current indexes'
   hash=$(sha256sum "$1") || return 1
   hash=${hash%% *}
   apt-cache show "$package:$arch=$version" 2>/dev/null | grep -Fxq "SHA256: $hash"
@@ -70,6 +80,7 @@ restore_packages() {
     if valid_package "$archive"; then
       sudo cp -- "$archive" /var/cache/apt/archives/
     else
+      echo "Not reusing ${archive##*/}: $reason" >&2
       # Keep the next saved cache bounded to packages whose bytes still
       # match the signed indexes. Never recurse into a restored directory.
       rm -f -- "$archive" || :
