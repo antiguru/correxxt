@@ -253,8 +253,12 @@ impl<M: Hash + Eq + Clone, V> Artifacts<M, V> {
             return value;
         }
         if self.entries.len() >= Self::ENTRIES || self.bytes + bytes > Self::BYTES {
-            // A large artifact may displace many small ones. Sort once on
-            // pressure rather than search the whole map again for each eviction.
+            // Make room for a batch of insertions. Otherwise a workload
+            // cycling past either cap sorts the whole map on every miss.
+            // The low-water mark is not an admission limit: a single large
+            // artifact may use up to the original hard byte cap.
+            let target_entries = Self::ENTRIES * 3 / 4;
+            let target_bytes = (Self::BYTES * 3 / 4).max(bytes);
             let mut oldest: Vec<_> = self
                 .entries
                 .iter()
@@ -267,7 +271,7 @@ impl<M: Hash + Eq + Clone, V> Artifacts<M, V> {
                     .remove(&evicted)
                     .expect("the entry remains")
                     .bytes;
-                if self.entries.len() < Self::ENTRIES && self.bytes + bytes <= Self::BYTES {
+                if self.entries.len() < target_entries && self.bytes + bytes <= target_bytes {
                     break;
                 }
             }
@@ -606,17 +610,25 @@ mod artifact_tests {
             mode: (),
         };
         let mut cache: Artifacts<(), u32> = Artifacts::new();
-        let half = Artifacts::<(), u32>::BYTES / 2;
-        cache.keep(key(1), Arc::new(1), half);
-        cache.keep(key(2), Arc::new(2), half);
+        let quarter = Artifacts::<(), u32>::BYTES / 4;
+        for id in 1..=4 {
+            cache.keep(key(id), Arc::new(u32::try_from(id).unwrap()), quarter);
+        }
         assert_eq!(*cache.get(&key(1)).unwrap(), 1);
-        cache.keep(key(3), Arc::new(3), half);
+        cache.keep(key(5), Arc::new(5), quarter);
         assert!(cache.get(&key(2)).is_none());
-        assert_eq!(*cache.get(&key(1)).unwrap(), 1);
-        assert_eq!(*cache.get(&key(3)).unwrap(), 3);
-        cache.keep(key(4), Arc::new(4), Artifacts::<(), u32>::BYTES + 1);
-        assert!(cache.get(&key(4)).is_none());
-        assert_eq!(cache.bytes, 2 * half);
+        assert!(cache.get(&key(3)).is_none());
+        for id in [1, 4, 5] {
+            assert_eq!(*cache.get(&key(id)).unwrap(), u32::try_from(id).unwrap());
+        }
+        assert_eq!(cache.bytes, 3 * quarter);
+        // The batch leaves room for the next insertion without evicting.
+        cache.keep(key(6), Arc::new(6), quarter);
+        assert!(cache.get(&key(4)).is_some());
+        assert_eq!(cache.bytes, 4 * quarter);
+        cache.keep(key(7), Arc::new(7), Artifacts::<(), u32>::BYTES + 1);
+        assert!(cache.get(&key(7)).is_none());
+        assert_eq!(cache.bytes, 4 * quarter);
     }
 
     #[test]
@@ -628,13 +640,56 @@ mod artifact_tests {
             mode: (),
         };
         let mut cache: Artifacts<(), usize> = Artifacts::new();
-        for index in 0..=Artifacts::<(), usize>::ENTRIES {
+        let cap = Artifacts::<(), usize>::ENTRIES;
+        let target = cap * 3 / 4;
+        for index in 0..cap {
             cache.keep(key(index), Arc::new(index), 1);
         }
-        assert_eq!(cache.entries.len(), Artifacts::<(), usize>::ENTRIES);
-        assert_eq!(cache.bytes, Artifacts::<(), usize>::ENTRIES);
-        assert!(cache.get(&key(0)).is_none());
-        assert_eq!(*cache.get(&key(1)).unwrap(), 1);
+        // Make the oldest entry hot: the batch must keep it.
+        assert_eq!(*cache.get(&key(0)).unwrap(), 0);
+        cache.keep(key(cap), Arc::new(cap), 1);
+        assert_eq!(cache.entries.len(), target);
+        assert_eq!(cache.bytes, target);
+        assert!(cache.get(&key(1)).is_none());
+        assert!(cache.get(&key(cap - target + 1)).is_none());
+        assert_eq!(*cache.get(&key(0)).unwrap(), 0);
+        assert_eq!(
+            *cache.get(&key(cap - target + 2)).unwrap(),
+            cap - target + 2
+        );
+        // Fill the headroom without evicting any more entries.
+        for index in cap + 1..=cap + (cap - target) {
+            cache.keep(key(index), Arc::new(index), 1);
+        }
+        assert_eq!(cache.entries.len(), cap);
+        assert_eq!(cache.bytes, cap);
+        assert!(cache.get(&key(0)).is_some());
+    }
+
+    #[test]
+    fn one_artifact_may_exceed_the_low_water_mark_but_not_the_hard_cap() {
+        let program = LoadedProgram::from(correxxt_parse::parse_program(b"nop".to_vec()).unwrap());
+        let key = |directive| ArtifactKey {
+            program: Arc::downgrade(&program.0),
+            directive: Some(directive),
+            mode: (),
+        };
+        let mut cache: Artifacts<(), u32> = Artifacts::new();
+        let cap = Artifacts::<(), u32>::BYTES;
+        cache.keep(key(1), Arc::new(1), cap / 2);
+        let large = cap * 7 / 8;
+        cache.keep(key(2), Arc::new(2), large);
+        assert!(cache.get(&key(1)).is_none());
+        assert_eq!(*cache.get(&key(2)).unwrap(), 2);
+        assert_eq!(cache.bytes, large);
+        cache.keep(key(3), Arc::new(3), cap);
+        assert!(cache.get(&key(2)).is_none());
+        assert_eq!(*cache.get(&key(3)).unwrap(), 3);
+        assert_eq!(cache.bytes, cap);
+        cache.keep(key(4), Arc::new(4), cap + 1);
+        assert!(cache.get(&key(4)).is_none());
+        assert_eq!(*cache.get(&key(3)).unwrap(), 3);
+        assert_eq!(cache.bytes, cap);
     }
 
     #[test]

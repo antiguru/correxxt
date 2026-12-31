@@ -390,8 +390,11 @@ artifacts follow the same boundary:
   does not retain the parse. A changed source or a different read form receives a different
   identity. The two artifact caches each allow at most 2,048 entries and an estimated 8 MiB of
   owned table allocations (in addition to bounded entry bookkeeping). Oversize artifacts run
-  normally without being retained. Concurrent first users can duplicate compilation, but the
-  fork-aware cache lock is not held while compiling or creating fresh memo state.
+  normally without being retained. When either cap is exceeded, eviction makes room for a batch
+  of insertions: it removes the least recently used entries until both occupancies are at most
+  three quarters of their caps after insertion, or until one large artifact fits on its own.
+  Concurrent first users can duplicate compilation, but the fork-aware cache lock is not held
+  while compiling or creating fresh memo state.
 
 ### One evaluator
 
