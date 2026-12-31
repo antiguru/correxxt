@@ -2482,7 +2482,7 @@ fn recovery_bounds_follow_recalls_and_their_lends() {
             DrainAt::Stopped,
         );
         assert!(served.is_some());
-        let pool = StackBounds::owned(pool_base, interp.pool.stack());
+        let pool = StackBounds::pooled(pool_base, interp.pool.stack());
         assert_eq!(interp.stack, pool);
         interp.within_stack_margin(|interp| {
             assert_eq!(interp.stack.room, pool.recovery_room);

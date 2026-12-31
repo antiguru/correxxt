@@ -105,27 +105,6 @@ struct CommandIo {
     /// the command returns.
     out: Vec<Vec<u8>>,
     err: Vec<Vec<u8>>,
-    /// The writes that a stream refused, told to the code that sent the
-    /// command once it is over.
-    refused: Vec<RefusedWrite>,
-}
-
-/// A write that a stream could not do, as its `NOTREADY` tells it.
-pub(crate) struct RefusedWrite {
-    /// The stream's name, the condition's `DESCRIPTION`.
-    pub(crate) name: Vec<u8>,
-    /// The stream object, its `ADDITIONAL`.
-    pub(crate) stream: ObjRef,
-    /// What the write answered, its `RESULT`.
-    pub(crate) result: ObjRef,
-}
-
-/// A write of a handler's lines to their target that is running.
-pub(crate) struct TargetWrite {
-    /// The activation that a `NOTREADY` of the target's own `LINEOUT` is
-    /// raised in.
-    pub(crate) writer: ActivationId,
-    pub(crate) refused: Vec<RefusedWrite>,
 }
 
 /// The command state: what a `.CommandContext` reaches while its command runs,
@@ -191,9 +170,6 @@ impl Environments {
             out.push(state.cself);
             if let Some(io) = &state.io {
                 io.context.object_roots(out);
-                for write in &io.refused {
-                    out.extend([write.stream, write.result]);
-                }
             }
         }
     }
@@ -544,12 +520,11 @@ impl Interp {
 
     /// The next line of the running command `at`'s input, or `None` at its
     /// end or with none.
-    pub(crate) fn command_read_line(&self, at: usize) -> Option<Vec<u8>> {
-        self.environments.states[at]
-            .io
-            .as_ref()?
-            .context
-            .read_line()
+    pub(crate) fn command_read_line(&mut self, at: usize) -> Result<Option<Vec<u8>>, Failure> {
+        let Some(io) = &self.environments.states[at].io else {
+            return Ok(None);
+        };
+        Rc::clone(&io.context).read_line(self)
     }
 
     /// Writes `lines` to the output, or the error where `error` says so, of
@@ -559,7 +534,7 @@ impl Interp {
     /// The target's own method runs as one that the running native method
     /// calls: a `SYNTAX` that it raises leaves that method, and no trap takes
     /// another condition of its `RAISE`. A `NOTREADY` of a stream's own write
-    /// is kept for the code that sent the command.
+    /// is kept for the code that sent the command ([`IoContext::end_targets`]).
     pub(crate) fn command_write_lines(
         &mut self,
         cself: ObjRef,
@@ -570,21 +545,8 @@ impl Interp {
             return Ok(());
         };
         let context = Rc::clone(&io.context);
-        let write = TargetWrite {
-            writer: self.activation().id,
-            refused: Vec::new(),
-        };
-        let outer = self.activity.target_write.replace(write);
-        for write in outer.iter().flat_map(|outer| &outer.refused) {
-            self.roots.activity_mut().push_temp(write.stream);
-            self.roots.activity_mut().push_temp(write.result);
-        }
-        let written = context.write_now(self, error, lines);
-        let write = std::mem::replace(&mut self.activity.target_write, outer);
-        let later = written?;
+        let later = context.write_now(self, error, lines)?;
         if let Some(io) = self.environments.io_of(cself) {
-            io.refused
-                .extend(write.into_iter().flat_map(|write| write.refused));
             match error && !context.shares_one_target() {
                 true => io.err.extend(later),
                 false => io.out.extend(later),
@@ -621,14 +583,13 @@ impl Interp {
                 context: Rc::clone(context),
                 out: Vec::new(),
                 err: Vec::new(),
-                refused: Vec::new(),
             }),
         });
         let handled = self.hand_over_command(cself, handler, environment, command);
         let state = self.environments.end_command(cself);
         if let Some(io) = state.and_then(|state| state.io) {
             match &handled {
-                Ok(_) => self.write_lines_of(&io)?,
+                Ok(_) => io.context.finish_lines(self, &io.out, &io.err)?,
                 Err(Failure::Raised(_)) => {
                     io.context
                         .end_behind_condition(self, &io.out, Some(&io.err))?;
@@ -637,19 +598,6 @@ impl Interp {
             }
         }
         self.handled_outcome(handled?, command)
-    }
-
-    /// Tells of the writes that a target of `io` refused, writes what the handler wrote to a target
-    /// that is the input too, and closes the files.
-    fn write_lines_of(&mut self, io: &CommandIo) -> Result<(), Failure> {
-        for write in &io.refused {
-            self.roots.activity_mut().push_temp(write.stream);
-            self.roots.activity_mut().push_temp(write.result);
-        }
-        for write in &io.refused {
-            self.raise_notready(&write.name, write.stream, write.result)?;
-        }
-        io.context.finish_lines(self, &io.out, &io.err)
     }
 
     /// Sends `command` to `handler` with a new context for the running command `cself`, and has the
@@ -909,7 +857,21 @@ impl Interp {
             .as_ref()
             .map(|io| Rc::clone(&io.context));
         match kind {
-            NativeKind::System(handler) => self.forward_to_system(cself, &handler, command, io),
+            NativeKind::System(handler) => {
+                let read = match &io {
+                    None => None,
+                    Some(io) => io.read_rest(self)?,
+                };
+                let Some(raised) = read.and_then(|read| read.raised) else {
+                    return self.forward_to_system(cself, &handler, command, io);
+                };
+                self.beside_condition(|interp| {
+                    interp
+                        .forward_to_system(cself, &handler, command, io)
+                        .map(|_| ())
+                })?;
+                Err(raised)
+            }
             NativeKind::Registered(handler) => {
                 if io.is_some() && !handler.redirects() {
                     return Err(Raised::redirection_not_supported(name).into());
@@ -918,10 +880,7 @@ impl Interp {
                     None => Redirector::unrequested(),
                     Some(io) => io.redirector(),
                 };
-                if let Some(io) = &io {
-                    io.hand_on_input();
-                }
-                let handled = self.run_command_handler(&handler, name, command, &redirector)?;
+                let handled = self.run_command_handler(&handler, name, command, &redirector, io)?;
                 let (out, err) = redirector.finish();
                 self.forwarded_lines(cself, out, err)?;
                 self.registered_outcome(handled)
@@ -963,9 +922,6 @@ impl Interp {
     ) -> Result<CommandOutcome, Failure> {
         #[cfg(windows)]
         if let Some(act) = super::internal_windows::act_of(self, handler, command) {
-            if let Some(io) = &io {
-                io.hand_on_input();
-            }
             return Ok(CommandOutcome::of(super::internal_windows::run(self, act)));
         }
         #[cfg(not(windows))]
@@ -982,9 +938,6 @@ impl Interp {
             io.as_ref().is_some_and(|io| io.redirects_error()),
         ];
         let started = start(self, handler, command, io.as_deref(), switch_mode)?;
-        if let Some(io) = &io {
-            io.hand_on_input();
-        }
         let shared = io.as_ref().is_some_and(|io| io.shares_one_target());
         let waited = match started {
             Child::Ran(waited) => waited,

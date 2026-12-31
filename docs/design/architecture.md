@@ -338,6 +338,10 @@ table, not guessed.
   start through `correxxt_forks::thread`, so that no fork comes into a thread's start or end, where
   `std` takes a lock of its own. For the C library's locks on its streams, they are flushed under
   `correxxt_forks::thread::apart`.
+
+  A thread that runs no Rexx starts through `crate::threads`, with the halting signals blocked in
+  its creator meanwhile. A thread begins with its creator's mask, so one that blocked them itself
+  could take the signal that `SysKill` sends just then, and the halt would come a clause late.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones
@@ -521,8 +525,8 @@ held at its bound, as follows:
   lifetimes.
 * A `REXX_HEAP_LIMIT` past `usize::MAX` is refused as a value the host cannot address
   (`r[env.invocation.heap-limit]`), so the largest limit is just under 4 GiB.
-* The interpreter thread's stack is 192 MiB, as on a 64-bit target, so the address space holds only
-  a limited number of interpreter and pool threads.
+* The interpreter thread's stack is 192 MiB and a pool thread's 64 MiB, as on a 64-bit target, so
+  the address space holds only a limited number of them.
 * A map of names hashes as on a 64-bit target (`src/core/src/name_hash.rs`), so
   `Class~methods` and the other orders that follow a name map's come out the same.
 * `PARSE VERSION` names the width, `32-bit`, as `.RexxInfo~architecture` does.

@@ -432,15 +432,63 @@ first second third 0 0
 
 ## Commands that the handler forwards
 
+r[class.commandinput.source]
+A line is read from the source of the redirection when the handler asks for it, or
+when its `lines` or `chars` looks at it, and not before. A stream that the handler
+leaves early stands at the line after the last one read. A SYNTAX that the source
+raises for a line is raised by the method that asked for it, and any other
+condition of a stream ends the input. What the source is, is settled before the
+handler runs ([the rule for native handlers](r:native.handlers.input)).
+
+```rexx
+x = .commandhandler~register('spec_ci_source', .reader~new)
+src = .counted~new
+do command over .array~of('none', 'line', 'lines, line', 'line, line')
+  address spec_ci_source command with input using (src)
+  say command '=>'.local~asked
+end
+x = .commandhandler~deregister('spec_ci_source')
+::class reader inherit CommandHandler
+::method command
+  use arg commands, caller
+  signal on syntax
+  .local~asked = ''
+  do command over commands~makeArray(', ')
+    if command = 'line' then .local~asked = .local~asked '['caller~input~lineIn']'
+    if command = 'lines' then .local~asked = .local~asked caller~input~lines
+  end
+  return 0
+syntax:
+  .local~asked = .local~asked condition('o')~code
+  return 0
+::class counted inherit InputStream
+::method init
+  expose n
+  n = 0
+::method lineIn
+  expose n
+  n = n + 1
+  if n = 4 then raise syntax 93.900 array('bad line')
+  return 'line' n
+```
+
+```output
+none =>
+line => [line 1]
+lines, line => 1 [line 2]
+line, line => [line 3] 93.900
+```
+
 r[class.commandinput.forwarded]
 A handler and the commands that it forwards to a native environment with
 [`command`](r:class.nativecommandhandler.command) share the input. A forwarded
 command reads the lines that the handler has not taken, from the first of them
 on, and a line that the handler has begun, or that its `lines` or `chars` has
-looked at, is taken. After it the handler is at the end of the input, also when
-the command read little of it or nothing: what it left is lost to the handler. A
-second forwarded command reads the same lines as the first, from their
-beginning.
+looked at, is taken. A forwarded command that a program of the host runs takes all
+of them, also when it reads little or nothing: after it the handler is at the end of
+the input, and a second one reads the same lines as the first, from their beginning.
+A [handler that native code added](r:native.handlers.input) takes the lines that it
+reads, and what it left is still there.
 
 ```rexx
 x = .commandhandler~register('spec_ci_forwarded', .reader~new)

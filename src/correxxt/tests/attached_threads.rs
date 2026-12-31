@@ -1092,7 +1092,7 @@ fn a_callback_served_with_one_of_the_lock_holders_own_waits_for_the_lock() {
     );
 }
 
-/// Eight activities call a library whose callbacks need the lock that sixteen others take: more of
+/// Twelve activities call a library whose callbacks need the lock that 36 others take: more of
 /// the callbacks want it at once than strands may be set aside under [`MEMORY_LIMIT_KIB`], so that
 /// some are held back until others have returned, and each still gets the lock. The oracle runs
 /// under the same limit, since under its usual one it cannot start the program's threads.
@@ -1101,7 +1101,18 @@ fn a_callback_served_with_one_of_the_lock_holders_own_waits_for_the_lock() {
 fn more_callbacks_than_strands_get_a_lock_in_turn() {
     assert_eq!(
         run("attach-callbackmany", "callbackmany.rex"),
-        ("total 2880\n".to_owned(), String::new(), 0)
+        ("total 5760\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// Forty library calls block at once under [`MEMORY_LIMIT_KIB`], each on a thread of its own: the
+/// threads' stacks and the arenas that the C library's allocator keeps for them fit.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn forty_blocked_calls_fit_in_a_limited_address_space() {
+    assert_eq!(
+        run("attach-gather", "gather.rex"),
+        ("40 at once\n".to_owned(), String::new(), 0)
     );
 }
 
@@ -1110,10 +1121,9 @@ fn more_callbacks_than_strands_get_a_lock_in_turn() {
 // spec: native.threads.blocking.deviation.235
 #[test]
 fn a_callback_held_back_begins_after_a_second() {
-    assert_eq!(
-        run("attach-callbackspin", "callbackspin.rex"),
-        ("done\n".to_owned(), String::new(), 0)
-    );
+    let (answer, took) = run_timed("attach-callbackspin", "callbackspin.rex");
+    assert_eq!(answer, ("done\n".to_owned(), String::new(), 0));
+    assert!(took > std::time::Duration::from_secs(1), "{took:?}");
 }
 
 /// A callback is not held back where the ones under way wait for a lock that its call's activity
@@ -2006,9 +2016,9 @@ fn an_activity_goes_on_while_another_waits_nested_with_a_library_loaded() {
 }
 
 /// A trace line's destination, whose guarded `LINEOUT` holds its guard while a started activity
-/// is ready, loops until a thread of the extension that never attaches raises a flag twenty
-/// seconds in. The started activity runs meanwhile, stderr says nothing, and the flag ends the
-/// loop. The oracle prints the same stdout.
+/// is ready, loops until a thread of the extension that never attaches raises a flag seven
+/// seconds after delivery begins. The started activity observes the delivery and runs before
+/// the flag is raised; stderr says nothing. The oracle prints the same stdout.
 // spec: instr.trace.delivery.others
 #[test]
 fn a_trace_delivery_that_holds_a_guard_lets_the_others_run_with_a_library_loaded() {
@@ -2035,8 +2045,8 @@ fn a_nested_trace_delivery_that_holds_a_guard_goes_on_with_a_library_loaded() {
 
 /// [`a_trace_delivery_that_holds_a_guard_lets_the_others_run_with_a_library_loaded`] with a
 /// destination that loops for ever, and a thread of the extension that calls `Halt` through the
-/// instance twenty seconds in: the HALT reaches the delivery once, as part of the activity that
-/// wrote the line, and ends its loop, which traps it; the traced code then goes on.
+/// instance seven seconds after delivery begins: the HALT reaches it once, as part of the
+/// activity that wrote the line, and ends its loop, which traps it; the traced code then goes on.
 // spec: instr.trace.delivery.owner, conc.halt.signal
 #[test]
 fn a_halt_ends_a_trace_delivery_once() {
@@ -2588,6 +2598,163 @@ text two one none
     if gate_mode() {
         check(run_oracle_driver("hostlibrary", &[], SECONDS));
     }
+}
+
+/// The exit handlers, the registered functions and the command handler that the main program of a
+/// `RexxStart` calls run on the thread that called it, in a nested run too, also while other
+/// activities block in the host's functions, which run on other threads.
+// spec: native.threads.start
+#[test]
+fn rexx_start_runs_its_main_program_on_the_calling_thread() {
+    let expected = (
+        "\
+caller: exit 9
+caller: main caller
+caller: caller set
+caller: command run
+caller: exit 9
+caller: nested caller
+caller: exit 10
+status 0
+caller: caller
+caller: exit 10
+status 0
+caller: exit 9
+caller: main caller
+caller: main caller
+caller: main caller
+caller: main ends
+caller: exit 10
+other: activity other
+status 0
+caller: exit 9
+caller: worked other
+caller: result caller
+caller: held caller
+caller: lock caller
+caller: sleep caller
+caller: exit 10
+status 0
+caller: exit 9
+caller: compare caller
+caller: 1 caller
+caller: exit 10
+status 0
+"
+        .to_owned(),
+        String::new(),
+        0,
+    );
+    assert_eq!(run_driver("startthread", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("startthread", &[], SECONDS), expected);
+    }
+}
+
+/// The error report of a program that doesn't come to run goes to the host's `RXSIO` exit, on the
+/// calling thread, and to standard error where that leaves it. The first program does run, and calls
+/// the `RXINI` exit; the others call no exit but that one.
+// spec: native.calls.report.unrun
+#[test]
+fn the_report_of_a_program_that_does_not_load_goes_to_the_exit() {
+    let expected = (
+        "\
+exit 9
+caller:      1 *-* x = 1 / 0
+caller: Error 42
+caller: Error 42.3
+runs: -42 -42
+caller:      2 *-* if then
+caller: Error 35
+caller: Error 35.929
+does not translate: -35 -35
+caller:      2 *-* ::options nonesuch
+caller: Error 25
+caller: Error 25.924
+a directive does not translate: -25 -25
+caller: Error 3
+caller: Error 3.901
+not found: -3 -3
+caller: Error 3
+caller: Error 3.1
+no such macro: -3 -3
+caller:      1 *-* if then
+caller: Error 35
+caller: Error 35.929
+only translated: -35 77
+caller: Error 3
+caller: Error 3.901
+only translated, not found: -3 77
+caller:      1 *-* if then
+caller: Error 35
+caller: Error 35.929
+translated file: -35
+caller: Error 3
+caller: Error 3.902
+translated to nowhere: -3
+caller: Error 3
+caller: Error 3.901
+translated, not found: -3
+caller:      1 *-* if then
+caller: Error 35
+caller: Error 35.929
+left to the interpreter: -35 -35
+"
+        .to_owned(),
+        "     1 *-* if then\nError 35 running bad line 1:  Invalid expression.\n\
+         Error 35.929:  Missing expression in logical expression list.\n"
+            .to_owned(),
+        0,
+    );
+    assert_eq!(run_driver("loadreport", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("loadreport", &[], SECONDS), expected);
+    }
+}
+
+/// `RexxStart` runs a program on a thread with a small stack, also one that nests its blocks deeper
+/// than a call for each would allow, and one whose stack has no room for a program. A recursion
+/// that uses the stack up raises 11.1, which the program traps.
+// spec: native.threads.start
+#[test]
+fn rexx_start_runs_on_a_thread_with_a_small_stack() {
+    let expected = (
+        format!(
+            "512 KiB: 3000\nstatus 0\n512 KiB: 3000\nstatus 0\n128 KiB: 3\nstatus 0\n{}",
+            "11.1\nstatus 0\n".repeat(6)
+        ),
+        String::new(),
+        0,
+    );
+    assert_eq!(run_driver("smallstack", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("smallstack", &[], SECONDS), expected);
+    }
+}
+
+/// A routine that a host calls through a thread context, on a thread with a stack of 1 MiB, runs a
+/// fragment of 20,000 nested blocks of each kind: their nesting takes no stack.
+// spec: native.threads.attach
+#[test]
+fn a_host_thread_runs_deeply_nested_blocks() {
+    let expected = ("do\nif\nselect\n".to_owned(), String::new(), 0);
+    assert_eq!(run_driver("deepblocks", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("deepblocks", &[], SECONDS), expected);
+    }
+}
+
+/// `RexxStart` returns from a program that a Deviation refuses while a started activity is in a
+/// call of the host's: what is left of the interpreter waits for the call on a thread of its own.
+// spec: conc.halt.deviation.21
+#[test]
+fn rexx_start_of_a_refused_program_returns_before_a_call_in_flight() {
+    let (stdout, stderr, code) = run_driver("abandonedcall", &[]);
+    assert_eq!(
+        stdout, "status 0\nthe call ends once the host lets it\nthe next program runs\nstatus 0\n",
+        "{stderr}"
+    );
+    assert_eq!(code, 0);
 }
 
 /// A program `RexxStart` runs waits on an event semaphore nothing in it posts: the wait is not

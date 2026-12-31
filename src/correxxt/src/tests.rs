@@ -979,6 +979,8 @@ fn a_native_activations_local_references_are_roots_only_while_it_lives() {
         lends: 0,
         base: false,
         handler: false,
+        redirection: None,
+        trapped: None,
         temps_floor: 0,
     };
     let handle = frame.locals.register(object);
@@ -1052,6 +1054,8 @@ fn a_native_activations_call_state_is_rooted_only_while_it_lives() {
             lends: 0,
             base: false,
             handler: false,
+            redirection: None,
+            trapped: None,
             temps_floor: 0,
         }));
     let held = [

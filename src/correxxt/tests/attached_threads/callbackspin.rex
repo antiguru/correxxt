@@ -2,7 +2,7 @@
    activity keeps running. */
 spinner = .worker~new~start('spins')
 workers = .array~new
-do 3
+do 8
   workers~append(.worker~new~start('calls', .routines~waits))
 end
 call SysSleep 0.2

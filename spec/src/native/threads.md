@@ -14,6 +14,20 @@ the outcome is that program's output and return code.
 
 ## Attached threads
 
+r[native.threads.start]
+`RexxStart` runs the program's main activity on the thread that called it. The
+handlers of the system exits, the registered functions, the command handlers
+and the native routines and methods that the main activity calls run on that
+thread, so a host may keep what they need in the thread's own storage. This
+holds also while activities that `REPLY` or `start` began run; what those call
+runs on other threads. A method that the interpreter itself calls, such as the
+compare method of a sort, nests on that thread's stack, so where a recursion
+through it ends in `SYNTAX 11.1` depends on the stack that the host gave the
+thread (Deviation 23). A thread with less than about half a mebibyte of stack
+left has no room for a program: `RexxStart` then runs it on a thread of its
+own. Only a host calls `RexxStart`, so this rule has no example,
+and its tests run a host instead.
+
 r[native.threads.attach]
 A thread that native code starts may attach to the interpreter. It is then an
 [activity](../concurrency/activities.md) of its own, which runs the Rexx code of
@@ -95,7 +109,7 @@ call. Once the blocked call has returned, its activity goes on as a ready
 activity does, also where the activity running on that thread is inside a nested
 construct, such as INTERPRET, a method that `run` runs or an `UNINIT` method
 that a collection runs. At most 128 callbacks of calls are under way at a time,
-2 on a 32-bit platform, and no more than one for each 1.5 GiB of address space
+2 on a 32-bit platform, and no more than one for each 512 MiB of address space
 that the process may use. One more begins once another has returned, or after a
 second in which none has; one that a callback under way waits for, or that
 belongs to a call it made, begins at once. So does one that asks only for a
@@ -108,13 +122,14 @@ system gives no further thread: the thread that waits for the callback then runs
 the others, and the call's activity goes on only once that thread has left each
 nested construct it entered meanwhile. A construct there that waits for that
 activity waits until its wait ends some other way, or for ever. Each blocked
-call, and each thread that runs the others, takes 192 MiB of address space, so a
-few calls can use up what the process has: from about eight at once on a 32-bit
-platform, or 24 under a limit of 8 GiB, a call may raise SYNTAX 48.1, and a
-callback's wait for a guard lock may end the program with exit code 120 or last
-for ever. ooRexx begins every callback, and lets each call's activity go on, at
-once. The tests of this rule need a call that blocks, so they run outside this
-page.
+call, and each thread that runs the others, takes 64 MiB of address space. Under
+a limit on it, a call that finds no room for another thread waits as said above,
+so that 100 calls that block at once take 7 seconds under a limit of 8 GB, where
+ooRexx takes 4. On a 32-bit platform, whose address space holds fewer such
+threads, a call may raise SYNTAX 48.1 where many block at once, and a callback's
+wait for a guard lock may end the program with exit code 120 or last for ever.
+ooRexx begins every callback, and lets each call's activity go on, at once. The
+tests of this rule need a call that blocks, so they run outside this page.
 
 r[native.threads.attach.deviation.177]
 `DetachThread`, `HaltThread` and `SetThreadTrace` called through an attached

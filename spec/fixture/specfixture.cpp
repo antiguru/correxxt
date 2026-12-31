@@ -221,6 +221,15 @@ RexxRoutine1(CSTRING, FxRaiseNumber, wholenumber_t, number)
     return "returned";
 }
 
+// Raises SYNTAX 88.907 with the substitutions `first` and `second`, each left out where it is
+// omitted, then answers `returned`.
+// Serves r[native.calls.raise.omitted].
+RexxRoutine2(CSTRING, FxRaiseTwo, OPTIONAL_RexxObjectPtr, first, OPTIONAL_RexxObjectPtr, second)
+{
+    context->RaiseException2(Rexx_Error_Invalid_argument_range, first, second);
+    return "returned";
+}
+
 // Raises the condition `name` with the description `description` and the extra object `extra`,
 // then answers `returned`.
 // Serves r[native.calls.condition].
@@ -625,6 +634,102 @@ RexxRoutine1(RexxObjectPtr, FxAddHandler, CSTRING, name)
     return NULLOBJECT;
 }
 
+// Reads the input and writes to the output and the error of the command that it runs, one word of
+// the command after the other, and answers 5. `in` and `rest` write what they read to the output, a
+// line end as `/`.
+static RexxObjectPtr RexxEntry fixtureWriter(RexxExitContext *context, RexxStringObject,
+                                             RexxStringObject command,
+                                             RexxIORedirectorContext *redirector)
+{
+    char words[256];
+    snprintf(words, sizeof words, "%s", context->StringData(command));
+    char *rest = NULL;
+    for (char *word = strtok_r(words, " ", &rest); word != NULL; word = strtok_r(NULL, " ", &rest))
+    {
+        char *text = strchr(word, '=');
+        text = text == NULL ? word + strlen(word) : text + 1;
+        size_t length = strlen(text);
+        if (strncmp(word, "out=", 4) == 0)
+        {
+            redirector->WriteOutput(text, length);
+        }
+        else if (strncmp(word, "err=", 4) == 0)
+        {
+            redirector->WriteError(text, length);
+        }
+        else if (strncmp(word, "buffer=", 7) == 0)
+        {
+            for (char *slash = strchr(text, '/'); slash != NULL; slash = strchr(slash, '/'))
+            {
+                *slash = '\n';
+            }
+            redirector->WriteOutputBuffer(text, length);
+        }
+        else if (strncmp(word, "raise=", 6) == 0)
+        {
+            // raise=NAME, raise=NAME/DESCRIPTION, raise=NAME//RESULT or raise=NAME/DESCRIPTION/RESULT
+            RexxStringObject description = NULLOBJECT;
+            RexxObjectPtr result = NULLOBJECT;
+            char *slash = strchr(text, '/');
+            if (slash != NULL)
+            {
+                *slash++ = '\0';
+                char *second = strchr(slash, '/');
+                if (second != NULL)
+                {
+                    *second++ = '\0';
+                    result = context->String(second);
+                }
+                if (*slash != '\0')
+                {
+                    description = context->String(slash);
+                }
+            }
+            context->RaiseCondition(text, description, NULLOBJECT, result);
+        }
+        else if (strcmp(word, "clear") == 0)
+        {
+            context->ClearCondition();
+        }
+        else if (strcmp(word, "in") == 0 || strcmp(word, "rest") == 0)
+        {
+            CSTRING read = NULL;
+            size_t count = 0;
+            if (strcmp(word, "in") == 0)
+            {
+                redirector->ReadInput(&read, &count);
+            }
+            else
+            {
+                redirector->ReadInputBuffer(&read, &count);
+            }
+            char shown[128];
+            snprintf(shown, sizeof shown, "%s=%s", word, read == NULL ? "nothing" : read);
+            for (char *end = strchr(shown, '\n'); end != NULL; end = strchr(end, '\n'))
+            {
+                char *returned = end > shown && end[-1] == '\r' ? end - 1 : end;
+                memmove(returned + 1, end + 1, strlen(end));
+                *returned = '/';
+            }
+            redirector->WriteOutput(shown, strlen(shown));
+        }
+        else if (strcmp(word, "see") == 0)
+        {
+            RexxObjectPtr target = context->DirectoryAt(context->GetLocalEnvironment(), "TARGET");
+            context->SendMessage0(target, "SEE");
+        }
+    }
+    return context->WholeNumber(5);
+}
+
+// Serves r[native.handlers.redirected] and r[native.handlers.input].
+// Adds the command handler above as the environment `name`.
+RexxRoutine1(RexxObjectPtr, FxAddWriter, CSTRING, name)
+{
+    context->AddCommandEnvironment(name, (REXXPFN)fixtureWriter, REDIRECTING_COMMAND_ENVIRONMENT);
+    return NULLOBJECT;
+}
+
 // Raises the condition `name` with the description `described` and the result `res`, or SYNTAX
 // 40.1 where `name` is SYNTAX, asks for its condition object, and puts `value` into that object's
 // entry `entry`, or removes the entry where there is no value.
@@ -652,6 +757,66 @@ RexxRoutine3(CSTRING, FxConditionPut, CSTRING, name, CSTRING, entry, OPTIONAL_Re
     return "returned";
 }
 
+// Makes the request `name` of the thread interface on `object`, whatever its class is, with the
+// index `A` or 1 where it takes one and `v` as the value to store: its answer, or `done` where it
+// has none. A condition that it raises is left for the caller.
+// Serves r[native.calls.wrong-object].
+RexxRoutine2(RexxObjectPtr, FxRequest, CSTRING, name, RexxObjectPtr, object)
+{
+    RexxThreadContext *thread = context->threadContext;
+    RexxObjectPtr value = context->String("v");
+    RexxObjectPtr answer = NULLOBJECT;
+#define ANSWER(request, call) else if (strcmp(name, request) == 0) answer = call
+#define DO(request, call) else if (strcmp(name, request) == 0) call
+#define COUNT(call) thread->WholeNumberToObject((wholenumber_t)(call))
+    if (strcmp(name, "DirectoryPut") == 0) thread->DirectoryPut((RexxDirectoryObject)object, value, "A");
+    ANSWER("DirectoryAt", thread->DirectoryAt((RexxDirectoryObject)object, "A"));
+    ANSWER("DirectoryRemove", thread->DirectoryRemove((RexxDirectoryObject)object, "A"));
+    DO("StringTablePut", thread->StringTablePut((RexxStringTableObject)object, value, "A"));
+    ANSWER("StringTableAt", thread->StringTableAt((RexxStringTableObject)object, "A"));
+    ANSWER("StringTableRemove", thread->StringTableRemove((RexxStringTableObject)object, "A"));
+    ANSWER("SupplierItem", thread->SupplierItem((RexxSupplierObject)object));
+    ANSWER("SupplierIndex", thread->SupplierIndex((RexxSupplierObject)object));
+    ANSWER("SupplierAvailable", COUNT(thread->SupplierAvailable((RexxSupplierObject)object)));
+    DO("SupplierNext", thread->SupplierNext((RexxSupplierObject)object));
+    DO("ArrayPut", thread->ArrayPut((RexxArrayObject)object, value, 1));
+    ANSWER("ArrayAt", thread->ArrayAt((RexxArrayObject)object, 1));
+    ANSWER("ArrayAppend", COUNT(thread->ArrayAppend((RexxArrayObject)object, value)));
+    ANSWER("ArrayAppendString", COUNT(thread->ArrayAppendString((RexxArrayObject)object, "v", 1)));
+    ANSWER("ArraySize", COUNT(thread->ArraySize((RexxArrayObject)object)));
+    ANSWER("ArrayItems", COUNT(thread->ArrayItems((RexxArrayObject)object)));
+    ANSWER("ArrayDimension", COUNT(thread->ArrayDimension((RexxArrayObject)object)));
+    DO("SetStemElement", thread->SetStemElement((RexxStemObject)object, "A", value));
+    ANSWER("GetStemElement", thread->GetStemElement((RexxStemObject)object, "A"));
+    DO("DropStemElement", thread->DropStemElement((RexxStemObject)object, "A"));
+    DO("SetStemArrayElement", thread->SetStemArrayElement((RexxStemObject)object, 1, value));
+    ANSWER("GetStemArrayElement", thread->GetStemArrayElement((RexxStemObject)object, 1));
+    DO("DropStemArrayElement", thread->DropStemArrayElement((RexxStemObject)object, 1));
+    ANSWER("GetAllStemElements", (RexxObjectPtr)thread->GetAllStemElements((RexxStemObject)object));
+    ANSWER("GetStemValue", thread->GetStemValue((RexxStemObject)object));
+    ANSWER("GetPackageRoutines", (RexxObjectPtr)thread->GetPackageRoutines((RexxPackageObject)object));
+    ANSWER("GetPackagePublicRoutines",
+           (RexxObjectPtr)thread->GetPackagePublicRoutines((RexxPackageObject)object));
+    ANSWER("GetPackageClasses", (RexxObjectPtr)thread->GetPackageClasses((RexxPackageObject)object));
+    ANSWER("GetPackagePublicClasses",
+           (RexxObjectPtr)thread->GetPackagePublicClasses((RexxPackageObject)object));
+    ANSWER("GetPackageMethods", (RexxObjectPtr)thread->GetPackageMethods((RexxPackageObject)object));
+    ANSWER("FindPackageClass",
+           (RexxObjectPtr)thread->FindPackageClass((RexxPackageObject)object, "STRING"));
+    ANSWER("GetRoutinePackage", (RexxObjectPtr)thread->GetRoutinePackage((RexxRoutineObject)object));
+    ANSWER("GetMethodPackage", (RexxObjectPtr)thread->GetMethodPackage((RexxMethodObject)object));
+    ANSWER("VariableReferenceName",
+           (RexxObjectPtr)thread->VariableReferenceName((RexxVariableReferenceObject)object));
+    ANSWER("VariableReferenceValue",
+           thread->VariableReferenceValue((RexxVariableReferenceObject)object));
+    DO("SetVariableReferenceValue",
+       thread->SetVariableReferenceValue((RexxVariableReferenceObject)object, value));
+#undef ANSWER
+#undef DO
+#undef COUNT
+    return answer == NULLOBJECT ? context->String("done") : answer;
+}
+
 // Answers an Array that NewArray makes with `size` slots.
 // Serves r[native.calls.new-array].
 RexxRoutine1(RexxArrayObject, FxNewArray, size_t, size)
@@ -676,6 +841,21 @@ RexxRoutine2(RexxObjectPtr, FxCallRoutine, RexxObjectPtr, routine, RexxArrayObje
         return context->String(text);
     }
     return answer == NULLOBJECT ? context->String("no result") : answer;
+}
+
+// Calls the routine object `routine` with the items of `arguments` and answers the condition
+// object of a condition it raised, which is cleared, or `no condition`.
+// Serves r[native.calls.condition-object.place].
+RexxRoutine2(RexxObjectPtr, FxCallCondition, RexxObjectPtr, routine, RexxArrayObject, arguments)
+{
+    context->CallRoutine((RexxRoutineObject)routine, arguments);
+    if (!context->CheckCondition())
+    {
+        return context->String("no condition");
+    }
+    RexxDirectoryObject condition = context->GetConditionInfo();
+    context->ClearCondition();
+    return condition;
 }
 
 // Sends NEW to `source`, and releases the reference to the object that answers where `release` is
@@ -827,6 +1007,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxNothing, FxNothing),
     REXX_TYPED_ROUTINE(FxRaise, FxRaise),
     REXX_TYPED_ROUTINE(FxRaiseNumber, FxRaiseNumber),
+    REXX_TYPED_ROUTINE(FxRaiseTwo, FxRaiseTwo),
     REXX_TYPED_ROUTINE(FxCondition, FxCondition),
     REXX_TYPED_ROUTINE(FxConditionObject, FxConditionObject),
     REXX_TYPED_ROUTINE(FxSend, FxSend),
@@ -841,7 +1022,9 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
     REXX_TYPED_ROUTINE(FxConditionPut, FxConditionPut),
     REXX_TYPED_ROUTINE(FxNewArray, FxNewArray),
+    REXX_TYPED_ROUTINE(FxRequest, FxRequest),
     REXX_TYPED_ROUTINE(FxCallRoutine, FxCallRoutine),
+    REXX_TYPED_ROUTINE(FxCallCondition, FxCallCondition),
     REXX_TYPED_ROUTINE(FxStillLives, FxStillLives),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
     REXX_TYPED_ROUTINE(FxGetVar, FxGetVar),
@@ -852,6 +1035,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxOnThreadJoin, FxOnThreadJoin),
     REXX_TYPED_ROUTINE(FxInstance, FxInstance),
     REXX_TYPED_ROUTINE(FxAddHandler, FxAddHandler),
+    REXX_TYPED_ROUTINE(FxAddWriter, FxAddWriter),
     REXX_TYPED_ROUTINE(FxHaltAll, FxHaltAll),
     REXX_TYPED_ROUTINE(FxHaltThis, FxHaltThis),
     REXX_TYPED_ROUTINE(FxInterrupt, FxInterrupt),

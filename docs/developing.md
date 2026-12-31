@@ -99,7 +99,7 @@ scripts/rss-cap.sh 8388608 COMMAND
 ```
 
 `ulimit -v` also works on Linux, but it caps address space, not memory used. correxxt reserves a
-192 MiB interpreter stack before running anything, and as much again for each thread of its pool.
+192 MiB interpreter stack before running anything, and 64 MiB for each thread of its pool.
 Under the same `ulimit -v` it therefore has that much less to allocate than ooRexx. correxxt's own
 bound, `REXX_HEAP_LIMIT`, does not replace the cap either: it bounds what a program's objects hold,
 not the process.
@@ -445,7 +445,8 @@ usable. `clippy.toml` refuses `Mutex::new`, `RwLock::new`, `OnceLock::new`, `Laz
 `Once::new` of `std`'s, the ways to make one in a `static`. A `static` condition variable is `std`'s
 `Condvar`: in repeated forks on Linux and on macOS, while threads waited on one, no thread that the
 child started missed a wake-up. Everywhere else use `std`'s types, made with `from` or `default`.
-Start a thread of the interpreter's with `correxxt_forks::thread`, which clippy doesn't check.
+Start a thread of the interpreter's with `correxxt_forks::thread`, and one that runs no Rexx with
+`crate::threads`, which blocks the halting signals in it from its start. Clippy checks neither.
 
 ### Macros, comments and representation
 

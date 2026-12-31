@@ -1,7 +1,7 @@
 ---
 element: "Native routines and methods"
 kind: concept
-deviations: [95, 173, 297]
+deviations: [95, 173, 297, 324, 327, 329, 330]
 ---
 
 # Native routines and methods
@@ -311,6 +311,55 @@ syntax: o = condition('o')
 2001 => 98.941 2.1
 41001 => 41.1
 101027 => 98.941 101.27
+```
+
+r[native.calls.raise.omitted]
+A substitution that the code leaves out has an empty place in `ADDITIONAL`, as an item
+that the array of `RAISE SYNTAX` leaves out has, and is a null string in the error's
+message.
+
+```rexx
+do k = 1 to 4
+  call one k
+end
+exit
+one:
+  signal on syntax
+  select case arg(1)
+    when 1 then call fxraisetwo 'a', 'b'
+    when 2 then call fxraisetwo 'a'
+    when 3 then call fxraisetwo , 'b'
+    when 4 then call fxraisetwo
+  end
+syntax:
+  told = condition('o')~additional
+  say condition('o')~code told~size told~hasIndex(1) told~hasIndex(2)
+  return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+88.907 2 1 1
+88.907 2 1 0
+88.907 2 0 1
+88.907 2 0 0
+```
+
+r[native.calls.raise.omitted.deviation.329]
+The `items` of that array counts the substitutions that are there. ooRexx counts the
+empty places too.
+
+```rexx
+signal on syntax
+call fxraisetwo 'a'
+syntax:
+  told = condition('o')~additional
+  say told~items told~allItems~items
+::requires 'specfixture' LIBRARY
+```
+
+```output
+1 1
 ```
 
 r[native.calls.condition]
@@ -666,15 +715,53 @@ x Array
 ```
 
 r[native.calls.condition-object.place]
-A condition that a native routine or method raises, or that a method or routine
-without Rexx code that it called raises, arose in the native code. While the
-routine or method holds it, the condition object's `PACKAGE` and `PROGRAM` are
-those of the package whose `EXTERNAL` directive declares the native code, and
-it has no `POSITION`, as native code has no line. Once the call returns with a
-`SYNTAX` condition, the condition is the caller's: the three entries are those
-of the clause that made the call. Native code that no directive declares, such
-as a routine that `loadExternalRoutine` answers, has its caller's from the
-start.
+A condition that a native routine or method raises, or that a method of the class
+library that it called raises, arose in the native code. While the routine or
+method holds it, the condition object's `PACKAGE` and `PROGRAM` are those of the
+package whose `EXTERNAL` directive declares the native code, and it has no
+`POSITION`, as native code has no line. Once the call returns with a `SYNTAX` or
+thrown condition, the condition is the caller's: the three entries are those of
+the clause that made the call, or, where other native code made it, of the clause
+that called that code. Native code that no directive declares, such as a routine
+that `loadExternalRoutine` answers, has its caller's from the start.
+
+```rexx
+o = .n8zqp~new
+r = .context~package~findRoutine('FXRAISE')
+p = .context~package
+say 'library' entry(.array~new, 'put', 'POSITION') (entry(.array~new, 'put', 'PACKAGE') == p)
+say 'method' entry(o, 'bad', 'POSITION') (entry(o, 'bad', 'PACKAGE') == p)
+say 'routine' entry(r, 'call', 'POSITION') (entry(r, 'call', 'PACKAGE') == p)
+signal on syntax
+x = entry(o)
+syntax: say 'caller' condition('o')~position
+::requires 'specfixture' LIBRARY
+::routine entry external 'LIBRARY specfixture FxSendEntry'
+::class n8zqp
+::method bad external 'LIBRARY specfixture FxMethodRaise'
+```
+
+```output
+library (none) 1
+method 5 1
+routine 6 1
+caller 8
+```
+
+r[native.calls.condition-object.place.deviation.330]
+That holds however the native code made the call. ooRexx's condition object has none
+of the three entries where native code calls a native routine with `CallRoutine`.
+
+```rexx
+r = .context~package~findRoutine('FXRAISE')
+c = fxcallcondition(r, .array~of('told'))
+say c~code c~position (c~package == .context~package) (c~program == .context~package~name)
+::requires 'specfixture' LIBRARY
+```
+
+```output
+40.900 2 1 1
+```
 
 r[native.calls.condition-object.shared]
 The object that `GetConditionInfo` gives a routine is the condition object
@@ -1036,6 +1123,42 @@ say 'still running'
 ```output
 fine / no result / condition 40.900
 still running
+```
+
+r[native.calls.send.deviation.324]
+A condition that a message raises is held for the native code also where a SIGNAL
+ON trap of the code that called it takes the condition. The native code runs on to
+its return, so that it can release what it holds, and the trap takes the condition
+that is held then. ooRexx leaves the native code at the message for any condition
+but SYNTAX: nothing after the message runs, and memory or a lock that the code
+holds is not released.
+
+```rexx
+o = .n5zqs~new
+call go
+say o~sent
+exit
+go:
+  signal on halt
+  say o~steps('ss', 'V', o, 'STOP')
+  return
+halt:
+  say condition('c') condition('d')
+  return
+::requires 'specfixture' LIBRARY
+::class n5zqs
+::attribute sent
+::method init
+  self~sent = 0
+::method steps external 'LIBRARY specfixture FxSteps'
+::method stop
+  self~sent += 1
+  raise halt description ('message' self~sent) return
+```
+
+```output
+HALT message 2
+2
 ```
 
 r[native.calls.send.scope]
@@ -1403,6 +1526,17 @@ called for: the SAY clause for an `RXSIO` exit, the clause of an `RXMSQ`,
 which are called after a clause, the clause that has just run. A CATCH clause
 around that clause takes it.
 
+r[native.calls.report.unrun]
+The report of an error that keeps a program from running goes to the `RXSIO`
+exit that the host names, one line at a time as `RXSIOTRC`, as the report of an
+error that ends a running program does. `RexxStart` reports a program that does
+not translate, a file that is not found or cannot be read, and a macro that is
+not in the macrospace this way, also where the argument `//T` asks for the
+translation alone. `RexxTranslateProgram` does so too, and reports an output
+file that it cannot write. A line that the exit does not handle goes to
+standard error. No program runs, so the `RXINI` and `RXTER` exits are not
+called. `RexxTranslateInstoreProgram` takes no exits and reports nothing.
+
 r[native.calls.halt.clear]
 A registered `RXHLT` exit is called with `RXHLTCLR`, to clear the halt it
 reports, where a trap or a CATCH clause takes a HALT condition, whether a halt
@@ -1672,6 +1806,117 @@ a = fxnewarray(0); a[2, 2] = 'x'; say a~dimension
 0 0 0 1
 1 3 0
 2
+```
+
+r[native.calls.wrong-object]
+A native routine may ask for an entry of a `StringTable` or a `Directory`, or
+for the state of a `Supplier`. Every request of this kind names the class of
+the object that it works on, an object of a subclass included, and the six
+requests for a `StringTable` or a `Directory` also take the other hashed
+collections. An object of any other class raises `SYNTAX 98.901` in the
+routine, and none of its methods runs.
+
+```rexx
+do name over .array~of('StringTablePut', 'StringTableAt', 'StringTableRemove',,
+    'DirectoryPut', 'DirectoryAt', 'DirectoryRemove', 'SupplierItem',,
+    'SupplierIndex', 'SupplierAvailable', 'SupplierNext')
+  call try name, .n6zqw~new
+end
+call try 'DirectoryAt', .array~of('one')
+call try 'DirectoryPut', .table~new
+call try 'SupplierItem', .array~of('one')~supplier
+exit
+try:
+  signal on syntax
+  say arg(1) fxrequest(arg(1), arg(2))
+  return
+syntax:
+  say arg(1) condition('o')~code
+  return
+::requires 'specfixture' LIBRARY
+::class n6zqw
+::method unknown
+  say 'ran' arg(1)
+```
+
+```output
+StringTablePut 98.901
+StringTableAt 98.901
+StringTableRemove 98.901
+DirectoryPut 98.901
+DirectoryAt 98.901
+DirectoryRemove 98.901
+SupplierItem 98.901
+SupplierIndex 98.901
+SupplierAvailable 98.901
+SupplierNext 98.901
+DirectoryAt 98.901
+DirectoryPut done
+SupplierItem one
+```
+
+r[native.calls.deviation.327]
+The same holds for each request that works on an array, a stem, a package, a
+method, a routine or a variable reference: an object of another class raises
+`SYNTAX 98.901` ([the rule for collections](r:native.calls.wrong-object)). ooRexx
+does not look at the class, and crashes or answers what it finds in the memory
+of the object. The example is not run on ooRexx.
+
+```rexx no-oracle
+do name over .array~of('ArrayPut', 'ArrayAt', 'ArrayAppend',,
+    'ArrayAppendString', 'ArraySize', 'ArrayItems', 'ArrayDimension',,
+    'SetStemElement', 'GetStemElement', 'DropStemElement',,
+    'SetStemArrayElement', 'GetStemArrayElement', 'DropStemArrayElement',,
+    'GetAllStemElements', 'GetStemValue', 'GetPackageRoutines',,
+    'GetPackagePublicRoutines', 'GetPackageClasses', 'GetPackagePublicClasses',,
+    'GetPackageMethods', 'FindPackageClass', 'GetRoutinePackage',,
+    'GetMethodPackage', 'VariableReferenceName', 'VariableReferenceValue',,
+    'SetVariableReferenceValue')
+  call try name, .n7zqw~new
+end
+call try 'ArrayItems', .array~of('one', 'two')
+exit
+try:
+  signal on syntax
+  say arg(1) fxrequest(arg(1), arg(2))
+  return
+syntax:
+  say arg(1) condition('o')~code
+  return
+::requires 'specfixture' LIBRARY
+::class n7zqw
+::method unknown
+  say 'ran' arg(1)
+```
+
+```output
+ArrayPut 98.901
+ArrayAt 98.901
+ArrayAppend 98.901
+ArrayAppendString 98.901
+ArraySize 98.901
+ArrayItems 98.901
+ArrayDimension 98.901
+SetStemElement 98.901
+GetStemElement 98.901
+DropStemElement 98.901
+SetStemArrayElement 98.901
+GetStemArrayElement 98.901
+DropStemArrayElement 98.901
+GetAllStemElements 98.901
+GetStemValue 98.901
+GetPackageRoutines 98.901
+GetPackagePublicRoutines 98.901
+GetPackageClasses 98.901
+GetPackagePublicClasses 98.901
+GetPackageMethods 98.901
+FindPackageClass 98.901
+GetRoutinePackage 98.901
+GetMethodPackage 98.901
+VariableReferenceName 98.901
+VariableReferenceValue 98.901
+SetVariableReferenceValue 98.901
+ArrayItems 2
 ```
 
 r[native.calls.released]

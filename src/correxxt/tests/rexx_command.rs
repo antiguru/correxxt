@@ -24,6 +24,8 @@ mod bounded;
 mod error_text;
 #[path = "support/oracle_runtime.rs"]
 mod oracle_runtime;
+#[path = "support/system_name.rs"]
+mod system_name;
 
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
@@ -295,7 +297,7 @@ fn render(dir: &Path, stdout: &[u8], stderr: &[u8], status: Option<i32>, oracle:
         } else {
             bytes.to_vec()
         };
-        let text = escaped(&bytes).replace(&dir, "DIR");
+        let text = system_name::as_recorded(&escaped(&bytes).replace(&dir, "DIR"));
         for line in banner::recorded(text.lines(), oracle) {
             rendered.push_str(&format!("{tag}> {line}\n"));
         }

@@ -1,18 +1,26 @@
 t = .methodtester~new
-name = "bug2108-package-from-data.cls"
-data = "::class Bug2108Thing public" || .endOfLine || "::method hi" || .endOfLine || "  return 'hi'" || .endOfLine
-p = t~TestLoadPackageFromData(name, data)
-say p~isA(.Package) p~name
-drop p
-code = "return .Bug2108Thing~new~hi", "::requires '"name"'"
-say .routine~new("before", code)~call
-do 100
-  x = .array~new(100)~fill(copies("x", 100))
+name = "pantry-of-the-day.cls"
+shelf = .array~of("say 'the pantry opens'", "::class jam public", "::method spread", "  return 'thick'")
+pantry = t~TestLoadPackageFromData(name, shelf~makeString)
+say pantry~class~id pantry~name pantry~publicClasses~items
+drop pantry
+toast = .array~of("return arg(1) .jam~new~spread", "::requires '"name"'")
+do meal over "breakfast", "lunch", "supper"
+  say .routine~new(meal, toast)~call(meal)
+  call clutter 5000
 end
-drop x
-say .routine~new("after", code)~call
-q = t~TestLoadPackageFromData(name, "say 'second prologue'")
-say q~name q~classes~items
-q = t~TestLoadPackageFromData("other.cls", "say 'other prologue'; return 1")
-say q~name
+again = t~TestLoadPackageFromData(name, "say 'a second pantry opens'")
+say again~name again~publicClasses~items
+cellar = t~TestLoadPackageFromData("cellar.cls", "say 'the cellar opens'; return 'dark'")
+say cellar~name cellar~publicClasses~items
+exit
+
+/* Leaves objects that nothing holds, enough for a collection. */
+clutter: procedure
+  pile = .queue~new
+  loop plate = 1 to arg(1)
+    pile~queue(.mutableBuffer~new("plate" plate, 300))
+  end
+  return
+
 ::requires 'METHODPackage.cls'

@@ -13,6 +13,7 @@ use correxxt_core::ObjRef;
 pub(crate) mod fake;
 
 use crate::layout::{CSTRING, POINTER, RexxObjectPtr, refuse};
+use crate::redirect::{Taken, Written};
 use crate::values::{
     self, ARGUMENT_TERMINATOR, Activation, Conversion, Converting, Numeric, Source, Value,
     is_optional,
@@ -117,6 +118,15 @@ pub trait Surface {
         arguments: &[Option<ObjRef>],
     ) -> Result<Option<ObjRef>, ()>;
 
+    /// Writes `line` to the output target of the command that the running call
+    /// handles, or to its error target where `error` says so.
+    fn write_redirected(&mut self, error: bool, line: &[u8]) -> Written;
+
+    /// Reads the next line of the input of the command that the running call
+    /// handles, or where `rest` says so every line left, each with the system's
+    /// line end.
+    fn read_redirected(&mut self, rest: bool) -> Taken;
+
     /// [`Surface::send`] of the method that the built-in class `id`, or a
     /// subclass of it that the interpreter's own library defines, has for
     /// `name` in `receiver`'s class order, so that a method a class of the
@@ -138,8 +148,13 @@ pub trait Surface {
     fn store_get(&mut self, table: ObjRef, index: &[u8]) -> Option<Result<Option<ObjRef>, ()>>;
 
     /// [`Surface::store_get`]'s `put`, which adds on a multi-value
-    /// collection.
-    fn store_put(&mut self, table: ObjRef, index: &[u8], item: ObjRef) -> Option<Result<(), ()>>;
+    /// collection and raises where there is no `item`.
+    fn store_put(
+        &mut self,
+        table: ObjRef,
+        index: &[u8],
+        item: Option<ObjRef>,
+    ) -> Option<Result<(), ()>>;
 
     /// [`Surface::store_get`]'s `remove`, answering what `get` would have.
     fn store_remove(&mut self, table: ObjRef, index: &[u8]) -> Option<Result<Option<ObjRef>, ()>>;
@@ -372,6 +387,10 @@ pub enum CallBack {
 /// `Error_Incorrect_method_positive`, which `ArrayAt`
 /// and `ArrayPut` raise for an index of zero.
 const INCORRECT_METHOD_POSITIVE: usize = 93_907;
+
+/// `Error_Execution_uninitialized_object`, which a member raises for an object
+/// of another class than the one that it works on.
+const WRONG_OBJECT: usize = 98_901;
 
 /// `Error_Incorrect_call_external`, which
 /// `InvalidRoutine` raises.
@@ -1138,8 +1157,9 @@ impl<'a> Activation<'a> {
     }
 
     /// [`Activation::send_to`] of the method that the built-in class `id`
-    /// defines for `name`, as [`Surface::send_own`] runs it, where `receiver`
-    /// is an instance of that class, and the plain send otherwise.
+    /// defines for `name`, as [`Surface::send_own`] runs it. A `receiver` that
+    /// is not an instance of that class gets no message: 98.901 is held
+    /// (`r[native.calls.wrong-object]`).
     fn send_own(
         &self,
         slot: &'static str,
@@ -1177,12 +1197,15 @@ impl<'a> Activation<'a> {
                 });
             }
             let surface = cx.host.surface().expect("checked by with_surface");
-            // A receiver of another class than `own` names is sent to as any
-            // message is, which is what the member did before it ran the
-            // class's own method.
-            let answered = match own.and_then(|id| surface.send_own(receiver, id, name, &objects)) {
-                Some(answered) => answered,
+            let answered = match own {
                 None => surface.send(receiver, name, None, &objects),
+                Some(id) => match surface.send_own(receiver, id, name, &objects) {
+                    Some(answered) => answered,
+                    None => {
+                        raise_wrong_object(surface, receiver);
+                        return None;
+                    }
+                },
             };
             let answer = answered.ok().flatten()?;
             cx.host.register_local(answer);
@@ -1222,17 +1245,6 @@ impl<'a> Activation<'a> {
             .unwrap_or(0)
     }
 
-    /// [`Activation::send_to`] answering its truth value, false for nothing.
-    fn send_for_truth(
-        &self,
-        slot: &'static str,
-        receiver: Option<ObjRef>,
-        name: &[u8],
-        arguments: &[Argument<'_>],
-    ) -> bool {
-        self.truth_of(self.send_to(slot, receiver, name, arguments))
-    }
-
     /// An answer as its truth value, false for nothing.
     fn truth_of(&self, answer: Option<ObjRef>) -> bool {
         let Some(answer) = answer else {
@@ -1254,34 +1266,20 @@ impl<'a> Activation<'a> {
 
     /// The item a collection holds at `index`, or `None` where it holds none,
     /// which `get` answers as a null reference where the message answers
-    /// `.nil`. `own` names the built-in class whose own `HASINDEX` and `AT`
-    /// answer, as [`Activation::send_own`] runs them.
+    /// `.nil`. The own `HASINDEX` and `AT` of the built-in class `own` answer,
+    /// as [`Activation::send_own`] runs them.
     fn item_at(
         &self,
         slot: &'static str,
         collection: RexxObjectPtr,
-        own: Option<&'static str>,
+        own: &'static str,
         index: Argument<'_>,
     ) -> RexxObjectPtr {
         let collection = self.resolve(collection);
-        if !self.truth_of(self.send_as(slot, collection, own, b"HASINDEX", &[index])) {
+        if !self.truth_of(self.send_own(slot, collection, own, b"HASINDEX", &[index])) {
             return std::ptr::null_mut();
         }
-        self.handle_of(self.send_as(slot, collection, own, b"AT", &[index]))
-    }
-
-    /// The item a collection removes from `index`, null where it held none.
-    fn item_removed(
-        &self,
-        slot: &'static str,
-        collection: RexxObjectPtr,
-        index: Argument<'_>,
-    ) -> RexxObjectPtr {
-        let collection = self.resolve(collection);
-        if !self.send_for_truth(slot, collection, b"HASINDEX", &[index]) {
-            return std::ptr::null_mut();
-        }
-        self.send_for_handle(slot, collection, b"REMOVE", &[index])
+        self.handle_of(self.send_own(slot, collection, own, b"AT", &[index]))
     }
 
     /// Holds `Error_Incorrect_method_positive` for the argument at `position`.
@@ -1301,7 +1299,7 @@ impl<'a> Activation<'a> {
             self.raise_not_positive(SLOT, 1);
             return std::ptr::null_mut();
         }
-        self.item_at(SLOT, array, Some("Array"), Argument::Number(index))
+        self.item_at(SLOT, array, "Array", Argument::Number(index))
     }
 
     /// `ArrayPut`: the array's own `PUT`, as `Activation::send_own` runs
@@ -1412,8 +1410,7 @@ impl<'a> Activation<'a> {
         self.send_for_handle(slot, class, b"NEW", arguments)
     }
 
-    /// `DirectoryPut` and `StringTablePut`: the collection's own `put`
-    /// where the host has one, a `PUT` send otherwise.
+    /// `DirectoryPut` and `StringTablePut`: the collection's own `put`.
     pub fn table_put(
         &self,
         slot: &'static str,
@@ -1421,77 +1418,65 @@ impl<'a> Activation<'a> {
         item: RexxObjectPtr,
         index: &[u8],
     ) {
-        let table = self.resolve(table);
-        if let (Some(collection), Some(value)) = (table, self.resolve(item)) {
-            let direct = self.with_surface(slot, None, |cx| {
-                cx.host
-                    .surface()
-                    .expect("checked by with_surface")
-                    .store_put(collection, index, value)
-            });
-            if direct.is_some() {
-                return;
+        let Some(table) = self.resolve(table) else {
+            return;
+        };
+        let item = self.resolve(item);
+        self.with_surface(slot, (), |cx| {
+            let surface = cx.host.surface().expect("checked by with_surface");
+            if surface.store_put(table, index, item).is_none() {
+                raise_wrong_object(surface, table);
             }
-        }
-        self.send_to(
-            slot,
-            table,
-            b"PUT",
-            &[Argument::Handle(item), Argument::Text(index)],
-        );
+        });
     }
 
-    /// `DirectoryAt` and `StringTableAt`: the collection's own `get` where
-    /// the host has one, `HASINDEX` and `AT` sends otherwise.
+    /// `DirectoryAt` and `StringTableAt`: the collection's own `get`.
     pub fn table_at(
         &self,
         slot: &'static str,
         table: RexxObjectPtr,
         index: &[u8],
     ) -> RexxObjectPtr {
-        match self.store_answer(slot, table, |surface, collection| {
+        self.store_answer(slot, table, |surface, collection| {
             surface.store_get(collection, index)
-        }) {
-            Some(answer) => answer,
-            None => self.item_at(slot, table, None, Argument::Text(index)),
-        }
+        })
     }
 
-    /// `DirectoryRemove` and `StringTableRemove`, as [`Activation::table_at`]
-    /// chooses.
+    /// `DirectoryRemove` and `StringTableRemove`: the collection's own
+    /// `remove`.
     pub fn table_remove(
         &self,
         slot: &'static str,
         table: RexxObjectPtr,
         index: &[u8],
     ) -> RexxObjectPtr {
-        match self.store_answer(slot, table, |surface, collection| {
+        self.store_answer(slot, table, |surface, collection| {
             surface.store_remove(collection, index)
-        }) {
-            Some(answer) => answer,
-            None => self.item_removed(slot, table, Argument::Text(index)),
-        }
+        })
     }
 
-    /// Runs a direct collection member, answering its object as a handle,
-    /// null for none or a raised condition; `None` where the host stores no
-    /// such collection.
+    /// Runs a direct collection member, answering its object as a handle, null
+    /// for none or a raised condition. An object that is no collection the host
+    /// stores is 98.901, as [`Activation::send_own`] raises it.
     fn store_answer(
         &self,
         slot: &'static str,
         table: RexxObjectPtr,
         serve: impl FnOnce(&mut dyn Surface, ObjRef) -> Option<Result<Option<ObjRef>, ()>>,
-    ) -> Option<RexxObjectPtr> {
-        let collection = self.resolve(table)?;
-        self.with_surface(slot, None, |cx| {
-            let answered = serve(
-                cx.host.surface().expect("checked by with_surface"),
-                collection,
-            )?;
-            Some(match answered {
-                Ok(Some(object)) => cx.host.register_local(object),
-                Ok(None) | Err(()) => std::ptr::null_mut(),
-            })
+    ) -> RexxObjectPtr {
+        let Some(collection) = self.resolve(table) else {
+            return std::ptr::null_mut();
+        };
+        self.with_surface(slot, std::ptr::null_mut(), |cx| {
+            let surface = cx.host.surface().expect("checked by with_surface");
+            let answered = serve(surface, collection);
+            if answered.is_none() {
+                raise_wrong_object(surface, collection);
+            }
+            match answered {
+                Some(Ok(Some(object))) => cx.host.register_local(object),
+                Some(Ok(None) | Err(())) | None => std::ptr::null_mut(),
+            }
         })
     }
 
@@ -1563,7 +1548,7 @@ impl<'a> Activation<'a> {
         stem: RexxObjectPtr,
         tail: Argument<'_>,
     ) -> RexxObjectPtr {
-        self.item_at(slot, stem, Some("Stem"), tail)
+        self.item_at(slot, stem, "Stem", tail)
     }
 
     /// `DropStemElement` and `DropStemArrayElement`.
@@ -1740,7 +1725,7 @@ impl<'a> Activation<'a> {
     }
 
     /// `VariableReferenceName` and `VariableReferenceValue`: what the
-    /// reference answers `NAME` and `VALUE`.
+    /// reference's own `NAME` and `VALUE` answer.
     pub fn reference_answer(
         &self,
         slot: &'static str,
@@ -1748,15 +1733,16 @@ impl<'a> Activation<'a> {
         name: &[u8],
     ) -> RexxObjectPtr {
         let reference = self.resolve(reference);
-        self.send_for_handle(slot, reference, name, &[])
+        self.handle_of(self.send_own(slot, reference, "VariableReference", name, &[]))
     }
 
     /// `SetVariableReferenceValue`.
     pub fn set_reference_value(&self, reference: RexxObjectPtr, value: RexxObjectPtr) {
         let reference = self.resolve(reference);
-        self.send_to(
+        self.send_own(
             "RexxThreadInterface.SetVariableReferenceValue",
             reference,
+            "VariableReference",
             b"VALUE=",
             &[Argument::Handle(value)],
         );
@@ -1789,6 +1775,26 @@ impl<'a> Activation<'a> {
                 .ok()
                 .flatten()
         })
+    }
+
+    /// Writes `line` to the output target of the command that this call handles,
+    /// or to its error target where `error` says so.
+    pub(crate) fn write_redirected(&self, error: bool, line: &[u8]) -> Written {
+        let mut cx = self.callback();
+        match cx.host.surface() {
+            Some(surface) => surface.write_redirected(error, line),
+            None => Written::Kept,
+        }
+    }
+
+    /// Reads the next line of the input of the command that this call handles,
+    /// or where `rest` says so every line left.
+    pub(crate) fn read_redirected(&self, rest: bool) -> Taken {
+        let mut cx = self.callback();
+        match cx.host.surface() {
+            Some(surface) => surface.read_redirected(rest),
+            None => Taken::Nothing,
+        }
     }
 
     /// The items of the array `handle` names, an empty slot omitted, or
@@ -1877,7 +1883,7 @@ impl<'a> Activation<'a> {
         self.item_at(
             "MethodContextInterface.GetArgument",
             array,
-            Some("Array"),
+            "Array",
             Argument::Number(index),
         )
     }
@@ -2398,6 +2404,13 @@ fn source_lines(source: &[u8]) -> Vec<Vec<u8>> {
         lines.pop();
     }
     lines
+}
+
+/// Raises 98.901 for `object`, which is not of the class that the member called
+/// works on.
+fn raise_wrong_object(surface: &mut dyn Surface, object: ObjRef) {
+    let substitutions = surface.new_array(&[Some(object)]);
+    surface.raise_exception(WRONG_OBJECT, Some(substitutions));
 }
 
 /// Runs `serve` with the caller of the host frame `outer` as the activation

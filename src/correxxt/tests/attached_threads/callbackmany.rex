@@ -1,7 +1,7 @@
-/* 24 activities add to one guarded counter, six of them from a library's callbacks. */
+/* 48 activities add to one guarded counter, twelve of them from a library's callbacks. */
 .local~shared = .counter~new
 workers = .array~new
-do 6
+do 12
   workers~append(.worker~new~start('plain'))
   workers~append(.worker~new~start('calls'))
   workers~append(.worker~new~start('plain'))

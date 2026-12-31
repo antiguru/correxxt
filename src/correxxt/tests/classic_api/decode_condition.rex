@@ -1,9 +1,9 @@
 t = .methodtester~new
-sources = .array~of("raise user boom description 'd' additional ('a')", -
-  "raise notready description 'n'", "raise error 5", "raise error 0", "raise error (-3)", -
-  "raise error 127", "raise error 'abc'", "raise failure (-1)", -
-  "raise user boom array (1, 2)", "raise user boom description (2 + 3)", -
-  "raise user boom description (.array~of(1))", "x = 1 + 'a'")
+sources = .list~of("height = 'wet' + 1", "raise failure (-9)", "raise error 'left'", -
+  "raise error 255", "raise error 0", "raise error (-40)", "raise error 3", -
+  "raise user jam description (7 * 6)", "raise user jam description (.array~of('top'))", -
+  "raise user jam array ('tray', 2, 'front')", "raise notready description 'no paper'", -
+  "raise user jam additional ('page 3') description 'stuck'")
 do source over sources
   report = t~TestDecodeCondition(conditionOf(source))
   additional = report[5]
@@ -12,15 +12,12 @@ do source over sources
 end
 exit
 ::requires 'METHODPackage.cls'
+/* The condition object of what the source raises, in itself or in its caller. */
 ::routine conditionOf
-  signal on user boom name caught
-  signal on error name caught
-  signal on failure name caught
-  signal on notready name caught
-  signal on syntax name caught
-  call raiseFrom arg(1)
+  use strict arg source
+  do
+    .routine~new("snippet", source)~call
+  catch met = any
+    return met
+  end
   return .nil
-caught:
-  return condition("O")
-::routine raiseFrom
-  interpret arg(1)

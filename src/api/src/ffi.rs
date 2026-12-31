@@ -552,24 +552,33 @@ impl ExitContext<'_> {
     }
 }
 
+/// What the I/O-redirector context of a command handler's call reaches.
+pub(crate) struct Redirection<'a> {
+    /// The command's streams.
+    pub(crate) redirector: &'a Redirector,
+    /// The exit context of the same call, through which a write reaches the
+    /// call to hand its line to the target.
+    pub(crate) exit: &'a ExitContext<'a>,
+}
+
 /// The I/O-redirector context a redirecting command handler is handed, over
 /// the command's [`Redirector`], which it borrows for its lifetime.
 pub struct RedirectorContext<'a> {
-    owned: Owned<RexxIORedirectorContext_, Redirector>,
-    redirector: PhantomData<&'a Redirector>,
+    owned: Owned<RexxIORedirectorContext_, Redirection<'a>>,
+    redirection: PhantomData<&'a Redirection<'a>>,
 }
 
 impl<'a> RedirectorContext<'a> {
-    /// The context over `redirector`.
-    pub(crate) fn new(redirector: &'a Redirector) -> RedirectorContext<'a> {
+    /// The context over `redirection`.
+    pub(crate) fn new(redirection: &'a Redirection<'a>) -> RedirectorContext<'a> {
         RedirectorContext {
             owned: Owned {
                 context: RexxIORedirectorContext_ {
                     functions: std::ptr::from_ref(&IO_REDIRECTOR).cast_mut(),
                 },
-                owner: std::ptr::from_ref(redirector).cast_mut(),
+                owner: std::ptr::from_ref(redirection).cast_mut(),
             },
-            redirector: PhantomData,
+            redirection: PhantomData,
         }
     }
 
@@ -1673,12 +1682,13 @@ pub fn attached_stack() -> Option<(usize, usize)> {
     if attached_list(<[_]>::is_empty) {
         return None;
     }
-    remembered_stack()
+    host_stack()
 }
 
-/// [`current_stack`], read once per thread where its answer stays true.
+/// The calling thread's stack, its highest address and its size; `None` where
+/// the platform does not say. Read once per thread where the answer stays true.
 #[cfg(any(target_os = "linux", target_os = "android"))]
-fn remembered_stack() -> Option<(usize, usize)> {
+pub fn host_stack() -> Option<(usize, usize)> {
     // For the main thread the C library reads the process's whole memory map to answer, about
     // 0.2 ms, which every native call of a host would pay.
 
@@ -1714,9 +1724,10 @@ fn remembered_stack() -> Option<(usize, usize)> {
     Some(stack)
 }
 
-/// [`current_stack`].
+/// The calling thread's stack, its highest address and its size; `None` where
+/// the platform does not say.
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
-fn remembered_stack() -> Option<(usize, usize)> {
+pub fn host_stack() -> Option<(usize, usize)> {
     current_stack()
 }
 
@@ -1755,8 +1766,28 @@ fn current_stack() -> Option<(usize, usize)> {
     (high != 0 && size != 0).then_some((high, size))
 }
 
+/// The calling thread's stack, its highest address and its size. The range
+/// that Windows answers is the reserved one, which the stack grows into.
+#[cfg(windows)]
+fn current_stack() -> Option<(usize, usize)> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThreadStackLimits(low: *mut usize, high: *mut usize);
+    }
+    let (mut low, mut high) = (0, 0);
+    // SAFETY: the function writes the calling thread's own stack limits, each
+    // the size of an address, to the two live locals.
+    unsafe { GetCurrentThreadStackLimits(&raw mut low, &raw mut high) };
+    (low < high).then(|| (high, high - low))
+}
+
 /// Hosts with no stack query: the caller goes without the bound.
-#[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_vendor = "apple",
+    windows
+)))]
 fn current_stack() -> Option<(usize, usize)> {
     None
 }
@@ -6355,19 +6386,29 @@ unsafe fn requester_of(instance: *mut RexxInstance_) -> Option<Requester> {
 /// The members a redirecting command handler reads and writes its streams
 /// through.
 mod redirector {
-    use super::{Redirector, bytes_of, owner_of};
+    use super::{Addressed, Need, Redirection, Redirector, addressed, bytes_of, owner_of};
     use crate::layout::{CSTRING, RexxIORedirectorContext_, logical_t};
+    use crate::redirect::{Take, Taken, Written};
 
-    /// The redirector `context` is over.
+    /// The redirection `context` is over.
     ///
     /// # Safety
     /// `context` is a redirector context a [`super::RedirectorContext`]
     /// handed out, used during the call it was handed to.
-    unsafe fn redirector_of<'a>(context: *mut RexxIORedirectorContext_) -> &'a Redirector {
+    unsafe fn redirection_of<'a>(context: *mut RexxIORedirectorContext_) -> &'a Redirection<'a> {
         // SAFETY: the caller guarantees the wrapper, whose `owner` is the
-        // `&Redirector` it borrows for its lifetime; the reference is shared,
+        // `&Redirection` it borrows for its lifetime; the reference is shared,
         // and every write goes through the redirector's own cells.
-        unsafe { &*owner_of::<RexxIORedirectorContext_, Redirector>(context) }
+        unsafe { &*owner_of::<RexxIORedirectorContext_, Redirection<'a>>(context) }
+    }
+
+    /// The redirector `context` is over.
+    ///
+    /// # Safety
+    /// As [`redirection_of`].
+    unsafe fn redirector_of<'a>(context: *mut RexxIORedirectorContext_) -> &'a Redirector {
+        // SAFETY: as the caller guarantees.
+        unsafe { redirection_of(context) }.redirector
     }
 
     /// Writes an answer through the two out-parameters, each where it is not
@@ -6387,6 +6428,35 @@ mod redirector {
         }
     }
 
+    /// The running call that `redirection` was handed to, where it is in reach.
+    fn call_of<'a>(redirection: &Redirection<'a>) -> Addressed<'a> {
+        // SAFETY: the exit context is the one that the running call was handed
+        // with this redirection, which borrows it.
+        unsafe { addressed(redirection.exit.as_ptr(), Need::Run) }
+    }
+
+    /// What `member` reads. A line is read from its source before the member
+    /// returns, and a condition that the source raises is held for the call as
+    /// one that a message it sends raises is. Where the call is out of reach, as
+    /// from another thread, nothing is read.
+    ///
+    /// # Safety
+    /// As [`redirector_of`].
+    unsafe fn read(
+        context: *mut RexxIORedirectorContext_,
+        member: impl FnOnce(&Redirector, Take<'_>) -> Option<(*const u8, usize)>,
+    ) -> Option<(*const u8, usize)> {
+        // SAFETY: as the caller guarantees.
+        let redirection = unsafe { redirection_of(context) };
+        member(
+            redirection.redirector,
+            &mut |rest| match call_of(redirection) {
+                Addressed::Here(activation, _) => activation.read_redirected(rest),
+                Addressed::Elsewhere(..) | Addressed::Refused => Taken::Nothing,
+            },
+        )
+    }
+
     /// `ReadInput`: the next line, null past the last or with no input. The
     /// bytes live until the command's handler returns.
     ///
@@ -6399,7 +6469,7 @@ mod redirector {
         length: *mut usize,
     ) {
         // SAFETY: the caller guarantees the context and the writes.
-        unsafe { answer(data, length, redirector_of(context).read_line()) };
+        unsafe { answer(data, length, read(context, Redirector::read_line)) };
     }
 
     /// `ReadInputBuffer`: every line not yet read as one buffer.
@@ -6412,10 +6482,13 @@ mod redirector {
         length: *mut usize,
     ) {
         // SAFETY: the caller guarantees the context and the writes.
-        unsafe { answer(data, length, redirector_of(context).read_buffer()) };
+        unsafe { answer(data, length, read(context, Redirector::read_buffer)) };
     }
 
-    /// One of the write members.
+    /// One of the write members. Each line goes to its target before the member
+    /// returns, and a condition that the target raises is held for the call as
+    /// one that a message it sends raises is. A line written where the call is
+    /// out of reach, as from another thread, waits for the command's end.
     ///
     /// # Safety
     /// As [`redirector_of`], and a non-null `data` is valid for reads of
@@ -6428,15 +6501,20 @@ mod redirector {
         length: usize,
     ) {
         // SAFETY: the caller guarantees the context and the range.
-        let (redirector, Some(bytes)) = (unsafe { redirector_of(context) }, unsafe {
+        let (redirection, Some(bytes)) = (unsafe { redirection_of(context) }, unsafe {
             bytes_of(data, length)
         }) else {
             return;
         };
+        let mut give = |error, line: &[u8]| match call_of(redirection) {
+            Addressed::Here(activation, _) => activation.write_redirected(error, line),
+            Addressed::Elsewhere(..) | Addressed::Refused => Written::Kept,
+        };
+        let redirector = redirection.redirector;
         if buffered {
-            redirector.write_buffer(error, bytes);
+            redirector.write_buffer(error, bytes, &mut give);
         } else {
-            redirector.write(error, bytes);
+            redirector.write(error, bytes, &mut give);
         }
     }
 
@@ -9266,12 +9344,8 @@ mod tests {
     fn a_redirecting_handler_reads_and_writes_each_stream() {
         let mut host = FakeHost::new();
         let handler = crate::load::CommandHandler::redirecting(copying_handler);
-        let redirector = crate::redirect::Redirector::new(
-            Some(vec![b"one".to_vec(), Vec::new(), b"three".to_vec()]),
-            true,
-            true,
-            false,
-        );
+        host.input = [b"one".to_vec(), Vec::new(), b"three".to_vec()].into();
+        let redirector = crate::redirect::Redirector::new(true, true, true, false);
         let (answered, _, _) = run_handler(&mut host, &handler, &redirector);
         let flags = answered.expect("the handler answers").expect("a string");
         assert_eq!(host.bytes(flags).as_deref(), Some(b"111101".as_slice()));

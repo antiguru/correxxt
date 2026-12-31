@@ -3,4 +3,7 @@ licensed under MIT OR Apache-2.0. LICENSE-MIT and LICENSE-APACHE hold the texts.
 To our knowledge, this crate contains no ooRexx code.
 
 The classes in rexx/ have the names and methods of ooRexx's classes, so that
-programs written for ooRexx run here.
+programs written for ooRexx run here. The names under which they bind to the
+interpreter's native routines are the same as in ooRexx apart from a few of
+correxxt's own, because programs can bind to them too; only the names are the
+same.

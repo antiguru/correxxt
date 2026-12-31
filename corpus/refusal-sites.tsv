@@ -274,6 +274,7 @@ Raised	queue_failure	body+send	src/correxxt/src/dispatch/queue_methods.rs	agrees
 Raised	queue_target_option	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	raise_condition_syntax	send	src/correxxt/src/error.rs	agrees	yes	93.984	RaiseCondition('SYNTAX'), METHODPackage.cls's TestRaiseConditionX (classic_api/raise_condition.rex, syntaxX)
 Raised	raise_syntax_condition	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised		src/correxxt/src/launcher.rs	off-send-surface	-	-	-
 Raised	raised_available_not_logical	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_digit_led	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_dot_led	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
@@ -349,7 +350,7 @@ Raised	stream_target_option	body	src/correxxt/src/error.rs	off-send-surface	-	-	
 Raised	syntax	body+ir+send	src/correxxt/src/error.rs	agrees	yes	Stream not initialized	s = .Stream~new('t.txt'); s~uninit; s~flush -- flush is the guarded half of oracle-crashes.txt entry 12b, so both sides raise 48.1 at rc 208 rather than the segfault the unguarded half gives
 Raised	syntax_additional	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	syntax_condition_additional	send	src/correxxt/src/error.rs	agrees	yes	an array for a SYNTAX condition	RaiseConditionObject of a SYNTAX Directory whose ADDITIONAL is no Array, METHODPackage.cls's TestRaiseConditionObject (classic_api/raise_condition.rex, err6)
-Raised	syntax_condition_code	send	src/correxxt/src/error.rs	agrees	yes	a valid error number for a SYNTAX condition	m~result after e['CODE'] = 'x' on e = m~errorCondition of a started message that raised (the class.message.result.changed example); RaiseConditionObject with a bad CODE agrees too (classic_api/raise_condition.rex, err4 and err5)
+Raised	syntax_condition_code	send	src/correxxt/src/error.rs	agrees	yes	an error code from 1 to 99.999	m~result after e['CODE'] = 'x' on e = m~errorCondition of a started message that raised (the class.message.result.changed example); RaiseConditionObject with a bad CODE agrees too (classic_api/raise_condition.rex, err4 and err5)
 Raised	syntax_named	body+send	src/correxxt/src/error.rs	agrees	yes	syntax_named(major, sub, additional)	m = .message~new(o, 'F'); m~start; m~wait; m~result, where F runs raise syntax 40.900 array ('jam') -- the code is the one the program names, so both sides raise 40.900 with the message jam., also under REXX_SWITCH_MODE=every
 Raised	system_resources	body+ir+send	src/correxxt/src/error.rs	agrees	yes	5.0	.array~new(999999999999999)
 Loud	text_off_its_clause	body+ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-

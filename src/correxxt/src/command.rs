@@ -11,6 +11,7 @@ use correxxt_parse::{Instruction, ProgramSource};
 
 use correxxt_core::{Decoded, ObjRef};
 
+use correxxt_api::callbacks::Surface;
 use correxxt_api::load::CommandHandler;
 use correxxt_api::redirect::Redirector;
 
@@ -889,7 +890,7 @@ impl Interp {
             }
             environments::Resolved::Native(NativeKind::Registered(handler)) => {
                 return self
-                    .run_registered_command(&handler, environment, command, io)
+                    .run_registered_command(&handler, environment, command, shared)
                     .map(Commanded::Done);
             }
             environments::Resolved::Native(NativeKind::Classic(entry)) => {
@@ -913,7 +914,7 @@ impl Interp {
         #[cfg(windows)]
         if let Some(act) = internal_windows::act_of(self, &handler, command) {
             if let Some(context) = io {
-                context.begin(self)?;
+                context.begin_child(self)?;
             }
             let ended = Waited {
                 rc: internal_windows::run(self, act),
@@ -934,7 +935,7 @@ impl Interp {
         }
         self.share_session_queue()?;
         if let Some(context) = io {
-            context.begin(self)?;
+            context.begin_child(self)?;
         }
         self.hand_over_output();
         let switch_mode = self.child_switch_mode();
@@ -986,8 +987,7 @@ impl Interp {
         }
         self.halt_ended_a_wait();
         ChildEnd::of(&running).kill();
-        correxxt_forks::thread::spawn(move || {
-            crate::signal::block();
+        crate::threads::spawn(move || {
             let _ = running.wait();
         });
         Ok(Waited {
@@ -1027,8 +1027,7 @@ impl Interp {
         let end = ChildEnd::of(&running);
         let (sender, receiver) = std::sync::mpsc::channel();
         if let Some(bound) = self.sim_block_bound() {
-            correxxt_forks::thread::spawn(move || {
-                crate::signal::block();
+            crate::threads::spawn(move || {
                 let waited =
                     crate::signal::unblocked(|| collect(running, input, merged, ends, None));
                 let _ = sender.send(Arrived::Ended(waited));
@@ -1049,8 +1048,7 @@ impl Interp {
         let posts = self.timer.inbox();
         let collector = {
             let abandoned = crate::sync::Arc::clone(&abandoned);
-            correxxt_forks::thread::spawn(move || {
-                crate::signal::block();
+            crate::threads::spawn(move || {
                 let written = |piece: Piece, bytes: Vec<u8>| {
                     let abandoned = crate::sync::lock(&abandoned);
                     if !*abandoned {
@@ -1208,9 +1206,9 @@ impl Interp {
 
     /// The call of a handler an extension registered: a direct one refuses
     /// any redirection with 98.921, and a redirecting one reads and writes
-    /// through `io`, whose lines reach their targets once it returns, also
-    /// when a condition that it raised ended it
-    /// (`r[instr.address.with.ended]`).
+    /// through `io`. A line is read when it asks for it, and one that it writes
+    /// reaches its target at the write, but a part line once it returns, also
+    /// when a condition that it raised ended it (`r[instr.address.with.ended]`).
     ///
     /// `RC` is the object the handler returned, or `.false` for none, and
     /// the status is `Normal` unless it raised `ERROR` or `FAILURE`.
@@ -1219,7 +1217,7 @@ impl Interp {
         handler: &CommandHandler,
         environment: &[u8],
         command: &[u8],
-        io: Option<&IoContext>,
+        io: Option<&Rc<IoContext>>,
     ) -> Result<CommandOutcome, Failure> {
         if io.is_some() && !handler.redirects() {
             return Err(Raised::redirection_not_supported(environment).into());
@@ -1227,8 +1225,9 @@ impl Interp {
         if let Some(context) = io {
             context.begin(self)?;
         }
-        let redirector = io.map_or_else(Redirector::unrequested, IoContext::redirector);
-        let handled = self.run_command_handler(handler, environment, command, &redirector);
+        let redirector = io.map_or_else(Redirector::unrequested, |context| context.redirector());
+        let handled =
+            self.run_command_handler(handler, environment, command, &redirector, io.cloned());
         if let Some(context) = io {
             let (out, err) = redirector.finish();
             let ends = match &handled {
@@ -1242,7 +1241,7 @@ impl Interp {
                 Some(Failure::Raised(raised)) if handled.is_err() || raised.travels() => {
                     let written = self
                         .beside_condition(|interp| context.write_rest(interp, &out, Some(&err)));
-                    self.behind_condition(|interp| context.close_named(interp))?;
+                    self.behind_condition(|interp| context.end_targets(interp))?;
                     written?;
                 }
                 Some(Failure::Raised(_)) | None => context.finish_lines(self, &out, &err)?,
@@ -1873,7 +1872,9 @@ impl Interp {
 
     /// The `SYNTAX` error the `::OPTIONS` for `condition` makes of a
     /// handler's condition: its description and, for `ERROR` and `FAILURE`
-    /// alone, its `RESULT` as the `RC` substitution.
+    /// alone, its `RESULT` as the `RC` substitution. `ADDITIONAL` holds the
+    /// objects that the handler gave, and an empty place for one that it left
+    /// out (`r[native.handlers.escalated]`).
     fn handler_escalation(&mut self, held: &HandlerCondition, condition: &[u8]) -> Failure {
         let rc = match held.result {
             Some(result) if matches!(condition, b"ERROR" | b"FAILURE") => {
@@ -1884,7 +1885,20 @@ impl Interp {
             }
             _ => Vec::new(),
         };
-        escalated(condition, held.description.as_deref().unwrap_or(b""), &rc).into()
+        let raised = escalated(condition, held.description.as_deref().unwrap_or(b""), &rc);
+        let description = match &held.description {
+            _ if held.description_is_nil => Some(ObjRef::NIL),
+            Some(description) => Some(self.text(description)),
+            None => None,
+        };
+        self.roots
+            .activity_mut()
+            .push_temp(description.unwrap_or(ObjRef::NIL));
+        let given = [description, held.result];
+        let additional = Surface::new_array(self, &given[..raised.additional.len()]);
+        self.roots.activity_mut().push_temp(additional);
+        self.activity.pending_additional = Some(additional);
+        raised.into()
     }
 
     /// Offers a condition a registered handler raised to the traps in force:

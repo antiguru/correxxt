@@ -5,6 +5,7 @@ use std::borrow::Cow;
 
 use correxxt_api::callbacks::{BufferKind, Surface};
 use correxxt_api::layout::{POINTER, RexxObjectPtr};
+use correxxt_api::redirect::{Taken, Written};
 use correxxt_api::values::Numeric;
 use correxxt_core::{
     BehaviourId, Body, BufferState, Bytes, Decoded, HeldBytes, NativeState, ObjRef, ScopePools,
@@ -18,6 +19,7 @@ use crate::builtin::datatype::{SymbolKind, classify};
 
 use crate::error::{Raised, displayable};
 use crate::plan::Package;
+use crate::redirect::joined_lines;
 use crate::{Failure, Interp};
 
 impl Surface for Interp {
@@ -383,6 +385,45 @@ impl Surface for Interp {
         self.sent(answered)
     }
 
+    fn write_redirected(&mut self, error: bool, line: &[u8]) -> Written {
+        let Some(io) = self.native_frame().redirection.clone() else {
+            return Written::Kept;
+        };
+        let failure = match io.write_now(self, error, vec![line.to_vec()]) {
+            Ok(kept) if kept.is_empty() => return Written::Taken,
+            Ok(_) => return Written::Kept,
+            Err(failure) => failure,
+        };
+        match self.hold_redirected(failure) {
+            true => Written::Trapped,
+            false => Written::Raised,
+        }
+    }
+
+    fn read_redirected(&mut self, rest: bool) -> Taken {
+        let Some(io) = self.native_frame().redirection.clone() else {
+            return Taken::Nothing;
+        };
+        let read = match rest {
+            false => io.read_line(self),
+            true => io.read_rest(self).map(|read| {
+                let read = read?;
+                if let Some(raised) = read.raised {
+                    self.hold_native_condition(raised);
+                }
+                Some(joined_lines(&read.lines))
+            }),
+        };
+        match read {
+            Ok(Some(text)) => Taken::Text(text),
+            Ok(None) => Taken::Nothing,
+            Err(failure) => match self.hold_redirected(failure) {
+                true => Taken::Trapped,
+                false => Taken::Nothing,
+            },
+        }
+    }
+
     fn send_own(
         &mut self,
         receiver: ObjRef,
@@ -416,11 +457,20 @@ impl Surface for Interp {
         Some(self.served(answered))
     }
 
-    fn store_put(&mut self, table: ObjRef, index: &[u8], item: ObjRef) -> Option<Result<(), ()>> {
+    fn store_put(
+        &mut self,
+        table: ObjRef,
+        index: &[u8],
+        item: Option<ObjRef>,
+    ) -> Option<Result<(), ()>> {
         if !hash::owns(self, table) {
             return None;
         }
-        match hash::native_put(self, table, index, item) {
+        let put = match item {
+            Some(item) => hash::native_put(self, table, index, item),
+            None => Err(Raised::missing_named_argument("item").into()),
+        };
+        match put {
             Ok(()) => Some(Ok(())),
             Err(failure) => {
                 self.hold_native_condition(failure);

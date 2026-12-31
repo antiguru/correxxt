@@ -7,8 +7,7 @@
  * an INTERPRET sets holds at the top. The trace shows which stem a later
  * command reads. */
 address value address() with output stem m.
-call withB
-m.0 = 0
+call ownStem
 'echo caller'
 say 'caller m.0' m.0 m.1
 call withNone
@@ -31,11 +30,11 @@ trace i
 trace o
 exit
 
-withB:
-  interpret 'address value address() with output stem b.'
-  m.0 = 0; b.0 = 0
-  'echo routine'
-  say 'withB b.0' b.0 b.1 'm.0' m.0
+ownStem: procedure expose m.
+  shelf. = "empty"
+  interpret "address (address()) with output stem shelf."
+  "echo upper"
+  say "in the routine" shelf.0 shelf.1 shelf.2 "and the caller's stem" m.0
   return
 
 withNone: procedure

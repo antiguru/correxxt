@@ -375,7 +375,7 @@ pub(super) fn line_in(
     _args: &[Option<ObjRef>],
 ) -> Answer {
     let at = live(interp, receiver)?;
-    match interp.command_read_line(at) {
+    match interp.command_read_line(at)? {
         Some(line) => Ok(Some(interp.text(&line))),
         None => Ok(Some(ObjRef::NIL)),
     }

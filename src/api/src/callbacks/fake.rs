@@ -33,6 +33,8 @@ pub(crate) struct FakeHost {
     /// The calling activation's variables, by name as the extension spelled
     /// it.
     pub(crate) variables: Vec<(Vec<u8>, ObjRef)>,
+    /// The lines that [`Surface::read_redirected`] has left.
+    pub(crate) input: std::collections::VecDeque<Vec<u8>>,
     /// Every object [`Surface::global_reference`] was asked to hold.
     pub(crate) globals: Vec<ObjRef>,
     /// The same objects as handles, which [`Host::resolve`] consults after
@@ -81,6 +83,7 @@ impl FakeHost {
             entries: Vec::new(),
             displayed: 0,
             variables: Vec::new(),
+            input: std::collections::VecDeque::new(),
             globals: Vec::new(),
             global_handles: crate::handles::Counted::new(&space),
             object_variables: Vec::new(),
@@ -428,6 +431,24 @@ impl Surface for FakeHost {
         Host::cself(self).ok().flatten()
     }
 
+    fn read_redirected(&mut self, rest: bool) -> crate::redirect::Taken {
+        use crate::redirect::Taken;
+        match rest {
+            true => Taken::Text(
+                self.input
+                    .drain(..)
+                    .flat_map(|line| [line, b"\n".to_vec()].concat())
+                    .collect(),
+            ),
+            false => self.input.pop_front().map_or(Taken::Nothing, Taken::Text),
+        }
+    }
+
+    /// Every line waits for the command's end.
+    fn write_redirected(&mut self, _error: bool, _line: &[u8]) -> crate::redirect::Written {
+        crate::redirect::Written::Kept
+    }
+
     /// `ECHO` answers its first argument and `COUNT` how many it was sent;
     /// anything else fails as an unknown message does.
     fn send(
@@ -464,7 +485,7 @@ impl Surface for FakeHost {
         &mut self,
         _table: ObjRef,
         _index: &[u8],
-        _item: ObjRef,
+        _item: Option<ObjRef>,
     ) -> Option<Result<(), ()>> {
         None
     }

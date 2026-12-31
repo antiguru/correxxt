@@ -1466,13 +1466,11 @@ impl Interp {
         left: ObjRef,
         right: ObjRef,
     ) -> Result<ObjRef, Failure> {
-        // **`reqstr`'s dyadic-operator context is the operand on the *right*.** The section names
-        // "Rexx dyadic operators when the receiving object (the object to the left of the operator)
-        // is a string", and the receiver's own method is what converts its argument -- string
-        // concatenation, comparison and logical operators all start by asking the right operand for
-        // its string. The left operand is the receiver and is not converted at all: measured,
+        // **Only the right operand is converted to a string.** The operator is a message to the left
+        // operand, and the method that answers it asks its argument for the string, whether it
+        // concatenates, compares or is a logical operator. The left operand is used as it is:
         // `.array + 1` is 97.1 where `1 + .array` is 41.1, and `eval.rs`'s `object_operand_tests`
-        // is that half.
+        // covers that half.
         if let Some(target) = self.operator_message_receiver(left) {
             if is_concatenation(op)
                 && (self.as_variable_reference(left).is_some() || self.is_stem_object(left))

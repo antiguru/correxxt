@@ -1,27 +1,23 @@
-/* provide.xml `creo`: an object requiring initialization defines INIT, the
-   class object runs it after the object is created with the arguments given
-   to NEW, and a class with more than one INIT forwards the INIT message up
-   the hierarchy. */
-asav = .savings~new(1000.00, 6.25)
-say 'type' asav~type
-say 'balance' asav~balance
-say 'rate' asav~rate
+/* provide.xml `creo`: `new` runs KITE's INIT with both arguments, and that INIT
+   forwards the first of them to TOY's. */
+kite = .kite~new("orange", 12)
+say 'name' kite~name
+say 'colour' kite~colour
+say 'reach' kite~reach
 
-::class account
+::class toy
+::attribute colour get
 ::method init
-  expose balance
-  use arg balance
-::method type
-  return "an account"
-::attribute balance get
+  expose colour
+  use strict arg colour
+::method name
+  return 'a toy'
 
-::class savings subclass account
+::class kite subclass toy
+::attribute reach get
 ::method init
-  expose interest_rate
-  use arg balance, interest_rate
-  self~init:super(balance)
-::method type
-  return "a savings account"
-::method rate
-  expose interest_rate
-  return interest_rate
+  expose reach
+  use strict arg shade, reach
+  forward class (super) array (shade) continue
+::method name
+  return 'a kite for' self~colour 'skies'

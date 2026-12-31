@@ -63,6 +63,10 @@ impl Reader {
     /// Ends the wait and returns once the thread has left its read. Another operation on the pipe
     /// would wait for that read. The thread is interrupted under the lock that it takes after the
     /// read, so that nothing else it does is broken off.
+    ///
+    /// Where Windows breaks the read off at none of the tries, or gave no handle of the thread to
+    /// break it off with, this returns all the same. The thread then stays in its read, and the
+    /// pipe's next operation waits behind it, until the pipe has data or no writer.
     pub(super) fn stop(&self) {
         let mut state = self.state();
         state.stopped = true;

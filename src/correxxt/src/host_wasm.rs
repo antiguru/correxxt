@@ -21,6 +21,15 @@ pub(crate) fn transient(file: &File) -> bool {
         .is_ok_and(|meta| !meta.is_file() && !meta.is_dir())
 }
 
+/// Whether [`case_sensitive`] depends on its path.
+pub(crate) const CASE_VARIES: bool = false;
+
+/// Whether the file system that holds `path` tells names apart by their case, which WASI does not
+/// say.
+pub(crate) fn case_sensitive(_path: &std::path::Path) -> bool {
+    true
+}
+
 /// How many bytes a read finds at once, which WASI does not say.
 pub(crate) fn bytes_waiting(_file: &File) -> Option<u32> {
     None

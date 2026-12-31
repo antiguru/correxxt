@@ -21,6 +21,8 @@ mod bounded;
 mod cdylibs;
 #[path = "../../capi-rxapi/tests/support/names.rs"]
 mod names;
+#[path = "support/system_name.rs"]
+mod system_name;
 
 const REXX: &str = env!("CARGO_BIN_EXE_rexx");
 
@@ -2301,7 +2303,7 @@ fn the_classic_family_answers_as_the_oracle_does() {
     );
     let dir = scratch().join("driver-family");
     assert_eq!(
-        String::from_utf8_lossy(&output.stderr),
+        system_name::as_recorded(&String::from_utf8_lossy(&output.stderr)),
         expand(&FAMILY_STDERR.replace("{dir}", &dir.display().to_string()))
     );
 }
@@ -2992,7 +2994,9 @@ fn a_thrown_halt_calls_the_halt_exits_clear_where_it_is_taken() {
 /// answers as on the oracle -- results the program returns into a null, a large enough and a
 /// too-small buffer, arguments, an in-store source and then its image alone -- through the
 /// eighth call, which loads a macro. The oracle then ends with SIGSEGV running that macro from
-/// the macrospace, where ours runs it and goes on to delete it.
+/// the macrospace, where ours runs it and goes on to delete it. The macro is the test's own
+/// `macros.rex`, which prints the name it runs under: the one it has in the macrospace, which no
+/// file has, and not the path of the file it was loaded from.
 #[test]
 fn callrexx1_runs_as_on_the_oracle() {
     let sample = repository().join("third_party/ooRexx/samples/api/classic/unix/callrexx");
@@ -3005,6 +3009,13 @@ fn callrexx1_runs_as_on_the_oracle() {
             std::fs::copy(&path, dir.join(path.file_name().expect("a name"))).expect("a copy");
         }
     }
+    let macro_file = dir.join("macros.rex");
+    std::fs::remove_file(&macro_file).expect("the sample's macro");
+    std::fs::write(
+        &macro_file,
+        "parse source . . origin\nsay 'macro started as' origin\n",
+    )
+    .expect("the test's macro");
     let service = api_socket::private_service();
     let api = service.dir().to_path_buf();
     let mut child = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
@@ -3038,8 +3049,11 @@ fn callrexx1_runs_as_on_the_oracle() {
     let oracle: Vec<&str> = CALLREXX1_RETURNS.lines().collect();
     assert_eq!(returned.get(..oracle.len()), Some(&oracle[..]), "{stdout}");
     assert_eq!(returned.len(), oracle.len() + 9, "{stdout}");
+    assert!(!dir.join("upload.rex").exists());
     assert!(
-        stdout.contains("Now inside the file macros.rex which is located in the REXX Macrospace"),
+        stdout
+            .lines()
+            .any(|line| line == "macro started as upload.rex"),
         "{stdout}"
     );
 }
@@ -3651,21 +3665,37 @@ fn call_routine_runs_without_a_rexx_caller() {
     );
     assert_eq!(
         stdout,
-        "condition: r1 1 USER BOOM d1 a1\n\
-         condition: The NIL object 1 USER BOOM d2 The NIL object\n\
-         condition: The NIL object 1 USER BOOM d3 The NIL object\n\
-         condition: e4 1 USER BOOM d4 The NIL object\n\
-         condition: The NIL object 1 USER BOOM d5 The NIL object\n\
-         native: SYNTAX 88.907 3\n\
-         \x20 frame: ROUTINE 1 1\n\
-         \x20 frame: METHOD 0 1\n\
-         \x20 frame: PROGRAM 0 0\n\
-         rexx: SYNTAX 41.1 2 rr 3\n\
-         \x20 frame: ROUTINE 2 0\n\
-         \x20 frame: METHOD The NIL object 1\n\
-         \x20 frame: PROGRAM 20 0\n\
+        "ending []\n\
+         \x20 alone: result The NIL object raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 own trap: result The NIL object raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 passed on: result The NIL object raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 internal: result The NIL object raised 1 USER FLOOD / rising / The NIL object\n\
+         ending [additional ('north')]\n\
+         \x20 alone: result The NIL object raised 1 USER FLOOD / rising / north\n\
+         \x20 own trap: result The NIL object raised 1 USER FLOOD / rising / north\n\
+         \x20 passed on: result The NIL object raised 1 USER FLOOD / rising / north\n\
+         \x20 internal: result The NIL object raised 1 USER FLOOD / rising / north\n\
+         ending [return 'sandbags']\n\
+         \x20 alone: result sandbags raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 own trap: result sandbags raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 passed on: result sandbags raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 internal: result dry raised 0 The NIL object / The NIL object / The NIL object\n\
+         ending [exit 'evacuated']\n\
+         \x20 alone: result evacuated raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 own trap: result evacuated raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 passed on: result evacuated raised 1 USER FLOOD / rising / The NIL object\n\
+         \x20 internal: result evacuated raised 1 USER FLOOD / rising / The NIL object\n\
+         SYNTAX 88.907 with 3 frames\n\
+         \x20 0 ROUTINE without a context of the routine\n\
+         \x20 1 METHOD without a context\n\
+         \x20 2 PROGRAM at 19\n\
+         SYNTAX 41.1 with 3 frames\n\
+         \x20 0 ROUTINE at 2 of the routine\n\
+         \x20 1 METHOD without a context\n\
+         \x20 2 PROGRAM at 19\n\
+         the Rexx one is at 2 of gauge\n\
          variables: The NIL object The NIL object The NIL object 0 0 0 144 mine\n\
-         syntax: 30 1\n"
+         syntax: 36 1\n"
     );
 }
 
@@ -3683,18 +3713,18 @@ fn decode_condition_info_gives_what_the_structure_declares() {
     );
     assert_eq!(
         stdout,
-        "USER BOOM | 0 | 0 | d | The NIL object | 0\n\
-         NOTREADY | 0 | 0 | n | The NIL object | 0\n\
-         ERROR | 0 | 5 |  | The NIL object | 0\n\
+        "SYNTAX | 41001 | 41 |  | array of 1 | 0\n\
+         FAILURE | 0 | -9 |  | The NIL object | 0\n\
          ERROR | 0 | 0 |  | The NIL object | 0\n\
-         ERROR | 0 | -3 |  | The NIL object | 0\n\
-         ERROR | 0 | 127 |  | The NIL object | 0\n\
+         ERROR | 0 | 255 |  | The NIL object | 0\n\
          ERROR | 0 | 0 |  | The NIL object | 0\n\
-         FAILURE | 0 | -1 |  | The NIL object | 0\n\
-         USER BOOM | 0 | 0 |  | array of 2 | 0\n\
-         USER BOOM | 0 | 0 | 5 | The NIL object | 0\n\
-         USER BOOM | 0 | 0 | 1 | The NIL object | 0\n\
-         SYNTAX | 41001 | 41 |  | array of 1 | 0\n"
+         ERROR | 0 | -40 |  | The NIL object | 0\n\
+         ERROR | 0 | 3 |  | The NIL object | 0\n\
+         USER JAM | 0 | 0 | 42 | The NIL object | 0\n\
+         USER JAM | 0 | 0 | top | The NIL object | 0\n\
+         USER JAM | 0 | 0 |  | array of 3 | 0\n\
+         NOTREADY | 0 | 0 | no paper | The NIL object | 0\n\
+         USER JAM | 0 | 0 | stuck | The NIL object | 0\n"
     );
 }
 
@@ -3749,38 +3779,46 @@ fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
     assert_eq!(
         stdout,
         expand(
-            "haltX HALT | The NIL object | The NIL object | halt description | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
-         nomX NOMETHOD | The NIL object | The NIL object |  | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
-         haltS SYNTAX | 4.1 | 4 |  | array 1 HALT | The NIL object | 1 | ⟨4⟩ | ⟨4.1¦HALT⟩\n\
-         nomS SYNTAX | 97.5 | 97 |  | array 0 The NIL object | The NIL object | 1 | ⟨97⟩ | ⟨97.5⟩\n\
-         nomS2 SYNTAX | 97.1 | 97 |  | array 2 receiver | The NIL object | 1 | ⟨97⟩ | ⟨97.1¦an Array¦FOO⟩\n\
-         userS NIL\n\
-         continue 1\n\
-         syntaxX SYNTAX | 93.984 | 93 |  | array 0 The NIL object | The NIL object | 1 | ⟨93⟩ | ⟨93.984⟩\n\
-         ret1 0\n\
-         ret2 7\n\
-         ret3 0\n\
-         \x20 handler ran\n\
-         ret4 7\n\
-         \x20 handler ran\n\
-         rcoSyntax SYNTAX | 40.1 | 40 | the description | array 1 XYZ | The NIL object | 1 | ⟨40⟩ | ⟨40.1¦XYZ⟩\n\
-         same 0 1\n\
-         rcoErr ERROR | The NIL object | 127 | a command | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
-         rcErr ERROR | The NIL object | The NIL object | a command | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
-         hand1 USER MINE | The NIL object | The NIL object | hand made | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
-         hand2 SYNTAX | 40.1 | 40 |  | array 1 HAND | The NIL object | 1 | ⟨40⟩ | ⟨40.1¦HAND⟩\n\
-         rcoHalt HALT | The NIL object | The NIL object | halt description | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
-         rcoHaltS SYNTAX | 4.1 | 4 |  | array 1 HALT | The NIL object | 1 | ⟨4⟩ | ⟨4.1¦HALT⟩\n\
-         rcoNom NOMETHOD | The NIL object | The NIL object | NOSUCHMETHOD | an Object | The NIL object | 1 | The NIL object | The NIL object\n\
-         rcoNomS SYNTAX | 97.1 | 97 |  | array 2 an Object | The NIL object | 1 | ⟨97⟩ | ⟨97.1¦an Object¦NOSUCHMETHOD⟩\n\
-         opt1 SYNTAX | 98.970 | 98 |  | array 2 a command | The NIL object | 1 | ⟨98⟩ | ⟨98.970¦a command¦⟩\n\
-         opt2 NIL\n\
-         err1 SYNTAX | 93.911 | 93 |  | array 1 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.911¦1⟩\n\
-         err2 SYNTAX | 93.948 | 93 |  | array 2 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.948¦1¦Directory⟩\n\
-         err3 SYNTAX | 93.983 | 93 |  | array 2 CONDITION | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CONDITION¦a string⟩\n\
-         err4 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
-         err5 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
-         err6 SYNTAX | 93.983 | 93 |  | array 2 ADDITIONAL | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦ADDITIONAL¦an array for a SYNTAX condition⟩\n"
+            "- RaiseCondition, the condition trapped\n\
+             \x20 HALT at The NIL object traceback List description=the bell rang propagated=0\n\
+             \x20 NOMETHOD at The NIL object traceback List description= propagated=0\n\
+             \x20 ERROR at The NIL object traceback List description=ring twice propagated=0\n\
+             - only SYNTAX trapped\n\
+             \x20 SYNTAX at The NIL object traceback List code=4.1 rc=4 description= additional=1 from HALT propagated=0 errortext=⟨4⟩ message=⟨4.1¦HALT⟩\n\
+             \x20 SYNTAX at The NIL object traceback List code=97.5 rc=97 description= additional=no items propagated=0 errortext=⟨97⟩ message=⟨97.5⟩\n\
+             \x20 SYNTAX at The NIL object traceback List code=97.1 rc=97 description= additional=2 from  propagated=0 errortext=⟨97⟩ message=⟨97.1¦an Array¦SWIM⟩\n\
+             \x20 nothing for USER IGNORED\n\
+             \x20 went on after the raise: 1\n\
+             \x20 SYNTAX at 81 traceback List code=93.984 rc=93 description= additional=no items propagated=1 errortext=⟨93⟩ message=⟨93.984⟩\n\
+             - the answer of the call\n\
+             \x20 untrapped 0\n\
+             \x20 untrapped, with a result a parcel\n\
+             \x20 trapped 0\n\
+             \x20 the postman came for USER POST\n\
+             \x20 trapped, with a result a parcel\n\
+             \x20 the postman came for USER POST\n\
+             - RaiseConditionObject, an object that a trap got\n\
+             \x20 SYNTAX at 94 traceback List code=40.1 rc=40 description=cannot sail additional=1 from FERRY propagated=1 errortext=⟨40⟩ message=⟨40.1¦FERRY⟩\n\
+             \x20 the same object 0 the same ADDITIONAL 1\n\
+             \x20 ERROR at 2 traceback List rc=127 description=ring twice propagated=0\n\
+             \x20 HALT at 2 traceback List description=the bell rang propagated=0\n\
+             \x20 SYNTAX at The NIL object traceback List code=4.1 rc=4 description= additional=1 from HALT propagated=0 errortext=⟨4⟩ message=⟨4.1¦HALT⟩\n\
+             \x20 NOMETHOD at 2 traceback List description=SWIM additional=a Set propagated=0\n\
+             \x20 SYNTAX at The NIL object traceback List code=97.1 rc=97 description= additional=2 from a Set propagated=0 errortext=⟨97⟩ message=⟨97.1¦a Set¦SWIM⟩\n\
+             - a directory made by hand\n\
+             \x20 USER NOTE at The NIL object traceback List description=written by hand propagated=0\n\
+             \x20 SYNTAX at 94 traceback List code=40.1 rc=40 description= additional=1 from PENCIL propagated=1 errortext=⟨40⟩ message=⟨40.1¦PENCIL⟩\n\
+             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from ADDITIONAL propagated=1 errortext=⟨93⟩ message=⟨93.983¦ADDITIONAL¦an array for a SYNTAX condition⟩\n\
+             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CODE propagated=1 errortext=⟨93⟩ message=⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
+             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CODE propagated=1 errortext=⟨93⟩ message=⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
+             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CODE propagated=1 errortext=⟨93⟩ message=⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
+             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CONDITION propagated=1 errortext=⟨93⟩ message=⟨93.983¦CONDITION¦a string⟩\n\
+             \x20 SYNTAX at 94 traceback List code=93.948 rc=93 description= additional=2 from 1 propagated=1 errortext=⟨93⟩ message=⟨93.948¦1¦Directory⟩\n\
+             \x20 SYNTAX at 93 traceback List code=93.911 rc=93 description= additional=1 from 1 propagated=1 errortext=⟨93⟩ message=⟨93.911¦1⟩\n\
+             - ::OPTIONS ERROR SYNTAX in the caller\n\
+             \x20 SYNTAX at 1 traceback List code=98.970 rc=98 description= additional=2 from ring twice propagated=1 errortext=⟨98⟩ message=⟨98.970¦ring twice¦⟩\n\
+             \x20 the trap took ERROR and rc 127\n\
+             \x20 nothing\n"
         )
     );
 }
@@ -3819,12 +3857,14 @@ fn load_package_from_data_is_found_by_requires() {
     );
     assert_eq!(
         stdout,
-        "1 bug2108-package-from-data.cls\n\
-         hi\n\
-         hi\n\
-         bug2108-package-from-data.cls 1\n\
-         other prologue\n\
-         other.cls\n"
+        "the pantry opens\n\
+         Package pantry-of-the-day.cls 1\n\
+         breakfast thick\n\
+         lunch thick\n\
+         supper thick\n\
+         pantry-of-the-day.cls 1\n\
+         the cellar opens\n\
+         cellar.cls 0\n"
     );
 }
 
@@ -3869,15 +3909,57 @@ fn error_syntax_escalates_only_a_handler_error() {
     );
     assert_eq!(
         stdout,
-        "1 USER FOO 7\n\
-         \x20 handler USER FOO\n\
-         2 after 7\n\
-         3 7\n\
-         4 7\n\
-         5 7\n\
-         6 SYNTAX 98.974\n\
-         7 SYNTAX 98.970\n\
-         8 7\n"
+        "USER STORM\n\
+         \x20 []\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard USER STORM USER STORM\n\
+         \x20   trap [signal on]: left 7, heard USER STORM USER STORM\n\
+         \x20 [error syntax]\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard USER STORM USER STORM\n\
+         \x20   trap [signal on]: left 7, heard USER STORM USER STORM\n\
+         \x20 [failure syntax]\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard USER STORM USER STORM\n\
+         \x20   trap [signal on]: left 7, heard USER STORM USER STORM\n\
+         \x20 [notready syntax]\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard USER STORM USER STORM\n\
+         \x20   trap [signal on]: left 7, heard USER STORM USER STORM\n\
+         NOTREADY\n\
+         \x20 []\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard NOTREADY NOTREADY\n\
+         \x20   trap [signal on]: left 7, heard NOTREADY NOTREADY\n\
+         \x20 [error syntax]\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard NOTREADY NOTREADY\n\
+         \x20   trap [signal on]: left 7, heard NOTREADY NOTREADY\n\
+         \x20 [failure syntax]\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard NOTREADY NOTREADY\n\
+         \x20   trap [signal on]: left 7, heard NOTREADY NOTREADY\n\
+         \x20 [notready syntax]\n\
+         \x20   trap []: SYNTAX 98.974, no handler\n\
+         \x20   trap [call on]: went on 7, heard NOTREADY NOTREADY\n\
+         \x20   trap [signal on]: left 7, heard NOTREADY NOTREADY\n\
+         ERROR\n\
+         \x20 []\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard ERROR ERROR\n\
+         \x20   trap [signal on]: left 7, heard ERROR ERROR\n\
+         \x20 [error syntax]\n\
+         \x20   trap []: SYNTAX 98.970, no handler\n\
+         \x20   trap [call on]: went on 7, heard ERROR ERROR\n\
+         \x20   trap [signal on]: left 7, heard ERROR ERROR\n\
+         \x20 [failure syntax]\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard ERROR ERROR\n\
+         \x20   trap [signal on]: left 7, heard ERROR ERROR\n\
+         \x20 [notready syntax]\n\
+         \x20   trap []: went on 7, no handler\n\
+         \x20   trap [call on]: went on 7, heard ERROR ERROR\n\
+         \x20   trap [signal on]: left 7, heard ERROR ERROR\n"
     );
 }
 

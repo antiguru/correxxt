@@ -403,6 +403,32 @@ three 0
 three
 ```
 
+r[instr.address.with.stream.refused]
+When the file cannot take a line of an output or error stream that `STREAM` or a
+`File` object of `USING` names, as on a full disk, the command goes on, and so
+does the writing of its later lines. The code that issued the command gets one
+[NOTREADY](r:bif.index.stream.notready) for each such stream once the command is
+over, as the stream is closed, however many lines the file refused. `RC` has the
+command's return code then where the trap is one of `CALL ON`, and the value it
+had before the command where it is one of `SIGNAL ON`.
+
+```rexx
+call on notready name full
+told = 0
+address system 'i=0; while [ $i -lt 3000 ]; do echo $i; i=$((i+1)); done; exit 3',
+  with output stream '/dev/full'
+say rc told
+exit
+full: told = told + 1
+  say condition('i') condition('d') rc
+  return
+```
+
+```output
+CALL /dev/full 3
+3 1
+```
+
 r[instr.address.with.using]
 For output and error, `USING` names the object that receives the lines. An
 ordered collection, an Array, a List, a Queue or a subclass of one, gets each
@@ -772,10 +798,9 @@ file is made, opened or emptied. The expressions of the redirections are
 evaluated for these commands too, and an object that `USING` does not take
 raises its error: `SYNTAX 98.924` for an input, for which an object that has a
 `MAKEARRAY` method is sent that message, and `SYNTAX 98.996` for an output or
-error. An environment that takes the redirections reads the input first and
-then makes the output and the error ready in that order, so of several that
-cannot be used the first raises its error, and what comes after it is left as
-it was.
+error. An environment that takes the redirections makes the input, the output
+and the error ready in that order, so of several that cannot be used the first
+raises its error, and what comes after it is left as it was.
 
 ```rexx
 f = 'spec-address-untaken.tmp'

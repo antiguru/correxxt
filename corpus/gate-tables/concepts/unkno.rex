@@ -1,6 +1,5 @@
-/* provide.xml `unkno`: when the object has no matching method the language
-   processor calls UNKNOWN, passing the name of the method that was not
-   located and an array holding the arguments of the original message. */
+/* provide.xml `unkno`: a message that K has no method for runs its UNKNOWN,
+   which shows the name and the arguments it was given. */
 say .k~zork(1, 2)
 
 ::class k

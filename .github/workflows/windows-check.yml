@@ -194,6 +194,11 @@ jobs:
           rexx.exe ..\..\ci\cli-registration.rex || exit /b 1
           popd
           del sdk\bin\cli-registration.dll
+          cl /nologo /W4 /WX /EHsc /LD /I sdk\include /I sdk\include\platform\windows ci\pool-stack.cpp /link /OUT:sdk\bin\pool-stack.dll || exit /b 1
+          pushd sdk\bin
+          rexx.exe ..\..\ci\pool-stack.rex || exit /b 1
+          popd
+          del sdk\bin\pool-stack.*
           del sdk\bin\sdk-smoke.exe
           cl /nologo /W4 /WX /TC ci\windows-rexxutil-console.c /Fe:target\debug\rexxutil-console.exe /link user32.lib || exit /b 1
           target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-rexxutil-console.rex"
@@ -344,6 +349,7 @@ jobs:
                 Start-Sleep -Milliseconds 500
                 if ($request.Result -eq 'close') { break }
                 if ($request.Result -eq 'count') { $writes = 1..200 | ForEach-Object { "$_/" } }
+                elseif ($request.Result -eq 'quick') { $writes = @('qrs') * 1000 }
                 else { $writes = $request.Result.Substring(5).Split('~') }
                 # The program has ended at a check that failed.
                 try {
@@ -352,6 +358,8 @@ jobs:
                     $server.Write($bytes, 0, $bytes.Length)
                     if ($text -eq '') { Start-Sleep -Milliseconds 500 }
                     if ($request.Result -eq 'count') { Start-Sleep -Milliseconds 3 }
+                    # At odd times, so that some come just as the program looks for them.
+                    if ($request.Result -eq 'quick') { [Threading.Thread]::SpinWait((Get-Random -Maximum 20000)) }
                   }
                 } catch { break }
               }
@@ -365,6 +373,7 @@ jobs:
           Test-Reads 'Message' '.'
           # Through the file server, as a pipe of another machine.
           Test-Reads 'Byte' 'localhost'
+          Test-Reads 'Message' 'localhost'
 
       - name: Check the counts of a piped standard input
         shell: pwsh

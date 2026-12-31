@@ -839,6 +839,17 @@ pub(crate) const MAIN: ActivityId = ActivityId(0);
 /// [`Activities::nobody`] while an activity runs.
 pub(crate) const NOBODY: ActivityId = ActivityId(u32::MAX);
 
+/// The least room ([`StackBounds::host`]) that a program's main activity starts with
+/// on a thread of the host's. Setting the library up takes most of it in a debug
+/// build, and a release build needs less than half.
+const MAIN_ROOM_LEAST: usize = 320 << 10;
+
+/// Whether a thread of the host's, whose stack has `bytes` below `top` and is
+/// used down to `here`, has room for a program's main activity.
+pub(crate) fn host_stack_holds_a_run(top: usize, bytes: usize, here: usize) -> bool {
+    StackBounds::host(top, bytes).room >= top.saturating_sub(here) + MAIN_ROOM_LEAST
+}
+
 /// The Rust stack kept free below the deepest point
 /// [`Interp::stack_exhausted`] admits, for the work between two of its
 /// checks and the raise of 11.1. A JavaScript engine keeps the module's calls
@@ -849,6 +860,10 @@ const STACK_MARGIN: usize = if cfg!(target_family = "wasm") {
 } else {
     32 * 1024 * 1024
 };
+
+/// [`STACK_MARGIN`] for a pool thread, whose stack is a third of the interpreter
+/// thread's. Half of it is there for the C code that a handler of 11.1 calls.
+const POOL_STACK_MARGIN: usize = 2 * 1024 * 1024;
 
 /// The measured bounds of one thread's stack. Its recovery ceiling is saved
 /// with its current admission limit, including when a callback lends the
@@ -878,9 +893,14 @@ impl StackBounds {
         }
     }
 
-    /// An interpreter or pool thread made with a known stack size.
+    /// An interpreter thread made with a known stack size.
     fn owned(base: usize, bytes: usize) -> Self {
         Self::measured(base, bytes, STACK_MARGIN)
+    }
+
+    /// A pool thread made with a known stack size.
+    fn pooled(base: usize, bytes: usize) -> Self {
+        Self::measured(base, bytes, POOL_STACK_MARGIN)
     }
 
     /// A thread of the host's, which keeps a quarter of its own stack free.
@@ -2858,6 +2878,12 @@ impl Interp {
         self.stack = StackBounds::owned(base, bytes);
     }
 
+    /// Measures this interpreter's Rust stack as a thread of the host's, whose
+    /// stack has `bytes` below `top`: Rexx code has all but a quarter of it.
+    pub(crate) fn measure_host_stack(&mut self, top: usize, bytes: usize) {
+        self.stack = StackBounds::host(top, bytes);
+    }
+
     /// Whether `here`, an address on this thread's stack, lies deeper than
     /// the stack may reach: past it a call, a nested scheduler loop or an
     /// expression level raises 11.1 rather than risk the thread's end.
@@ -3922,7 +3948,7 @@ impl Interp {
         self.activities.callbacks_lent += usize::from(callback);
         let stack = self.stack;
         self.stack = match recalled {
-            RecallStack::Pool(base) => StackBounds::owned(base, self.pool.stack()),
+            RecallStack::Pool(base) => StackBounds::pooled(base, self.pool.stack()),
             RecallStack::Measured(bounds) => bounds,
             RecallStack::Unknown => StackBounds::unknown(stack.base),
         };
@@ -4199,7 +4225,7 @@ impl Interp {
                 let probe = 0u8;
                 let mut lent = crate::island::Lent::wait(&baton);
                 let interp = lent.interp();
-                let stack = StackBounds::owned((&raw const probe).addr(), interp.pool.stack());
+                let stack = StackBounds::pooled((&raw const probe).addr(), interp.pool.stack());
                 if interp.serve_vacancy(stack) {
                     // The baton went on to another thread as the strand ended.
                     std::mem::forget(lent);
@@ -4566,7 +4592,7 @@ impl Interp {
                 let probe = 0u8;
                 let mut lent = crate::island::Lent::wait(&baton);
                 let interp = lent.interp();
-                let stack = StackBounds::owned((&raw const probe).addr(), interp.pool.stack());
+                let stack = StackBounds::pooled((&raw const probe).addr(), interp.pool.stack());
                 interp.run_unowned(stack);
                 // The baton went on to another thread as the strand ended.
                 std::mem::forget(lent);

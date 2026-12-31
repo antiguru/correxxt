@@ -204,7 +204,7 @@ done:
     when 'SEEK'~abbrev(word, 1) then forward message 'POSITION' arguments (.array~of(rest~translate))
     when 'POSITION'~abbrev(word, 1) then forward message 'POSITION' arguments (.array~of(rest~translate))
     when 'QUERY'~abbrev(word, 1) then forward message 'QUERY' arguments (.array~of(rest~translate))
-    otherwise raise syntax 93.914 array (1, 'CLOSE FLUSH OPEN POSITION QUERY SEEK', text)
+    otherwise raise syntax 93.914 array (1, 'OPEN, CLOSE, FLUSH, SEEK, POSITION, or QUERY', text)
   end
 
 /* The string value of an argument that is read through makeString, and

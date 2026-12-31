@@ -1,11 +1,12 @@
-count 29
+count 30
 /* A SIGNAL ON trap whose label is missing turns itself off and raises 16.1
    at the raising clause, which a SYNTAX or ANY trap in the same activation
    takes (upstream bug 1877). */
-signal on novalue
+a = "untouched"
 signal on syntax
-a = novalue
-a = 'next clause'
+signal on novalue
+a = left(never_set, 3)
+a = "went on"
 syntax:
 say 'syntax' a rc condition('C') sigl condition('O')~position
 say 'novalue trap' condition('S')

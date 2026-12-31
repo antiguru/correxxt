@@ -267,9 +267,9 @@ rule](r:instr.address.with.same)). The method of a target that takes the line
 runs as one that `lineOut` called: a SYNTAX that it raises leaves `lineOut` and
 goes on to the handler, and any other condition that it raises for its caller
 meets no trap. When a file or an object of the class `Stream` cannot write a
-line, its NOTREADY is raised in the code that sent the command, once the command
-is over, so that a full disk is not hidden, and once for each write that fails
-([Deviation 265](r:bif.stream.deviation.265)). A condition that ended the
+line, the code that sent the command gets [one
+NOTREADY](r:instr.address.with.stream.refused) once the command is over ([Deviation
+265](r:bif.stream.deviation.265) for the object). A condition that ended the
 method is raised in its place.
 
 ```rexx

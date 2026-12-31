@@ -1,12 +1,19 @@
-count 11
+count 18
 /* r02: r[instr.finally.trace]. */
 trace a
-select
- when 0 then nop
- otherwise
-  nop
-catch syntax
- nop
-finally
- say "f"
+do light over "amber", "violet"
+  select case light
+    when "red" then say "stop"
+    when "amber", "yellow" then do
+      say "slow down"
+    end
+    otherwise
+      say "guess"
+  catch syntax, notready
+    say "not reached"
+  finally
+    say "past the light"
+  end
 end
+trace off
+say "done"

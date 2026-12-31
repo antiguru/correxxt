@@ -7,10 +7,11 @@ use std::thread::{JoinHandle, ThreadId};
 
 use crate::sync::Watch;
 
-/// A pool thread's stack: the interpreter thread's, since a callback runs
-/// Rexx code there, and the translator's and the collector's depth limits
-/// are measured against that size.
-pub(crate) const POOL_STACK_BYTES: usize = crate::INTERPRETER_STACK_BYTES;
+/// A pool thread's stack: a third of the interpreter thread's, so that a
+/// hundred blocked native calls fit in an address space of 8 GB (#2312). The
+/// stack check measures what is left of each thread's own stack, so a callback
+/// runs Rexx code less deep there than on the interpreter thread.
+pub(crate) const POOL_STACK_BYTES: usize = 64 * 1024 * 1024;
 
 /// The most threads an interpreter's pool keeps. A job that finds every
 /// thread busy gets a thread beyond the bound, which ends once the pool is
@@ -331,14 +332,14 @@ impl Pool {
             arrived: Condvar::new(),
             full: AtomicBool::new(false),
         });
-        let spawned = correxxt_forks::thread::Builder::new()
+        let thread = correxxt_forks::thread::Builder::new()
             .name("rexx-pool".to_string())
-            .stack_size(self.stack)
-            .spawn({
-                let (shared, mailbox) = (Arc::clone(&self.shared), Arc::clone(&mailbox));
-                move || work(&shared, &mailbox)
-            })
-            .map_err(|_| spawn_failed())?;
+            .stack_size(self.stack);
+        let spawned = crate::threads::start(thread, {
+            let (shared, mailbox) = (Arc::clone(&self.shared), Arc::clone(&mailbox));
+            move || work(&shared, &mailbox)
+        })
+        .map_err(|_| spawn_failed())?;
         let thread = spawned.thread().id();
         #[cfg(test)]
         {
@@ -437,7 +438,6 @@ pub(crate) fn threads_beyond_bound() -> u64 {
 /// A pool thread: runs each job it is sent, then waits idle for the next,
 /// or ends where the pool holds more threads than its bound.
 fn work(shared: &Arc<Shared>, mailbox: &Arc<Mailbox>) {
-    crate::signal::block();
     let mut strand = false;
     loop {
         if strand {
