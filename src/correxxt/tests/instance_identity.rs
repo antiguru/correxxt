@@ -11,7 +11,9 @@
 //! `r[native.threads.trace]`). The extension `tests/instance_identity/halt_trace.cpp` keeps the
 //! instance and calls `Halt` and `SetTrace` through it from a thread of its own; the programs
 //! beside it are run under `rexx` and, under `REXX_CORPUS_GATE`, under the oracle, which must print
-//! the same. Built as a program, it calls the members after the interpreter has ended.
+//! the same. Built as a program, it calls the members after the interpreter has ended. The
+//! driver `tests/instance_identity/idle_trace.cpp` turns the trace on while the instance runs no
+//! call of the host's, and the oracle's build of it must print the same.
 //!
 //! **The lifetime of a library across instances** (`r[native.loading.shared]`,
 //! `r[native.loading.unload]`, `r[native.loading.again]`,
@@ -583,6 +585,68 @@ fn halt_and_set_trace_after_the_interpreter_ended_return() {
         ("returned\n".to_owned(), String::new(), 0)
     );
     fs::remove_dir_all(&dir).expect("the run's directory is removable");
+}
+
+/// The external trace of an embedding instance turned on while the instance runs no call of the
+/// host's: `SetTrace(1)` before a `CallProgram` and after one, `SetThreadTrace(1)` on the
+/// instance's own thread context, `SetTrace(1)` from an attached thread, and `RXTRACE=ON` at the
+/// instance's creation. The program the call runs starts with its own setting, and nothing else
+/// is traced, so standard error stays empty and `Terminate` reads no line from standard input.
+/// Under `REXX_CORPUS_GATE` the driver built against the oracle prints the same. A second run of
+/// each scenario has a standard input that stays open and is never written, and must end before
+/// its deadline.
+// spec: native.threads.trace, env.debugging.rxtrace
+#[test]
+fn an_idle_instance_traces_nothing_of_its_own() {
+    for (scenario, called) in [
+        ("fresh", "fresh 3\n"),
+        ("after", "after 3\n"),
+        ("thread", "thread 3\n"),
+        ("attached", "attached 3\n"),
+        ("rxtrace", ""),
+    ] {
+        let expected = (format!("{called}terminated\n"), String::new(), 0);
+        let name = format!("idle-trace-{scenario}");
+        let runs = driver_runs(&name, "idle_trace.cpp", &[], scenario, gate_mode());
+        for (run, answer) in runs.iter().enumerate() {
+            assert_eq!(
+                answer, &expected,
+                "{scenario}, run {run} (1 is the oracle's)"
+            );
+        }
+        let (dir, driver) = build_driver(&format!("{name}-open"), "idle_trace.cpp", &[]);
+        let mut child = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+            .args(["-v", MEMORY_LIMIT_KIB, "-s", "KILL", "20"])
+            .arg(&driver)
+            .arg(scenario)
+            .current_dir(&dir)
+            .env("LD_LIBRARY_PATH", &dir)
+            .env("REXX_API_DIR", support::api_socket::api_dir(&dir))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the capped run spawns");
+        // Held open, unwritten, until the run has ended.
+        let stdin = child.stdin.take();
+        let output = child.wait_with_output().expect("the run ends");
+        drop(stdin);
+        let _ = Command::new(Path::new(env!("CARGO_BIN_EXE_rexx")).with_file_name("rxapi"))
+            .arg("--stop")
+            .env("REXX_API_DIR", support::api_socket::api_dir(&dir))
+            .output();
+        support::api_socket::end_api_dir(&dir);
+        assert_eq!(
+            (
+                String::from_utf8_lossy(&output.stdout).into_owned(),
+                String::from_utf8_lossy(&output.stderr).into_owned(),
+                output.status.code().unwrap_or(-1),
+            ),
+            expected,
+            "{scenario} with an open standard input"
+        );
+        fs::remove_dir_all(&dir).expect("the run's directory is removable");
+    }
 }
 
 /// Builds `lifetime.cpp` as the extension `lifetime` and as the driver, linked against this

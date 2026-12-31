@@ -3797,8 +3797,11 @@ impl Interp {
         // not only the first: a called external program and a `::REQUIRES` prologue
         // each trace and prompt under `RXTRACE=ON` too. **Not the library
         // bootstrap**, whose programs are this crate's stand-in for the startup
-        // image and have no activation to trace.
-        let external_trace = !self.library_bootstrap && self.external_trace_enabled();
+        // image and have no activation to trace, and not an embedding's instance root, which
+        // stands in for the native code a host's calls run on (`r[native.threads.trace]`).
+        let external_trace = !self.library_bootstrap
+            && !self.is_instance_root(program_id)
+            && self.external_trace_enabled();
         // The caller's clause, which its `StackFrame` goes on reporting while
         // this runs and which a program this installs must not leave behind.
         let caller_clause = self.save_clause_state();

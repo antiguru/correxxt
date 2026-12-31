@@ -792,9 +792,15 @@ the clause after the one that made the call, which ends under the setting it
 started with. An [attached
 thread](r:native.threads.attach) whose activity runs no message when the trace
 is turned on or off is not reached: the next message it sends runs with its
-method's own setting. A request made after the interpreter has ended does
-nothing. The trace lines name the program's path, so the tests that witness
-this rule compare them outside this page.
+method's own setting. The thread that created an instance runs no Rexx code
+while no call of the host's runs on it, so a request then reaches nothing
+there: the next call starts with its program's own setting, and `Terminate`
+traces no line and reads none from standard input. The same holds for an
+instance created with [`RXTRACE`](r:env.debugging.rxtrace) set to `ON`, where
+only the programs the host's calls run start as under `TRACE ?R`. A request
+made after the interpreter has ended does nothing. The trace lines name the
+program's path, so the tests that witness this rule compare them outside this
+page.
 
 r[native.threads.trace.deviation.166]
 Code that was already running when native code first turned the external trace

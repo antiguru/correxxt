@@ -344,12 +344,15 @@ impl Interp {
         self.instance_root == Some(program)
     }
 
-    /// The depth of the innermost frame that is the program's own, not a library's: the frame
-    /// whose external trace a request sets. `None` where the activity runs none.
+    /// The depth of the innermost frame that is the program's own, not a library's and not the
+    /// instance root's: the frame whose external trace a request sets. `None` where the activity
+    /// runs none, as the root activity of an instance that runs no call of the host's doesn't.
     pub(crate) fn program_frame_depth(&self) -> Option<usize> {
         (0..self.activation_depth()).find(|&depth| {
-            self.frame_at(depth)
-                .is_some_and(|frame| !self.library_programs.contains(&frame.program_id))
+            self.frame_at(depth).is_some_and(|frame| {
+                !self.library_programs.contains(&frame.program_id)
+                    && !self.is_instance_root(frame.program_id)
+            })
         })
     }
 
