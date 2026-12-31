@@ -1476,7 +1476,7 @@ fn parse_operands_and_message_targets_run_their_ops() {
     assert_eq!(
         runs(
             "parse source x (f()) .\nsay x\nexit\nf: return ' '\n",
-            "LINUX\n"
+            &format!("{}\n", String::from_utf8_lossy(crate::version::PLATFORM))
         ),
         0,
         "the source string"

@@ -1355,7 +1355,7 @@ impl Raised {
     /// 93.983 for a `SYNTAX` condition object whose `CODE` is not a string
     /// naming a valid error number.
     pub(crate) fn syntax_condition_code() -> Raised {
-        Raised::condition_object_entry("CODE", "a valid error number for a SYNTAX condition")
+        Raised::condition_object_entry("CODE", "an error code from 1 to 99.999")
     }
 
     /// 93.983 for a `SYNTAX` condition object whose `ADDITIONAL` is not an

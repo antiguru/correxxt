@@ -28,6 +28,7 @@ pub(super) fn read_at(
     let mut chunk = [0; CHUNK];
     let file = open.flushed();
     let mut waits = false;
+    let mut beyond = Vec::new();
     while len > 0 {
         let mut taken = None;
         if would_wait(file, &mut taken) {
@@ -40,7 +41,20 @@ pub(super) fn read_at(
             continue;
         }
         let wanted = len.min(chunk.len());
-        let read = match file.read(&mut chunk[..wanted]) {
+        let room = &mut chunk[..wanted];
+        // A pipe that is opened by a machine's name fails a read that is shorter than the message,
+        // and loses what it took, so the message is read whole.
+        #[cfg(windows)]
+        let mut message = Vec::new();
+        #[cfg(windows)]
+        let room = match crate::host::message_rest(file) {
+            Some(rest) if rest > wanted => {
+                message.resize(rest, 0);
+                &mut message[..]
+            }
+            _ => room,
+        };
+        let read = match file.read(room) {
             Ok(read) => read,
             // A signal that ends the wait keeps what this read had taken for the next read, as
             // a LINEIN keeps the part of its line (`r[bif.charin.transient]`).
@@ -52,9 +66,13 @@ pub(super) fn read_at(
         if read == 0 {
             break;
         }
-        out.extend_from_slice(&chunk[..read]);
-        len -= read;
+        let taken = read.min(len);
+        out.extend_from_slice(&room[..taken]);
+        beyond.extend_from_slice(&room[taken..read]);
+        len -= taken;
     }
+    // What a message holds beyond this read waits for the next one.
+    open.keep_unread(beyond);
     if waits {
         // Everything read so far waits for the read that runs once data has come, or for the
         // next read where a halt ends the wait.
@@ -405,6 +423,12 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     use crate::host::PipeState;
     use correxxt_core::Lookahead;
     use std::io::Read as _;
+    // `None` for a pipe that is empty and can still get data.
+    let look = |file: &std::fs::File| match crate::host::pipe_state(file) {
+        None => Some(true),
+        Some(PipeState::Ended) => Some(false),
+        Some(PipeState::Holds(bytes)) => (bytes > 0).then_some(true),
+    };
     if open.has_unread() {
         return true;
     }
@@ -413,14 +437,16 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
         Lookahead::Interrupted => return false,
         Lookahead::Nothing => {}
     }
-    match crate::host::pipe_state(open.file()) {
-        None => return true,
-        Some(PipeState::Ended) => return false,
-        Some(PipeState::Holds(bytes)) if bytes > 0 => return true,
-        Some(PipeState::Holds(_)) => {}
+    if let Some(waiting) = look(open.file()) {
+        return waiting;
     }
     if would_wait(open.flushed(), &mut None) {
         return false;
+    }
+    // Data that has come since stays in the pipe: a byte cannot be taken from a message
+    // ([`read_at`]).
+    if let Some(waiting) = look(open.file()) {
+        return waiting;
     }
     // The read waits here where it cannot park.
     let mut byte = [0u8];

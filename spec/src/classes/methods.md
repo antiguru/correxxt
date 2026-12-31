@@ -2,7 +2,7 @@
 element: "Method search"
 kind: concept
 rexxref: "Objects and Classes > Default Search Order for Method Selection; Objects and Classes > Changing the Search Order for Methods; Objects and Classes > Defining an UNKNOWN Method; Objects and Classes > Mixin Classes; Objects and Classes > Metaclasses; Objects and Classes > Defining Instance Methods with SETMETHOD or ENHANCED; Objects and Classes > Public, Package-Scope, and Private Methods; Special Variables > SUPER; Builtin Classes > Fundamental Classes > Object Class > setMethod; Builtin Classes > Fundamental Classes > Object Class > unsetMethod; Builtin Classes > Fundamental Classes > Class Class (Metaclass) > define; Builtin Classes > Fundamental Classes > Class Class (Metaclass) > defineMethods; Builtin Classes > Fundamental Classes > Class Class (Metaclass) > delete; Builtin Classes > Fundamental Classes > Class Class (Metaclass) > enhanced; Builtin Classes > Fundamental Classes > Class Class (Metaclass) > inherit; Builtin Classes > Fundamental Classes > Class Class (Metaclass) > uninherit"
-deviations: [32, 105, 110, 117]
+deviations: [32, 105, 110, 117, 323]
 ---
 
 # Method search
@@ -669,7 +669,9 @@ own method of that name stands, and is seen after `unsetMethod`, as
 [the rule on changes](r:class.methods.late) says; the second example shows the
 object's own method and the class's method of the same name.
 [Deviation 110](r:class.methods.deviation.110) has the example for the
-`define` that is seen after `unsetMethod`.
+`define` that is seen after `unsetMethod`. A class object keeps its own methods
+when it inherits a mixin class or gives one up ([Deviation
+323](r:class.methods.deviation.323)).
 
 ```rexx
 o = .k~new
@@ -2203,4 +2205,46 @@ t:
 unknown M
 base m
 base m
+```
+
+r[class.methods.deviation.323]
+A class object keeps a method that `setMethod` gave it when the class, or a class
+it is a subclass of, is sent `inherit` or `uninherit`, as it does after a
+`define`, a `delete` and a `subclass`, and as an instance of the class keeps its
+own methods after each of these. In ooRexx the class object loses the method at
+an `inherit` or an `uninherit`, without an error, and the name is looked up in the
+classes from then on. The example sends the name after each message; the last one
+goes to the superclass of the class that has the method.
+
+```rexx
+say 'define' .a~go('define', 'X', 'return 1')
+say 'inherit' .b~go('inherit', .m)
+say 'uninherit' .c~go('uninherit', .n)
+say 'before' .d~go('later')
+.e~inherit(.m)
+say 'superclass inherits' .d~who
+::class m mixinclass object
+::class n mixinclass object
+::class k
+::method who class
+  return 'class'
+::method later class
+::method go class
+  use arg message
+  self~setMethod('WHO', 'return "own"')
+  self~sendWith(message, arg(2, 'A'))
+  return self~who
+::class a subclass k
+::class b subclass k
+::class c subclass k inherit n
+::class e subclass k
+::class d subclass e
+```
+
+```output
+define own
+inherit own
+uninherit own
+before own
+superclass inherits own
 ```

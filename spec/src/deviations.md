@@ -326,15 +326,27 @@ interleave and the clause at which a HALT from another activity lands.
 
 ## 23. Threads of native calls
 
-Successive native calls of one activity may run on different threads, so a
-thread-affine extension sees more than one thread, and one thread may run the
-native calls of several activities. `RexxSetHalt`, `RexxSetTrace` and
-`RexxResetTrace` naming the thread of a native call that has returned therefore
-reach every activity whose native code has run on that thread. ooRexx keeps each
-activity on one thread, so that the thread names that activity alone. Once the
-program has ended, `RexxSetHalt` naming such a thread answers 1, where ooRexx
-answers 0 and halts nothing. The depth at which recursion through native
-callbacks raises `11.1` differs too.
+Successive native calls of an activity that `REPLY` or `start` began may run on
+different threads, and so may those of the main activity of a program that the
+`rexx` command runs. A thread-affine extension then sees more than one thread,
+and one thread may run the native calls of several activities. `RexxSetHalt`,
+`RexxSetTrace` and `RexxResetTrace` naming the thread of a native call that has
+returned therefore reach every activity whose native code has run on that
+thread. ooRexx keeps each activity on one thread, so that the thread names that
+activity alone. Once the program has ended, `RexxSetHalt` naming such a thread
+answers 1, where ooRexx answers 0 and halts nothing.
+
+The main activity of a program that `RexxStart` runs, and code that a host calls
+through a thread context, stay on the thread that called, as in ooRexx.
+`RexxStart` runs the program on another thread only where the calling one has
+less than about half a mebibyte of stack left. Such an activity nests on the
+stack of the host's thread. Calls, messages and `INTERPRET` take none of it. A
+method that the interpreter itself calls does, and more of it than in ooRexx: the
+compare method of a sort, `makeString`, `makeArray`, `hashCode` and an operator.
+With 8 MiB of stack, a recursion through one of them ends with `11.1` after about
+850 to 1,700 levels, and in ooRexx after about 4,200 to 9,500. The depth at which
+recursion through native callbacks raises `11.1` differs too. The lower depth was
+accepted by the owner on 2026-12-31.
 
 ## 24. A call context used by another activity
 
@@ -622,10 +634,11 @@ standard output by the owner on 2026-12-25.
 ## 57. QUERY POSITION by line
 
 `QUERY POSITION ... LINE` answers the line the position is in, and 0 for a
-READ stream's write position. ooRexx answers its tracked line number. On a
-standard output or error that the system appends to a file, that number leaves
-out the lines that the file already had, which ooRexx counts for a file that the
-program opens itself. Ruled for appended output by the owner on 2026-12-25.
+READ stream's write position. ooRexx answers its tracked line number, which
+counts the part line at the end of a first `charOut` as a whole line and leaves out
+the line ends of later ones. On a standard output or error that the system appends
+to a file, that number leaves out the lines that the file already had, which ooRexx
+counts for a file that the program opens itself. Ruled for appended output by the owner on 2026-12-25.
 
 ## 58. LINES Count
 
@@ -2685,18 +2698,23 @@ it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
 
 ## 265. A write that fails is not hidden
 
-The code that sent a command gets NOTREADY for each write to a stream that a
-[redirection](r:bif.stream.deviation.265) or a command handler makes and the file
-cannot take. ooRexx raises it once, as it closes a stream that the instruction
-names, and says nothing for an instance of `Stream`. A `SysFileMove` to another
-file system that cannot write the whole file removes the part it wrote
-([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the last
-write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the system's
-number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for both, and
-its `SysFileMove` has then deleted the source. Ruled by the owner on 2026-12-23
-(#2096), on 2026-12-24 for `SysFileCopy`, and on 2026-12-25 for command handlers.
-Narrowed for the operations of a stream itself, which fail as ooRexx's do (ooRexx
-r14385, upstream bug #2326).
+The code that sent a command gets one NOTREADY where a
+[redirection](r:bif.stream.deviation.265) writes an instance of `Stream` and the
+file cannot take a line, as it does for a stream that the instruction names.
+ooRexx says nothing for the instance. The stream that the condition gives has the
+state `ERROR`, also in a CALL ON handler where output and error go to one stream,
+for which ooRexx answers `UNKNOWN`. A `SysFileMove` to another file system
+that cannot write the whole file removes the part it wrote
+([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the
+last write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the
+system's number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for
+both, and its `SysFileMove` has then deleted the source. Ruled by the owner on
+2026-12-23 (#2096), and on 2026-12-24 for `SysFileCopy`. Narrowed for the
+operations of a stream itself, which fail as ooRexx's do (ooRexx r14385,
+upstream bug #2326), on 2026-12-28 to one NOTREADY for a stream that the
+instruction names and a command writes itself, as in ooRexx (#2409), and on
+2026-12-30 to one for an instance and for what a command handler writes. The state
+was ruled by the owner on 2026-12-31.
 
 ## 266. Withdrawn
 
@@ -3053,6 +3071,14 @@ code page 1252 that names a file with `ü` finds the file in ooRexx and not in
 correxxt; saved in UTF-8, it is the other way round. Ruled by the owner on
 2026-12-27 (#2362).
 
+## 306. Files equal but for case hash alike
+
+Where file names don't count their case, two `File` objects that `=` finds
+equal have the same hash code, so that a `Set` or a `Table` finds one by the
+other ([rule](r:class.file.deviation.306)). ooRexx hashes the absolute path as
+it is spelled, on Windows and on macOS, against its own rule that objects equal
+by `==` hash alike. Ruled by the owner on 2026-12-30.
+
 ## 307. A colon after more than one character in FILESPEC on Windows
 
 On Windows `FILESPEC` takes a drive only as one character and a colon at the
@@ -3198,23 +3224,32 @@ of the other. Whether a line is in the file twice, once or not at all then
 follows from how much was in the buffer at the call. Ruled by the owner on
 2026-12-30.
 
-## 319. A borrowed method's error is the error of its own class
+## 319. A borrowed method answers as it does in its own class
 
 A method that `define` or a message with a scope runs on an object of another
 class raises the error, or answers the missing value, that its own class gives.
-A receiver that lacks a message which a set operation of `Set` or `Bag` sends it
-raises `SYNTAX 97.1` ([rule](r:class.object.borrowed-set-operations.deviation.319)),
-where ooRexx raises `SYNTAX 93.948` for an argument that is a collection. The
-`new` of `Object` raises `SYNTAX 93.967` for every built-in class with instances
-of a kind of their own ([rule](r:class.object.new.own-kind.deviation.319)), where
-ooRexx raises `SYNTAX 97.1` for four of them. `Array`'s `delete`, `Object`'s `||`
-and `Supplier`'s `allItems` and `allIndexes` answer alike for each receiver that
-lacks the entry, the string value or the message
-([rule](r:class.object.borrowed-native.deviation.319)), where ooRexx's answer
-depends on the class. The `allItems` of a `Directory` holds `.nil` for a method
-that returns nothing ([rule](r:class.directory.makearray.deviation.319)), as `at`
-answers, where ooRexx leaves a gap that `items` counts. Ruled by the owner on
-2026-12-30 (#2311).
+This covers more than error codes: for some receivers one side raises a condition
+and the other answers. A receiver that lacks a message which a set operation of
+`Set` or `Bag` sends it raises `SYNTAX 97.1`
+([rule](r:class.object.borrowed-set-operations.deviation.319)), where ooRexx raises
+`SYNTAX 93.948` for an argument that is a collection. The `new` of `Object` raises
+`SYNTAX 93.967` for every built-in class with instances of a kind of their own
+([rule](r:class.object.new.own-kind.deviation.319)), where ooRexx raises `SYNTAX
+97.1` for four of them. `Array`'s `delete`, `Object`'s `||` and `Supplier`'s
+`allItems` and `allIndexes` treat every receiver that lacks the entry, the string
+value or the message alike ([rule](r:class.object.borrowed-native.deviation.319)).
+On ooRexx the class of the receiver decides: `delete` raises `SYNTAX 93.966` for an
+empty `Queue` and answers `.nil` here, `||` answers for a `Stem` and raises NOSTRING
+here, and `allItems` answers `ITEMS` for a `Directory` and raises `SYNTAX 97.1` here.
+Ruled by the owner on 2026-12-30 (#2311) and 2026-12-31.
+
+## 320. A character found before a write fails
+
+A stream that cannot write what it holds reads nothing, whether or not `chars`
+found a character to read before
+([rule](r:class.stream.chars.deviation.320)). ooRexx answers the character that
+`chars` found to the next `charIn`, so that `arrayIn('C')` answers one item, and
+fails after it. Ruled by the owner on 2026-12-30 (#2319).
 
 ## 321. The parent of a device on Windows
 
@@ -3234,3 +3269,41 @@ number as it stands, also where it has a placeholder, such as the `%1` of
 ([rule](r:util.sysgeterrortext.deviation.322)). ooRexx answers the null string
 for each such number, 34, 106 and 129 among them, as it does for a number that
 has no description (upstream bug #2357). Ruled by the owner on 2026-12-30.
+
+## 323. A class object's own method after inherit
+
+A class object keeps a method that `setMethod` gave it when it or one of its
+superclasses inherits a mixin class or gives one up with `uninherit`
+([rule](r:class.methods.deviation.323)). In ooRexx the method is gone, without an
+error, though it stays after a `define`, a `delete` and a `subclass`, and an
+instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
+owner on 2026-12-30.
+
+## 325. A long message from a pipe on Windows
+
+On Windows, a stream reads a message of any length whole from a named pipe that
+is opened by the name of a machine, as `\\server\pipe\name`
+([rule](r:bif.index.stream.transient.message.deviation.325)). Both engines read
+the same message whole where the pipe is opened as `\\.\pipe\name`. In ooRexx
+the first read of a message longer than 4096 bytes fails under the machine's
+name, and the bytes that it took are lost (upstream bug #2360). CHARS and LINES
+answer 0 for such a message and lose its start too, and on a stream opened with
+`NOBUFFER` for a shorter one as well. Ruled by the owner on 2026-12-31.
+
+## 326. The value of a Directory's method that returns nothing
+
+The array that `allItems` of a `Directory` answers holds `.nil` for a method that
+returns nothing ([rule](r:class.directory.makearray.deviation.326)), as `at` and the
+supplier answer. ooRexx leaves its place in the array empty. The array's `items`
+counts that place, but `hasIndex` answers 0 for it and a DO OVER leaves it out. Ruled
+by the owner on 2026-12-31 (#2311).
+
+## 328. CHARIN after CHARS on an unbuffered stream
+
+On a transient stream that is opened with `NOBUFFER`, such as a named pipe, a
+CHARIN after CHARS or LINES returns the characters that were sent, in order
+([rule](r:bif.charin.deviation.328)), as it does on a buffered stream and as
+CHARINs of one character do in ooRexx too. In ooRexx a CHARIN of two or more
+characters returns the first one, then one that was never sent, and loses the
+last one that it was asked for. It does so on Linux and on Windows. Ruled by the
+owner on 2026-12-31.

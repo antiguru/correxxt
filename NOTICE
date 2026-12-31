@@ -33,7 +33,11 @@ loads here. The comments are correxxt's own.
 
 The classes in src/lib/rexx/ and the packages in src/correxxt/packages/, and
 their methods, have the names that they have in ooRexx, so that programs written
-for ooRexx run here. The code is correxxt's own.
+for ooRexx run here. The code is correxxt's own. The names under which the
+classes in src/lib/rexx/ bind to the interpreter's native routines, listed in
+src/correxxt/src/dispatch/native.rs, are the same as in ooRexx apart from a few
+of correxxt's own, because programs can bind to them too; only the names are the
+same.
 
 src/core/src/name_hash.rs is adapted from the rustc-hash crate (MIT OR
 Apache-2.0), whose licence texts are in src/core/third-party/rustc-hash/ and in

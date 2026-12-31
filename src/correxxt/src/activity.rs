@@ -349,9 +349,9 @@ pub(crate) struct Activity {
     /// end of the redirection of a command that a condition ended. A condition
     /// raised straight into it is taken by the dispatcher and meets no trap.
     pub(crate) dispatcher: Option<crate::activation::ActivationId>,
-    /// The innermost write of a command handler's lines to a redirection's
-    /// target that is running.
-    pub(crate) target_write: Option<crate::command::environments::TargetWrite>,
+    /// The innermost message to a stream that a redirection writes, while it
+    /// runs.
+    pub(crate) target_write: Option<crate::redirect::TargetWrite>,
     /// The `CallRoutine` and `CallProgram` calls in progress, innermost last:
     /// each runs its code on a fresh activation stack, with no Rexx caller.
     pub(crate) api_bases: Vec<ApiBase>,
@@ -1532,7 +1532,10 @@ impl Activity {
         {
             out.extend(*object);
         }
-        for write in target_write.iter().flat_map(|write| &write.refused) {
+        for write in target_write
+            .iter()
+            .filter_map(|write| write.refused.as_ref())
+        {
             out.extend([write.stream, write.result]);
         }
         // Everything each activation on the stack holds

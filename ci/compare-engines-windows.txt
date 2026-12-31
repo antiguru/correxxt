@@ -8,15 +8,12 @@ lang/environment_directory_surface.rex	classes and routines that one of the two 
 lang/environment_symbol_after_store_changes.rex	classes and routines that one of the two has on Windows alone
 lang/event_semaphore_post_reset_wait.rex	an EventSemaphore after the program's own UNINIT, which the specification leaves open
 lang/external_call_dynamic_search_start.rex	a slash before the file name of a caller (Deviation 303)
-lang/file_queries.rex	open: whether file names are case-sensitive (#2340)
 lang/library_callback_numbers.rex	the text of a pointer
 lang/method_source_conversions.rex	classes and routines that one of the two has on Windows alone
 lang/object_new_own_kind.rex	classes and routines that one of the two has on Windows alone
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
-lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/platform_qualify_setlocal.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/requires_dynamic_search_start.rex	a slash before the file name of a caller (Deviation 303)
-lang/rexx_info_readers.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/rexxutil_file_copy_move.rex	a file name that is not UTF-8 (Deviation 305)
 lang/rexxutil_file_date_time.rex	at times: the free space changes between the runs
 lang/rexxutil_file_search.rex	a file name that is not UTF-8 (Deviation 305)
@@ -25,11 +22,9 @@ lang/rexxutil_file_tree.rex	a file name that is not UTF-8 (Deviation 305)
 lang/rexxutil_library_requires.rex	classes and routines that one of the two has on Windows alone
 lang/rexxutil_messages.rex	the text of a system error that has a placeholder (Deviation 322)
 lang/rexxutil_temp_file_name.rex	the names of temporary files (Deviation 304); a file name that is not UTF-8 (Deviation 305) too
-lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/scope_internal_depth.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/scope_setlocal_method.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/scope_setlocal_routine.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
-lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/stream_append_held.rex	a file that another stream has open (Deviation 302)
 lang/stream_builtins.rex	a file that another stream has open (Deviation 302)
 lang/stream_charin_eof.rex	a file that another stream has open (Deviation 302)

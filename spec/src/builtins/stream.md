@@ -1878,9 +1878,11 @@ LAST
 r[bif.stream.deviation.57]
 `QUERY POSITION ... LINE` answers the line that the position is in, and 0 for
 the write position of a stream open for reading only. ooRexx answers a line
-number it tracks. So the lines that a file had before count on a standard output
-or error that is appended to it too, as on a stream that the program opens, where
-ooRexx counts them for the latter only.
+number it tracks. It counts the part line at the end of a stream's first `charOut`
+as a whole line, for all later answers too, and leaves out the line ends that
+later `charOut` calls write. The lines that a file had before count on a standard
+output or error that is appended to it too, as on a stream that the program opens,
+where ooRexx counts them for the latter only.
 
 ```rexx
 f = 'spec-stream-dev57.tmp'
@@ -1894,6 +1896,14 @@ say stream(f, 'c', 'open read')
 say stream(f, 'c', 'query position write line') stream(f, 'c', 'query position read line')
 call stream f, 'c', 'close'
 call sysfiledelete f
+call charout f, 'ab'
+say stream(f, 'c', 'query position write line')
+call lineout f, 'cd'
+say stream(f, 'c', 'query position write line')
+call charout f, 'ef' || '0a'x || 'gh' || '0a'x
+say stream(f, 'c', 'query position write line')
+call stream f, 'c', 'close'
+call sysfiledelete f
 ```
 
 ```output
@@ -1902,6 +1912,9 @@ READY:
 READY:
 READY:
 0 1
+1
+2
+4
 ```
 
 ```rexx
@@ -2206,13 +2219,47 @@ refused in the same way for a record that would start at such a position; there
 ooRexx's `SEEK` answers the line and leaves the state `READY`.
 
 r[bif.stream.deviation.265]
-The stream that a [redirection](r:instr.address.with.stream) writes, or that a
-command handler written in Rexx writes, raises
-[NOTREADY](r:bif.index.stream.notready) in the code that sent the command, once
-for each [write that fails](r:bif.stream.write.failed), so one command can raise
-it several times ([the rule for handlers](r:class.commandoutput.written)). ooRexx
-raises it once for a stream that the instruction names, as it closes the stream,
-and never for an instance of `Stream`, which it leaves in the state `ERROR`.
+An instance of `Stream` that [a redirection](r:instr.address.with.using) writes
+and that cannot take a line raises [NOTREADY](r:bif.index.stream.notready) in the
+code that sent the command, once for the command, as [a stream that the
+instruction names](r:instr.address.with.stream.refused) does. Lines that the
+instance still holds when the command is over fail later, at [the operation that
+writes them](r:bif.stream.write.failed). ooRexx never raises it for an instance,
+which it leaves in the state `ERROR`. A stream that the instruction names, for the
+error as for the output, has the state `ERROR` in a `CALL ON NOTREADY` handler
+too. ooRexx answers `UNKNOWN` there when both go to one stream, and `ERROR` when
+only one does or a SIGNAL ON trap takes the condition.
+
+```rexx
+call on notready name full
+told = 0
+s = .stream~new('/dev/full')
+s~open('write')
+address system 'i=0; while [ $i -lt 3000 ]; do echo $i; i=$((i+1)); done; exit 3',
+  with output using (s)
+say rc told s~state
+exit
+full: told = told + 1
+  say condition('i') condition('d') rc
+  return
+```
+
+```output
+CALL /dev/full 3
+3 1 ERROR
+```
+
+```rexx
+call on notready name full
+address system 'echo a; echo b >&2' with output stream '/dev/full' error stream '/dev/full'
+exit
+full: say condition('d') condition('o')~additional~state
+  return
+```
+
+```output
+/dev/full ERROR
+```
 
 r[bif.stream.deviation.272]
 Where two streams write to one open file, one of them a `HANDLE:n` stream, each

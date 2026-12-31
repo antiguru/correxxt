@@ -6,6 +6,11 @@ The packages in packages/, and their classes and methods, have the names that
 they have in ooRexx's packages, so that programs written for ooRexx run here.
 The code is correxxt's own.
 
+The names under which programs and the class library bind to the interpreter's
+native routines, listed in src/dispatch/native.rs, are the same as in ooRexx
+apart from a few of correxxt's own, because programs written for ooRexx can bind
+to them; only the names are the same.
+
 The calendar conversions in src/builtin/civil.rs,
 src/builtin/oosockets/tls/x509.rs and build_date.rs follow algorithms that
 Howard Hinnant published and gave to the public domain.

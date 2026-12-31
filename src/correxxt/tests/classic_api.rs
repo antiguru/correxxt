@@ -21,6 +21,8 @@ mod bounded;
 mod cdylibs;
 #[path = "../../capi-rxapi/tests/support/names.rs"]
 mod names;
+#[path = "support/system_name.rs"]
+mod system_name;
 
 const REXX: &str = env!("CARGO_BIN_EXE_rexx");
 
@@ -2301,7 +2303,7 @@ fn the_classic_family_answers_as_the_oracle_does() {
     );
     let dir = scratch().join("driver-family");
     assert_eq!(
-        String::from_utf8_lossy(&output.stderr),
+        system_name::as_recorded(&String::from_utf8_lossy(&output.stderr)),
         expand(&FAMILY_STDERR.replace("{dir}", &dir.display().to_string()))
     );
 }
@@ -2992,7 +2994,9 @@ fn a_thrown_halt_calls_the_halt_exits_clear_where_it_is_taken() {
 /// answers as on the oracle -- results the program returns into a null, a large enough and a
 /// too-small buffer, arguments, an in-store source and then its image alone -- through the
 /// eighth call, which loads a macro. The oracle then ends with SIGSEGV running that macro from
-/// the macrospace, where ours runs it and goes on to delete it.
+/// the macrospace, where ours runs it and goes on to delete it. The macro is the test's own
+/// `macros.rex`, which prints the name it runs under: the one it has in the macrospace, which no
+/// file has, and not the path of the file it was loaded from.
 #[test]
 fn callrexx1_runs_as_on_the_oracle() {
     let sample = repository().join("third_party/ooRexx/samples/api/classic/unix/callrexx");
@@ -3005,6 +3009,13 @@ fn callrexx1_runs_as_on_the_oracle() {
             std::fs::copy(&path, dir.join(path.file_name().expect("a name"))).expect("a copy");
         }
     }
+    let macro_file = dir.join("macros.rex");
+    std::fs::remove_file(&macro_file).expect("the sample's macro");
+    std::fs::write(
+        &macro_file,
+        "parse source . . origin\nsay 'macro started as' origin\n",
+    )
+    .expect("the test's macro");
     let service = api_socket::private_service();
     let api = service.dir().to_path_buf();
     let mut child = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
@@ -3038,8 +3049,11 @@ fn callrexx1_runs_as_on_the_oracle() {
     let oracle: Vec<&str> = CALLREXX1_RETURNS.lines().collect();
     assert_eq!(returned.get(..oracle.len()), Some(&oracle[..]), "{stdout}");
     assert_eq!(returned.len(), oracle.len() + 9, "{stdout}");
+    assert!(!dir.join("upload.rex").exists());
     assert!(
-        stdout.contains("Now inside the file macros.rex which is located in the REXX Macrospace"),
+        stdout
+            .lines()
+            .any(|line| line == "macro started as upload.rex"),
         "{stdout}"
     );
 }
@@ -3795,9 +3809,9 @@ fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
              \x20 USER NOTE at The NIL object traceback List description=written by hand propagated=0\n\
              \x20 SYNTAX at 94 traceback List code=40.1 rc=40 description= additional=1 from PENCIL propagated=1 errortext=⟨40⟩ message=⟨40.1¦PENCIL⟩\n\
              \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from ADDITIONAL propagated=1 errortext=⟨93⟩ message=⟨93.983¦ADDITIONAL¦an array for a SYNTAX condition⟩\n\
-             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CODE propagated=1 errortext=⟨93⟩ message=⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
-             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CODE propagated=1 errortext=⟨93⟩ message=⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
-             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CODE propagated=1 errortext=⟨93⟩ message=⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
+             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CODE propagated=1 errortext=⟨93⟩ message=⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
+             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CODE propagated=1 errortext=⟨93⟩ message=⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
+             \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CODE propagated=1 errortext=⟨93⟩ message=⟨93.983¦CODE¦an error code from 1 to 99.999⟩\n\
              \x20 SYNTAX at 94 traceback List code=93.983 rc=93 description= additional=2 from CONDITION propagated=1 errortext=⟨93⟩ message=⟨93.983¦CONDITION¦a string⟩\n\
              \x20 SYNTAX at 94 traceback List code=93.948 rc=93 description= additional=2 from 1 propagated=1 errortext=⟨93⟩ message=⟨93.948¦1¦Directory⟩\n\
              \x20 SYNTAX at 93 traceback List code=93.911 rc=93 description= additional=1 from 1 propagated=1 errortext=⟨93⟩ message=⟨93.911¦1⟩\n\

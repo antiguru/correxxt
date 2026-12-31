@@ -1242,7 +1242,7 @@ impl Interp {
                 Some(Failure::Raised(raised)) if handled.is_err() || raised.travels() => {
                     let written = self
                         .beside_condition(|interp| context.write_rest(interp, &out, Some(&err)));
-                    self.behind_condition(|interp| context.close_named(interp))?;
+                    self.behind_condition(|interp| context.end_targets(interp))?;
                     written?;
                 }
                 Some(Failure::Raised(_)) | None => context.finish_lines(self, &out, &err)?,

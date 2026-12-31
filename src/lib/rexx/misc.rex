@@ -70,13 +70,12 @@
 /* r[class.properties.getlogical] */
 ::method getLogical
   forward message 'GETPROPERTY' continue
-  value = result
-  text = propertyText(value, 1)
-  if .nil \== text then do
-    if text == '1' | text == 'true' then return .true
-    if text == '0' | text == 'false' then return .false
+  found = result
+  select case propertyText(found, 1)
+    when '1', 'true' then return .true
+    when '0', 'false' then return .false
+    otherwise raise syntax 34.904 array (found)
   end
-  raise syntax 34.904 array (value)
 
 /* r[class.properties.getwhole] */
 ::method getWhole
