@@ -861,10 +861,9 @@ file is made, opened or emptied. The expressions of the redirections are
 evaluated for these commands too, and an object that <code>USING</code> does not take
 raises its error: <code>SYNTAX 98.924</code> for an input, for which an object that has a
 <code>MAKEARRAY</code> method is sent that message, and <code>SYNTAX 98.996</code> for an output or
-error. An environment that takes the redirections reads the input first and
-then makes the output and the error ready in that order, so of several that
-cannot be used the first raises its error, and what comes after it is left as
-it was.</p>
+error. An environment that takes the redirections makes the input, the output
+and the error ready in that order, so of several that cannot be used the first
+raises its error, and what comes after it is left as it was.</p>
 <pre><code class="language-rexx">f = 'spec-address-untaken.tmp'
 call fill
 call try 'stem', "address nosuchenv 'x' with input stem j."

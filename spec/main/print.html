@@ -6708,10 +6708,9 @@ file is made, opened or emptied. The expressions of the redirections are
 evaluated for these commands too, and an object that <code>USING</code> does not take
 raises its error: <code>SYNTAX 98.924</code> for an input, for which an object that has a
 <code>MAKEARRAY</code> method is sent that message, and <code>SYNTAX 98.996</code> for an output or
-error. An environment that takes the redirections reads the input first and
-then makes the output and the error ready in that order, so of several that
-cannot be used the first raises its error, and what comes after it is left as
-it was.</p>
+error. An environment that takes the redirections makes the input, the output
+and the error ready in that order, so of several that cannot be used the first
+raises its error, and what comes after it is left as it was.</p>
 <pre><code class="language-rexx">f = 'spec-address-untaken.tmp'
 call fill
 call try 'stem', "address nosuchenv 'x' with input stem j."
@@ -31963,7 +31962,7 @@ end
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="condition-information"><a class="header" href="#condition-information">Condition information</a></h1>
 <p class="references">ANSI: 8.4.1, 9.5.3; rexxref: Conditions and Condition Traps &gt; Condition Information; Conditions and Condition Traps &gt; Condition Information &gt; Condition Object</p>
-<p class="deviations">Deviations: <a href="conditions/../deviations.html#deviation-296">D296</a></p>
+<p class="deviations">Deviations: <a href="conditions/../deviations.html#deviation-296">D296</a>, <a href="conditions/../deviations.html#deviation-330">D330</a></p>
 <p>When a trap answers a condition, the interpreter records what it knows about
 the condition, and the code that the trap reaches can read it. The record
 holds the name of the condition, the kind of the trap, its state, a
@@ -32281,6 +32280,20 @@ or method returns to a host that called it with no Rexx code running (<a href="c
 object has no <code>PROGRAM</code> entry then, though it has the null string for the other
 calls of such a host. Rexx code can't be such a host, so the test that witnesses
 this rule does so outside this page.</p>
+<div class="rule" id="r-cond.information.object.unpositioned.deviation.330"><a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.330">[cond.information.object.unpositioned.deviation.330]</a> <a class="deviation-link" href="conditions/../deviations.html#deviation-330">Deviation 330</a></div>
+<p>The <code>PROGRAM</code> is the null string also for an error that a native method raises where
+<code>start</code> began it and no Rexx code runs (<a href="conditions/../deviations.html#deviation-330">Deviation 330</a>). ooRexx's object has no
+<code>PROGRAM</code> entry then, though it has the null string for a method of the class library.</p>
+<pre><code class="language-rexx">m = .n9zqp~new~start('bad', 'told')
+m~wait
+c = m~errorCondition
+say c~code c~hasindex('POSITION') c~hasindex('PACKAGE') '['c~program']'
+::requires 'specfixture' LIBRARY
+::class n9zqp
+::method bad external 'LIBRARY specfixture FxMethodRaise'
+</code></pre>
+<pre><code class="language-output">93.900 0 0 []
+</code></pre>
 <div class="rule" id="r-cond.information.object.thrown"><a href="conditions/information.html#r-cond.information.object.thrown">[cond.information.object.thrown]</a></div>
 <p><code>THROWN</code> is <code>1</code> in the object of a condition that <a href="conditions/../instructions/throw.html">THROW</a>
 threw, or that THROW PROPAGATE threw again, and <code>0</code> in that of every other
@@ -96065,15 +96078,58 @@ x = .commandhandler~deregister('spec_ci_copy')
 first second third 0 0
 </code></pre>
 <h2 id="commands-that-the-handler-forwards"><a class="header" href="#commands-that-the-handler-forwards">Commands that the handler forwards</a></h2>
+<div class="rule" id="r-class.commandinput.source"><a href="classes/commandinput.html#r-class.commandinput.source">[class.commandinput.source]</a></div>
+<p>A line is read from the source of the redirection when the handler asks for it, or
+when its <code>lines</code> or <code>chars</code> looks at it, and not before. A stream that the handler
+leaves early stands at the line after the last one read. A SYNTAX that the source
+raises for a line is raised by the method that asked for it, and any other
+condition of a stream ends the input. What the source is, is settled before the
+handler runs (<a href="classes/../native/handlers.html#r-native.handlers.input">the rule for native handlers</a>).</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_ci_source', .reader~new)
+src = .counted~new
+do command over .array~of('none', 'line', 'lines, line', 'line, line')
+  address spec_ci_source command with input using (src)
+  say command '=&gt;'.local~asked
+end
+x = .commandhandler~deregister('spec_ci_source')
+::class reader inherit CommandHandler
+::method command
+  use arg commands, caller
+  signal on syntax
+  .local~asked = ''
+  do command over commands~makeArray(', ')
+    if command = 'line' then .local~asked = .local~asked '['caller~input~lineIn']'
+    if command = 'lines' then .local~asked = .local~asked caller~input~lines
+  end
+  return 0
+syntax:
+  .local~asked = .local~asked condition('o')~code
+  return 0
+::class counted inherit InputStream
+::method init
+  expose n
+  n = 0
+::method lineIn
+  expose n
+  n = n + 1
+  if n = 4 then raise syntax 93.900 array('bad line')
+  return 'line' n
+</code></pre>
+<pre><code class="language-output">none =&gt;
+line =&gt; [line 1]
+lines, line =&gt; 1 [line 2]
+line, line =&gt; [line 3] 93.900
+</code></pre>
 <div class="rule" id="r-class.commandinput.forwarded"><a href="classes/commandinput.html#r-class.commandinput.forwarded">[class.commandinput.forwarded]</a></div>
 <p>A handler and the commands that it forwards to a native environment with
 <a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command"><code>command</code></a> share the input. A forwarded
 command reads the lines that the handler has not taken, from the first of them
 on, and a line that the handler has begun, or that its <code>lines</code> or <code>chars</code> has
-looked at, is taken. After it the handler is at the end of the input, also when
-the command read little of it or nothing: what it left is lost to the handler. A
-second forwarded command reads the same lines as the first, from their
-beginning.</p>
+looked at, is taken. A forwarded command that a program of the host runs takes all
+of them, also when it reads little or nothing: after it the handler is at the end of
+the input, and a second one reads the same lines as the first, from their beginning.
+A <a href="classes/../native/handlers.html#r-native.handlers.input">handler that native code added</a> takes the lines that it
+reads, and what it left is still there.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_ci_forwarded', .reader~new)
 do command over .array~of('cat', 'exit 5', 'read, cat', 'lines, cat', 'cat, cat')
   address spec_ci_forwarded command,
@@ -117204,6 +117260,7 @@ to the next.</p>
 <tr><td><code>FxHaltThis</code></td><td>none</td><td>asks the interpreter to halt the calling activity</td></tr>
 <tr><td><code>FxInterrupt</code></td><td>a number of milliseconds</td><td>sends SIGINT to its own process and answers <code>0</code> that many milliseconds later</td></tr>
 <tr><td><code>FxAddHandler</code></td><td>a name</td><td>adds the fixture's command handler as the environment of that name: the command <code>rc N</code> answers <code>N</code>, <code>text S</code> answers <code>S</code>, <code>none</code> answers nothing, <code>interrupt N</code> sends SIGINT to its own process and answers <code>0</code> after <code>N</code> milliseconds, <code>error N</code> and <code>failure N</code> raise that condition with the return code <code>N</code>, <code>var S</code> sets the program's variable <code>CMDVAR</code> to <code>S</code> and answers <code>0</code>, <code>address</code> answers the environment's name, <code>throw NAME</code> throws the condition <code>NAME</code> with the description <code>from the handler</code>, <code>object NAME</code> raises a condition from the Directory that is the entry <code>NAME</code> of <code>.local</code>, and any other command raises FAILURE with <code>-1</code></td></tr>
+<tr><td><code>FxAddWriter</code></td><td>a name</td><td>adds a command handler that takes redirections as the environment of that name. It works through the words of the command and answers <code>5</code>: <code>out=S</code> and <code>err=S</code> write the line <code>S</code> to the command's output and error, <code>buffer=S</code> writes <code>S</code> to the output with a line end for each <code>/</code>, <code>raise=NAME</code> raises the condition <code>NAME</code>, <code>clear</code> clears the condition that the handler holds, and <code>see</code> sends <code>SEE</code> to the entry <code>TARGET</code> of <code>.local</code></td></tr>
 <tr><td><code>FxTwin</code>, <code>FXTWIN</code></td><td>none</td><td><code>first row</code> and <code>second row</code>: two rows whose names differ only in case</td></tr>
 <tr><td><code>FxClassicJoin</code>, <code>FxClassicFail</code>, <code>FxClassicNone</code>, <code>FxClassicInterrupt</code></td><td>strings</td><td>the classic functions below, as rows of the package</td></tr>
 </tbody></table>
@@ -117756,7 +117813,7 @@ say rxfuncquery('n1zqqq') rxfuncdrop('n1zqqq') rxfuncquery('n1zqqq')
 1 1 1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="native-routines-and-methods"><a class="header" href="#native-routines-and-methods">Native routines and methods</a></h1>
-<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-95">D95</a>, <a href="native/../deviations.html#deviation-173">D173</a>, <a href="native/../deviations.html#deviation-297">D297</a></p>
+<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-95">D95</a>, <a href="native/../deviations.html#deviation-173">D173</a>, <a href="native/../deviations.html#deviation-297">D297</a>, <a href="native/../deviations.html#deviation-324">D324</a>, <a href="native/../deviations.html#deviation-327">D327</a>, <a href="native/../deviations.html#deviation-329">D329</a>, <a href="native/../deviations.html#deviation-330">D330</a></p>
 <p>A routine or method of a library with a package entry declares the types of
 its arguments and of its result. The interpreter converts each argument to its
 type before the code runs, and converts the result back to a Rexx object after
@@ -118006,6 +118063,45 @@ syntax: o = condition('o')
 2001 =&gt; 98.941 2.1
 41001 =&gt; 41.1
 101027 =&gt; 98.941 101.27
+</code></pre>
+<div class="rule" id="r-native.calls.raise.omitted"><a href="native/calls.html#r-native.calls.raise.omitted">[native.calls.raise.omitted]</a></div>
+<p>A substitution that the code leaves out has an empty place in <code>ADDITIONAL</code>, as an item
+that the array of <code>RAISE SYNTAX</code> leaves out has, and is a null string in the error's
+message.</p>
+<pre><code class="language-rexx">do k = 1 to 4
+  call one k
+end
+exit
+one:
+  signal on syntax
+  select case arg(1)
+    when 1 then call fxraisetwo 'a', 'b'
+    when 2 then call fxraisetwo 'a'
+    when 3 then call fxraisetwo , 'b'
+    when 4 then call fxraisetwo
+  end
+syntax:
+  told = condition('o')~additional
+  say condition('o')~code told~size told~hasIndex(1) told~hasIndex(2)
+  return
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">88.907 2 1 1
+88.907 2 1 0
+88.907 2 0 1
+88.907 2 0 0
+</code></pre>
+<div class="rule" id="r-native.calls.raise.omitted.deviation.329"><a href="native/calls.html#r-native.calls.raise.omitted.deviation.329">[native.calls.raise.omitted.deviation.329]</a> <a class="deviation-link" href="native/../deviations.html#deviation-329">Deviation 329</a></div>
+<p>The <code>items</code> of that array counts the substitutions that are there. ooRexx counts the
+empty places too.</p>
+<pre><code class="language-rexx">signal on syntax
+call fxraisetwo 'a'
+syntax:
+  told = condition('o')~additional
+  say told~items told~allItems~items
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">1 1
 </code></pre>
 <div class="rule" id="r-native.calls.condition"><a href="native/calls.html#r-native.calls.condition">[native.calls.condition]</a></div>
 <p>A routine may raise a condition by name, with a description and an extra
@@ -118310,15 +118406,44 @@ h: say 'handler'; return
 <pre><code class="language-output">x Array
 </code></pre>
 <div class="rule" id="r-native.calls.condition-object.place"><a href="native/calls.html#r-native.calls.condition-object.place">[native.calls.condition-object.place]</a></div>
-<p>A condition that a native routine or method raises, or that a method or routine
-without Rexx code that it called raises, arose in the native code. While the
-routine or method holds it, the condition object's <code>PACKAGE</code> and <code>PROGRAM</code> are
-those of the package whose <code>EXTERNAL</code> directive declares the native code, and
-it has no <code>POSITION</code>, as native code has no line. Once the call returns with a
-<code>SYNTAX</code> condition, the condition is the caller's: the three entries are those
-of the clause that made the call. Native code that no directive declares, such
-as a routine that <code>loadExternalRoutine</code> answers, has its caller's from the
-start.</p>
+<p>A condition that a native routine or method raises, or that a method of the class
+library that it called raises, arose in the native code. While the routine or
+method holds it, the condition object's <code>PACKAGE</code> and <code>PROGRAM</code> are those of the
+package whose <code>EXTERNAL</code> directive declares the native code, and it has no
+<code>POSITION</code>, as native code has no line. Once the call returns with a <code>SYNTAX</code> or
+thrown condition, the condition is the caller's: the three entries are those of
+the clause that made the call, or, where other native code made it, of the clause
+that called that code. Native code that no directive declares, such as a routine
+that <code>loadExternalRoutine</code> answers, has its caller's from the start.</p>
+<pre><code class="language-rexx">o = .n8zqp~new
+r = .context~package~findRoutine('FXRAISE')
+p = .context~package
+say 'library' entry(.array~new, 'put', 'POSITION') (entry(.array~new, 'put', 'PACKAGE') == p)
+say 'method' entry(o, 'bad', 'POSITION') (entry(o, 'bad', 'PACKAGE') == p)
+say 'routine' entry(r, 'call', 'POSITION') (entry(r, 'call', 'PACKAGE') == p)
+signal on syntax
+x = entry(o)
+syntax: say 'caller' condition('o')~position
+::requires 'specfixture' LIBRARY
+::routine entry external 'LIBRARY specfixture FxSendEntry'
+::class n8zqp
+::method bad external 'LIBRARY specfixture FxMethodRaise'
+</code></pre>
+<pre><code class="language-output">library (none) 1
+method 5 1
+routine 6 1
+caller 8
+</code></pre>
+<div class="rule" id="r-native.calls.condition-object.place.deviation.330"><a href="native/calls.html#r-native.calls.condition-object.place.deviation.330">[native.calls.condition-object.place.deviation.330]</a> <a class="deviation-link" href="native/../deviations.html#deviation-330">Deviation 330</a></div>
+<p>That holds however the native code made the call. ooRexx's condition object has none
+of the three entries where native code calls a native routine with <code>CallRoutine</code>.</p>
+<pre><code class="language-rexx">r = .context~package~findRoutine('FXRAISE')
+c = fxcallcondition(r, .array~of('told'))
+say c~code c~position (c~package == .context~package) (c~program == .context~package~name)
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">40.900 2 1 1
+</code></pre>
 <div class="rule" id="r-native.calls.condition-object.shared"><a href="native/calls.html#r-native.calls.condition-object.shared">[native.calls.condition-object.shared]</a></div>
 <p>The object that <code>GetConditionInfo</code> gives a routine is the condition object
 itself. What the routine puts into it, replaces or removes stays so when a
@@ -118636,6 +118761,37 @@ say 'still running'
 </code></pre>
 <pre><code class="language-output">fine / no result / condition 40.900
 still running
+</code></pre>
+<div class="rule" id="r-native.calls.send.deviation.324"><a href="native/calls.html#r-native.calls.send.deviation.324">[native.calls.send.deviation.324]</a> <a class="deviation-link" href="native/../deviations.html#deviation-324">Deviation 324</a></div>
+<p>A condition that a message raises is held for the native code also where a SIGNAL
+ON trap of the code that called it takes the condition. The native code runs on to
+its return, so that it can release what it holds, and the trap takes the condition
+that is held then. ooRexx leaves the native code at the message for any condition
+but SYNTAX: nothing after the message runs, and memory or a lock that the code
+holds is not released.</p>
+<pre><code class="language-rexx">o = .n5zqs~new
+call go
+say o~sent
+exit
+go:
+  signal on halt
+  say o~steps('ss', 'V', o, 'STOP')
+  return
+halt:
+  say condition('c') condition('d')
+  return
+::requires 'specfixture' LIBRARY
+::class n5zqs
+::attribute sent
+::method init
+  self~sent = 0
+::method steps external 'LIBRARY specfixture FxSteps'
+::method stop
+  self~sent += 1
+  raise halt description ('message' self~sent) return
+</code></pre>
+<pre><code class="language-output">HALT message 2
+2
 </code></pre>
 <div class="rule" id="r-native.calls.send.scope"><a href="native/calls.html#r-native.calls.send.scope">[native.calls.send.scope]</a></div>
 <p><code>SendMessageScoped</code> starts the method search at a class, as <code>~name:class</code> does.
@@ -119185,6 +119341,107 @@ a = fxnewarray(0); a[2, 2] = 'x'; say a~dimension
 <pre><code class="language-output">0 0 0 1
 1 3 0
 2
+</code></pre>
+<div class="rule" id="r-native.calls.wrong-object"><a href="native/calls.html#r-native.calls.wrong-object">[native.calls.wrong-object]</a></div>
+<p>A native routine may ask for an entry of a <code>StringTable</code> or a <code>Directory</code>, or
+for the state of a <code>Supplier</code>. Every request of this kind names the class of
+the object that it works on, an object of a subclass included, and the six
+requests for a <code>StringTable</code> or a <code>Directory</code> also take the other hashed
+collections. An object of any other class raises <code>SYNTAX 98.901</code> in the
+routine, and none of its methods runs.</p>
+<pre><code class="language-rexx">do name over .array~of('StringTablePut', 'StringTableAt', 'StringTableRemove',,
+    'DirectoryPut', 'DirectoryAt', 'DirectoryRemove', 'SupplierItem',,
+    'SupplierIndex', 'SupplierAvailable', 'SupplierNext')
+  call try name, .n6zqw~new
+end
+call try 'DirectoryAt', .array~of('one')
+call try 'DirectoryPut', .table~new
+call try 'SupplierItem', .array~of('one')~supplier
+exit
+try:
+  signal on syntax
+  say arg(1) fxrequest(arg(1), arg(2))
+  return
+syntax:
+  say arg(1) condition('o')~code
+  return
+::requires 'specfixture' LIBRARY
+::class n6zqw
+::method unknown
+  say 'ran' arg(1)
+</code></pre>
+<pre><code class="language-output">StringTablePut 98.901
+StringTableAt 98.901
+StringTableRemove 98.901
+DirectoryPut 98.901
+DirectoryAt 98.901
+DirectoryRemove 98.901
+SupplierItem 98.901
+SupplierIndex 98.901
+SupplierAvailable 98.901
+SupplierNext 98.901
+DirectoryAt 98.901
+DirectoryPut done
+SupplierItem one
+</code></pre>
+<div class="rule" id="r-native.calls.deviation.327"><a href="native/calls.html#r-native.calls.deviation.327">[native.calls.deviation.327]</a> <a class="deviation-link" href="native/../deviations.html#deviation-327">Deviation 327</a></div>
+<p>The same holds for each request that works on an array, a stem, a package, a
+method, a routine or a variable reference: an object of another class raises
+<code>SYNTAX 98.901</code> (<a href="native/calls.html#r-native.calls.wrong-object">the rule for collections</a>). ooRexx
+does not look at the class, and crashes or answers what it finds in the memory
+of the object. The example is not run on ooRexx.</p>
+<pre><code class="language-rexx no-oracle">do name over .array~of('ArrayPut', 'ArrayAt', 'ArrayAppend',,
+    'ArrayAppendString', 'ArraySize', 'ArrayItems', 'ArrayDimension',,
+    'SetStemElement', 'GetStemElement', 'DropStemElement',,
+    'SetStemArrayElement', 'GetStemArrayElement', 'DropStemArrayElement',,
+    'GetAllStemElements', 'GetStemValue', 'GetPackageRoutines',,
+    'GetPackagePublicRoutines', 'GetPackageClasses', 'GetPackagePublicClasses',,
+    'GetPackageMethods', 'FindPackageClass', 'GetRoutinePackage',,
+    'GetMethodPackage', 'VariableReferenceName', 'VariableReferenceValue',,
+    'SetVariableReferenceValue')
+  call try name, .n7zqw~new
+end
+call try 'ArrayItems', .array~of('one', 'two')
+exit
+try:
+  signal on syntax
+  say arg(1) fxrequest(arg(1), arg(2))
+  return
+syntax:
+  say arg(1) condition('o')~code
+  return
+::requires 'specfixture' LIBRARY
+::class n7zqw
+::method unknown
+  say 'ran' arg(1)
+</code></pre>
+<pre><code class="language-output">ArrayPut 98.901
+ArrayAt 98.901
+ArrayAppend 98.901
+ArrayAppendString 98.901
+ArraySize 98.901
+ArrayItems 98.901
+ArrayDimension 98.901
+SetStemElement 98.901
+GetStemElement 98.901
+DropStemElement 98.901
+SetStemArrayElement 98.901
+GetStemArrayElement 98.901
+DropStemArrayElement 98.901
+GetAllStemElements 98.901
+GetStemValue 98.901
+GetPackageRoutines 98.901
+GetPackagePublicRoutines 98.901
+GetPackageClasses 98.901
+GetPackagePublicClasses 98.901
+GetPackageMethods 98.901
+FindPackageClass 98.901
+GetRoutinePackage 98.901
+GetMethodPackage 98.901
+VariableReferenceName 98.901
+VariableReferenceValue 98.901
+SetVariableReferenceValue 98.901
+ArrayItems 2
 </code></pre>
 <div class="rule" id="r-native.calls.released"><a href="native/calls.html#r-native.calls.released">[native.calls.released]</a></div>
 <p>An object that a message sent by a native routine answers is held until the
@@ -120152,6 +120409,7 @@ the thread goes on naming that activity alone. Once the program has ended, a
 request that names a thread on which an activity it started ran native code
 answers 1. ooRexx answers 0 to <code>RexxSetHalt</code> there, and halts nothing either.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="command-handlers"><a class="header" href="#command-handlers">Command handlers</a></h1>
+<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-324">D324</a>, <a href="native/../deviations.html#deviation-329">D329</a></p>
 <p>Native code may add a command environment of its own: a handler that runs the
 commands a program sends to that environment's name. What a command is, and
 how its return code and conditions reach the program, is stated for every
@@ -120226,6 +120484,72 @@ after 5
 FAILURE failure 7 7
 after 7
 </code></pre>
+<div class="rule" id="r-native.handlers.escalated"><a href="native/handlers.html#r-native.handlers.escalated">[native.handlers.escalated]</a></div>
+<p>Where <code>::OPTIONS</code> turns <a href="native/handlers.html#r-native.handlers.condition">a condition that a handler
+raises</a> into a SYNTAX error
+(<a href="native/../directives/options.html#r-dir.options.condition">rule</a>), the error's <code>ADDITIONAL</code> holds the
+objects that the handler gave: the description, and for ERROR and FAILURE the return
+code after it. One that the handler leaves out has an empty place in the array, and is
+a null string in the error's message.</p>
+<pre><code class="language-rexx">call fxaddwriter 'N5ZQE'
+do command over 'raise=ERROR/told/7', 'raise=ERROR/told', 'raise=ERROR//7', 'raise=ERROR',,
+    'raise=FAILURE/told', 'raise=NOTREADY/told', 'raise=NOTREADY', 'raise=NOSTRING',,
+    'raise=LOSTDIGITS'
+  call one command
+end
+exit
+one:
+  signal on syntax
+  address n5zqe arg(1)
+  return
+syntax:
+  told = condition('o')
+  line = arg(1) '=&gt;' told~code
+  do i = 1 to told~additional~size
+    if told~additional~hasIndex(i) then line = line '['told~additional[i]']'
+    else line = line 'none'
+  end
+  say line
+  return
+::requires 'specfixture' LIBRARY
+::options error syntax failure syntax notready syntax nostring syntax lostdigits syntax
+</code></pre>
+<pre><code class="language-output">raise=ERROR/told/7 =&gt; 98.970 [told] [7]
+raise=ERROR/told =&gt; 98.970 [told] none
+raise=ERROR//7 =&gt; 98.970 none [7]
+raise=ERROR =&gt; 98.970 none none
+raise=FAILURE/told =&gt; 98.971 [told] none
+raise=NOTREADY/told =&gt; 98.974 [told]
+raise=NOTREADY =&gt; 98.974 none
+raise=NOSTRING =&gt; 98.973 none
+raise=LOSTDIGITS =&gt; 98.972 none
+</code></pre>
+<pre><code class="language-rexx">x = .commandhandler~register('n6zqe', .n6zqe~new)
+signal on syntax
+address n6zqe 'go'
+syntax: say condition('o')~code condition('o')~additional[2]~class~id
+::class n6zqe inherit CommandHandler
+::method command
+  use arg command, context
+  return context~raiseError(.array~of(1))
+::options error syntax
+</code></pre>
+<pre><code class="language-output">98.970 Array
+</code></pre>
+<div class="rule" id="r-native.handlers.escalated.deviation.329"><a href="native/handlers.html#r-native.handlers.escalated.deviation.329">[native.handlers.escalated.deviation.329]</a> <a class="deviation-link" href="native/../deviations.html#deviation-329">Deviation 329</a></div>
+<p>The <code>items</code> of that array counts the objects that are there. ooRexx counts the empty
+places too.</p>
+<pre><code class="language-rexx">call fxaddwriter 'N7ZQE'
+signal on syntax
+address n7zqe 'raise=ERROR/told'
+syntax:
+  told = condition('o')~additional
+  say told~items told~allItems~items
+::requires 'specfixture' LIBRARY
+::options error syntax
+</code></pre>
+<pre><code class="language-output">1 1
+</code></pre>
 <div class="rule" id="r-native.handlers.context"><a href="native/handlers.html#r-native.handlers.context">[native.handlers.context]</a></div>
 <p>The handler receives the name of the environment as the program names it:
 the name of an ADDRESS that writes a symbol is in capitals, and the name of an
@@ -120241,6 +120565,251 @@ address value 'n4zq'
 <pre><code class="language-output">N4ZQ
 n4zq
 0 hello
+</code></pre>
+<div class="rule" id="r-native.handlers.redirected"><a href="native/handlers.html#r-native.handlers.redirected">[native.handlers.redirected]</a></div>
+<p>A handler that takes redirections writes lines to the output and the error of
+<a href="native/../instructions/address.html#r-instr.address.with.using">ADDRESS ... WITH</a>, one at a time or as a buffer that
+is split into lines. The target of a stream has each line when the handler's write
+returns, so that code which the handler runs can see it, and lines for two targets
+arrive in the order in which the handler wrote them. A part line at the end of a
+buffer waits for the next write or for the end of the command, and a target that is
+also the input has its lines <a href="native/../instructions/address.html#r-instr.address.with.same">at the end</a>.</p>
+<pre><code class="language-rexx">call fxaddwriter 'N4ZQW'
+.local~target = .keeper~new
+address n4zqw 'out=one see buffer=two/thr see buffer=ee/four see out=five see',
+  with output using (.local~target)
+say rc .local~target~lines
+::class keeper inherit OutputStream
+::attribute lines
+::method init
+  self~lines = ''
+::method lineOut
+  use arg line
+  self~lines = self~lines line
+::method see
+  say 'seen' self~lines
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">seen  one
+seen  one two
+seen  one two three
+seen  one two three four five
+5  one two three four five
+</code></pre>
+<pre><code class="language-rexx">call fxaddwriter 'N8ZQW'
+.local~seen = .array~new
+address n8zqw 'out=1 err=2 buffer=3/4/ err=5 out=6',
+  with output using (.named~new('out')) error using (.named~new('err'))
+say .seen~makestring('l', ' ')
+::class named inherit OutputStream
+::method init
+  expose name
+  use arg name
+::method lineOut
+  expose name
+  .seen~append(name':'arg(1))
+  return 0
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">out:1 err:2 out:3 out:4 err:5 out:6
+</code></pre>
+<div class="rule" id="r-native.handlers.input"><a href="native/handlers.html#r-native.handlers.input">[native.handlers.input]</a></div>
+<p>A handler that takes redirections reads the input a line at a time, or all lines
+that are left as one buffer in which each ends with the line end of the system. The
+interpreter reads a line from the source only when the handler asks for it, so that
+a stream which the handler leaves early stands at the line after the last one read.
+What the source is, is settled before the handler runs: a collection gives the items
+that it had then, and a stem the tails up to the <code>stem.0</code> of that moment, each with
+the value that it has when it is read.</p>
+<pre><code class="language-rexx">call fxaddwriter 'N4ZQI'
+src = .n4zqs~new
+address n4zqi 'out=start in in out=stop' with input using (src) output using (src)
+address n4zqi 'rest in' with input using (src) output using (src)
+s.0 = 2; s.1 = 'c'; s.2 = 'd'
+.local~list = .array~of('a', 'b')
+.local~stem = .stem~new
+.local~target = .n4zqt~new
+address n4zqi 'in see in in' with input using (.local~list) output using (.local~target)
+.local~stem = s.
+address n4zqi 'in see in in' with input stem s. output using (.local~target)
+::class n4zqs inherit InputOutputStream
+::method init
+  expose n
+  n = 0
+::method lineIn
+  expose n
+  n = n + 1
+  say 'asked' n
+  if n &gt; 4 then raise notready return ''
+  return 'line' n
+::method lineOut
+  say arg(1)
+  return 0
+::class n4zqt inherit OutputStream
+::method lineOut
+  say arg(1)
+  return 0
+::method see
+  .local~list[2] = 'changed'
+  .local~list~append('more')
+  .local~stem[2] = 'changed'
+  .local~stem[0] = 3
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">asked 1
+asked 2
+start
+in=line 1
+in=line 2
+stop
+asked 3
+asked 4
+asked 5
+rest=line 3/line 4/
+in=nothing
+in=a
+in=b
+in=nothing
+in=c
+in=changed
+in=nothing
+</code></pre>
+<div class="rule" id="r-native.handlers.input.condition"><a href="native/handlers.html#r-native.handlers.input.condition">[native.handlers.input.condition]</a></div>
+<p>A SYNTAX that the source raises for a line is held for the handler like one that
+<a href="native/calls.html#r-native.calls.send">a message it sends</a> raises, and the read answers no line. A
+condition that a stream raises ends the input; a SYNTAX among them is held, and
+the others, NOTREADY at the end of the stream among them, are not told. An item of
+a collection that has no string raises its SYNTAX for that item alone, and a read of
+all lines then answers none.</p>
+<pre><code class="language-rexx">call fxaddwriter 'N4ZQJ'
+call one 'in in in', .n4zqb~new('SYNTAX')
+call one 'in in clear in', .n4zqb~new('SYNTAX')
+call one 'rest', .n4zqb~new('SYNTAX')
+call one 'in in in', .n4zqb~new('HALT')
+call one 'in in in', .array~of('a', .n4zqo~new, 'c')
+call one 'rest clear in', .array~of('a', .n4zqo~new, 'c')
+exit
+one:
+  signal on syntax
+  read = .array~new
+  rc = 'none'
+  address n4zqj arg(1) with input using (arg(2)) output using (read)
+  say arg(1) '=&gt;' read~makestring('l', ' ') 'rc' rc
+  return
+syntax:
+  say arg(1) '=&gt;' read~makestring('l', ' ') condition('o')~code
+  return
+::class n4zqb inherit InputStream
+::method init
+  expose kind n
+  use arg kind
+  n = 0
+::method lineIn
+  expose kind n
+  n = n + 1
+  if n = 2 then do
+    if kind = 'SYNTAX' then raise syntax 93.900 array('bad line')
+    raise halt return 'lost'
+  end
+  return 'line' n
+::class n4zqo
+::method makeString
+  raise syntax 93.901 array(1)
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">in in in =&gt; in=line 1 in=nothing in=nothing 93.900
+in in clear in =&gt; in=line 1 in=nothing in=nothing rc 5
+rest =&gt; rest=line 1/ 93.900
+in in in =&gt; in=line 1 in=nothing in=nothing rc 5
+in in in =&gt; in=a in=nothing in=c 93.901
+rest clear in =&gt; rest=nothing in=c rc 5
+</code></pre>
+<div class="rule" id="r-native.handlers.redirected.condition"><a href="native/handlers.html#r-native.handlers.redirected.condition">[native.handlers.redirected.condition]</a></div>
+<p>A SYNTAX that a target raises for a line is held for the handler like one that
+<a href="native/calls.html#r-native.calls.send">a message it sends</a> raises. The handler can clear it, a
+condition that comes later replaces it, and the lines that the handler writes after
+it still reach their targets, but those behind it in the same buffer do not. Any
+other condition that a trap of the code which sent the command takes is raised there
+once the handler has returned, whatever the handler raises or answers, and no line
+that it writes later reaches a target.</p>
+<pre><code class="language-rexx">call fxaddwriter 'N4ZQW'
+do command over 'out=bad', 'out=bad out=x err=y', 'out=bad raise=HALT',,
+    'out=bad clear out=x', 'buffer=bad/x out=y', 'out=user', 'out=user out=x raise=HALT'
+  call one command
+end
+exit
+one:
+  signal on any
+  lines = .array~new
+  target = .target~new(lines)
+  rc = 'none'
+  address n4zqw arg(1) with output using (target) error using (lines)
+  say arg(1) '=&gt;' rc lines~makestring('l', ' ')
+  return
+any: say arg(1) '=&gt;' condition('c') rc lines~makestring('l', ' ')
+  return
+::class target inherit OutputStream
+::method init
+  expose lines
+  use arg lines
+::method lineOut
+  expose lines
+  use arg line
+  lines~append(line)
+  if line = 'bad' then raise syntax 93.900 array('bad line')
+  if line = 'user' then raise user full return 1
+  return 0
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">out=bad =&gt; SYNTAX 93 bad
+out=bad out=x err=y =&gt; SYNTAX 93 bad x y
+out=bad raise=HALT =&gt; HALT 5 bad
+out=bad clear out=x =&gt; 5 bad x
+buffer=bad/x out=y =&gt; SYNTAX 93 bad y
+out=user =&gt; USER FULL none user
+out=user out=x raise=HALT =&gt; USER FULL none user
+</code></pre>
+<div class="rule" id="r-native.handlers.redirected.deviation.324"><a href="native/handlers.html#r-native.handlers.redirected.deviation.324">[native.handlers.redirected.deviation.324]</a> <a class="deviation-link" href="native/../deviations.html#deviation-324">Deviation 324</a></div>
+<p>A condition that a handler raises stays raised when the handler then reads or
+writes a line of the redirections: the trap or the report of the code that sent the
+command gets it once the handler has returned. ooRexx drops it at the read or the
+write, unless it is a SYNTAX, and nothing tells the program or the handler. A
+condition that a trap takes at a read or a write (<a href="native/handlers.html#r-native.handlers.redirected.condition">the condition
+rule</a>) lets the handler run to its return,
+as <a href="native/calls.html#r-native.calls.send.deviation.324">one that a message raises</a> does, where ooRexx
+leaves the handler at once.</p>
+<pre><code class="language-rexx">call fxaddwriter 'N5ZQW'
+.local~target = .n5zqt~new
+do command over 'raise=HALT out=x', 'raise=USER_X err=x', 'raise=HALT buffer=x', 'out=user see',,
+    'in see'
+  call one command
+end
+exit
+one:
+  signal on any
+  rc = 'none'
+  address n5zqw arg(1) with input using (.array~of(.object)),
+    output using (.local~target) error using (.array~new)
+  say arg(1) '=&gt;' rc
+  return
+any:
+  say arg(1) '=&gt;' condition('c') rc
+  return
+::class n5zqt inherit OutputStream
+::method lineOut
+  if arg(1) = 'user' then raise user full return 1
+  return 0
+::method see
+  say 'seen'
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">raise=HALT out=x =&gt; HALT 5
+raise=USER_X err=x =&gt; USER_X 5
+raise=HALT buffer=x =&gt; HALT 5
+seen
+out=user see =&gt; USER FULL none
+seen
+in see =&gt; NOSTRING none
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="the-header-files"><a class="header" href="#the-header-files">The header files</a></h1>
 <p class="references">rexxref: Rexx C++ Application Programming Interfaces</p>
@@ -166965,7 +167534,7 @@ the null string, as that of any other error of such a host's calls has
 (<a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.296">rule</a>). ooRexx's object
 has no <code>PROGRAM</code> entry there, and the null string for the others, such as a
 <code>CallProgram</code> that finds no program. Ruled by the owner on 2026-12-27.</p>
-<p class="deviation-uses">Stated in <a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.296"><code>cond.information.object.unpositioned.deviation.296</code></a>.</p>
+<p class="deviation-uses">Stated in <a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.296"><code>cond.information.object.unpositioned.deviation.296</code></a>. Cited in <a href="deviations.html#deviation-330">Deviation 330</a>.</p>
 <h2 id="deviation-297"><a class="header" href="#deviation-297">297. A condition that a host raises itself</a></h2>
 <p>A condition that a host raises by name with <code>RaiseCondition</code>, with no Rexx code
 and no native routine running, is held until the host clears it, so that
@@ -167226,6 +167795,18 @@ error, though it stays after a <code>define</code>, a <code>delete</code> and a 
 instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
 owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="classes/methods.html#r-class.methods.deviation.323"><code>class.methods.deviation.323</code></a>.</p>
+<h2 id="deviation-324"><a class="header" href="#deviation-324">324. A condition while native code runs</a></h2>
+<p>Native code that sends a message, or reads or writes a line of a redirection, runs on
+to its return when that raises a condition other than SYNTAX which a SIGNAL ON trap of the
+calling code takes (<a href="native/calls.html#r-native.calls.send.deviation.324">rule</a>). It can release what
+it holds, and the trap takes the condition afterwards. ooRexx leaves the native code
+at once. A condition other than SYNTAX that a command handler raises stays raised
+when the handler then reads or writes a line of the redirections
+(<a href="native/handlers.html#r-native.handlers.redirected.deviation.324">rule</a>), as it does when the handler
+sends a message. ooRexx drops it there and tells nobody, so a handler that raises
+ERROR with a return code and then writes its message leaves RC 0
+(upstream bug #2361). Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="native/calls.html#r-native.calls.send.deviation.324"><code>native.calls.send.deviation.324</code></a>, <a href="native/handlers.html#r-native.handlers.redirected.deviation.324"><code>native.handlers.redirected.deviation.324</code></a>.</p>
 <h2 id="deviation-325"><a class="header" href="#deviation-325">325. A long message from a pipe on Windows</a></h2>
 <p>On Windows, a stream reads a message of any length whole from a named pipe that
 is opened by the name of a machine, as <code>\\server\pipe\name</code>
@@ -167240,18 +167821,47 @@ answer 0 for such a message and lose its start too, and on a stream opened with
 <p>The array that <code>allItems</code> of a <code>Directory</code> answers holds <code>.nil</code> for a method that
 returns nothing (<a href="classes/directory.html#r-class.directory.makearray.deviation.326">rule</a>), as <code>at</code> and the
 supplier answer. ooRexx leaves its place in the array empty. The array's <code>items</code>
-counts that place, but <code>hasIndex</code> answers 0 for it and a DO OVER leaves it out. Ruled
-by the owner on 2026-12-31 (#2311).</p>
+counts that place, but <code>hasIndex</code> answers 0 for it and a DO OVER leaves it out
+(upstream bug #2362). Ruled by the owner on 2026-12-31 (#2311).</p>
 <p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.326"><code>class.directory.makearray.deviation.326</code></a>.</p>
+<h2 id="deviation-327"><a class="header" href="#deviation-327">327. A native request on an object of another class</a></h2>
+<p>36 requests of the native API work on an object of one class. An object of
+another class raises <code>SYNTAX 98.901</code> in each of them. ooRexx checks the class in
+the ten requests for a string table, a directory and a supplier. In the other 26,
+which work on an array, a stem, a package, a method, a routine or a variable
+reference (<a href="native/calls.html#r-native.calls.deviation.327">rule</a>), it does not, and crashes or
+answers what it finds in the object's memory. Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="native/calls.html#r-native.calls.deviation.327"><code>native.calls.deviation.327</code></a>.</p>
 <h2 id="deviation-328"><a class="header" href="#deviation-328">328. CHARIN after CHARS on an unbuffered stream</a></h2>
 <p>On a transient stream that is opened with <code>NOBUFFER</code>, such as a named pipe, a
 CHARIN after CHARS or LINES returns the characters that were sent, in order
 (<a href="builtins/charin.html#r-bif.charin.deviation.328">rule</a>), as it does on a buffered stream and as
 CHARINs of one character do in ooRexx too. In ooRexx a CHARIN of two or more
 characters returns the first one, then one that was never sent, and loses the
-last one that it was asked for. It does so on Linux and on Windows. Ruled by the
-owner on 2026-12-31.</p>
+last one that it was asked for. It does so on Linux and on Windows (upstream bug
+#2363). Ruled by the owner on 2026-12-31.</p>
 <p class="deviation-uses">Stated in <a href="builtins/charin.html#r-bif.charin.deviation.328"><code>bif.charin.deviation.328</code></a>.</p>
+<h2 id="deviation-329"><a class="header" href="#deviation-329">329. The items of ADDITIONAL that native code leaves out</a></h2>
+<p><code>items</code> of the <code>ADDITIONAL</code> array counts only what is there, where native code raises a
+SYNTAX error and leaves a substitution out
+(<a href="native/calls.html#r-native.calls.raise.omitted.deviation.329">rule</a>), and where <code>::OPTIONS</code> makes a
+SYNTAX error of a command handler's condition that has no description or no return code
+(<a href="native/handlers.html#r-native.handlers.escalated.deviation.329">rule</a>). ooRexx counts the empty places too,
+though <code>hasIndex</code> answers 0 for them and <code>allItems</code> leaves them out (upstream bug
+#2364). Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="native/calls.html#r-native.calls.raise.omitted.deviation.329"><code>native.calls.raise.omitted.deviation.329</code></a>, <a href="native/handlers.html#r-native.handlers.escalated.deviation.329"><code>native.handlers.escalated.deviation.329</code></a>.</p>
+<h2 id="deviation-330"><a class="header" href="#deviation-330">330. The place of a condition from a native routine that native code called</a></h2>
+<p>A <code>SYNTAX</code> or thrown condition that leaves a native routine is placed at the clause of
+Rexx code that runs, also where native code called the routine with <code>CallRoutine</code> and
+holds the condition (<a href="native/calls.html#r-native.calls.condition-object.place.deviation.330">rule</a>).
+ooRexx's condition object has no <code>POSITION</code>, <code>PROGRAM</code> or <code>PACKAGE</code> there, though it has
+them where the native code sends the same routine <code>CALL</code>, and <code>DecodeConditionInfo</code>
+gives a null pointer for the program (upstream bug #2365). Where a native method that
+<code>start</code> began raises the condition, and no Rexx code runs, <code>PROGRAM</code> is the null string,
+as for a method of the class library
+(<a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.330">rule</a>). ooRexx's object has no
+<code>PROGRAM</code> then, as in <a href="deviations.html#deviation-296">Deviation 296</a>. Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.330"><code>cond.information.object.unpositioned.deviation.330</code></a>, <a href="native/calls.html#r-native.calls.condition-object.place.deviation.330"><code>native.calls.condition-object.place.deviation.330</code></a>.</p>
 
                     </main>
 

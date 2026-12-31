@@ -2745,7 +2745,7 @@ the null string, as that of any other error of such a host's calls has
 (<a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.296">rule</a>). ooRexx's object
 has no <code>PROGRAM</code> entry there, and the null string for the others, such as a
 <code>CallProgram</code> that finds no program. Ruled by the owner on 2026-12-27.</p>
-<p class="deviation-uses">Stated in <a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.296"><code>cond.information.object.unpositioned.deviation.296</code></a>.</p>
+<p class="deviation-uses">Stated in <a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.296"><code>cond.information.object.unpositioned.deviation.296</code></a>. Cited in <a href="#deviation-330">Deviation 330</a>.</p>
 <h2 id="deviation-297"><a class="header" href="#deviation-297">297. A condition that a host raises itself</a></h2>
 <p>A condition that a host raises by name with <code>RaiseCondition</code>, with no Rexx code
 and no native routine running, is held until the host clears it, so that
@@ -3006,6 +3006,18 @@ error, though it stays after a <code>define</code>, a <code>delete</code> and a 
 instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
 owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="classes/methods.html#r-class.methods.deviation.323"><code>class.methods.deviation.323</code></a>.</p>
+<h2 id="deviation-324"><a class="header" href="#deviation-324">324. A condition while native code runs</a></h2>
+<p>Native code that sends a message, or reads or writes a line of a redirection, runs on
+to its return when that raises a condition other than SYNTAX which a SIGNAL ON trap of the
+calling code takes (<a href="native/calls.html#r-native.calls.send.deviation.324">rule</a>). It can release what
+it holds, and the trap takes the condition afterwards. ooRexx leaves the native code
+at once. A condition other than SYNTAX that a command handler raises stays raised
+when the handler then reads or writes a line of the redirections
+(<a href="native/handlers.html#r-native.handlers.redirected.deviation.324">rule</a>), as it does when the handler
+sends a message. ooRexx drops it there and tells nobody, so a handler that raises
+ERROR with a return code and then writes its message leaves RC 0
+(upstream bug #2361). Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="native/calls.html#r-native.calls.send.deviation.324"><code>native.calls.send.deviation.324</code></a>, <a href="native/handlers.html#r-native.handlers.redirected.deviation.324"><code>native.handlers.redirected.deviation.324</code></a>.</p>
 <h2 id="deviation-325"><a class="header" href="#deviation-325">325. A long message from a pipe on Windows</a></h2>
 <p>On Windows, a stream reads a message of any length whole from a named pipe that
 is opened by the name of a machine, as <code>\\server\pipe\name</code>
@@ -3020,18 +3032,47 @@ answer 0 for such a message and lose its start too, and on a stream opened with
 <p>The array that <code>allItems</code> of a <code>Directory</code> answers holds <code>.nil</code> for a method that
 returns nothing (<a href="classes/directory.html#r-class.directory.makearray.deviation.326">rule</a>), as <code>at</code> and the
 supplier answer. ooRexx leaves its place in the array empty. The array's <code>items</code>
-counts that place, but <code>hasIndex</code> answers 0 for it and a DO OVER leaves it out. Ruled
-by the owner on 2026-12-31 (#2311).</p>
+counts that place, but <code>hasIndex</code> answers 0 for it and a DO OVER leaves it out
+(upstream bug #2362). Ruled by the owner on 2026-12-31 (#2311).</p>
 <p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.makearray.deviation.326"><code>class.directory.makearray.deviation.326</code></a>.</p>
+<h2 id="deviation-327"><a class="header" href="#deviation-327">327. A native request on an object of another class</a></h2>
+<p>36 requests of the native API work on an object of one class. An object of
+another class raises <code>SYNTAX 98.901</code> in each of them. ooRexx checks the class in
+the ten requests for a string table, a directory and a supplier. In the other 26,
+which work on an array, a stem, a package, a method, a routine or a variable
+reference (<a href="native/calls.html#r-native.calls.deviation.327">rule</a>), it does not, and crashes or
+answers what it finds in the object's memory. Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="native/calls.html#r-native.calls.deviation.327"><code>native.calls.deviation.327</code></a>.</p>
 <h2 id="deviation-328"><a class="header" href="#deviation-328">328. CHARIN after CHARS on an unbuffered stream</a></h2>
 <p>On a transient stream that is opened with <code>NOBUFFER</code>, such as a named pipe, a
 CHARIN after CHARS or LINES returns the characters that were sent, in order
 (<a href="builtins/charin.html#r-bif.charin.deviation.328">rule</a>), as it does on a buffered stream and as
 CHARINs of one character do in ooRexx too. In ooRexx a CHARIN of two or more
 characters returns the first one, then one that was never sent, and loses the
-last one that it was asked for. It does so on Linux and on Windows. Ruled by the
-owner on 2026-12-31.</p>
+last one that it was asked for. It does so on Linux and on Windows (upstream bug
+#2363). Ruled by the owner on 2026-12-31.</p>
 <p class="deviation-uses">Stated in <a href="builtins/charin.html#r-bif.charin.deviation.328"><code>bif.charin.deviation.328</code></a>.</p>
+<h2 id="deviation-329"><a class="header" href="#deviation-329">329. The items of ADDITIONAL that native code leaves out</a></h2>
+<p><code>items</code> of the <code>ADDITIONAL</code> array counts only what is there, where native code raises a
+SYNTAX error and leaves a substitution out
+(<a href="native/calls.html#r-native.calls.raise.omitted.deviation.329">rule</a>), and where <code>::OPTIONS</code> makes a
+SYNTAX error of a command handler's condition that has no description or no return code
+(<a href="native/handlers.html#r-native.handlers.escalated.deviation.329">rule</a>). ooRexx counts the empty places too,
+though <code>hasIndex</code> answers 0 for them and <code>allItems</code> leaves them out (upstream bug
+#2364). Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="native/calls.html#r-native.calls.raise.omitted.deviation.329"><code>native.calls.raise.omitted.deviation.329</code></a>, <a href="native/handlers.html#r-native.handlers.escalated.deviation.329"><code>native.handlers.escalated.deviation.329</code></a>.</p>
+<h2 id="deviation-330"><a class="header" href="#deviation-330">330. The place of a condition from a native routine that native code called</a></h2>
+<p>A <code>SYNTAX</code> or thrown condition that leaves a native routine is placed at the clause of
+Rexx code that runs, also where native code called the routine with <code>CallRoutine</code> and
+holds the condition (<a href="native/calls.html#r-native.calls.condition-object.place.deviation.330">rule</a>).
+ooRexx's condition object has no <code>POSITION</code>, <code>PROGRAM</code> or <code>PACKAGE</code> there, though it has
+them where the native code sends the same routine <code>CALL</code>, and <code>DecodeConditionInfo</code>
+gives a null pointer for the program (upstream bug #2365). Where a native method that
+<code>start</code> began raises the condition, and no Rexx code runs, <code>PROGRAM</code> is the null string,
+as for a method of the class library
+(<a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.330">rule</a>). ooRexx's object has no
+<code>PROGRAM</code> then, as in <a href="#deviation-296">Deviation 296</a>. Ruled by the owner on 2026-12-31.</p>
+<p class="deviation-uses">Stated in <a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.330"><code>cond.information.object.unpositioned.deviation.330</code></a>, <a href="native/calls.html#r-native.calls.condition-object.place.deviation.330"><code>native.calls.condition-object.place.deviation.330</code></a>.</p>
 
                     </main>
 

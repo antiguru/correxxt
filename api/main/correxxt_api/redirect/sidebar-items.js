@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["Redirector"]};
+window.SIDEBAR_ITEMS = {"enum":["Taken","Written"],"struct":["Redirector"]};

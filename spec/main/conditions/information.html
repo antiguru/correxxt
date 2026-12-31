@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="condition-information"><a class="header" href="#condition-information">Condition information</a></h1>
 <p class="references">ANSI: 8.4.1, 9.5.3; rexxref: Conditions and Condition Traps &gt; Condition Information; Conditions and Condition Traps &gt; Condition Information &gt; Condition Object</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-296">D296</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-296">D296</a>, <a href="../deviations.html#deviation-330">D330</a></p>
 <p>When a trap answers a condition, the interpreter records what it knows about
 the condition, and the code that the trap reaches can read it. The record
 holds the name of the condition, the kind of the trap, its state, a
@@ -493,6 +493,20 @@ or method returns to a host that called it with no Rexx code running (<a href=".
 object has no <code>PROGRAM</code> entry then, though it has the null string for the other
 calls of such a host. Rexx code can't be such a host, so the test that witnesses
 this rule does so outside this page.</p>
+<div class="rule" id="r-cond.information.object.unpositioned.deviation.330"><a href="#r-cond.information.object.unpositioned.deviation.330">[cond.information.object.unpositioned.deviation.330]</a> <a class="deviation-link" href="../deviations.html#deviation-330">Deviation 330</a></div>
+<p>The <code>PROGRAM</code> is the null string also for an error that a native method raises where
+<code>start</code> began it and no Rexx code runs (<a href="../deviations.html#deviation-330">Deviation 330</a>). ooRexx's object has no
+<code>PROGRAM</code> entry then, though it has the null string for a method of the class library.</p>
+<pre><code class="language-rexx">m = .n9zqp~new~start('bad', 'told')
+m~wait
+c = m~errorCondition
+say c~code c~hasindex('POSITION') c~hasindex('PACKAGE') '['c~program']'
+::requires 'specfixture' LIBRARY
+::class n9zqp
+::method bad external 'LIBRARY specfixture FxMethodRaise'
+</code></pre>
+<pre><code class="language-output">93.900 0 0 []
+</code></pre>
 <div class="rule" id="r-cond.information.object.thrown"><a href="#r-cond.information.object.thrown">[cond.information.object.thrown]</a></div>
 <p><code>THROWN</code> is <code>1</code> in the object of a condition that <a href="../instructions/throw.html">THROW</a>
 threw, or that THROW PROPAGATE threw again, and <code>0</code> in that of every other
