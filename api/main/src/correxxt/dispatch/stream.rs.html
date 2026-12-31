@@ -531,75 +531,75 @@
 <a href=#531 id=531 data-nosnippet>531</a>            state.halting = <span class="bool-val">true</span>;
 <a href=#532 id=532 data-nosnippet>532</a>        }
 <a href=#533 id=533 data-nosnippet>533</a>        <span class="kw">let </span>shared = std::sync::Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.shared);
-<a href=#534 id=534 data-nosnippet>534</a>        <span class="kw">let _ </span>= correxxt_forks::thread::Builder::new()
-<a href=#535 id=535 data-nosnippet>535</a>            .name(<span class="string">"correxxt fifo stop"</span>.into())
-<a href=#536 id=536 data-nosnippet>536</a>            .spawn(<span class="kw">move </span>|| signal_until_stopped(<span class="kw-2">&amp;</span>shared));
-<a href=#537 id=537 data-nosnippet>537</a>    }
-<a href=#538 id=538 data-nosnippet>538</a>}
-<a href=#539 id=539 data-nosnippet>539</a>
-<a href=#540 id=540 data-nosnippet>540</a><span class="doccomment">/// Signals a FIFO open's helper, told to stop, until it has, for at most [`FIFO_HALT_TRIES`]
-<a href=#541 id=541 data-nosnippet>541</a>/// pauses; one the signal cannot reach drops what it opens once a writer comes.
-<a href=#542 id=542 data-nosnippet>542</a></span><span class="attr">#[cfg(unix)]
-<a href=#543 id=543 data-nosnippet>543</a>#[expect(
-<a href=#544 id=544 data-nosnippet>544</a>    clippy::disallowed_methods,
-<a href=#545 id=545 data-nosnippet>545</a>    reason = <span class="string">"a pause of a host thread between signals to the helper, not a wait of the program"
-<a href=#546 id=546 data-nosnippet>546</a></span>)]
-<a href=#547 id=547 data-nosnippet>547</a></span><span class="kw">fn </span>signal_until_stopped(shared: <span class="kw-2">&amp;</span>std::sync::Mutex&lt;FifoShared&gt;) {
-<a href=#548 id=548 data-nosnippet>548</a>    <span class="kw">for _ in </span><span class="number">0</span>..FIFO_HALT_TRIES {
-<a href=#549 id=549 data-nosnippet>549</a>        {
-<a href=#550 id=550 data-nosnippet>550</a>            <span class="kw">let </span>state = fifo_shared(shared);
-<a href=#551 id=551 data-nosnippet>551</a>            <span class="kw">if </span>state.done {
-<a href=#552 id=552 data-nosnippet>552</a>                <span class="kw">return</span>;
-<a href=#553 id=553 data-nosnippet>553</a>            }
-<a href=#554 id=554 data-nosnippet>554</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(interrupter) = state.interrupter.as_ref() {
-<a href=#555 id=555 data-nosnippet>555</a>                interrupter.interrupt();
-<a href=#556 id=556 data-nosnippet>556</a>            }
-<a href=#557 id=557 data-nosnippet>557</a>        }
-<a href=#558 id=558 data-nosnippet>558</a>        std::thread::sleep(FIFO_HALT_PAUSE);
-<a href=#559 id=559 data-nosnippet>559</a>    }
-<a href=#560 id=560 data-nosnippet>560</a>}
-<a href=#561 id=561 data-nosnippet>561</a>
-<a href=#562 id=562 data-nosnippet>562</a><span class="doccomment">/// How often a halted FIFO open signals its helper before it gives up on the signal reaching the
-<a href=#563 id=563 data-nosnippet>563</a>/// open, a process that ignores or blocks the signal, or restarts the open after it, and waits for
-<a href=#564 id=564 data-nosnippet>564</a>/// a writer, as ooRexx does.
-<a href=#565 id=565 data-nosnippet>565</a></span><span class="attr">#[cfg(unix)]
-<a href=#566 id=566 data-nosnippet>566</a></span><span class="kw">use </span><span class="kw">crate</span>::builtin::apart::TRIES <span class="kw">as </span>FIFO_HALT_TRIES;
-<a href=#567 id=567 data-nosnippet>567</a>
-<a href=#568 id=568 data-nosnippet>568</a><span class="doccomment">/// The pause between two signals to a halted FIFO open's helper.
-<a href=#569 id=569 data-nosnippet>569</a></span><span class="attr">#[cfg(unix)]
-<a href=#570 id=570 data-nosnippet>570</a></span><span class="kw">use </span><span class="kw">crate</span>::builtin::apart::PAUSE <span class="kw">as </span>FIFO_HALT_PAUSE;
-<a href=#571 id=571 data-nosnippet>571</a>
-<a href=#572 id=572 data-nosnippet>572</a><span class="doccomment">/// The shared state of a FIFO's open, whoever poisoned its lock.
-<a href=#573 id=573 data-nosnippet>573</a></span><span class="attr">#[cfg(unix)]
-<a href=#574 id=574 data-nosnippet>574</a></span><span class="kw">fn </span>fifo_shared(shared: <span class="kw-2">&amp;</span>std::sync::Mutex&lt;FifoShared&gt;) -&gt; std::sync::MutexGuard&lt;<span class="lifetime">'_</span>, FifoShared&gt; {
-<a href=#575 id=575 data-nosnippet>575</a>    shared
-<a href=#576 id=576 data-nosnippet>576</a>        .lock()
-<a href=#577 id=577 data-nosnippet>577</a>        .unwrap_or_else(std::sync::PoisonError::into_inner)
-<a href=#578 id=578 data-nosnippet>578</a>}
-<a href=#579 id=579 data-nosnippet>579</a>
-<a href=#580 id=580 data-nosnippet>580</a><span class="doccomment">/// An OPEN for reading of a FIFO, which the host answers only once a writer has opened it. The open
-<a href=#581 id=581 data-nosnippet>581</a>/// runs on a thread of its own, and the activity waits off the baton until it has answered or a
-<a href=#582 id=582 data-nosnippet>582</a>/// halt comes (`bif.stream.open.fifo`, `bif.stream.deviation.280`).
-<a href=#583 id=583 data-nosnippet>583</a></span><span class="attr">#[cfg(unix)]
-<a href=#584 id=584 data-nosnippet>584</a></span><span class="kw">fn </span>open_fifo_for_reading(
-<a href=#585 id=585 data-nosnippet>585</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#586 id=586 data-nosnippet>586</a>    receiver: ObjRef,
-<a href=#587 id=587 data-nosnippet>587</a>    path: std::path::PathBuf,
-<a href=#588 id=588 data-nosnippet>588</a>    options: OpenOptions,
-<a href=#589 id=589 data-nosnippet>589</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
-<a href=#590 id=590 data-nosnippet>590</a>    <span class="kw">let </span>mark = <span class="kw">crate</span>::builtin::rxsock::EndMark::unregistered();
-<a href=#591 id=591 data-nosnippet>591</a>    <span class="kw">let </span>shared = std::sync::Arc::new(std::sync::Mutex::from(FifoShared::default()));
-<a href=#592 id=592 data-nosnippet>592</a>    <span class="kw">let </span>opening = FifoOpening {
-<a href=#593 id=593 data-nosnippet>593</a>        options,
-<a href=#594 id=594 data-nosnippet>594</a>        mark: std::sync::Arc::clone(<span class="kw-2">&amp;</span>mark),
-<a href=#595 id=595 data-nosnippet>595</a>        shared: std::sync::Arc::clone(<span class="kw-2">&amp;</span>shared),
-<a href=#596 id=596 data-nosnippet>596</a>        guard: <span class="prelude-val">None</span>,
-<a href=#597 id=597 data-nosnippet>597</a>        halt_tries: <span class="number">0</span>,
-<a href=#598 id=598 data-nosnippet>598</a>    };
-<a href=#599 id=599 data-nosnippet>599</a>    <span class="kw">let </span>helper_mark = std::sync::Arc::clone(<span class="kw-2">&amp;</span>mark);
-<a href=#600 id=600 data-nosnippet>600</a>    <span class="kw">let </span>spawned = correxxt_forks::thread::Builder::new()
-<a href=#601 id=601 data-nosnippet>601</a>        .name(<span class="string">"correxxt fifo open"</span>.into())
-<a href=#602 id=602 data-nosnippet>602</a>        .spawn(<span class="kw">move </span>|| open_fifo_on_helper(<span class="kw-2">&amp;</span>path, <span class="kw-2">&amp;</span>shared, <span class="kw-2">&amp;</span>helper_mark));
+<a href=#534 id=534 data-nosnippet>534</a>        <span class="kw">let </span>thread = correxxt_forks::thread::Builder::new().name(<span class="string">"correxxt fifo stop"</span>.into());
+<a href=#535 id=535 data-nosnippet>535</a>        <span class="kw">let _ </span>= <span class="kw">crate</span>::threads::start(thread, <span class="kw">move </span>|| signal_until_stopped(<span class="kw-2">&amp;</span>shared));
+<a href=#536 id=536 data-nosnippet>536</a>    }
+<a href=#537 id=537 data-nosnippet>537</a>}
+<a href=#538 id=538 data-nosnippet>538</a>
+<a href=#539 id=539 data-nosnippet>539</a><span class="doccomment">/// Signals a FIFO open's helper, told to stop, until it has, for at most [`FIFO_HALT_TRIES`]
+<a href=#540 id=540 data-nosnippet>540</a>/// pauses; one the signal cannot reach drops what it opens once a writer comes.
+<a href=#541 id=541 data-nosnippet>541</a></span><span class="attr">#[cfg(unix)]
+<a href=#542 id=542 data-nosnippet>542</a>#[expect(
+<a href=#543 id=543 data-nosnippet>543</a>    clippy::disallowed_methods,
+<a href=#544 id=544 data-nosnippet>544</a>    reason = <span class="string">"a pause of a host thread between signals to the helper, not a wait of the program"
+<a href=#545 id=545 data-nosnippet>545</a></span>)]
+<a href=#546 id=546 data-nosnippet>546</a></span><span class="kw">fn </span>signal_until_stopped(shared: <span class="kw-2">&amp;</span>std::sync::Mutex&lt;FifoShared&gt;) {
+<a href=#547 id=547 data-nosnippet>547</a>    <span class="kw">for _ in </span><span class="number">0</span>..FIFO_HALT_TRIES {
+<a href=#548 id=548 data-nosnippet>548</a>        {
+<a href=#549 id=549 data-nosnippet>549</a>            <span class="kw">let </span>state = fifo_shared(shared);
+<a href=#550 id=550 data-nosnippet>550</a>            <span class="kw">if </span>state.done {
+<a href=#551 id=551 data-nosnippet>551</a>                <span class="kw">return</span>;
+<a href=#552 id=552 data-nosnippet>552</a>            }
+<a href=#553 id=553 data-nosnippet>553</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(interrupter) = state.interrupter.as_ref() {
+<a href=#554 id=554 data-nosnippet>554</a>                interrupter.interrupt();
+<a href=#555 id=555 data-nosnippet>555</a>            }
+<a href=#556 id=556 data-nosnippet>556</a>        }
+<a href=#557 id=557 data-nosnippet>557</a>        std::thread::sleep(FIFO_HALT_PAUSE);
+<a href=#558 id=558 data-nosnippet>558</a>    }
+<a href=#559 id=559 data-nosnippet>559</a>}
+<a href=#560 id=560 data-nosnippet>560</a>
+<a href=#561 id=561 data-nosnippet>561</a><span class="doccomment">/// How often a halted FIFO open signals its helper before it gives up on the signal reaching the
+<a href=#562 id=562 data-nosnippet>562</a>/// open, a process that ignores or blocks the signal, or restarts the open after it, and waits for
+<a href=#563 id=563 data-nosnippet>563</a>/// a writer, as ooRexx does.
+<a href=#564 id=564 data-nosnippet>564</a></span><span class="attr">#[cfg(unix)]
+<a href=#565 id=565 data-nosnippet>565</a></span><span class="kw">use </span><span class="kw">crate</span>::builtin::apart::TRIES <span class="kw">as </span>FIFO_HALT_TRIES;
+<a href=#566 id=566 data-nosnippet>566</a>
+<a href=#567 id=567 data-nosnippet>567</a><span class="doccomment">/// The pause between two signals to a halted FIFO open's helper.
+<a href=#568 id=568 data-nosnippet>568</a></span><span class="attr">#[cfg(unix)]
+<a href=#569 id=569 data-nosnippet>569</a></span><span class="kw">use </span><span class="kw">crate</span>::builtin::apart::PAUSE <span class="kw">as </span>FIFO_HALT_PAUSE;
+<a href=#570 id=570 data-nosnippet>570</a>
+<a href=#571 id=571 data-nosnippet>571</a><span class="doccomment">/// The shared state of a FIFO's open, whoever poisoned its lock.
+<a href=#572 id=572 data-nosnippet>572</a></span><span class="attr">#[cfg(unix)]
+<a href=#573 id=573 data-nosnippet>573</a></span><span class="kw">fn </span>fifo_shared(shared: <span class="kw-2">&amp;</span>std::sync::Mutex&lt;FifoShared&gt;) -&gt; std::sync::MutexGuard&lt;<span class="lifetime">'_</span>, FifoShared&gt; {
+<a href=#574 id=574 data-nosnippet>574</a>    shared
+<a href=#575 id=575 data-nosnippet>575</a>        .lock()
+<a href=#576 id=576 data-nosnippet>576</a>        .unwrap_or_else(std::sync::PoisonError::into_inner)
+<a href=#577 id=577 data-nosnippet>577</a>}
+<a href=#578 id=578 data-nosnippet>578</a>
+<a href=#579 id=579 data-nosnippet>579</a><span class="doccomment">/// An OPEN for reading of a FIFO, which the host answers only once a writer has opened it. The open
+<a href=#580 id=580 data-nosnippet>580</a>/// runs on a thread of its own, and the activity waits off the baton until it has answered or a
+<a href=#581 id=581 data-nosnippet>581</a>/// halt comes (`bif.stream.open.fifo`, `bif.stream.deviation.280`).
+<a href=#582 id=582 data-nosnippet>582</a></span><span class="attr">#[cfg(unix)]
+<a href=#583 id=583 data-nosnippet>583</a></span><span class="kw">fn </span>open_fifo_for_reading(
+<a href=#584 id=584 data-nosnippet>584</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#585 id=585 data-nosnippet>585</a>    receiver: ObjRef,
+<a href=#586 id=586 data-nosnippet>586</a>    path: std::path::PathBuf,
+<a href=#587 id=587 data-nosnippet>587</a>    options: OpenOptions,
+<a href=#588 id=588 data-nosnippet>588</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
+<a href=#589 id=589 data-nosnippet>589</a>    <span class="kw">let </span>mark = <span class="kw">crate</span>::builtin::rxsock::EndMark::unregistered();
+<a href=#590 id=590 data-nosnippet>590</a>    <span class="kw">let </span>shared = std::sync::Arc::new(std::sync::Mutex::from(FifoShared::default()));
+<a href=#591 id=591 data-nosnippet>591</a>    <span class="kw">let </span>opening = FifoOpening {
+<a href=#592 id=592 data-nosnippet>592</a>        options,
+<a href=#593 id=593 data-nosnippet>593</a>        mark: std::sync::Arc::clone(<span class="kw-2">&amp;</span>mark),
+<a href=#594 id=594 data-nosnippet>594</a>        shared: std::sync::Arc::clone(<span class="kw-2">&amp;</span>shared),
+<a href=#595 id=595 data-nosnippet>595</a>        guard: <span class="prelude-val">None</span>,
+<a href=#596 id=596 data-nosnippet>596</a>        halt_tries: <span class="number">0</span>,
+<a href=#597 id=597 data-nosnippet>597</a>    };
+<a href=#598 id=598 data-nosnippet>598</a>    <span class="kw">let </span>helper_mark = std::sync::Arc::clone(<span class="kw-2">&amp;</span>mark);
+<a href=#599 id=599 data-nosnippet>599</a>    <span class="kw">let </span>thread = correxxt_forks::thread::Builder::new().name(<span class="string">"correxxt fifo open"</span>.into());
+<a href=#600 id=600 data-nosnippet>600</a>    <span class="kw">let </span>spawned = <span class="kw">crate</span>::threads::start(thread, <span class="kw">move </span>|| {
+<a href=#601 id=601 data-nosnippet>601</a>        open_fifo_on_helper(<span class="kw-2">&amp;</span>path, <span class="kw-2">&amp;</span>shared, <span class="kw-2">&amp;</span>helper_mark)
+<a href=#602 id=602 data-nosnippet>602</a>    });
 <a href=#603 id=603 data-nosnippet>603</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = spawned {
 <a href=#604 id=604 data-nosnippet>604</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="kw">super</span>::NativeStarted::Ran(open_failed(
 <a href=#605 id=605 data-nosnippet>605</a>            interp, receiver, <span class="kw-2">&amp;</span>error,

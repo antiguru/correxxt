@@ -53,31 +53,30 @@
 <a href=#53 id=53 data-nosnippet>53</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>start(bound: Duration) -&gt; Watch {
 <a href=#54 id=54 data-nosnippet>54</a>        <span class="kw">let </span>target = <span class="kw">crate</span>::signal::Interrupter::here();
 <a href=#55 id=55 data-nosnippet>55</a>        <span class="kw">let </span>(stop, stopped) = std::sync::mpsc::channel();
-<a href=#56 id=56 data-nosnippet>56</a>        <span class="kw">let </span>watcher = std::thread::spawn(<span class="kw">move </span>|| {
-<a href=#57 id=57 data-nosnippet>57</a>            <span class="kw">crate</span>::signal::block();
-<a href=#58 id=58 data-nosnippet>58</a>            <span class="kw">let </span>timed_out = <span class="macro">matches!</span>(
-<a href=#59 id=59 data-nosnippet>59</a>                stopped.recv_timeout(bound),
-<a href=#60 id=60 data-nosnippet>60</a>                <span class="prelude-val">Err</span>(std::sync::mpsc::RecvTimeoutError::Timeout)
-<a href=#61 id=61 data-nosnippet>61</a>            );
-<a href=#62 id=62 data-nosnippet>62</a>            <span class="kw">if </span>timed_out {
-<a href=#63 id=63 data-nosnippet>63</a>                target.interrupt();
-<a href=#64 id=64 data-nosnippet>64</a>                <span class="kw">let _ </span>= stopped.recv();
-<a href=#65 id=65 data-nosnippet>65</a>            }
-<a href=#66 id=66 data-nosnippet>66</a>            timed_out
-<a href=#67 id=67 data-nosnippet>67</a>        });
-<a href=#68 id=68 data-nosnippet>68</a>        Watch::Running { stop, watcher }
-<a href=#69 id=69 data-nosnippet>69</a>    }
-<a href=#70 id=70 data-nosnippet>70</a>
-<a href=#71 id=71 data-nosnippet>71</a>    <span class="doccomment">/// Stops the watch and reports whether it fired.
-<a href=#72 id=72 data-nosnippet>72</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>finish(<span class="self">self</span>) -&gt; bool {
-<a href=#73 id=73 data-nosnippet>73</a>        <span class="kw">match </span><span class="self">self </span>{
-<a href=#74 id=74 data-nosnippet>74</a>            Watch::Running { stop, watcher } =&gt; {
-<a href=#75 id=75 data-nosnippet>75</a>                <span class="kw">let _ </span>= stop.send(());
-<a href=#76 id=76 data-nosnippet>76</a>                watcher.join().unwrap_or(<span class="bool-val">true</span>)
-<a href=#77 id=77 data-nosnippet>77</a>            }
-<a href=#78 id=78 data-nosnippet>78</a>            <span class="attr">#[cfg(test)]
-<a href=#79 id=79 data-nosnippet>79</a>            </span>Watch::Completed(fired) =&gt; fired,
-<a href=#80 id=80 data-nosnippet>80</a>        }
-<a href=#81 id=81 data-nosnippet>81</a>    }
-<a href=#82 id=82 data-nosnippet>82</a>}
+<a href=#56 id=56 data-nosnippet>56</a>        <span class="kw">let </span>watcher = <span class="kw">crate</span>::threads::spawn(<span class="kw">move </span>|| {
+<a href=#57 id=57 data-nosnippet>57</a>            <span class="kw">let </span>timed_out = <span class="macro">matches!</span>(
+<a href=#58 id=58 data-nosnippet>58</a>                stopped.recv_timeout(bound),
+<a href=#59 id=59 data-nosnippet>59</a>                <span class="prelude-val">Err</span>(std::sync::mpsc::RecvTimeoutError::Timeout)
+<a href=#60 id=60 data-nosnippet>60</a>            );
+<a href=#61 id=61 data-nosnippet>61</a>            <span class="kw">if </span>timed_out {
+<a href=#62 id=62 data-nosnippet>62</a>                target.interrupt();
+<a href=#63 id=63 data-nosnippet>63</a>                <span class="kw">let _ </span>= stopped.recv();
+<a href=#64 id=64 data-nosnippet>64</a>            }
+<a href=#65 id=65 data-nosnippet>65</a>            timed_out
+<a href=#66 id=66 data-nosnippet>66</a>        });
+<a href=#67 id=67 data-nosnippet>67</a>        Watch::Running { stop, watcher }
+<a href=#68 id=68 data-nosnippet>68</a>    }
+<a href=#69 id=69 data-nosnippet>69</a>
+<a href=#70 id=70 data-nosnippet>70</a>    <span class="doccomment">/// Stops the watch and reports whether it fired.
+<a href=#71 id=71 data-nosnippet>71</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>finish(<span class="self">self</span>) -&gt; bool {
+<a href=#72 id=72 data-nosnippet>72</a>        <span class="kw">match </span><span class="self">self </span>{
+<a href=#73 id=73 data-nosnippet>73</a>            Watch::Running { stop, watcher } =&gt; {
+<a href=#74 id=74 data-nosnippet>74</a>                <span class="kw">let _ </span>= stop.send(());
+<a href=#75 id=75 data-nosnippet>75</a>                watcher.join().unwrap_or(<span class="bool-val">true</span>)
+<a href=#76 id=76 data-nosnippet>76</a>            }
+<a href=#77 id=77 data-nosnippet>77</a>            <span class="attr">#[cfg(test)]
+<a href=#78 id=78 data-nosnippet>78</a>            </span>Watch::Completed(fired) =&gt; fired,
+<a href=#79 id=79 data-nosnippet>79</a>        }
+<a href=#80 id=80 data-nosnippet>80</a>    }
+<a href=#81 id=81 data-nosnippet>81</a>}
 </code></pre></div></section></main></body></html>
