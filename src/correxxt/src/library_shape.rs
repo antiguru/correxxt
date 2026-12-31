@@ -892,3 +892,24 @@ fn the_leak_check_finds_a_planted_library_line() {
     assert!(shown.contains("<library line>"));
     assert_eq!(redacted("nothing of the library here", "").0, 0);
 }
+
+#[test]
+fn validate_request_class_type_preserves_library_contract() {
+    let source = include_bytes!("library_shape/validate_request.rex").to_vec();
+    let outcome = crate::run_program("/t/validate_request.rex", source, crate::Invocation::none());
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(
+        outcome.stdout,
+        b"masks=31\nsends=ok\noverride=ok\ntrace=ok\nvalidate=pass\n"
+    );
+    assert!(
+        outcome.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}
