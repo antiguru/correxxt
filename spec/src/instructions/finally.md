@@ -245,16 +245,19 @@ that a condition no one traps brings. A loop's own iterations do not leave it,
 so the clause of a loop runs once, after the last one.
 
 ```rexx
-loop i = 1 to 3
-  do
-    if i = 2 then leave i
+stock = .queue~of('pear', 'fig', 'plum')
+loop while \stock~isEmpty
+  fruit = stock~pull
+  select
+    when fruit~length > 3 then say 'keep' fruit
+    otherwise leave
   finally
-    say 'inner' i
+    say 'weighed' fruit
   end
+  say 'next'
 finally
-  say 'loop' i
+  say 'left over' stock~items
 end
-say 'after' i
 do j = 1 to 0
   nop
 finally
@@ -279,10 +282,11 @@ f:
 ```
 
 ```output rc=214
-inner 1
-inner 2
-loop 2
-after 2
+keep pear
+weighed pear
+next
+weighed fig
+left over 1
 zero iterations 1
 leaving f
 the value
@@ -521,8 +525,8 @@ take a condition the clause raises. A RAISE without RETURN or EXIT in the clause
 ends it as well, as RAISE does, and what was waiting is lost.
 
 ```rexx
-say f()
-signal on syntax
+say 'to pay:' price('tea')
+signal on syntax name late
 do
   x = 1/0
 finally
@@ -530,19 +534,23 @@ finally
   y = 'a' + 1
 end
 exit
-f: procedure
-  signal on syntax
+late: say 'not reached'
+exit
+price: procedure
+  parse arg item
+  signal on syntax name unpriced
   do
-    return 'result'
+    return 3
   finally
-    x = 1/0
+    tax = item * 0.2
+    say 'not reached'
   end
-syntax:
-  return 'error' rc 'instead of the result'
+unpriced:
+  return 'nothing, for error' rc
 ```
 
 ```output rc=215
-error 42 instead of the result
+to pay: nothing, for error 41
 cleanup
 ```
 

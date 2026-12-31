@@ -67,27 +67,19 @@ syntax:
 ::method TestThrowException1 external "LIBRARY orxmethod"
 ::method TestThrowException2 external "LIBRARY orxmethod"
 ::method orNil external "LIBRARY orxmethod TestGetObjectVariableOrNil"
-::method throwx
-  signal on syntax
-  forward message(TestThrowException) continue
-  return .nil
-syntax:
-  return condition('o')
 ::method throw0x
-  signal on syntax
-  forward message(TestThrowException0) continue
-  return .nil
-syntax:
-  return condition('o')
+  return self~caught("TestThrowException0", arg(1, "a"))
 ::method throw1x
-  signal on syntax
-  forward message(TestThrowException1) continue
-  return .nil
-syntax:
-  return condition('o')
+  return self~caught("TestThrowException1", arg(1, "a"))
 ::method throw2x
-  signal on syntax
-  forward message(TestThrowException2) continue
+  return self~caught("TestThrowException2", arg(1, "a"))
+::method throwx
+  return self~caught("TestThrowException", arg(1, "a"))
+/* The condition object of what the named method throws, or .nil. */
+::method caught private
+  use strict arg name, operands
+  signal on syntax name thrown
+  forward message (name) arguments (operands) continue
   return .nil
-syntax:
-  return condition('o')
+thrown:
+  return condition("o")

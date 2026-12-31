@@ -1,6 +1,5 @@
-/* provide.xml `chi`: the classes Rexx provides belong to the Object class and
-   are listed in a hierarchy, an inheriting class indented below its
-   superclass or mixin class. */
+/* provide.xml `chi`: the direct superclass of some built-in classes, and all the
+   superclasses of Array and String, each of which inherits a mixin class. */
 say 'root' .Object~superClass
 say 'collection' .Collection~superClass~id
 say 'ordered' .OrderedCollection~superClass~id

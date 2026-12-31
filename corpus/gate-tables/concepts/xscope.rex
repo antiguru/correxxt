@@ -1,6 +1,5 @@
-/* provide.xml `xscope`: a scope is the methods and object variables defined
-   for a single class, not including its superclasses, so the same method name
-   is a different definition at each scope, and Method~scope answers which. */
+/* provide.xml `xscope`: SUB's M has the scope SUB and BASE's M the scope BASE,
+   and asking SUB for a method that only BASE defines raises an error. */
 say 'base' .base~method("M")~scope~id
 say 'sub' .sub~method("M")~scope~id
 say 'inherited-is-not-own' .sub~method("BASEONLY")

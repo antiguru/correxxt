@@ -85,13 +85,14 @@ say ftp~ftpPwd ftp~ftpErrno
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -187,13 +188,14 @@ end
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -296,13 +298,14 @@ ftp~ftpLogoff
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -356,7 +359,7 @@ server|CWD b
 -1 FTPCOMMAND
 server|DELE c
 -1 FTPCOMMAND
-client|220 ready
+client|220 come in
 client|USER user
 client|200 ok
 client|PASS secret
@@ -413,13 +416,14 @@ syntax: say condition('o')~code
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -524,13 +528,14 @@ ftp~ftpLogoff
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -632,13 +637,14 @@ end
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -767,13 +773,14 @@ syntax: say condition('o')~code
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -876,13 +883,14 @@ ftp~ftpLogoff
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -987,13 +995,14 @@ syntax: say condition('o')~code
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -1087,10 +1096,11 @@ ftp~ftpLogoff
     taken~append(self~take(peer~getPeerName~port + next))
   end
   client = .StreamSocket~new(peer)
-  client~lineOut('220 ready')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb a',' b',' c',' d',' high',' low
     select
       when verb == 'PORT' then do
@@ -1172,13 +1182,14 @@ syntax: say condition('o')~code
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -1230,7 +1241,7 @@ server|PASS secret
 SYST
 server|SYST
 server|MKD a
-log|220 ready
+log|220 come in
 log|USER user
 log|200 ok
 log|PASS XXXX
@@ -1280,10 +1291,11 @@ ftp~ftpLogoff
   expose door
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse upper var line verb .
     say 'server|'line
     if verb == 'PASS' then client~lineOut('332 account')
@@ -1302,7 +1314,7 @@ server|SYST
 server|pass other
 server|Acct dept 8
 0 0
-log|220 ready
+log|220 come in
 log|USER user
 log|200 ok
 log|PASS XXXX
@@ -1353,10 +1365,11 @@ ftp~ftpLogoff
   expose door
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse upper var line verb .
     say 'server|'line
     client~lineOut('200 ok')
@@ -1372,7 +1385,7 @@ server|SYST
 0
 server|site  Pswd old new
 0
-log|220 ready
+log|220 come in
 log|USER user
 log|200 ok
 log|PASS XXXX
@@ -1469,13 +1482,14 @@ end
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -1581,13 +1595,14 @@ ftp~ftpLogoff
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line

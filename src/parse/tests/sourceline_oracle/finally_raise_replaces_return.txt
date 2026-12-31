@@ -1,13 +1,28 @@
-count 12
+count 27
 /* f10: r[instr.finally.replace]. */
-say f()
+say "weighed" weigh("a cup")
+signal on user spilled
+say "poured" pour(3)
+say "not reached"
+spilled:
+say condition("C") "from line" condition("O")~position":" condition("D")
 exit
-f: procedure
-  signal on syntax
+weigh: procedure
+  parse arg load
+  signal on syntax name unreadable
   do
-    return "result"
+    return 250
   finally
-    x = 1 / 0
+    say "cleaning the scale"
+    grams = load / 4
+    say "not reached"
   end
-syntax:
-  return "error" rc "instead of the result"
+unreadable:
+  return "nothing, for error" condition("O")~code
+::routine pour
+  do
+    return arg(1) * 2 "cups"
+  finally
+    say "putting the jug down"
+    raise user spilled description "the jug tipped over"
+  end

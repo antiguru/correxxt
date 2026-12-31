@@ -201,11 +201,11 @@ big
 
 r[instr.catch.code.object]
 The return code of an ERROR or FAILURE can be an object that is not a string,
-from a command handler or a `RAISE`, and a code variable can hold one. An
-instance of a subclass of `String` is not a string here. A code and a return
-code of which one is a string and the other is not do not match, and no method
-of either runs. Where neither is a string, the message `==` is sent to the code
-with the return code as its argument, and its answer is read as [a truth
+from a command handler or a `RAISE`, and a code variable can hold one. Each
+of the two is a string only as an object of String itself, not of a subclass. If
+just one of them is a string, the clause does not match and neither is sent a
+message. If neither is, the code decides: it receives `==`, the return code
+being the argument, and what it answers is read as [a truth
 value](r:expr.logical.truth), with the code of [an IF](r:instr.if.value): the
 clause matches when the answer is `1`, `.true` or an object that converts to
 `1`, does not match when it is `0`, any other answer raises `SYNTAX 34.1`, and

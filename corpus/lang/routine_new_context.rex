@@ -1,31 +1,48 @@
 /* Routine~new and Method~new take a context as their third argument: a
    Package, a Routine or Method, or "PROGRAMSCOPE". */
-r = .routine~new('a', 'return "pkg"', .context~package)
-say r[]
-r = .routine~new('b', 'return "scope"', 'programscope')
-say r[]
-r = .routine~new('c', 'return "rtn"', r)
-say r[]
-m = .method~new('d', 'return "meth"', .context~package)
-say m~source[1]
-r = .routine~new('e', .array~of('return helper()', '::routine other'), .context~package)
-say r[]
-say .t~new~go
-signal on syntax name bad
-r = .routine~new('f', 'return 1', 'xyz')
-say 'not reached'
-bad:
-say condition('O')~code
+elsewhere = .package~new("kitchen", ("nop", "::class spoon", "::routine stir public", "  return 'stirred there'"))
+contexts = .table~new
+contexts["omitted"] = .nil
+contexts["program scope"] = "PROGRAMSCOPE"
+contexts["program scope, mixed case"] = "ProgramScope"
+contexts["package"] = elsewhere
+contexts["routine"] = .routine~new("r", "nop", elsewhere)
+contexts["method"] = .method~new("m", "nop", elsewhere)
+contexts["own package"] = .context~package
+contexts["array"] = .array~new
+contexts["other word"] = "KITCHEN"
+source = "return .spoon~class~id .fork~class~id stir()"
+
+do kind over contexts~allIndexes~sort
+  say kind
+  do maker over .routine, .method
+    say " " maker~id":" made(maker, contexts[kind])
+  end
+end
+
+own = .array~of("return stir() pour()", "::routine pour", "  return 'poured by its own'")
+say "a source with directives:" .routine~new("soup", own, elsewhere)[]
+say "from a method:" .cook~new~tasted('"4F'"09"x'4B"x')
 exit
-::routine helper public
-  return 'helper found'
-::class t
-::method go
-  tab = "09"x
-  return self~runDynamicSource("return" self~hex("41" || tab || "42"))
-::method hex
-  return '"' || arg(1) || '"x'
-::method runDynamicSource
-  use strict arg code, parentPackage = (self~class~package)
-  r = .routine~new(parentPackage~name, code, parentPackage)
-  return r[]
+
+/* What a routine or a method with this context finds, or the code of the error. */
+made: procedure expose source
+  use arg maker, context
+  signal on syntax name refused
+  if context == .nil then thing = maker~new("soup", source)
+  else thing = maker~new("soup", source, context)
+  if maker == .routine then return thing[]
+  return .cook~new~follow(thing)
+refused:
+  return condition("O")~code
+
+::class cook
+::method follow
+  return self~run(arg(1))
+::method tasted
+  use strict arg expression, larder = (self~class~package)
+  return .routine~new(larder~name, "return stir()" expression, larder)[]
+
+::class fork
+::routine stir
+  return "stirred here"

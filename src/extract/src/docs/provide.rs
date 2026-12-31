@@ -107,7 +107,7 @@ mod tests {
 <section id="ghost"><title>Never</title></section>
 -->
 <section id="usesem">
-<title>Defining Instance Methods with SETMETHOD or ENHANCED</title>
+<title>Lending a Method to One Lamp</title>
 </section>
 </chapter>
 <chapter id="other"><title>Other</title>
@@ -125,10 +125,7 @@ mod tests {
         assert_eq!(out[2].depth, 0);
         assert_eq!(out[2].parent, "");
         // A title on its own line is still the section's own title.
-        assert_eq!(
-            out[2].title,
-            "Defining Instance Methods with SETMETHOD or ENHANCED"
-        );
+        assert_eq!(out[2].title, "Lending a Method to One Lamp");
     }
 
     #[test]

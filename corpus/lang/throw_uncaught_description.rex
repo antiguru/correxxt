@@ -1,2 +1,2 @@
 /* t02: r[instr.throw.untrapped]. */
-throw user badConfig description "missing key 'port' in app.yaml"
+throw user liftStuck description ("between floors 3 and" 3 + 1)

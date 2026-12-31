@@ -139,10 +139,10 @@ has `RC` and no `RESULT` entry
 gets for the command it is running. Both arguments are required
 (`SYNTAX 93.901`) and a third raises `SYNTAX 93.902`, as the command
 `echo third` of the example shows. What the method does with another object as
-`caller` is not specified. This is how a handler written in Rexx forwards a
-command to the native environment that it covers. The example covers `SYSTEM`
-with a handler that writes the command and forwards it, runs a command with its
-output and error redirected, shows the error for a third argument, and shows
+`caller` is not specified. Such a call lets a handler that covers a native
+environment still have commands run there. The example covers `SYSTEM` with a
+handler that writes the command and forwards it, runs a command with its output
+and error redirected, shows the error for a third argument, and shows
 ERROR reaching the code that sent the command. What a forwarded command and the
 handler each read of a redirected input is [the forwarding
 rule](r:class.commandinput.forwarded).
