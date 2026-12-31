@@ -15,7 +15,7 @@ use correxxt_api::load::{CommandHandler, HeldMethod, HeldRoutine, Hook, Library}
 use correxxt_api::redirect::Redirector;
 use correxxt_api::values::{
     Activation, CStringPool, Class, Constants, Conversion, Failure as Refused, GuardReserve, Host,
-    HostRef, Numeric, Raised as Condition, TakeFor,
+    HostRef, Need, Numeric, Raised as Condition, TakeFor,
 };
 use correxxt_core::{BehaviourId, Body, Decoded, ObjRef};
 use correxxt_num::{DIGITS64, Number};
@@ -26,7 +26,9 @@ use crate::error::Raised;
 use crate::guards::{CallGuard, GuardKey};
 use crate::island::{InterpBaton, Islanded, Lent};
 use crate::run::Started;
-use crate::scheduler::{ActivityId, Posted, Recall, RecallStack, Recaller, Scheduler, StackBounds};
+use crate::scheduler::{
+    ActivityId, Asks, Posted, Recall, RecallStack, Recaller, Scheduler, StackBounds,
+};
 use crate::sync::Arc;
 use crate::timer::Inbox;
 use crate::{Failure, Interp, LibraryBinding, Loud, NativeFrame, PendingTrap};
@@ -2063,7 +2065,7 @@ impl PooledCall {
                     held.call(native, contexts)
                 }));
                 let blocked = watch.is_some_and(crate::sim::native_watch::Watch::finish);
-                let ended = recalling.recall(true);
+                let ended = recalling.recall(Asks::End);
                 match completion {
                     Ok(completion) => (completion, ended, blocked),
                     // Unwound under the lend: the call's state drops on the
@@ -2113,8 +2115,8 @@ struct Recalling<'p> {
 }
 
 impl<'p> Recalling<'p> {
-    /// Recalls the baton and waits until it is lent.
-    fn recall(&self, ends: bool) -> Lent<'p> {
+    /// Recalls the baton for `asks` and waits until it is lent.
+    fn recall(&self, asks: Asks) -> Lent<'p> {
         self.inbox.post(Posted::Recall(Recall {
             by: Recaller::Call {
                 activity: self.activity,
@@ -2122,7 +2124,7 @@ impl<'p> Recalling<'p> {
             },
             thread: crate::baton::this_thread(),
             stack: RecallStack::Pool(self.base),
-            ends,
+            asks,
         }));
         crate::island::wait_served(self.baton, false).expect("a wait that is never closed")
     }
@@ -2221,6 +2223,10 @@ impl Vacated {
 
 impl correxxt_api::values::Baton for Vacated {
     fn take_unless_held(&self) -> bool {
+        self.take_for_need(Need::Run)
+    }
+
+    fn take_for_need(&self, need: Need) -> bool {
         if self.holds() {
             return false;
         }
@@ -2239,7 +2245,7 @@ impl correxxt_api::values::Baton for Vacated {
             },
             thread: crate::baton::this_thread(),
             stack: RecallStack::Measured(self.stack),
-            ends: false,
+            asks: need.into(),
         };
         if let Some(vacancy) = self.vacancy.get() {
             match self.baton.take_vacancy(vacancy) {
@@ -2426,7 +2432,7 @@ impl Requester {
             stack: stack.map_or(RecallStack::Unknown, |(top, size)| {
                 RecallStack::Measured(StackBounds::host(top, size))
             }),
-            ends: false,
+            asks: Asks::Run,
         })
     }
 
@@ -2442,7 +2448,7 @@ impl Requester {
             by: Recaller::Context(0),
             thread: crate::baton::this_thread(),
             stack: RecallStack::Unknown,
-            ends: false,
+            asks: Asks::Run,
         }));
         if !posted {
             return None;
@@ -2455,12 +2461,16 @@ impl Requester {
 
 impl correxxt_api::values::Baton for Recalling<'_> {
     fn take_unless_held(&self) -> bool {
+        self.take_for_need(Need::Run)
+    }
+
+    fn take_for_need(&self, need: Need) -> bool {
         if self.baton.held_here() {
             return false;
         }
         #[cfg(test)]
         self.baton.count_take();
-        std::mem::forget(self.recall(false));
+        std::mem::forget(self.recall(need.into()));
         true
     }
 

@@ -319,10 +319,10 @@ returns.
 ## 22. One schedule for racing activities
 
 Activities switch only at slice ends, waits and ends, chosen by one
-scheduler, so a program whose ooRexx output depends on thread timing gets
-one order here, which ooRexx may give rarely or not at all. This covers how
-a REPLY's sender and continuation interleave and the clause at which a HALT
-from another activity lands.
+scheduler, so a short program whose ooRexx output depends on thread timing
+gets one order here ([rule](r:conc.activities.deviation.22)), which ooRexx may
+give rarely or not at all. This covers how a REPLY's sender and continuation
+interleave and the clause at which a HALT from another activity lands.
 
 ## 23. Threads of native calls
 
@@ -339,7 +339,8 @@ callbacks raises `11.1` differs too.
 ## 24. A call context used by another activity
 
 A native call context kept and used from another activity's call answers its
-digits, fuzz, form and routine, and raises `98.983` for every other query.
+digits, fuzz, form and routine, and raises `98.983` for every other query
+([rule](r:native.threads.context.deviation.24)).
 In ooRexx some of those queries crash and others hang.
 
 ## 25. DO loop tests on a user comparison
@@ -2300,12 +2301,15 @@ within the slice runs no other activity. ooRexx runs each activity on its own
 thread, so the others run throughout the call. Once the call has returned, its
 activity goes on as a ready activity does, also where the thread running the
 others is inside a nested construct, such as a method that `run` runs or an
-`UNINIT` method that a collection runs; ooRexx lets it go on at once. At
-most 128 callbacks of such calls are under way at a time, 2 on a 32-bit
-platform, and no more than one for each 1.5 GiB of address space that the
-process may use. One more begins once another has returned, or after a second in
-which none has; one that a callback under way waits for, or that belongs to a
-call it made, begins at once. Once more than 256 are under way even so, 4 on a
+`UNINIT` method that a collection runs; ooRexx lets it go on at once. At most
+128 callbacks of such calls are under way at a time, 2 on a 32-bit platform, and
+no more than one for each 1.5 GiB of address space that the process may use. One
+more begins once another has returned, or after a second in which none has; one
+that a callback under way waits for, or that belongs to a call it made, begins
+at once. So does one that asks only for a value, such as a new string, an item
+of an array or the string value of an object, also where the object's own
+`MAKESTRING` method runs for it; such a callback, like the end of a call, does
+not start the second again. Once more than 256 are under way even so, 4 on a
 32-bit platform and fewer where the address space is limited, or where the
 system gives no further thread, a call made by a callback is served by the
 thread that waits for the callback. It then goes on only once that thread has
@@ -3211,6 +3215,25 @@ depends on the class. The `allItems` of a `Directory` holds `.nil` for a method
 that returns nothing ([rule](r:class.directory.makearray.deviation.319)), as `at`
 answers, where ooRexx leaves a gap that `items` counts. Ruled by the owner on
 2026-12-30 (#2311).
+
+## 321. The parent of a device on Windows
+
+On Windows the absolute path of a file whose name is that of a device is that
+name alone, so it has no parent: `parent` and `parentFile` answer `.nil` for
+every device ([rule](r:class.file.parent.deviation.321)). ooRexx answers so for
+`NUL`, `CON`, `PRN` and `AUX`, but takes the last character off the name of a
+numbered port, so that the parent of `COM1` is `COM` and its `parentFile` is a
+file `COM` in the current directory (upstream bug #2356). Ruled by the owner on
+2026-12-30.
+
+## 322. The text of a system error that has a placeholder
+
+On Windows SysGetErrorText answers the description that Windows gives for a
+number as it stands, also where it has a placeholder, such as the `%1` of
+`Insert the diskette for drive %1.`
+([rule](r:util.sysgeterrortext.deviation.322)). ooRexx answers the null string
+for each such number, 34, 106 and 129 among them, as it does for a number that
+has no description (upstream bug #2357). Ruled by the owner on 2026-12-30.
 
 ## 325. A long message from a pipe on Windows
 

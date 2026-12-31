@@ -669,6 +669,33 @@ pub unsafe extern "C-unwind" fn send_then_await(
     std::ptr::null_mut()
 }
 
+/// `NAPASK()`: sleeps a tenth of a second, then makes a string through the
+/// call's thread context, answering it: a native that asks for a value and
+/// runs no Rexx code, for a test.
+///
+/// # Safety
+/// As [`send_then_await`].
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn nap_ask(
+    context: *mut RexxCallContext_,
+    arguments: *mut ValueDescriptor,
+) -> *mut u16 {
+    use crate::values::code;
+    static SIGNATURE: [u16; 2] = [code::REXX_OBJECT_PTR, ARGUMENT_TERMINATOR];
+    if arguments.is_null() {
+        return SIGNATURE.as_ptr().cast_mut();
+    }
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    // SAFETY: as `send_then_await`'s; `SIGNATURE` declares no argument, and
+    // the string is a literal.
+    unsafe {
+        let thread = (*context).threadContext;
+        (*arguments).value.value_RexxObjectPtr =
+            ((*(*thread).functions).NewStringFromAsciiz)(thread, c"asked".as_ptr()).cast();
+    }
+    std::ptr::null_mut()
+}
+
 /// `SENDTWICE(object, first, second)`: sends `first`, then `second`, to
 /// `object` through the call's thread context, answering what `second`
 /// answered: a native that calls back twice, for a test.

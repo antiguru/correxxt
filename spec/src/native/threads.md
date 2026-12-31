@@ -1,7 +1,7 @@
 ---
 element: "Threads and halting"
 kind: concept
-deviations: [10, 19, 23, 166, 176, 177, 178, 235, 298]
+deviations: [10, 19, 23, 24, 166, 176, 177, 178, 235, 298]
 ---
 
 # Threads and halting
@@ -96,19 +96,23 @@ that a collection runs. At most 128 callbacks of calls are under way at a time,
 2 on a 32-bit platform, and no more than one for each 1.5 GiB of address space
 that the process may use. One more begins once another has returned, or after a
 second in which none has; one that a callback under way waits for, or that
-belongs to a call it made, begins at once. A call made by a callback is the
-exception once more than 256 are under way even so, 4 on a 32-bit platform and
-fewer where the address space is limited, or where the system gives no further
-thread: the thread that waits for the callback then runs the others, and the
-call's activity goes on only once that thread has left each nested construct it
-entered meanwhile. A construct there that waits for that activity waits until
-its wait ends some other way, or for ever. Each blocked call, and each thread
-that runs the others, takes 192 MiB of address space, so a few calls can use up
-what the process has: from about eight at once on a 32-bit platform, or 24 under
-a limit of 8 GiB, a call may raise SYNTAX 48.1, and a callback's wait for a
-guard lock may end the program with exit code 120 or last for ever. ooRexx
-begins every callback, and lets each call's activity go on, at once. The tests
-of this rule need a call that blocks, so they run outside this page.
+belongs to a call it made, begins at once. So does one that asks only for a
+value, such as a new string, an item of an array or the string value of an
+object, also where the object's own `MAKESTRING` method runs for it; such a
+callback, like the end of a call, does not start the second again. A call made
+by a callback is the exception once more than 256 are under way even so, 4 on a
+32-bit platform and fewer where the address space is limited, or where the
+system gives no further thread: the thread that waits for the callback then runs
+the others, and the call's activity goes on only once that thread has left each
+nested construct it entered meanwhile. A construct there that waits for that
+activity waits until its wait ends some other way, or for ever. Each blocked
+call, and each thread that runs the others, takes 192 MiB of address space, so a
+few calls can use up what the process has: from about eight at once on a 32-bit
+platform, or 24 under a limit of 8 GiB, a call may raise SYNTAX 48.1, and a
+callback's wait for a guard lock may end the program with exit code 120 or last
+for ever. ooRexx begins every callback, and lets each call's activity go on, at
+once. The tests of this rule need a call that blocks, so they run outside this
+page.
 
 r[native.threads.attach.deviation.178]
 While a message that an attached thread sends runs, the activity that was
@@ -300,7 +304,7 @@ start 1
 > gave it, and, while a native call runs on it, that call's. A callback made
 > through a call's context from another thread is [Deviation
 > 19](r:native.threads.context.deviation.19), and a context kept from one call and used in another is
-> Deviation 24; neither has an example, because ooRexx ends
+> [Deviation 24](r:native.threads.context.deviation.24); neither has an example, because ooRexx ends
 > the process or hangs on both. Ending the interpreter belongs to the program
 > that created it, which for a program run by `rexx` is `rexx` itself, so what
 > native code that asks for the end achieves is not specified.
@@ -322,6 +326,15 @@ A callback through the context of an attached thread, made after that thread
 detached from it, does not wait: it is refused at once and answers the failure
 value of the member, without running anything. ooRexx aborts the process in
 that case too.
+
+r[native.threads.context.deviation.24]
+The call context of a native call that runs on one activity, used by the native
+call of another, answers `GetContextDigits`, `GetContextFuzz`, `GetContextForm` and
+`GetRoutine` as it does in its own call. Every other query of the calling code,
+such as `GetContextVariable`, `SetContextVariable`, `GetArguments` or
+`GetCallerContext`, does nothing and answers the failure value of the member, and
+the call that used it raises error 98.983 once it returns (Deviation 24). In
+ooRexx some of these queries crash and others hang.
 
 r[native.threads.members]
 The members of the thread interface that store into or fetch from an array, a

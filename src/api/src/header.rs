@@ -478,12 +478,6 @@ pub fn files() -> Vec<String> {
     files
 }
 
-/// The opening marker line of section `name`.
-#[must_use]
-pub fn begin_marker(name: &str) -> String {
-    format!("/* BEGIN GENERATED {name} */")
-}
-
 /// The closing marker line of section `name`.
 #[must_use]
 pub fn end_marker(name: &str) -> String {

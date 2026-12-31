@@ -1235,6 +1235,43 @@ fn loaders_loading_each_others_library_do_not_wait_for_each_other() {
     );
 }
 
+/// The call context of a native call that waits on the main activity, used by the native calls of
+/// another activity: it answers its own digits, fuzz, form and routine, and every other query
+/// raises 98.983 in the call that made it and leaves the main activity's variables alone. The
+/// oracle does not run this program, because it crashes or hangs on these queries.
+// spec: native.threads.context.deviation.24
+#[test]
+fn a_call_context_used_by_another_activity_answers_its_settings_alone() {
+    let dir = fresh_dir("instance-kept-context");
+    compile(
+        "kept_context.cpp",
+        &[
+            "-shared",
+            "-fPIC",
+            "-O1",
+            "-static-libstdc++",
+            "-pthread",
+            "-o",
+            &dir.join("libkeptcontext.so").to_string_lossy(),
+        ],
+    );
+    let refused = " 98.983".repeat(8);
+    assert_eq!(
+        run(
+            Path::new(env!("CARGO_BIN_EXE_rexx")),
+            &dir,
+            Some(&fixture("kept_context.rex")),
+            None,
+        ),
+        (
+            format!("12 2 1 1 numeric 9 0 /{refused} before\n"),
+            String::new(),
+            0
+        )
+    );
+    fs::remove_dir_all(&dir).expect("the run's directory is removable");
+}
+
 /// **A handle kept in one instance names nothing in another** (`decisions.md`, interpreter
 /// instances share no objects). The fixture `kept_across.cpp`, built as a program, creates
 /// instances A and B, which run the same steps, so the string each lends sits in the same slot at

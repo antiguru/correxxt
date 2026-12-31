@@ -3839,7 +3839,10 @@ impl Interp {
         Suspended::Region(match outcome {
             ExecOutcome::Done(flow) => Ok(RegionEnd::Flowed(flow)),
             ExecOutcome::Proceed => return Suspended::Proceed,
-            ExecOutcome::Forward(send) => return self.begin_forward(*send, top),
+            ExecOutcome::Forward(send) => {
+                debug_assert!(top, "a FORWARD ran in a value region");
+                return self.begin_forward(*send);
+            }
             ExecOutcome::Interpret(text) => {
                 debug_assert!(top, "an INTERPRET ran in a value region");
                 self.activity.entering_text = Some(text);
@@ -3861,18 +3864,15 @@ impl Interp {
         })
     }
 
-    /// A `FORWARD`'s send. On a root driver's level (`top`) a Rexx body it
-    /// enters runs as this driver's next level, as an [`Op::Send`]'s does,
-    /// so a park inside it is not pinned under the forwarding clause; the
+    /// A `FORWARD`'s send, on a root driver's level: a value region, the one
+    /// place a region runs elsewhere, holds an expression's ops alone. A Rexx
+    /// body it enters runs as this driver's next level, as an [`Op::Send`]'s
+    /// does, so a park inside it is not pinned under the forwarding clause; the
     /// forwarding activation stays on the chain below it, marked forwarded,
-    /// until [`Interp::settle_forwarded`] takes the answer. Anywhere else
-    /// the send runs on this Rust stack.
+    /// until [`Interp::settle_forwarded`] takes the answer.
     #[cold]
     #[inline(never)]
-    fn begin_forward(&mut self, send: crate::run::ForwardSend, top: bool) -> Suspended {
-        if !top {
-            return Suspended::Region(self.send_forward_nested(send).map(RegionEnd::Flowed));
-        }
+    fn begin_forward(&mut self, send: crate::run::ForwardSend) -> Suspended {
         let crate::run::ForwardSend {
             target,
             message,

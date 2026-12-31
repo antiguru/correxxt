@@ -1,6 +1,6 @@
 //! **Attached threads** (`r[native.threads.attach]`). The extension
-//! `tests/attached_threads/attach.cpp`, compiled with `g++` against this worktree's `include/` into a
-//! directory of this run's own, starts threads that attach to the interpreter through the
+//! `tests/attached_threads/attach.cpp`, compiled with `g++` against this worktree's `include/` and
+//! staged in each test's own directory, starts threads that attach to the interpreter through the
 //! instance a call's thread context links, send messages, and detach. The programs beside it start
 //! them and run Rexx code, waiting with `SysSleep` until every thread has detached, then print what
 //! the messages did. Each expectation is literal. Under `REXX_CORPUS_GATE` the oracle runs the same
@@ -128,10 +128,15 @@ fn fresh_dir(name: &str) -> PathBuf {
     dir
 }
 
-/// A fresh directory of this run's own ([`fresh_dir`]), named for `name`, holding the extension
-/// `attach`.
-fn build(name: &str) -> PathBuf {
-    let dir = fresh_dir(name);
+/// Stages the extension in this run's private directory. Nextest compiles it once per run,
+/// against the checkout in which the tests run; copying (rather than linking to the shared
+/// file) preserves each test's independent extension path. Plain Cargo test compiles it here.
+fn stage_attach(dir: &Path) {
+    let library = dir.join("libattach.so");
+    if let Some(prebuilt) = std::env::var_os("CORREXXT_TEST_ATTACH_LIBRARY") {
+        fs::copy(prebuilt, &library).expect("nextest's prebuilt attach library is copied");
+        return;
+    }
     let built = compile(
         "attach.cpp",
         &[
@@ -143,10 +148,17 @@ fn build(name: &str) -> PathBuf {
             "-o",
         ],
     )
-    .arg(dir.join("libattach.so"))
+    .arg(library)
     .status()
     .expect("g++ runs, which this test needs to build its fixture");
     assert!(built.success(), "the fixture did not build");
+}
+
+/// A fresh directory of this run's own ([`fresh_dir`]), named for `name`, holding the extension
+/// `attach`.
+fn build(name: &str) -> PathBuf {
+    let dir = fresh_dir(name);
+    stage_attach(&dir);
     dir
 }
 
@@ -426,21 +438,7 @@ fn run_oracle_driver(name: &str, arguments: &[&str], seconds: &str) -> Answer {
 fn run_driver_with(name: &str, arguments: &[&str], seconds: &str, extension: bool) -> Answer {
     let (dir, binary) = build_driver(name);
     if extension {
-        let built = compile(
-            "attach.cpp",
-            &[
-                "-shared",
-                "-fPIC",
-                "-O1",
-                "-static-libstdc++",
-                "-pthread",
-                "-o",
-            ],
-        )
-        .arg(dir.join("libattach.so"))
-        .status()
-        .expect("g++ runs, which this test needs to build its fixture");
-        assert!(built.success(), "the fixture did not build");
+        stage_attach(&dir);
     }
     let output = capped(seconds)
         .arg(&binary)
