@@ -1,7 +1,7 @@
 ---
 element: "Condition information"
 kind: concept
-deviations: [296]
+deviations: [296, 330]
 ansi: "8.4.1, 9.5.3"
 rexxref: "Conditions and Condition Traps > Condition Information; Conditions and Condition Traps > Condition Information > Condition Object"
 ---
@@ -368,6 +368,25 @@ or method returns to a host that called it with no Rexx code running (Deviation
 object has no `PROGRAM` entry then, though it has the null string for the other
 calls of such a host. Rexx code can't be such a host, so the test that witnesses
 this rule does so outside this page.
+
+r[cond.information.object.unpositioned.deviation.330]
+The `PROGRAM` is the null string also for an error that a native method raises where
+`start` began it and no Rexx code runs (Deviation 330). ooRexx's object has no
+`PROGRAM` entry then, though it has the null string for a method of the class library.
+
+```rexx
+m = .n9zqp~new~start('bad', 'told')
+m~wait
+c = m~errorCondition
+say c~code c~hasindex('POSITION') c~hasindex('PACKAGE') '['c~program']'
+::requires 'specfixture' LIBRARY
+::class n9zqp
+::method bad external 'LIBRARY specfixture FxMethodRaise'
+```
+
+```output
+93.900 0 0 []
+```
 
 r[cond.information.object.thrown]
 `THROWN` is `1` in the object of a condition that [THROW](../instructions/throw.md)
