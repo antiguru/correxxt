@@ -7,15 +7,43 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [trunk, b35c76f5364047a076bf109240a374ab2a56b8b1]
     steps:
       - uses: actions/checkout@v7
       - run: |
-          git clone -q --depth 1 https://github.com/ooRexx/ooRexx /tmp/theirs
-          git -C /tmp/theirs log -1
+          git init -q /tmp/theirs; cd /tmp/theirs; git remote add origin https://github.com/ooRexx/ooRexx
+          if [ ${{ matrix.ref }} = trunk ]; then git fetch -q --depth 1 origin HEAD; else git fetch -q --depth 1 origin ${{ matrix.ref }}; fi
+          git checkout -q FETCH_HEAD; git log -1
           cmake -S /tmp/theirs -B /tmp/build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build /tmp/build -j4 > /tmp/log 2>&1 || { tail -30 /tmp/log; exit 1; }
       - run: |
-          export PATH=/tmp/build/bin:$PATH LD_LIBRARY_PATH=/tmp/build/lib OLD=$PWD
-          rexx -v || true
-          bash scripts/trial/fifo.sh
+          export PATH=/tmp/build/bin:$PATH LD_LIBRARY_PATH=/tmp/build/lib
+          ulimit -v 8388608
+          for p in t-linux t-nobuf-off t-nochars; do d=$(mktemp -d); echo "== $p"; (cd $d; timeout 8 rexx $GITHUB_WORKSPACE/scripts/trial/$p.rex || echo "rc $?"); done
         timeout-minutes: 3
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - shell: bash
+        run: git clone -q --depth 1 https://github.com/ooRexx/ooRexx theirs && git -C theirs log -1
+      - shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cmake -S theirs -B C:\build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release > nul || exit /b 1
+          cmake --build C:\build --parallel 4 > nul || exit /b 1
+      - shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $env:PATH = "C:\build\bin;$env:PATH"
+          foreach ($i in 1..4) {
+            $server = Start-Process pwsh -ArgumentList '-File', 'scripts/trial/t-server.ps1' -NoNewWindow -PassThru
+            Start-Sleep 2; echo "== run $i"; rexx.exe scripts/trial/t-win.rex
+            if (-not $server.WaitForExit(6000)) { $server.Kill() }
+          }
+          exit 0
