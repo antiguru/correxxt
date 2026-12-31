@@ -91,8 +91,10 @@ jobs:
           DOCS_VERSION: ${{ steps.version.outputs.name }}
         run: |
           mdbook build docs -d "$RUNNER_TEMP/site/docs/$DOCS_VERSION"
-          # mdBook copies what else lies in the folder; the site needs only what a page shows.
-          (cd "$RUNNER_TEMP/site/docs/$DOCS_VERSION" && rm -rf book.toml capi sdk theme)
+          # mdBook copies every file that is no page, and the pages link to those on GitHub.
+          git ls-files -z docs ':!docs/*.md' | cut -z -d/ -f2- \
+            | (cd "$RUNNER_TEMP/site/docs/$DOCS_VERSION" && xargs -0 rm -f)
+          find "$RUNNER_TEMP/site/docs/$DOCS_VERSION" -type d -empty -delete
       - name: The wasm-bindgen version the highlighter is built with
         # As the `wasm` job of `test.yml` reads it: the tool refuses a module from another version.
         id: bindgen
