@@ -3547,11 +3547,16 @@ impl Interp {
         // first eligible recall before filing posts that follow it. Only
         // a drain consisting of our own root recall can skip that worker.
         let posted = self.timer.drain();
+        let root_context = |address| {
+            self.activity
+                .thread
+                .as_ref()
+                .is_some_and(|thread| thread.address() == address)
+        };
         let own = posted.len() == 1
             && matches!(posted.front(), Some(Posted::Recall(recall))
                 if recall.thread == std::thread::current().id()
-                && matches!(recall.by, Recaller::Context(address)
-                    if self.activity.thread.as_ref().is_some_and(|thread| thread.address() == address)));
+                && matches!(recall.by, Recaller::Context(address) if root_context(address)));
         if !own {
             self.timer.requeue(posted);
             return false;
