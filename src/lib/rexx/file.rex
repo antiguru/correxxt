@@ -319,6 +319,8 @@
 ::method hashCode
   expose qualifiedPath
   use strict arg
+  -- Files that compareTo finds equal hash alike where the file system ignores case.
+  if \self~isCaseSensitiveImpl(qualifiedPath) then return qualifiedPath~upper~hashCode
   return qualifiedPath~hashCode
 
 -- Private helpers bound to native entry points.

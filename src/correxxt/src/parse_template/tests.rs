@@ -501,7 +501,8 @@ fn source_and_version_carry_their_own_strings() {
         b"parse source s\nsay s\nparse version v\nsay v\n".to_vec(),
         crate::Invocation::none(),
     );
-    let mut expected = b"LINUX COMMAND /tmp/parse-source.rex\n".to_vec();
+    let mut expected = crate::version::PLATFORM.to_vec();
+    expected.extend_from_slice(b" COMMAND /tmp/parse-source.rex\n");
     expected.extend_from_slice(VERSION);
     expected.push(b'\n');
     assert_eq!(outcome.stdout, expected);

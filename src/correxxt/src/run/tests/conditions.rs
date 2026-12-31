@@ -1224,7 +1224,9 @@ fn a_condition_raised_while_its_handler_runs_is_held() {
             for line in String::from_utf8_lossy(&outcome.stderr).lines() {
                 rendered.push_str(&format!("err> {line}\n"));
             }
-            rendered
+            // The case file names the system as Linux's build does.
+            let system = String::from_utf8_lossy(crate::version::PLATFORM);
+            rendered.replace(&format!("{system} COMMAND"), "LINUX COMMAND")
         });
     });
     assert!(cases > 0, "tests/delayed_trap_cases ran no case");

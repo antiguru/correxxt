@@ -13,6 +13,8 @@
 mod error_text;
 #[path = "support/oracle_runtime.rs"]
 mod oracle_runtime;
+#[path = "support/system_name.rs"]
+mod system_name;
 
 use correxxt_cast::CastFrom;
 use std::path::{Path, PathBuf};
@@ -272,7 +274,8 @@ fn render(dir: &Path, stdout: &[u8], stderr: &[u8], status: Option<i32>) -> Stri
         None => "rc> none\n".to_string(),
     };
     for (tag, bytes) in [("out", stdout), ("err", stderr)] {
-        for line in escaped(bytes).replace(&dir, "DIR").lines() {
+        let text = system_name::as_recorded(&escaped(bytes).replace(&dir, "DIR"));
+        for line in text.lines() {
             rendered.push_str(&format!("{tag}> {}\n", without_clause_text(line)));
         }
     }
