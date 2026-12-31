@@ -6,6 +6,9 @@
 
 use std::cell::{Cell, OnceCell, RefCell};
 
+/// What ends each line of a handler's buffered input.
+const LINE_END: &[u8] = if cfg!(windows) { b"\r\n" } else { b"\n" };
+
 /// One command's redirected streams, as a handler sees them.
 ///
 /// Every address `Redirector::read_line` and `Redirector::read_buffer`
@@ -179,7 +182,7 @@ impl Redirector {
         Some((line.as_ptr(), line.len() - 1))
     }
 
-    /// Every input line not yet read, each ended by `\n`, as one
+    /// Every input line not yet read, each with the system's line end, as one
     /// NUL-terminated buffer, the same one on every call; `None` with no
     /// input.
     pub(crate) fn read_buffer(&self) -> Option<(*const u8, usize)> {
@@ -188,7 +191,7 @@ impl Redirector {
             let mut buffer = Vec::new();
             for line in &input.lines[input.next.get()..] {
                 buffer.extend_from_slice(&line[..line.len() - 1]);
-                buffer.push(b'\n');
+                buffer.extend_from_slice(LINE_END);
             }
             input.next.set(input.lines.len());
             buffer.push(0);

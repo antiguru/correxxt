@@ -2920,6 +2920,15 @@ impl CallContext {
     }
 }
 
+/// Whether `held` and `name` name one environment variable: Windows looks at no difference of case.
+fn same_variable(held: &[u8], name: &[u8]) -> bool {
+    if cfg!(windows) && held != name {
+        let upper = |name| std::str::from_utf8(name).map(str::to_uppercase);
+        return matches!((upper(held), upper(name)), (Ok(held), Ok(name)) if held == name);
+    }
+    held == name
+}
+
 /// Puts the session handle into `env` as the program's start state: a value that names a
 /// handle stays, any other is replaced.
 pub(crate) fn with_session_variable(env: &mut Vec<(Vec<u8>, Vec<u8>)>) {
@@ -3898,18 +3907,24 @@ impl Interp {
     pub(crate) fn env_get(&self, name: &[u8]) -> Option<&[u8]> {
         self.env
             .iter()
-            .find(|(held, _)| held == name)
+            .find(|(held, _)| same_variable(held, name))
             .map(|(_, value)| value.as_slice())
     }
 
     /// Sets, replaces or (with `None`) removes one environment variable.
     /// `setenv` declines a name that is empty or holds `=` and stores nothing,
-    /// which is passed through as a silent no-op.
+    /// which is passed through as a silent no-op. On Windows a `=` can start a
+    /// name, as in `=C:`, the variable of drive C's directory.
     pub(crate) fn env_set(&mut self, name: &[u8], value: Option<Vec<u8>>) {
-        if name.is_empty() || name.contains(&b'=') {
+        let equals = name.iter().position(|&byte| byte == b'=');
+        let refused = match equals {
+            Some(0) if cfg!(windows) => name.len() == 1 || name[1..].contains(&b'='),
+            found => found.is_some(),
+        };
+        if name.is_empty() || refused {
             return;
         }
-        let at = self.env.iter().position(|(held, _)| held == name);
+        let at = (self.env.iter()).position(|(held, _)| same_variable(held, name));
         match (at, value) {
             (Some(at), None) => {
                 self.env.remove(at);

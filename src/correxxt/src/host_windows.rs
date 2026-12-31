@@ -943,11 +943,11 @@ pub(crate) fn keep_console_key(key: ConsoleKey) {
     }
 }
 
-/// Waits for a key and gives it to `give`, or gives no key once `stopped` is set or without a
-/// console. A key that `give` answers stays for the next call, before any that comes later.
+/// Waits for a key and gives it to `offer`, or gives no key once `stopped` is set or without a
+/// console. A key that `offer` answers stays for the next call, before any that comes later.
 pub(crate) fn console_key(
     stopped: &std::sync::atomic::AtomicBool,
-    give: impl Fn(ConsoleKey) -> Option<ConsoleKey>,
+    offer: impl Fn(ConsoleKey) -> Option<ConsoleKey>,
 ) {
     use std::sync::{Mutex, TryLockError, atomic::Ordering};
     use windows_sys::Win32::{
@@ -964,7 +964,7 @@ pub(crate) fn console_key(
     // Taken before the reader's lock is given up, so that the next reader finds a key that was
     // given back.
     let give = |key| {
-        if let Some(key) = give(key) {
+        if let Some(key) = offer(key) {
             keep_console_key(key);
         }
     };
@@ -992,7 +992,11 @@ pub(crate) fn console_key(
         };
         let unread = CONSOLE_INPUT.lock().expect("console input lock").unread();
         if let Some(key) = unread {
-            return give(key);
+            if let Some(key) = offer(key) {
+                let mut input = CONSOLE_INPUT.lock().expect("console input lock");
+                input.put_back(key);
+            }
+            return;
         }
         // SAFETY: the console handle was validated above and is not owned here.
         match unsafe { WaitForSingleObject(handle, 30) } {

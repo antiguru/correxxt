@@ -368,6 +368,14 @@ call value 'T14R_N', .nil, e
 [v]
 ```
 
+r[bif.value.os.windows]
+On Windows the name of an environment variable is found in any case of its
+letters, so that `VALUE('path', , 'ENVIRONMENT')` answers the value of `Path`,
+and a variable that has a value keeps the case it was first given. The
+directory that a drive keeps ([the `cd`
+rule](r:env.commands.windows.cd)) is the value of the variable whose name is
+`=` and the letter with its colon, such as `=D:`.
+
 r[bif.value.os.command]
 A command that the program starts sees the environment variables as VALUE has
 left them: a variable it gave a value has that value, one that it removed with
