@@ -739,38 +739,38 @@ end
 say s~available
 t = .twin~new(.array~of('u'), .array~of(7))
 say t~supplier~class~id (t~supplier == t)
-do with index i item x over .countdown~new(2)
+do with index i item x over .halves~new(12)
   say i x
 end
 signal on syntax name bad
 say s~supplier(1)
 bad: say condition('o')~code
 ::class twin subclass supplier
-::class countdown subclass supplier
+::class halves subclass supplier
 ::method init
-  expose n i
-  use strict arg n
-  i = 1
+  expose whole step
+  use strict arg whole
+  step = 1
 ::method available
-  expose n i
-  return i &lt;= n
+  expose whole step
+  return datatype(whole / 2 ** step, 'w')
 ::method item
-  expose n i
-  return n - i + 1
+  expose whole step
+  return whole / 2 ** step
 ::method index
-  expose i
-  return i
+  expose step
+  return 'cut' step
 ::method next
-  expose i
-  i += 1
+  expose step
+  step += 1
 </code></pre>
 <pre><code class="language-output">1 Supplier
 1 p
 2 q
 0
 TWIN 1
-1 2
-2 1
+cut 1 6
+cut 2 3
 93.902
 </code></pre>
 <div class="rule" id="r-class.supplier.copy"><a href="#r-class.supplier.copy">[class.supplier.copy]</a></div>

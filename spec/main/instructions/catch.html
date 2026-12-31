@@ -345,11 +345,11 @@ big
 </code></pre>
 <div class="rule" id="r-instr.catch.code.object"><a href="#r-instr.catch.code.object">[instr.catch.code.object]</a></div>
 <p>The return code of an ERROR or FAILURE can be an object that is not a string,
-from a command handler or a <code>RAISE</code>, and a code variable can hold one. An
-instance of a subclass of <code>String</code> is not a string here. A code and a return
-code of which one is a string and the other is not do not match, and no method
-of either runs. Where neither is a string, the message <code>==</code> is sent to the code
-with the return code as its argument, and its answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+from a command handler or a <code>RAISE</code>, and a code variable can hold one. Each
+of the two is a string only as an object of String itself, not of a subclass. If
+just one of them is a string, the clause does not match and neither is sent a
+message. If neither is, the code decides: it receives <code>==</code>, the return code
+being the argument, and what it answers is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
 value</a>, with the code of <a href="if.html#r-instr.if.value">an IF</a>: the
 clause matches when the answer is <code>1</code>, <code>.true</code> or an object that converts to
 <code>1</code>, does not match when it is <code>0</code>, any other answer raises <code>SYNTAX 34.1</code>, and

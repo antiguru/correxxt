@@ -8033,11 +8033,11 @@ big
 </code></pre>
 <div class="rule" id="r-instr.catch.code.object"><a href="instructions/catch.html#r-instr.catch.code.object">[instr.catch.code.object]</a></div>
 <p>The return code of an ERROR or FAILURE can be an object that is not a string,
-from a command handler or a <code>RAISE</code>, and a code variable can hold one. An
-instance of a subclass of <code>String</code> is not a string here. A code and a return
-code of which one is a string and the other is not do not match, and no method
-of either runs. Where neither is a string, the message <code>==</code> is sent to the code
-with the return code as its argument, and its answer is read as <a href="instructions/../expressions/logical.html#r-expr.logical.truth">a truth
+from a command handler or a <code>RAISE</code>, and a code variable can hold one. Each
+of the two is a string only as an object of String itself, not of a subclass. If
+just one of them is a string, the clause does not match and neither is sent a
+message. If neither is, the code decides: it receives <code>==</code>, the return code
+being the argument, and what it answers is read as <a href="instructions/../expressions/logical.html#r-expr.logical.truth">a truth
 value</a>, with the code of <a href="instructions/if.html#r-instr.if.value">an IF</a>: the
 clause matches when the answer is <code>1</code>, <code>.true</code> or an object that converts to
 <code>1</code>, does not match when it is <code>0</code>, any other answer raises <code>SYNTAX 34.1</code>, and
@@ -12307,16 +12307,19 @@ taking control, a condition that no CATCH clause of the block catches, the 7.3
 of a SELECT whose WHEN expressions are all false, and the end of the program
 that a condition no one traps brings. A loop's own iterations do not leave it,
 so the clause of a loop runs once, after the last one.</p>
-<pre><code class="language-rexx">loop i = 1 to 3
-  do
-    if i = 2 then leave i
+<pre><code class="language-rexx">stock = .queue~of('pear', 'fig', 'plum')
+loop while \stock~isEmpty
+  fruit = stock~pull
+  select
+    when fruit~length &gt; 3 then say 'keep' fruit
+    otherwise leave
   finally
-    say 'inner' i
+    say 'weighed' fruit
   end
+  say 'next'
 finally
-  say 'loop' i
+  say 'left over' stock~items
 end
-say 'after' i
 do j = 1 to 0
   nop
 finally
@@ -12339,10 +12342,11 @@ f:
     say 'leaving f'
   end
 </code></pre>
-<pre><code class="language-output rc=214">inner 1
-inner 2
-loop 2
-after 2
+<pre><code class="language-output rc=214">keep pear
+weighed pear
+next
+weighed fig
+left over 1
 zero iterations 1
 leaving f
 the value
@@ -12554,8 +12558,8 @@ as it starts have returned (<code>r[instr.finally.handlers]</code>), so the same
 condition in the clause is not trapped by it; a trap that the clause sets may
 take a condition the clause raises. A RAISE without RETURN or EXIT in the clause
 ends it as well, as RAISE does, and what was waiting is lost.</p>
-<pre><code class="language-rexx">say f()
-signal on syntax
+<pre><code class="language-rexx">say 'to pay:' price('tea')
+signal on syntax name late
 do
   x = 1/0
 finally
@@ -12563,17 +12567,21 @@ finally
   y = 'a' + 1
 end
 exit
-f: procedure
-  signal on syntax
+late: say 'not reached'
+exit
+price: procedure
+  parse arg item
+  signal on syntax name unpriced
   do
-    return 'result'
+    return 3
   finally
-    x = 1/0
+    tax = item * 0.2
+    say 'not reached'
   end
-syntax:
-  return 'error' rc 'instead of the result'
+unpriced:
+  return 'nothing, for error' rc
 </code></pre>
-<pre><code class="language-output rc=215">error 42 instead of the result
+<pre><code class="language-output rc=215">to pay: nothing, for error 41
 cleanup
 </code></pre>
 <p class="example-status">Exit code 215.</p>
@@ -39184,10 +39192,10 @@ like any other: it names the abuttal method
 class raises <code>88.914</code>. A message that answers nothing makes <code>send</code> answer
 nothing.</p>
 <pre><code class="language-rexx">o = .w~new
-say o~send('hello', 'W', 'F')
-say o~send('HeLLo', 'W', 'F')
+say o~send('route', 'Chur', 'Bern')
+say o~send('RouTe', 'Chur', 'Bern')
 say o~send('count') '|' o~send('count', 1, , 3) '|' o~send('count', 1, )
-say o~send(.array~of('hello', .w), 'A', 'B')
+say o~send(.array~of('route', .w), 'Genf', 'Thun')
 u = .watcher~new
 say u~send('nosuchzz', 1, 2)
 say o~send('inside', 'secret') o~send('pack')
@@ -39214,9 +39222,9 @@ try:
 bad: say arg(1) '=&gt;' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ::method secret private
@@ -39232,10 +39240,10 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::method unknown
   return 'unknown' arg(1) arg(2)~items
 </code></pre>
-<pre><code class="language-output">Hello W, I am F
-Hello W, I am F
+<pre><code class="language-output">from Chur to Bern
+from Chur to Bern
 0 | 0 0 0 | 3 | 1 0 1 | 1 | 1 0 0
-Hello A, I am B
+from Genf to Thun
 unknown NOSUCHZZ 2
 secret ran pack ran
 ran 12 a ran 12 b ran 12 c
@@ -39349,7 +39357,7 @@ present. Both arguments are required (<code>88.901</code>, one missing) and a th
 <code>93.902</code>. A call whose two arguments are both in error raises the error of one
 of them, as <a href="classes/../conventions.html#r-conv.error.precedence">the precedence rule</a> says.</p>
 <pre><code class="language-rexx">o = .w~new
-say o~sendWith('hello', .array~of('W', 'F'))
+say o~sendWith('route', .array~of('Chur', 'Bern'))
 say o~sendWith('count', .array~of(1, , 3))
 say o~sendWith('count', .array~new(3)~~put(5, 2))
 say o~sendWith('count', .array~new(3))
@@ -39372,16 +39380,16 @@ try:
 bad: say arg(1) '=&gt;' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ::class holder
 ::method makearray
   return .array~of('x', 'y', 'z')
 </code></pre>
-<pre><code class="language-output">Hello W, I am F
+<pre><code class="language-output">from Chur to Bern
 3 | 1 0 1
 2 | 0 1 0
 0 | 0 0 0
@@ -39435,7 +39443,7 @@ rule</a> of the concurrency chapter, and what the
 message object offers with the <code>Message</code> class; the examples show only results
 that no scheduling changes.</p>
 <pre><code class="language-rexx">o = .w~new
-m = o~start('hello', 'W', 'F')
+m = o~start('route', 'Chur', 'Bern')
 say m~class~id m~result
 m = o~start(.array~of('count', .w), 1, , 3)
 say m~result
@@ -39461,14 +39469,14 @@ try:
 bad: say arg(1) '=&gt;' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ::method nothing
 </code></pre>
-<pre><code class="language-output">Message Hello W, I am F
+<pre><code class="language-output">Message from Chur to Bern
 3 | 1 0 1
 1
 Message Message
@@ -39488,7 +39496,7 @@ The errors of the array are raised at the call, with two differences from
 <code>sendWith</code> raises <code>88.913</code>, and a missing array raises <code>93.903</code>, where
 <code>sendWith</code> raises <code>88.901</code>. With no argument at all the error is <code>88.901</code>.</p>
 <pre><code class="language-rexx">o = .w~new
-m = o~startWith('hello', .array~of('W', 'F'))
+m = o~startWith('route', .array~of('Chur', 'Bern'))
 say m~class~id m~result
 m = o~startWith('count', .array~of(1, , 3))
 say m~result
@@ -39506,13 +39514,13 @@ try:
 bad: say arg(1) '=&gt;' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 </code></pre>
-<pre><code class="language-output">Message Hello W, I am F
+<pre><code class="language-output">Message from Chur to Bern
 3 | 1 0 1
 o~startWith =&gt; 88.901
 o~startWith("count") =&gt; 93.903
@@ -59102,23 +59110,21 @@ syntax:
   return condition('o')~code
 ::class changer
 ::method init
-  expose array change done
-  use arg array, change
-  done = .false
+  expose victim way due
+  use strict arg victim, way
+  due = .true
 ::method compare
-  expose array change done
-  use arg left, right
-  if \done then do
-    done = .true
-    select case change
-      when 'remove' then array~remove(5)
-      when 'empty' then array~empty
-      when 'delete' then array~delete(1)
-      when 'append' then array~append(0)
-      when 'error' then raise syntax 93.900 array ('no comparison')
-    end
+  expose victim way due
+  use strict arg one, other
+  if due then select case way
+    when 'remove' then victim~remove(4)
+    when 'empty' then victim~empty
+    when 'delete' then victim~delete(2)
+    when 'append' then victim~append(0)
+    otherwise raise syntax 93.900 array('stop')
   end
-  return left - right
+  due = .false
+  return sign(one - other)
 ::class it
 ::method compareTo
   .local~n = .n + 1
@@ -93460,10 +93466,10 @@ has <code>RC</code> and no <code>RESULT</code> entry
 gets for the command it is running. Both arguments are required
 (<code>SYNTAX 93.901</code>) and a third raises <code>SYNTAX 93.902</code>, as the command
 <code>echo third</code> of the example shows. What the method does with another object as
-<code>caller</code> is not specified. This is how a handler written in Rexx forwards a
-command to the native environment that it covers. The example covers <code>SYSTEM</code>
-with a handler that writes the command and forwards it, runs a command with its
-output and error redirected, shows the error for a third argument, and shows
+<code>caller</code> is not specified. Such a call lets a handler that covers a native
+environment still have commands run there. The example covers <code>SYSTEM</code> with a
+handler that writes the command and forwards it, runs a command with its output
+and error redirected, shows the error for a third argument, and shows
 ERROR reaching the code that sent the command. What a forwarded command and the
 handler each read of a redirected input is <a href="classes/commandinput.html#r-class.commandinput.forwarded">the forwarding
 rule</a>.</p>
@@ -98437,38 +98443,38 @@ end
 say s~available
 t = .twin~new(.array~of('u'), .array~of(7))
 say t~supplier~class~id (t~supplier == t)
-do with index i item x over .countdown~new(2)
+do with index i item x over .halves~new(12)
   say i x
 end
 signal on syntax name bad
 say s~supplier(1)
 bad: say condition('o')~code
 ::class twin subclass supplier
-::class countdown subclass supplier
+::class halves subclass supplier
 ::method init
-  expose n i
-  use strict arg n
-  i = 1
+  expose whole step
+  use strict arg whole
+  step = 1
 ::method available
-  expose n i
-  return i &lt;= n
+  expose whole step
+  return datatype(whole / 2 ** step, 'w')
 ::method item
-  expose n i
-  return n - i + 1
+  expose whole step
+  return whole / 2 ** step
 ::method index
-  expose i
-  return i
+  expose step
+  return 'cut' step
 ::method next
-  expose i
-  i += 1
+  expose step
+  step += 1
 </code></pre>
 <pre><code class="language-output">1 Supplier
 1 p
 2 q
 0
 TWIN 1
-1 2
-2 1
+cut 1 6
+cut 2 3
 93.902
 </code></pre>
 <div class="rule" id="r-class.supplier.copy"><a href="classes/supplier.html#r-class.supplier.copy">[class.supplier.copy]</a></div>
@@ -143670,13 +143676,14 @@ say ftp~ftpPwd ftp~ftpErrno
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -143767,13 +143774,14 @@ end
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -143871,13 +143879,14 @@ ftp~ftpLogoff
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -143929,7 +143938,7 @@ server|CWD b
 -1 FTPCOMMAND
 server|DELE c
 -1 FTPCOMMAND
-client|220 ready
+client|220 come in
 client|USER user
 client|200 ok
 client|PASS secret
@@ -143982,13 +143991,14 @@ syntax: say condition('o')~code
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -144088,13 +144098,14 @@ ftp~ftpLogoff
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -144190,13 +144201,14 @@ end
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -144320,13 +144332,14 @@ syntax: say condition('o')~code
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -144424,13 +144437,14 @@ ftp~ftpLogoff
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -144530,13 +144544,14 @@ syntax: say condition('o')~code
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -144625,10 +144640,11 @@ ftp~ftpLogoff
     taken~append(self~take(peer~getPeerName~port + next))
   end
   client = .StreamSocket~new(peer)
-  client~lineOut('220 ready')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb a',' b',' c',' d',' high',' low
     select
       when verb == 'PORT' then do
@@ -144704,13 +144720,14 @@ syntax: say condition('o')~code
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -144760,7 +144777,7 @@ server|PASS secret
 SYST
 server|SYST
 server|MKD a
-log|220 ready
+log|220 come in
 log|USER user
 log|200 ok
 log|PASS XXXX
@@ -144807,10 +144824,11 @@ ftp~ftpLogoff
   expose door
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse upper var line verb .
     say 'server|'line
     if verb == 'PASS' then client~lineOut('332 account')
@@ -144827,7 +144845,7 @@ server|SYST
 server|pass other
 server|Acct dept 8
 0 0
-log|220 ready
+log|220 come in
 log|USER user
 log|200 ok
 log|PASS XXXX
@@ -144875,10 +144893,11 @@ ftp~ftpLogoff
   expose door
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse upper var line verb .
     say 'server|'line
     client~lineOut('200 ok')
@@ -144892,7 +144911,7 @@ server|SYST
 0
 server|site  Pswd old new
 0
-log|220 ready
+log|220 come in
 log|USER user
 log|200 ok
 log|PASS XXXX
@@ -144981,13 +145000,14 @@ end
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line
@@ -145088,13 +145108,14 @@ ftp~ftpLogoff
   return door
 ::method serve unguarded
   expose door answers data
+  transfers = .array~of('LIST', 'NLST', 'RETR', 'APPE', 'STOR', 'STOU')
   reply
   client = .StreamSocket~new(door~accept)
-  client~lineOut('220 ready')
-  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
-  do until verb == 'QUIT'
+  client~lineOut('220 come in')
+  verb = ''
+  do label session while verb \== 'QUIT'
     line = client~lineIn
-    if client~state \== 'READY' then leave
+    if client~state \== 'READY' then leave session
     parse var line verb .
     if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
     say 'server|'line

@@ -289,10 +289,10 @@ has <code>RC</code> and no <code>RESULT</code> entry
 gets for the command it is running. Both arguments are required
 (<code>SYNTAX 93.901</code>) and a third raises <code>SYNTAX 93.902</code>, as the command
 <code>echo third</code> of the example shows. What the method does with another object as
-<code>caller</code> is not specified. This is how a handler written in Rexx forwards a
-command to the native environment that it covers. The example covers <code>SYSTEM</code>
-with a handler that writes the command and forwards it, runs a command with its
-output and error redirected, shows the error for a third argument, and shows
+<code>caller</code> is not specified. Such a call lets a handler that covers a native
+environment still have commands run there. The example covers <code>SYSTEM</code> with a
+handler that writes the command and forwards it, runs a command with its output
+and error redirected, shows the error for a third argument, and shows
 ERROR reaching the code that sent the command. What a forwarded command and the
 handler each read of a redirected input is <a href="commandinput.html#r-class.commandinput.forwarded">the forwarding
 rule</a>.</p>

@@ -1340,10 +1340,10 @@ like any other: it names the abuttal method
 class raises <code>88.914</code>. A message that answers nothing makes <code>send</code> answer
 nothing.</p>
 <pre><code class="language-rexx">o = .w~new
-say o~send('hello', 'W', 'F')
-say o~send('HeLLo', 'W', 'F')
+say o~send('route', 'Chur', 'Bern')
+say o~send('RouTe', 'Chur', 'Bern')
 say o~send('count') '|' o~send('count', 1, , 3) '|' o~send('count', 1, )
-say o~send(.array~of('hello', .w), 'A', 'B')
+say o~send(.array~of('route', .w), 'Genf', 'Thun')
 u = .watcher~new
 say u~send('nosuchzz', 1, 2)
 say o~send('inside', 'secret') o~send('pack')
@@ -1370,9 +1370,9 @@ try:
 bad: say arg(1) '=&gt;' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ::method secret private
@@ -1388,10 +1388,10 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::method unknown
   return 'unknown' arg(1) arg(2)~items
 </code></pre>
-<pre><code class="language-output">Hello W, I am F
-Hello W, I am F
+<pre><code class="language-output">from Chur to Bern
+from Chur to Bern
 0 | 0 0 0 | 3 | 1 0 1 | 1 | 1 0 0
-Hello A, I am B
+from Genf to Thun
 unknown NOSUCHZZ 2
 secret ran pack ran
 ran 12 a ran 12 b ran 12 c
@@ -1505,7 +1505,7 @@ present. Both arguments are required (<code>88.901</code>, one missing) and a th
 <code>93.902</code>. A call whose two arguments are both in error raises the error of one
 of them, as <a href="../conventions.html#r-conv.error.precedence">the precedence rule</a> says.</p>
 <pre><code class="language-rexx">o = .w~new
-say o~sendWith('hello', .array~of('W', 'F'))
+say o~sendWith('route', .array~of('Chur', 'Bern'))
 say o~sendWith('count', .array~of(1, , 3))
 say o~sendWith('count', .array~new(3)~~put(5, 2))
 say o~sendWith('count', .array~new(3))
@@ -1528,16 +1528,16 @@ try:
 bad: say arg(1) '=&gt;' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ::class holder
 ::method makearray
   return .array~of('x', 'y', 'z')
 </code></pre>
-<pre><code class="language-output">Hello W, I am F
+<pre><code class="language-output">from Chur to Bern
 3 | 1 0 1
 2 | 0 1 0
 0 | 0 0 0
@@ -1591,7 +1591,7 @@ rule</a> of the concurrency chapter, and what the
 message object offers with the <code>Message</code> class; the examples show only results
 that no scheduling changes.</p>
 <pre><code class="language-rexx">o = .w~new
-m = o~start('hello', 'W', 'F')
+m = o~start('route', 'Chur', 'Bern')
 say m~class~id m~result
 m = o~start(.array~of('count', .w), 1, , 3)
 say m~result
@@ -1617,14 +1617,14 @@ try:
 bad: say arg(1) '=&gt;' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 ::method nothing
 </code></pre>
-<pre><code class="language-output">Message Hello W, I am F
+<pre><code class="language-output">Message from Chur to Bern
 3 | 1 0 1
 1
 Message Message
@@ -1644,7 +1644,7 @@ The errors of the array are raised at the call, with two differences from
 <code>sendWith</code> raises <code>88.913</code>, and a missing array raises <code>93.903</code>, where
 <code>sendWith</code> raises <code>88.901</code>. With no argument at all the error is <code>88.901</code>.</p>
 <pre><code class="language-rexx">o = .w~new
-m = o~startWith('hello', .array~of('W', 'F'))
+m = o~startWith('route', .array~of('Chur', 'Bern'))
 say m~class~id m~result
 m = o~startWith('count', .array~of(1, , 3))
 say m~result
@@ -1662,13 +1662,13 @@ try:
 bad: say arg(1) '=&gt;' condition('o')~code
   return
 ::class w
-::method hello
-  use strict arg place, name
-  return 'Hello' place', I am' name
+::method route
+  use strict arg start, goal
+  return 'from' start 'to' goal
 ::method count
   return arg() '|' arg(1, 'e') arg(2, 'e') arg(3, 'e')
 </code></pre>
-<pre><code class="language-output">Message Hello W, I am F
+<pre><code class="language-output">Message from Chur to Bern
 3 | 1 0 1
 o~startWith =&gt; 88.901
 o~startWith("count") =&gt; 93.903

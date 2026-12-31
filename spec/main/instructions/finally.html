@@ -385,16 +385,19 @@ taking control, a condition that no CATCH clause of the block catches, the 7.3
 of a SELECT whose WHEN expressions are all false, and the end of the program
 that a condition no one traps brings. A loop's own iterations do not leave it,
 so the clause of a loop runs once, after the last one.</p>
-<pre><code class="language-rexx">loop i = 1 to 3
-  do
-    if i = 2 then leave i
+<pre><code class="language-rexx">stock = .queue~of('pear', 'fig', 'plum')
+loop while \stock~isEmpty
+  fruit = stock~pull
+  select
+    when fruit~length &gt; 3 then say 'keep' fruit
+    otherwise leave
   finally
-    say 'inner' i
+    say 'weighed' fruit
   end
+  say 'next'
 finally
-  say 'loop' i
+  say 'left over' stock~items
 end
-say 'after' i
 do j = 1 to 0
   nop
 finally
@@ -417,10 +420,11 @@ f:
     say 'leaving f'
   end
 </code></pre>
-<pre><code class="language-output rc=214">inner 1
-inner 2
-loop 2
-after 2
+<pre><code class="language-output rc=214">keep pear
+weighed pear
+next
+weighed fig
+left over 1
 zero iterations 1
 leaving f
 the value
@@ -632,8 +636,8 @@ as it starts have returned (<code>r[instr.finally.handlers]</code>), so the same
 condition in the clause is not trapped by it; a trap that the clause sets may
 take a condition the clause raises. A RAISE without RETURN or EXIT in the clause
 ends it as well, as RAISE does, and what was waiting is lost.</p>
-<pre><code class="language-rexx">say f()
-signal on syntax
+<pre><code class="language-rexx">say 'to pay:' price('tea')
+signal on syntax name late
 do
   x = 1/0
 finally
@@ -641,17 +645,21 @@ finally
   y = 'a' + 1
 end
 exit
-f: procedure
-  signal on syntax
+late: say 'not reached'
+exit
+price: procedure
+  parse arg item
+  signal on syntax name unpriced
   do
-    return 'result'
+    return 3
   finally
-    x = 1/0
+    tax = item * 0.2
+    say 'not reached'
   end
-syntax:
-  return 'error' rc 'instead of the result'
+unpriced:
+  return 'nothing, for error' rc
 </code></pre>
-<pre><code class="language-output rc=215">error 42 instead of the result
+<pre><code class="language-output rc=215">to pay: nothing, for error 41
 cleanup
 </code></pre>
 <p class="example-status">Exit code 215.</p>
