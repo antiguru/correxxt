@@ -265,6 +265,83 @@ pub(crate) struct BodyKey {
     pub(crate) directive: Option<usize>,
 }
 
+impl BodyKey {
+    /// Where the body's plan is in its program's row of [`Plans`]: the main
+    /// body first, then one place per directive.
+    #[inline]
+    fn place(self) -> usize {
+        self.directive.map_or(0, |index| index + 1)
+    }
+}
+
+/// The plans of one program's bodies, by [`BodyKey::place`].
+#[derive(Debug)]
+struct ProgramPlans {
+    /// The program they belong to, which a later one in its slot is not.
+    program: ProgramId,
+    plans: Vec<Option<Rc<Plan>>>,
+}
+
+/// Every plan built so far, found by its [`BodyKey`] without hashing: each
+/// call and each send that enters a body asks for one.
+#[derive(Default, Debug)]
+pub(crate) struct Plans {
+    /// By [`ProgramId::slot`].
+    programs: Vec<Option<ProgramPlans>>,
+}
+
+impl Plans {
+    #[inline]
+    pub(crate) fn get(&self, key: &BodyKey) -> Option<&Rc<Plan>> {
+        let row = self
+            .programs
+            .get(usize::cast_from(key.program.slot()))?
+            .as_ref()
+            .filter(|row| row.program == key.program)?;
+        row.plans.get(key.place())?.as_ref()
+    }
+
+    /// Files `plan` under `key`, dropping the plans of a freed program that
+    /// had the same slot.
+    pub(crate) fn insert(&mut self, key: BodyKey, plan: Rc<Plan>) {
+        let slot = usize::cast_from(key.program.slot());
+        if self.programs.len() <= slot {
+            self.programs.resize_with(slot + 1, || None);
+        }
+        let held = &mut self.programs[slot];
+        if held.as_ref().is_none_or(|row| row.program != key.program) {
+            *held = Some(ProgramPlans {
+                program: key.program,
+                plans: Vec::new(),
+            });
+        }
+        let plans = &mut held.as_mut().expect("filled just now").plans;
+        if plans.len() <= key.place() {
+            plans.resize(key.place() + 1, None);
+        }
+        plans[key.place()] = Some(plan);
+    }
+
+    /// Drops the plans of every program that `dead` answers true for.
+    pub(crate) fn drop_programs(&mut self, dead: impl Fn(&ProgramId) -> bool) {
+        for held in &mut self.programs {
+            if held.as_ref().is_some_and(|row| dead(&row.program)) {
+                *held = None;
+            }
+        }
+    }
+
+    pub(crate) fn values(&self) -> impl Iterator<Item = &Rc<Plan>> {
+        (self.programs.iter().flatten()).flat_map(|row| row.plans.iter().flatten())
+    }
+
+    /// Whether any plan of `program` is held.
+    #[cfg(test)]
+    pub(crate) fn holds_program(&self, program: ProgramId) -> bool {
+        (self.programs.iter().flatten()).any(|row| row.program == program)
+    }
+}
+
 /// Whether a body is entered as a method, which is the one thing
 /// [`Plan::build`] needs to know about its caller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -439,6 +516,9 @@ pub(crate) struct Plan {
     /// shared by every later one.
     pub(crate) use_local: std::cell::OnceCell<Rc<UseLocalPlan>>,
     last_chunk: LastChunk,
+    /// The message name this body was last entered under
+    /// ([`Plan::invocation_name`]).
+    entered_as: std::cell::RefCell<Option<Rc<[u8]>>>,
 }
 
 impl std::ops::Deref for Plan {
@@ -516,6 +596,29 @@ impl Plan {
         }
     }
 
+    /// `name` for the calling convention of a send that enters this body,
+    /// shared with the last send that entered it when the bytes are the same.
+    /// A body answers to one name in nearly every program, where consecutive
+    /// sends seldom do.
+    #[inline]
+    pub(crate) fn invocation_name(&self, name: &[u8]) -> Rc<[u8]> {
+        if let Some(last) = &*self.entered_as.borrow()
+            && **last == *name
+        {
+            return Rc::clone(last);
+        }
+        self.new_invocation_name(name)
+    }
+
+    /// [`Plan::invocation_name`] for a name other than the last one.
+    #[cold]
+    #[inline(never)]
+    fn new_invocation_name(&self, name: &[u8]) -> Rc<[u8]> {
+        let shared: Rc<[u8]> = Rc::from(name);
+        *self.entered_as.borrow_mut() = Some(Rc::clone(&shared));
+        shared
+    }
+
     /// Forgets the chunk [`Interp::chunk_for`] last answered for this plan, so the next
     /// lookup asks the cache.
     pub(crate) fn forget_last_chunk(&self) {
@@ -591,6 +694,7 @@ impl Plan {
             exposed_names: BySymbol::for_table(symbols),
             use_local: Default::default(),
             last_chunk: Default::default(),
+            entered_as: Default::default(),
         }
     }
 }
@@ -1124,30 +1228,34 @@ impl Interp {
         symbols: &SymbolTable,
         source: &ProgramSource,
     ) -> Rc<Plan> {
-        if let Some((last, plan)) = &self.last_plan
-            && *last == key
-        {
+        if let Some(plan) = self.plans.get(&key) {
             return Rc::clone(plan);
         }
-        let plan = match self.plans.get(&key) {
-            Some(plan) => Rc::clone(plan),
-            None => {
-                let kind = self.body_kind(key);
-                let make = || Arc::new(PlanShape::build(body, symbols, Some(source), kind));
-                let shared = self
-                    .programs
-                    .get(key.program)
-                    .and_then(|program| program.shared_body(key.directive, body, symbols, source));
-                let shape = match shared {
-                    Some(program) => crate::loaded::plan_shape(program, key.directive, make),
-                    None => make(),
-                };
-                let plan = Rc::new(Plan::of(shape, symbols));
-                self.plans.insert(key, Rc::clone(&plan));
-                plan
-            }
+        self.new_plan(key, body, symbols, source)
+    }
+
+    /// [`Interp::plan_for`] for a body with no plan yet.
+    #[cold]
+    #[inline(never)]
+    fn new_plan(
+        &mut self,
+        key: BodyKey,
+        body: &CodeBody,
+        symbols: &SymbolTable,
+        source: &ProgramSource,
+    ) -> Rc<Plan> {
+        let kind = self.body_kind(key);
+        let make = || Arc::new(PlanShape::build(body, symbols, Some(source), kind));
+        let shared = self
+            .programs
+            .get(key.program)
+            .and_then(|program| program.shared_body(key.directive, body, symbols, source));
+        let shape = match shared {
+            Some(program) => crate::loaded::plan_shape(program, key.directive, make),
+            None => make(),
         };
-        self.last_plan = Some((key, Rc::clone(&plan)));
+        let plan = Rc::new(Plan::of(shape, symbols));
+        self.plans.insert(key, Rc::clone(&plan));
         plan
     }
 
@@ -1260,9 +1368,6 @@ impl Interp {
         self.retired_chunks
             .extend(self.chunks.drain().map(|((key, _), chunk)| (key, chunk)));
         for plan in self.plans.values() {
-            plan.forget_last_chunk();
-        }
-        if let Some((_, plan)) = &self.last_plan {
             plan.forget_last_chunk();
         }
     }

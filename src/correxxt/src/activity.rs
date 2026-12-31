@@ -100,6 +100,11 @@ pub(crate) struct Activity {
                   return the very thing this parks"
     )]
     pub(crate) spare_activations: Vec<Box<Activation>>,
+    /// The argument lists ended activations were entered with, for
+    /// [`Interp::entry_arguments`].
+    ///
+    /// [`Interp::entry_arguments`]: crate::Interp::entry_arguments
+    pub(crate) spare_arguments: crate::SpareArguments,
     /// The time zone that `DATE` and `TIME` read with the clock, for each clause here
     /// that has read it: a `TZ` set later does not move that clause.
     pub(crate) zone_readings: crate::clause_clock::ZoneReadings,
@@ -443,8 +448,9 @@ pub(crate) struct Activity {
     pub(crate) stack_deepest: usize,
     /// The call that entered the running activation: what `USE ARG` reads.
     pub(crate) call_context: CallContext,
-    /// The name the last invocation entered under, which the next one under
-    /// the same name shares ([`Activity::invocation_name`]).
+    /// The name the last call entered under, which the next one under the
+    /// same name shares ([`Activity::invocation_name`]). A method's is kept on
+    /// its plan ([`Plan::invocation_name`](crate::plan::Plan::invocation_name)).
     last_name: Option<Rc<[u8]>>,
     /// The generator each top-level activation's `RANDOM` seed is drawn from,
     /// `None` until the first is drawn.
@@ -860,6 +866,7 @@ impl Activity {
             reading_debug_input: _,
             suspended: _,
             spare_activations: _,
+            spare_arguments: _,
             zone_readings: _,
             spare_exposed: _,
             outer_streams: _,
@@ -1023,8 +1030,8 @@ impl Activity {
         self.note_rerun_pending();
     }
 
-    /// `name` for an invocation's calling convention, shared with the last
-    /// invocation's when the bytes are the same.
+    /// `name` for a call's calling convention, shared with the last call's
+    /// when the bytes are the same.
     #[inline]
     pub(crate) fn invocation_name(&mut self, name: &[u8]) -> Rc<[u8]> {
         match &self.last_name {
@@ -1049,6 +1056,7 @@ impl Activity {
             running: None,
             suspended: Vec::new(),
             spare_activations: Vec::new(),
+            spare_arguments: crate::SpareArguments::default(),
             zone_readings: crate::clause_clock::ZoneReadings::default(),
             spare_exposed: None,
             outer_streams: None,
@@ -1256,6 +1264,7 @@ impl Activity {
             // A finished activation's leftovers, overwritten at reuse and read
             // by nothing in between.
             spare_activations: _,
+            spare_arguments: _,
             zone_readings: _,
             // Empty whenever it is kept.
             spare_exposed: _,

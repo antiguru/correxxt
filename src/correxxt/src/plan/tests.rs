@@ -1153,3 +1153,39 @@ fn retained_parse_shares_shape_but_not_plan_state() {
     assert_eq!(writes[0].1.object(), ObjRef::inline_text(b"abcd").unwrap());
     assert_eq!(writes[1].1.object(), ObjRef::inline_text(b"ef").unwrap());
 }
+
+/// A plan is found under its own program and body alone: not under another
+/// body, not by the id a freed program had, and not by the id of the program
+/// that took its slot.
+#[test]
+fn a_plan_is_filed_under_one_program_and_one_body() {
+    let key = |program, directive| BodyKey { program, directive };
+    let (old, new) = (ProgramId::new(3, 0), ProgramId::new(3, 1));
+    let mut plans = Plans::default();
+    let [main, second] = [(); 2].map(|()| Rc::new(Plan::default()));
+    plans.insert(key(old, None), Rc::clone(&main));
+    plans.insert(key(old, Some(1)), Rc::clone(&second));
+    let is = |found: Option<&Rc<Plan>>, plan| found.is_some_and(|found| Rc::ptr_eq(found, plan));
+    assert!(is(plans.get(&key(old, None)), &main));
+    assert!(is(plans.get(&key(old, Some(1))), &second));
+    assert_eq!(plans.values().count(), 2);
+    for absent in [
+        key(old, Some(0)),
+        key(old, Some(2)),
+        key(new, None),
+        key(ProgramId::nth(2), None),
+        key(ProgramId::nth(4), None),
+    ] {
+        assert!(plans.get(&absent).is_none(), "{absent:?}");
+    }
+
+    plans.insert(key(new, None), Rc::clone(&second));
+    assert!(is(plans.get(&key(new, None)), &second));
+    assert!(plans.get(&key(old, None)).is_none());
+    assert!(!plans.holds_program(old));
+    assert_eq!(plans.values().count(), 1);
+
+    plans.drop_programs(|program| *program == new);
+    assert_eq!(plans.values().count(), 0);
+    assert!(!plans.holds_program(new));
+}

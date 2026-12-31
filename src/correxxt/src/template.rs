@@ -193,7 +193,6 @@ pub(crate) fn offer(interp: &Interp) {
         unasked_run: _,
         options_armed: _,
         plans: _,
-        last_plan: _,
         deadline: _,
         clause_countdown: _,
         #[cfg(test)]

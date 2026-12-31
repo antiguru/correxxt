@@ -174,10 +174,20 @@ impl Default for Body {
 impl std::ops::Deref for Body {
     type Target = CodeBody;
 
+    #[inline]
     fn deref(&self) -> &CodeBody {
-        if let Some(decoded) = self.decoded.get() {
-            return decoded;
+        match self.decoded.get() {
+            Some(decoded) => decoded,
+            None => self.decode(),
         }
+    }
+}
+
+impl Body {
+    /// The body of an image that nothing has read before.
+    #[cold]
+    #[inline(never)]
+    fn decode(&self) -> &CodeBody {
         let _decoding = DECODING.lock();
         self.decoded.get_or_init(|| {
             let encoded = self.encoded.expect("a body is decoded or holds its image");

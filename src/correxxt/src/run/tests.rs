@@ -259,10 +259,7 @@ fn a_freed_programs_id_never_resolves_again() {
             "{id} resolves after its free"
         );
         assert_eq!(interp.programs.package(*id), None, "{id}'s package");
-        assert!(
-            !interp.plans.keys().any(|key| key.program == *id),
-            "{id} in plans"
-        );
+        assert!(!interp.plans.holds_program(*id), "{id} in plans");
         assert!(
             !interp.chunks.keys().any(|(key, _)| key.program == *id),
             "{id} in chunks"
