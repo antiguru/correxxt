@@ -21,3 +21,7 @@ path = "src/bin/mdbook-rexx-spec.rs"
 [[bin]]
 name = "capi-spec-links"
 path = "src/bin/capi-spec-links.rs"
+
+[[bin]]
+name = "mdbook-repo-docs"
+path = "src/bin/mdbook-repo-docs.rs"
