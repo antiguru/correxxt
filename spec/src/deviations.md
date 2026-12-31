@@ -3279,6 +3279,19 @@ error, though it stays after a `define`, a `delete` and a `subclass`, and an
 instance keeps its own methods after all of them (upstream bug #2359). Ruled by the
 owner on 2026-12-30.
 
+## 324. A condition while native code runs
+
+Native code that sends a message or writes a line of a redirection runs on to its
+return when that raises a condition other than SYNTAX which a SIGNAL ON trap of the
+calling code takes ([rule](r:native.calls.send.deviation.324)). It can release what
+it holds, and the trap takes the condition afterwards. ooRexx leaves the native code
+at once. A condition other than SYNTAX that a command handler raises stays raised
+when the handler then reads or writes a line of the redirections
+([rule](r:native.handlers.redirected.deviation.324)), as it does when the handler
+sends a message. ooRexx drops it there and tells nobody, so a handler that raises
+ERROR with a return code and then writes its message leaves RC 0
+(upstream bug #2361). Ruled by the owner on 2026-12-31.
+
 ## 325. A long message from a pipe on Windows
 
 On Windows, a stream reads a message of any length whole from a named pipe that
@@ -3295,8 +3308,8 @@ answer 0 for such a message and lose its start too, and on a stream opened with
 The array that `allItems` of a `Directory` answers holds `.nil` for a method that
 returns nothing ([rule](r:class.directory.makearray.deviation.326)), as `at` and the
 supplier answer. ooRexx leaves its place in the array empty. The array's `items`
-counts that place, but `hasIndex` answers 0 for it and a DO OVER leaves it out. Ruled
-by the owner on 2026-12-31 (#2311).
+counts that place, but `hasIndex` answers 0 for it and a DO OVER leaves it out
+(upstream bug #2362). Ruled by the owner on 2026-12-31 (#2311).
 
 ## 328. CHARIN after CHARS on an unbuffered stream
 

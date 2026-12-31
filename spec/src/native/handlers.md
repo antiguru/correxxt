@@ -1,6 +1,7 @@
 ---
 element: "Command handlers"
 kind: concept
+deviations: [324]
 ---
 
 # Command handlers
@@ -221,3 +222,45 @@ out=user => USER FULL none user
 out=user out=x raise=HALT => USER FULL none user
 ```
 
+r[native.handlers.redirected.deviation.324]
+A condition that a handler raises stays raised when the handler then reads or
+writes a line of the redirections: the trap or the report of the code that sent the
+command gets it once the handler has returned. ooRexx drops it at the read or the
+write, unless it is a SYNTAX, and nothing tells the program or the handler. A
+condition that a trap takes at a write ([the condition
+rule](r:native.handlers.redirected.condition)) lets the handler run to its return,
+as [one that a message raises](r:native.calls.send.deviation.324) does, where ooRexx
+leaves the handler at once.
+
+```rexx
+call fxaddwriter 'N5ZQW'
+.local~target = .n5zqt~new
+do command over 'raise=HALT out=x', 'raise=USER_X err=x', 'raise=HALT buffer=x', 'out=user see'
+  call one command
+end
+exit
+one:
+  signal on any
+  rc = 'none'
+  address n5zqw arg(1) with output using (.local~target) error using (.array~new)
+  say arg(1) '=>' rc
+  return
+any:
+  say arg(1) '=>' condition('c') rc
+  return
+::class n5zqt inherit OutputStream
+::method lineOut
+  if arg(1) = 'user' then raise user full return 1
+  return 0
+::method see
+  say 'seen'
+::requires 'specfixture' LIBRARY
+```
+
+```output
+raise=HALT out=x => HALT 5
+raise=USER_X err=x => USER_X 5
+raise=HALT buffer=x => HALT 5
+seen
+out=user see => USER FULL none
+```
