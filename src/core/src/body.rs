@@ -1768,7 +1768,7 @@ const _: () = assert!(size_of::<Body>() <= 80);
 impl Body {
     /// Gives this body, a clone of another one, `Rc`s of its own, and answers whether it then
     /// shares nothing with the other and holds nothing that only one thread may use.
-    pub(crate) fn detach(&mut self) -> bool {
+    pub(crate) fn detach(&mut self, source: &Body, local: bool) -> bool {
         // Each field is named, so that a new one is decided on here. Those left alone are checked
         // above, in a build with `--cfg sendable_refs`.
         match self {
@@ -1810,7 +1810,7 @@ impl Body {
                 {
                     *name = Rc::from(&**name);
                 }
-                match native.as_deref() {
+                match native.as_deref_mut() {
                     None
                     | Some(
                         NativeState::Buffer(_)
@@ -1819,6 +1819,37 @@ impl Body {
                         | NativeState::Package(_)
                         | NativeState::Executable(_),
                     ) => true,
+                    Some(NativeState::Stream(copy)) if local => {
+                        // Inspect the original: a StreamState's ordinary Clone
+                        // clears the open resource and the local/ready flags.
+                        let Body::Instance { native, .. } = source else {
+                            return false;
+                        };
+                        let Some(NativeState::Stream(original)) = native.as_deref() else {
+                            return false;
+                        };
+                        let name: &[u8] = match original.standard {
+                            Some(StandardStream::In) => b"STDIN",
+                            Some(StandardStream::Out) => b"STDOUT",
+                            Some(StandardStream::Err) => b"STDERR",
+                            None => return false,
+                        };
+                        if !original.local
+                            || original.status != StreamStatus::Ready
+                            || original.name != name
+                            || original.qualified.as_ref() != name
+                            || original.handle.is_some()
+                            || original.descriptor
+                            || original.open.is_some()
+                            || original.mode != OpenMode::default()
+                            || original.rare.is_some()
+                        {
+                            return false;
+                        }
+                        copy.local = true;
+                        copy.status = StreamStatus::Ready;
+                        true
+                    }
                     Some(
                         NativeState::Stream(_)
                         | NativeState::Pointer(_)
