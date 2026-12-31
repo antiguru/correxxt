@@ -194,6 +194,11 @@ jobs:
           rexx.exe ..\..\ci\cli-registration.rex || exit /b 1
           popd
           del sdk\bin\cli-registration.dll
+          cl /nologo /W4 /WX /EHsc /LD /I sdk\include /I sdk\include\platform\windows ci\pool-stack.cpp /link /OUT:sdk\bin\pool-stack.dll || exit /b 1
+          pushd sdk\bin
+          rexx.exe ..\..\ci\pool-stack.rex || exit /b 1
+          popd
+          del sdk\bin\pool-stack.*
           del sdk\bin\sdk-smoke.exe
           cl /nologo /W4 /WX /TC ci\windows-rexxutil-console.c /Fe:target\debug\rexxutil-console.exe /link user32.lib || exit /b 1
           target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-rexxutil-console.rex"
