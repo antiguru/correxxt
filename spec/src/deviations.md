@@ -3211,3 +3211,12 @@ depends on the class. The `allItems` of a `Directory` holds `.nil` for a method
 that returns nothing ([rule](r:class.directory.makearray.deviation.319)), as `at`
 answers, where ooRexx leaves a gap that `items` counts. Ruled by the owner on
 2026-12-30 (#2311).
+
+## 325. A long message from a pipe on Windows
+
+On Windows, a stream reads a message of any length whole from a named pipe that
+is opened by the name of a machine, as `\\server\pipe\name`
+([rule](r:bif.index.stream.transient.message.deviation.325)). Both engines read
+the same message whole where the pipe is opened as `\\.\pipe\name`. In ooRexx
+the first read of a message longer than 4096 bytes fails under the machine's
+name, and the bytes that it took are lost. Ruled by the owner on 2026-12-31.
