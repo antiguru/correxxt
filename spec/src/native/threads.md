@@ -26,7 +26,6 @@ finish. Even at the limit on nested waits in
 to run them. If the system cannot supply one, the wait raises `SYNTAX 48.1`.
 If main has already returned, the interpreter reports that it cannot finish
 the activity and gives the host 120 as the program's return code.
-
 A method the interpreter calls on behalf of main, such as the compare
 method of a sort, nests on the caller's stack, so where a recursion
 through it ends in `SYNTAX 11.1` depends on the stack that the host gave the
