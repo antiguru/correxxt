@@ -4,61 +4,18 @@ on:
 permissions:
   contents: read
 jobs:
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        which: [pin, trunk]
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true
-      - id: key
-        shell: bash
-        run: echo "key=oorexx-windows-2025-$(git rev-parse HEAD:third_party/ooRexx)" >> "$GITHUB_OUTPUT"
-      - id: oorexx
-        if: matrix.which == 'pin'
-        uses: actions/cache@v6
-        with:
-          path: third_party/oracle
-          key: ${{ steps.key.outputs.key }}
-      - name: Get the trunk
-        if: matrix.which == 'trunk'
-        shell: bash
-        run: |
-          git clone -q --depth 1 https://github.com/ooRexx/ooRexx theirs
-          git -C theirs log -1
-          rm -rf third_party/ooRexx third_party/oracle
-          mv theirs third_party/ooRexx
-      - name: Build ooRexx on Windows
-        if: matrix.which == 'trunk' || steps.oorexx.outputs.cache-hit != 'true'
-        shell: cmd
-        run: |
-          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
-          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
-          cmake -S third_party\ooRexx -B third_party\oracle -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release > nul || exit /b 1
-          cmake --build third_party\oracle --parallel 4 > nul || exit /b 1
-      - shell: pwsh
-        timeout-minutes: 8
-        run: |
-          $env:PATH = "$PWD\third_party\oracle\bin;$env:PATH"
-          rexx.exe -v
-          function Go($mode, $text, $program, $arguments) {
-            $server = Start-Process pwsh -ArgumentList '-File', 'scripts/trial/look-server.ps1', $mode, $text -NoNewWindow -PassThru
-            Start-Sleep 1
-            echo "-- $mode $text"
-            $p = Start-Process rexx.exe -ArgumentList (@($program) + $arguments) -NoNewWindow -PassThru
-            if (-not $p.WaitForExit(6000)) { $p.Kill(); echo stopped }
-            if (-not $server.WaitForExit(4000)) { $server.Kill() }
-          }
-          foreach ($mode in 'Byte', 'Message') { Go $mode 'abcdef' 'scripts/trial/look-ticket.rex' @() }
-          $local = '\\.\pipe\demo'; $far = '\\localhost\pipe\demo'
-          foreach ($case in 'read nobuffer, chars, 3 3', 'read, chars, 3 3', 'read nobuffer, none, 3 3', 'read nobuffer, lines, 3 3',
-                            'read nobuffer, chars, 1 5', 'read nobuffer, chars, 2 4', 'both nobuffer, chars, 3 3', 'read nobuffer, chars, 6') {
-            Go 'Byte' 'abcdef' 'scripts/trial/look.rex' @($local, $case) }
-          foreach ($case in 'read nobuffer, chars, l l', 'read nobuffer, none, l l', 'read nobuffer, chars, 1 l') { Go 'Byte' 'abc/def/' 'scripts/trial/look.rex' @($local, $case) }
-          Go 'Byte' 'abcdef' 'scripts/trial/look.rex' @($far, 'read nobuffer, chars, 3 3')
-          Go 'Message' 'abcdef' 'scripts/trial/look.rex' @($far, 'read nobuffer, chars, 3 3')
-          exit 0
+      - run: |
+          git clone -q --depth 1 https://github.com/ooRexx/ooRexx /tmp/theirs
+          git -C /tmp/theirs log -1
+          cmake -S /tmp/theirs -B /tmp/build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake --build /tmp/build -j4 > /tmp/log 2>&1 || { tail -30 /tmp/log; exit 1; }
+      - run: |
+          export PATH=/tmp/build/bin:$PATH LD_LIBRARY_PATH=/tmp/build/lib OLD=$PWD
+          rexx -v || true
+          bash scripts/trial/fifo.sh
+        timeout-minutes: 3
