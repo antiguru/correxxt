@@ -56,6 +56,16 @@ impl Moved {
         }
     }
 
+    /// How the write ended, once, or `None` while it lasts.
+    fn result(&self) -> Option<std::io::Result<()>> {
+        // The wait that a test has fail comes also for a write that has ended before it.
+        #[cfg(test)]
+        if tests::FAIL_WAIT.get() {
+            return None;
+        }
+        self.state().done.take()
+    }
+
     /// Has `mark` end once the write has ended: false where it has already ended.
     fn follow(&self, mark: &Arc<EndMark>) -> bool {
         let mut state = self.state();
@@ -227,7 +237,7 @@ impl Interp {
         self.output_moves.lasting[which] = Some(Arc::clone(&moved));
         let mut halted = false;
         let result = loop {
-            if let Some(result) = moved.state().done.take() {
+            if let Some(result) = moved.result() {
                 break result;
             }
             let pause = halting.signal(halted).map(|pause| self.now() + pause);
@@ -257,7 +267,7 @@ impl Interp {
 )]
 fn end_moved_write(moved: &Moved, halting: &mut Halting) -> std::io::Result<()> {
     loop {
-        if let Some(result) = moved.state().done.take() {
+        if let Some(result) = moved.result() {
             return result;
         }
         let pause = halting
