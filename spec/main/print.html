@@ -82208,7 +82208,7 @@ bc
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a>, <a href="classes/../deviations.html#deviation-126">D126</a>, <a href="classes/../deviations.html#deviation-137">D137</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a>, <a href="classes/../deviations.html#deviation-242">D242</a>, <a href="classes/../deviations.html#deviation-247">D247</a>, <a href="classes/../deviations.html#deviation-286">D286</a>, <a href="classes/../deviations.html#deviation-311">D311</a>, <a href="classes/../deviations.html#deviation-321">D321</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a>, <a href="classes/../deviations.html#deviation-126">D126</a>, <a href="classes/../deviations.html#deviation-137">D137</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a>, <a href="classes/../deviations.html#deviation-242">D242</a>, <a href="classes/../deviations.html#deviation-247">D247</a>, <a href="classes/../deviations.html#deviation-286">D286</a>, <a href="classes/../deviations.html#deviation-306">D306</a>, <a href="classes/../deviations.html#deviation-311">D311</a>, <a href="classes/../deviations.html#deviation-321">D321</a></p>
 <p>A <code>File</code> holds a path, and its methods ask about or change the file or
 directory that the path names. The path may name something that does not
 exist: the methods look at the file system when they are called.
@@ -83842,9 +83842,11 @@ say .environment~log~toString(,' ')
 <div class="rule" id="r-class.file.hashcode"><a href="classes/file.html#r-class.file.hashcode">[class.file.hashcode]</a></div>
 <p><code>hashCode</code> answers the same string that <a href="classes/string.html#r-class.string.hashcode"><code>hashCode</code></a> of
 the absolute path answers, so that two files with the same absolute path have
-the same hash code, whatever the spelling of their paths. The hash code does not
-depend on <code>isCaseSensitive</code>, so two files that <code>=</code> finds equal when the file
-system ignores case can have different hash codes. It sends the receiver none of
+the same hash code, whatever the spelling of their paths. Where the file system
+that holds the path ignores case, it is the hash code of the absolute path in
+upper case, so that two files that <code>=</code> finds equal have the same hash code
+(<a href="classes/../deviations.html#deviation-306">Deviation 306</a>); a subclass that answers otherwise for <code>isCaseSensitive</code>
+doesn't change it. It sends the receiver none of
 <code>absolutePath</code>, <code>makeString</code>, <code>path</code> and <code>string</code>, and it takes no argument; one
 raises <code>SYNTAX 93.902</code>. A <code>File</code> is found in a collection that looks for its
 index by <code>==</code> and <code>hashCode</code>.</p>
@@ -83893,6 +83895,12 @@ found The NIL object
 93.902
 []
 </code></pre>
+<div class="rule" id="r-class.file.deviation.306"><a href="classes/file.html#r-class.file.deviation.306">[class.file.deviation.306]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-306">Deviation 306</a></div>
+<p>Where the file system ignores case, as on Windows and macOS, two files whose
+absolute paths differ only in the case of letters have the same hash code, so
+that a <code>Set</code> or a <code>Table</code> that holds one finds it by the other. ooRexx gives
+them different hash codes, though <code>=</code> finds them equal, so that such a
+collection holds both and finds neither by the other (<a href="classes/../deviations.html#deviation-306">Deviation 306</a>).</p>
 <div class="rule" id="r-class.file.operators"><a href="classes/file.html#r-class.file.operators">[class.file.operators]</a></div>
 <p>The eighteen comparison methods <code>=</code>, <code>==</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&lt;&lt;</code>, <code>&lt;&lt;=</code>, <code>&lt;&gt;</code>, <code>&gt;</code>,
 <code>&gt;=</code>, <code>&gt;&lt;</code>, <code>&gt;&gt;</code>, <code>&gt;&gt;=</code>, <code>\=</code>, <code>\==</code>, <code>\&lt;</code>, <code>\&lt;&lt;</code>, <code>\&gt;</code> and <code>\&gt;&gt;</code> are those of
@@ -166950,6 +166958,13 @@ code page 1252 that names a file with <code>ü</code> finds the file in ooRexx a
 correxxt; saved in UTF-8, it is the other way round. Ruled by the owner on
 2026-12-27 (#2362).</p>
 <p class="deviation-uses">Stated in <a href="conventions.html#r-conv.string.deviation.305"><code>conv.string.deviation.305</code></a>.</p>
+<h2 id="deviation-306"><a class="header" href="#deviation-306">306. Files equal but for case hash alike</a></h2>
+<p>Where file names don't count their case, two <code>File</code> objects that <code>=</code> finds
+equal have the same hash code, so that a <code>Set</code> or a <code>Table</code> finds one by the
+other (<a href="classes/file.html#r-class.file.deviation.306">rule</a>). ooRexx hashes the absolute path as
+it is spelled, on Windows and on macOS, against its own rule that objects equal
+by <code>==</code> hash alike. Ruled by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.deviation.306"><code>class.file.deviation.306</code></a>.</p>
 <h2 id="deviation-307"><a class="header" href="#deviation-307">307. A colon after more than one character in FILESPEC on Windows</a></h2>
 <p>On Windows <code>FILESPEC</code> takes a drive only as one character and a colon at the
 start of the name, also after <code>\\?\</code> or <code>\\.\</code>, and a later colon is part of

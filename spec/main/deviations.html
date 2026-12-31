@@ -2810,6 +2810,13 @@ code page 1252 that names a file with <code>ü</code> finds the file in ooRexx a
 correxxt; saved in UTF-8, it is the other way round. Ruled by the owner on
 2026-12-27 (#2362).</p>
 <p class="deviation-uses">Stated in <a href="conventions.html#r-conv.string.deviation.305"><code>conv.string.deviation.305</code></a>.</p>
+<h2 id="deviation-306"><a class="header" href="#deviation-306">306. Files equal but for case hash alike</a></h2>
+<p>Where file names don't count their case, two <code>File</code> objects that <code>=</code> finds
+equal have the same hash code, so that a <code>Set</code> or a <code>Table</code> finds one by the
+other (<a href="classes/file.html#r-class.file.deviation.306">rule</a>). ooRexx hashes the absolute path as
+it is spelled, on Windows and on macOS, against its own rule that objects equal
+by <code>==</code> hash alike. Ruled by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.deviation.306"><code>class.file.deviation.306</code></a>.</p>
 <h2 id="deviation-307"><a class="header" href="#deviation-307">307. A colon after more than one character in FILESPEC on Windows</a></h2>
 <p>On Windows <code>FILESPEC</code> takes a drive only as one character and a colon at the
 start of the name, also after <code>\\?\</code> or <code>\\.\</code>, and a later colon is part of
