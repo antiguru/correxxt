@@ -779,6 +779,32 @@ pub unsafe extern "C-unwind" fn request(
                 value.r#type = code::INT32_T;
                 ((*(*thread).functions).ObjectToValue)(thread, o, &raw mut value);
             }
+            b"ObjectToValueArray"
+            | b"ObjectToValuePointerString"
+            | b"ObjectToValueStem"
+            | b"ObjectToValueObject" => {
+                let mut value: ValueDescriptor = std::mem::zeroed();
+                value.r#type = match member.to_bytes() {
+                    b"ObjectToValueArray" => code::REXX_ARRAY_OBJECT,
+                    b"ObjectToValuePointerString" => code::POINTERSTRING,
+                    b"ObjectToValueStem" => code::REXX_STEM_OBJECT,
+                    _ => code::REXX_OBJECT_PTR,
+                };
+                assert_ne!(
+                    ((*(*thread).functions).ObjectToValue)(thread, o, &raw mut value),
+                    0,
+                    "{member:?}"
+                );
+            }
+            b"ObjectToValueUnknown" => {
+                let mut value: ValueDescriptor = std::mem::zeroed();
+                value.r#type = u16::MAX;
+                assert_eq!(
+                    ((*(*thread).functions).ObjectToValue)(thread, o, &raw mut value),
+                    0,
+                    "{member:?}"
+                );
+            }
             b"ObjectToString" => {
                 ((*(*thread).functions).ObjectToString)(thread, o);
             }

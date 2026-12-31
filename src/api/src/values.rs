@@ -747,8 +747,7 @@ pub struct Constants<T> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Need {
     /// Values the host makes, converts or reads: no message of the program's
-    /// own is sent, but for a conversion of an object that defines one, and
-    /// nothing is waited for.
+    /// own is sent and nothing is waited for.
     Data,
     /// Rexx code to be run, a package or library to be loaded, or a wait.
     Run,

@@ -926,6 +926,46 @@ impl<'a> Activation<'a> {
         })
     }
 
+    /// Whether `ObjectToValue`'s particular conversion can send a method of
+    /// the program's own. Descriptors refused without converting, and rows
+    /// that only test or return handles, do not send.
+    pub(crate) fn value_conversion_may_run(&self, handle: RexxObjectPtr, declared: u16) -> bool {
+        use values::code;
+        if is_optional(declared)
+            || values::source(declared) != Some(Source::Argument)
+            || matches!(
+                declared,
+                code::REXX_OBJECT_PTR
+                    | code::POINTER
+                    | code::REXX_CLASS_OBJECT
+                    | code::REXX_MUTABLE_BUFFER_OBJECT
+                    | code::REXX_VARIABLE_REFERENCE_OBJECT
+            )
+        {
+            return false;
+        }
+        let mut cx = self.callback();
+        let Some(object) = cx.host.resolve(handle) else {
+            return false;
+        };
+        if declared == code::REXX_STEM_OBJECT && (cx.host.is_stem(object) || cx.host.is_method()) {
+            return false;
+        }
+        let Some(surface) = cx.host.surface() else {
+            return false;
+        };
+        match declared {
+            // An Array request can send REQUEST or MAKEARRAY, even on a
+            // String subclass.
+            code::REXX_ARRAY_OBJECT => {
+                !surface.is_of_class(object, "String") && !surface.is_of_class(object, "Array")
+            }
+            // Scalar and pointer-string conversions read a String
+            // subclass's own characters.
+            _ => !surface.is_instance(object, "String"),
+        }
+    }
+
     /// `IsDirectory`, `IsStringTable`, `IsArray`, `IsStem`, `IsBuffer`,
     /// `IsPointer`, `IsMutableBuffer` and `IsVariableReference`: whether the
     /// object is an instance of exactly the class `id` names.

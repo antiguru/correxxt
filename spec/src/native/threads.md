@@ -114,7 +114,7 @@ that the process may use. One more begins once another has returned, or after a
 second in which none has; one that a callback under way waits for, or that
 belongs to a call it made, begins at once. So does one that asks only for a
 value, such as a new string, an item of an array or the string value of an
-object, also where the object's own `MAKESTRING` method runs for it; such a
+object, unless the conversion can run a method such as `MAKESTRING`; such a
 callback, like the end of a call, does not start the second again. A call made
 by a callback is the exception once more than 256 are under way even so, 4 on a
 32-bit platform and fewer where the address space is limited, or where the

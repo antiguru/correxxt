@@ -1501,7 +1501,11 @@ fn requests_made(pinned: bool, requests: &[(&str, &str)]) -> (String, u64) {
              ::method makestring\n\
                say 'ran'\n\
              ::method request\n\
-               say 'ran'\n\
+               say 'array requested'\n\
+               return .array~of(1)\n\
+             ::method objectname\n\
+               say 'pointer named'\n\
+               return '0x1'\n\
              ::method string\n\
                say 'ran'\n\
              ::class k\n\
@@ -1589,6 +1593,35 @@ fn a_conversion_of_a_string_is_not_held_back_for_want_of_room() {
     let requests: Vec<_> = (CONVERSIONS.iter())
         .flat_map(|member| ["'1'", "0 + 1", ".s~new('1')"].map(|object| (*member, object)))
         .collect();
+    assert_eq!(requests_beside_a_full_room(&requests), (String::new(), 0));
+}
+
+/// Not every ObjectToValue descriptor reads a string's own characters.
+/// An array request can run a method even on a String subclass.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn object_to_value_can_run_a_method_on_a_string_subclass() {
+    let requests = [("ObjectToValueArray", ".s~new('1')")];
+    assert_eq!(
+        requests_beside_a_full_room(&requests),
+        ("array requested\n".to_owned(), 1)
+    );
+}
+
+/// A handle returned unchanged, a rejected descriptor, an already stored
+/// stem or Array, and the ordinary built-in String conversions are data.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn object_to_value_data_is_not_held_back_for_want_of_room() {
+    let requests = [
+        ("ObjectToValueObject", ".n~new"),
+        ("ObjectToValueUnknown", ".n~new"),
+        ("ObjectToValueArray", ".array~of(1)"),
+        ("ObjectToValueArray", "'1'"),
+        ("ObjectToValueStem", "stem."),
+        ("ObjectToValue", ".s~new('1')"),
+        ("ObjectToValuePointerString", ".s~new('0x1')"),
+    ];
     assert_eq!(requests_beside_a_full_room(&requests), (String::new(), 0));
 }
 

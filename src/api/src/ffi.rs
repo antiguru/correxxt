@@ -2544,15 +2544,34 @@ unsafe fn innermost_for<'a, 'c: 'a>(
 /// # Safety
 /// As [`innermost_activation`].
 unsafe fn innermost_on<'a, 'c: 'a>(
-    [room, room_to_run]: &'a mut [Room<'c, 'a>; 2],
+    rooms: &'a mut [Room<'c, 'a>; 2],
     context: *mut RexxThreadContext_,
     slot: &str,
     object: RexxObjectPtr,
     id: &'static str,
 ) -> Option<Reached<'a>> {
     // SAFETY: as the caller guarantees.
+    unsafe {
+        innermost_when(rooms, context, slot, |activation| {
+            activation.is_other_than(object, id)
+        })
+    }
+}
+
+/// Like `innermost_on`, but where the operation's ability to run code also
+/// depends on which conversion its caller asks for.
+///
+/// # Safety
+/// As [`innermost_activation`].
+unsafe fn innermost_when<'a, 'c: 'a>(
+    [room, room_to_run]: &'a mut [Room<'c, 'a>; 2],
+    context: *mut RexxThreadContext_,
+    slot: &str,
+    may_run: impl FnOnce(&Activation<'_>) -> bool,
+) -> Option<Reached<'a>> {
+    // SAFETY: as the caller guarantees.
     let reached = unsafe { innermost_activation(room, context, slot) }?;
-    if !reached.held.was_served() || !reached.is_other_than(object, id) {
+    if !reached.held.was_served() || !may_run(&reached) {
         return Some(reached);
     }
     drop(reached);
@@ -3985,9 +4004,13 @@ unsafe extern "C" fn object_to_value(
     descriptor: *mut ValueDescriptor,
 ) -> logical_t {
     let mut rooms = Room::pair();
-    // SAFETY: as `whole_number_to_object`.
+    // SAFETY: as `whole_number_to_object`; the caller guarantees a non-null
+    // descriptor is readable. Its type is read only after reaching the context.
     let activation = or_nothing!(unsafe {
-        innermost_on(&mut rooms, context, "ObjectToValue", object, "String")
+        innermost_when(&mut rooms, context, "ObjectToValue", |activation| {
+            !descriptor.is_null()
+                && activation.value_conversion_may_run(object, (*descriptor).r#type)
+        })
     });
     if descriptor.is_null() {
         return 0;
