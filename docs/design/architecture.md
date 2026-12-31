@@ -57,7 +57,10 @@ loud refusal left is a compiler defect: an op naming a register outside its chun
 shape the parser never builds and the image decoder refuses.
 
 * **Variables.** A per-body plan maps each upcased name to a slot, built by one walk of the body
-  and cached on the interpreter. Names a body acquires at run time (`INTERPRET`, `DROP (v)`,
+  and cached on the interpreter. Retained parses can share immutable plan shapes and validated
+  code, not interpreter-local objects or memo state (see
+  [Reusing immutable compiler artifacts](expressions.md#reusing-immutable-compiler-artifacts)).
+  Names a body acquires at run time (`INTERPRET`, `DROP (v)`,
   exposed names) are resolved after the plan.
 * **Registers** live in a frame carved from the activity's frame arena (`src/core/src/frame.rs`),
   read with frame-local bounds checks under that module's invariants.

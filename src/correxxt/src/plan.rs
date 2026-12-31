@@ -379,7 +379,7 @@ impl<T: Default> BySymbol<T> {
 /// One body's variable-resolution plan, built by one upfront pass at first
 /// execution.
 #[derive(Debug, Default)]
-pub(crate) struct Plan {
+pub(crate) struct PlanShape {
     pub(crate) names: correxxt_core::NameMap<Box<[u8]>, usize>,
     /// The slots `build` reserved for the names the interpreter assigns on its
     /// own -- `RESULT` after a call that returns a value, `SIGL` on a transfer.
@@ -417,6 +417,14 @@ pub(crate) struct Plan {
     /// is a `TRACE` naming a label-tracing letter, whose `>I>` is traced before
     /// the method's guard lock is reserved.
     pub(crate) traces_entry_early: bool,
+    /// Each statically prepared PARSE piece carries text, never a heap reference.
+    literal_parses: Vec<(usize, Vec<(u32, correxxt_core::CarriedText)>)>,
+}
+
+/// An interpreter's mutable state for one immutable variable-resolution shape.
+#[derive(Debug, Default)]
+pub(crate) struct Plan {
+    shape: Arc<PlanShape>,
     /// Per slot, where the name an `EXPOSE` bound it to last sat in an
     /// object's pools. On the plan rather than on the binding so that it
     /// outlives the activation: every object of a class keeps its pools in
@@ -430,8 +438,16 @@ pub(crate) struct Plan {
     /// What this body's `USE LOCAL` binds, worked out at its first call and
     /// shared by every later one.
     pub(crate) use_local: std::cell::OnceCell<Rc<UseLocalPlan>>,
-    literal_parses: Vec<(usize, Vec<(u32, correxxt_core::ObjRef)>)>,
     last_chunk: LastChunk,
+}
+
+impl std::ops::Deref for Plan {
+    type Target = PlanShape;
+
+    #[inline(always)]
+    fn deref(&self) -> &PlanShape {
+        &self.shape
+    }
 }
 
 /// What a method body's `USE LOCAL` does on every call, worked out once:
@@ -552,6 +568,63 @@ impl Plan {
         }
     }
 
+    /// Build an uncached shape for a fragment or an independently compiled body.
+    pub(crate) fn build(
+        body: &CodeBody,
+        symbols: &SymbolTable,
+        source: Option<&ProgramSource>,
+        kind: BodyKind,
+    ) -> Plan {
+        Self::of(
+            Arc::new(PlanShape::build(body, symbols, source, kind)),
+            symbols,
+        )
+    }
+
+    fn of(shape: Arc<PlanShape>, symbols: &SymbolTable) -> Self {
+        let pool_hints = std::iter::repeat_with(correxxt_core::PoolHint::default)
+            .take(shape.names.len())
+            .collect();
+        Self {
+            shape,
+            pool_hints,
+            exposed_names: BySymbol::for_table(symbols),
+            use_local: Default::default(),
+            last_chunk: Default::default(),
+        }
+    }
+}
+
+impl PlanShape {
+    /// Retained allocation bytes, including nested name and literal tables.
+    /// The cache also bounds entry count, accounting for its own bookkeeping.
+    pub(crate) fn cache_bytes(&self) -> usize {
+        let mut bytes = size_of::<Self>()
+            + self.names.capacity() * (size_of::<(Box<[u8]>, usize)>() + 1)
+            + self.by_symbol.items.capacity() * size_of::<Option<usize>>()
+            + self.compounds.items.capacity() * size_of::<Option<CompoundName>>()
+            + self.trace_events.len() * size_of::<TraceEvent>()
+            + (self.indents.len() + self.lines.len()) * size_of::<usize>()
+            + self.literal_parses.capacity()
+                * size_of::<(usize, Vec<(u32, correxxt_core::CarriedText)>)>();
+        bytes += self.names.keys().map(|name| name.len()).sum::<usize>();
+        for entry in self.compounds.items.iter().flatten() {
+            bytes += entry.stem.len() + entry.tails.len() * size_of::<TailPiece>();
+            for piece in &*entry.tails {
+                bytes += match piece {
+                    TailPiece::Constant(bytes) => bytes.len(),
+                    TailPiece::Variable { name, .. } => name.len(),
+                };
+            }
+        }
+        bytes += self
+            .literal_parses
+            .iter()
+            .map(|(_, writes)| writes.capacity() * size_of::<(u32, correxxt_core::CarriedText)>())
+            .sum::<usize>();
+        bytes
+    }
+
     /// How the compound `id` names splits, if this plan's pass saw it.
     pub(crate) fn compound(&self, id: SymbolId) -> Option<&CompoundName> {
         self.compounds.get(id)?.as_ref()
@@ -559,23 +632,22 @@ impl Plan {
 
     /// Walks `body` once and returns a finished table, built by one
     /// upfront pass rather than populated lazily one name at a time.
-    pub(crate) fn build(
+    fn build(
         body: &CodeBody,
         symbols: &SymbolTable,
         source: Option<&ProgramSource>,
         kind: BodyKind,
-    ) -> Plan {
+    ) -> PlanShape {
         // `compounds` is sized here rather than filled as names arrive,
         // because `bind`/`note_compound_name` write into it by id and an id
         // is only an index into a table of that table's own length.
-        let mut plan = Plan {
+        let mut plan = PlanShape {
             compounds: BySymbol::for_table(symbols),
             // Sized here for the reason `compounds` above is, and indexed the
             // same way: `bind` writes it by `SymbolId::index()`, and an id is
             // only an index into a table of that table's own length.
             by_symbol: BySymbol::for_table(symbols),
-            exposed_names: BySymbol::for_table(symbols),
-            ..Plan::default()
+            ..PlanShape::default()
         };
         let mut trace_events = Vec::with_capacity(body.instructions.len());
         for (index, instruction) in body.instructions.iter().enumerate() {
@@ -620,9 +692,6 @@ impl Plan {
             plan.super_slot = Some(plan.slot_for(b"SUPER"));
             plan.traces_entry_early = traces_entry_early(body);
         }
-        plan.pool_hints = std::iter::repeat_with(correxxt_core::PoolHint::default)
-            .take(plan.names.len())
-            .collect();
         plan.indents = crate::run::all_indents(&body.instructions);
         if let Some(source) = source {
             plan.lines = body
@@ -634,7 +703,10 @@ impl Plan {
         plan
     }
 
-    pub(crate) fn literal_parse(&self, index: usize) -> Option<&[(u32, correxxt_core::ObjRef)]> {
+    pub(crate) fn literal_parse(
+        &self,
+        index: usize,
+    ) -> Option<&[(u32, correxxt_core::CarriedText)]> {
         let at = self
             .literal_parses
             .binary_search_by_key(&index, |(at, _)| *at)
@@ -1060,12 +1132,17 @@ impl Interp {
         let plan = match self.plans.get(&key) {
             Some(plan) => Rc::clone(plan),
             None => {
-                let plan = Rc::new(Plan::build(
-                    body,
-                    symbols,
-                    Some(source),
-                    self.body_kind(key),
-                ));
+                let kind = self.body_kind(key);
+                let make = || Arc::new(PlanShape::build(body, symbols, Some(source), kind));
+                let shared = self
+                    .programs
+                    .get(key.program)
+                    .and_then(|program| program.shared_body(key.directive, body, symbols, source));
+                let shape = match shared {
+                    Some(program) => crate::loaded::plan_shape(program, key.directive, make),
+                    None => make(),
+                };
+                let plan = Rc::new(Plan::of(shape, symbols));
                 self.plans.insert(key, Rc::clone(&plan));
                 plan
             }
@@ -1111,19 +1188,40 @@ impl Interp {
         }
         let chunk = match self.chunks.get(&(key, trace)) {
             Some(chunk) => Rc::clone(chunk),
-            None => match self.compile_chunk(body, symbols, plan, trace) {
-                Ok(chunk) => {
-                    let chunk = Rc::new(chunk);
-                    self.chunks.insert((key, trace), Rc::clone(&chunk));
-                    chunk
-                }
-                Err(refused) => {
-                    if matches!(refused, crate::ir::Refused::Operand) {
-                        self.chunks_refused += 1;
+            None => {
+                let compile = || self.compile_chunk(body, symbols, plan, trace);
+                let settled = !self.clause_exits && !self.trace_switchable;
+                let shared = self
+                    .programs
+                    .get(key.program)
+                    .and_then(|program| {
+                        program.shared_body(key.directive, body, symbols, &program.source)
+                    })
+                    .filter(|_| {
+                        self.plans
+                            .get(&key)
+                            .is_some_and(|known| std::ptr::eq(known.as_ref(), plan))
+                    });
+                let result = match shared {
+                    Some(program) => {
+                        crate::loaded::chunk(program, key.directive, trace, settled, compile)
                     }
-                    return Err(refused);
+                    None => compile(),
+                };
+                match result {
+                    Ok(chunk) => {
+                        let chunk = Rc::new(chunk);
+                        self.chunks.insert((key, trace), Rc::clone(&chunk));
+                        chunk
+                    }
+                    Err(refused) => {
+                        if matches!(refused, crate::ir::Refused::Operand) {
+                            self.chunks_refused += 1;
+                        }
+                        return Err(refused);
+                    }
                 }
-            },
+            }
         };
         *plan.last_chunk.0.borrow_mut() = Some((key, trace, Rc::clone(&chunk)));
         Ok(chunk)
@@ -1232,7 +1330,8 @@ impl Interp {
         // frame**, which is what lets a fragment compile at all: a chunk's
         // `Op::Load` and `Op::Store` carry plan slots, and a fragment's own
         // numbering means nothing in the frame those ops write.
-        let mut compiled = local;
+        let mut local = local;
+        let compiled = Arc::get_mut(&mut local.shape).expect("a fragment owns its shape");
         compiled.names = compiled
             .names
             .iter()
@@ -1267,7 +1366,7 @@ impl Interp {
             }
         }
 
-        compiled
+        local
     }
 }
 

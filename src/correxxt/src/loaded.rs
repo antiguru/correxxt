@@ -5,31 +5,62 @@
 //! instance adds, its objects and its settings, is filed under the program's
 //! id and stays its own.
 
-use std::hash::BuildHasher;
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::ops::Deref;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Weak};
+
+use crate::ir::{Chunk, ChunkCode, Refused};
+use crate::plan::PlanShape;
+use crate::trace::ChunkTrace;
 
 use correxxt_forks::{Mutex, OnceLock, Order};
 
 use correxxt_parse::{
-    Access, Body, Directive, DirectiveKind, GuardOption, MethodDirective, ParseError, Program,
-    ProgramSource, Protection, Rejected, RoutineDirective,
+    Access, Body, CodeBody, Directive, DirectiveKind, GuardOption, MethodDirective, ParseError,
+    Program, ProgramSource, Protection, Rejected, RoutineDirective, SymbolTable,
 };
 
 /// A parsed program, which other instances of the process may hold too.
 #[derive(Clone)]
-pub(crate) struct LoadedProgram(Arc<Program>);
+pub(crate) struct LoadedProgram(Arc<Loaded>);
+
+struct Loaded {
+    program: Program,
+    /// This parse is the built-in library or is retained in PARSES. The
+    /// process lock serializes admission/eviction with artifact insertion;
+    /// the atomic lets an interpreter cheaply decline unretained parses.
+    retained: AtomicBool,
+}
 
 impl Deref for LoadedProgram {
     type Target = Program;
 
     #[inline]
     fn deref(&self) -> &Program {
-        &self.0
+        &self.0.program
     }
 }
 
 impl LoadedProgram {
+    /// Only the retained parse of an exact body may share its derived tables.
+    /// The identity includes the interpreted source kind and every parsed
+    /// directive because it is the identity of the parsed program itself.
+    pub(crate) fn shared_body(
+        &self,
+        directive: Option<usize>,
+        body: &CodeBody,
+        symbols: &SymbolTable,
+        source: &ProgramSource,
+    ) -> Option<&Self> {
+        (self.0.retained.load(Ordering::Relaxed)
+            && std::ptr::eq(symbols, &self.symbols)
+            && std::ptr::eq(source, &self.source)
+            && crate::activation::body_of(self, directive)
+                .is_some_and(|expected| std::ptr::eq(expected, body)))
+        .then_some(self)
+    }
+
     /// Whether this is the parse of `source`, compared in whole.
     fn is_of(&self, source: &ProgramSource) -> bool {
         self.source == *source
@@ -38,7 +69,10 @@ impl LoadedProgram {
 
 impl From<Program> for LoadedProgram {
     fn from(program: Program) -> Self {
-        LoadedProgram(Arc::new(program))
+        LoadedProgram(Arc::new(Loaded {
+            program,
+            retained: AtomicBool::new(false),
+        }))
     }
 }
 
@@ -58,7 +92,11 @@ pub(crate) fn library() -> Result<LoadedProgram, &'static ParseError> {
                 || correxxt_parse::parse_known_program(library.source.to_vec()),
                 Ok,
             )
-            .map(LoadedProgram::from)
+            .map(|program| {
+                let program = LoadedProgram::from(program);
+                program.0.retained.store(true, Ordering::Relaxed);
+                program
+            })
     });
     match library {
         Ok(program) => Ok(program.clone()),
@@ -138,10 +176,191 @@ pub(crate) fn read(source: ProgramSource, form: ReadAs) -> Result<LoadedProgram,
         return Ok(program.clone());
     }
     let program = form.of(correxxt_parse::program_from(source)?);
-    if let Found::Seen = found {
+    if matches!(found, Found::Seen) && program.source.size() <= Parses::BYTES {
         PARSES.lock().keep(hash, &form, &program);
     }
     Ok(program)
+}
+
+/// Identity of an artifact of one retained parse. Owning the Weak keeps
+/// the address from being reused even if the parse itself is evicted; the
+/// cache does not hold the source or AST alive. Body ordinal is intrinsic
+/// to that parse, unlike an interpreter's ProgramId.
+#[derive(Clone)]
+struct ArtifactKey<M> {
+    program: Weak<Loaded>,
+    directive: Option<usize>,
+    mode: M,
+}
+
+impl<M: Eq> PartialEq for ArtifactKey<M> {
+    fn eq(&self, other: &Self) -> bool {
+        self.program.ptr_eq(&other.program)
+            && self.directive == other.directive
+            && self.mode == other.mode
+    }
+}
+
+impl<M: Eq> Eq for ArtifactKey<M> {}
+
+impl<M: Hash> Hash for ArtifactKey<M> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.program.as_ptr().hash(state);
+        self.directive.hash(state);
+        self.mode.hash(state);
+    }
+}
+
+struct Artifact<V> {
+    value: Arc<V>,
+    bytes: usize,
+    used: u64,
+}
+
+/// Bounded independently of source bytes: one parse may derive many tables.
+/// The caller supplies the owned allocations of each immutable artifact.
+struct Artifacts<M, V> {
+    entries: rustc_hash::FxHashMap<ArtifactKey<M>, Artifact<V>>,
+    bytes: usize,
+    clock: u64,
+}
+
+impl<M: Hash + Eq + Clone, V> Artifacts<M, V> {
+    const ENTRIES: usize = 2048;
+    const BYTES: usize = 8 << 20;
+
+    const fn new() -> Self {
+        Self {
+            entries: rustc_hash::FxHashMap::with_hasher(rustc_hash::FxBuildHasher),
+            bytes: 0,
+            clock: 0,
+        }
+    }
+
+    fn get(&mut self, key: &ArtifactKey<M>) -> Option<Arc<V>> {
+        self.clock = self.clock.wrapping_add(1);
+        self.entries.get_mut(key).map(|entry| {
+            entry.used = self.clock;
+            Arc::clone(&entry.value)
+        })
+    }
+
+    fn keep(&mut self, key: ArtifactKey<M>, value: Arc<V>, bytes: usize) -> Arc<V> {
+        if let Some(kept) = self.get(&key) {
+            return kept;
+        }
+        if bytes > Self::BYTES {
+            return value;
+        }
+        if self.entries.len() >= Self::ENTRIES || self.bytes + bytes > Self::BYTES {
+            // Make room for a batch of insertions. Otherwise a workload
+            // cycling past either cap sorts the whole map on every miss.
+            // The low-water mark is not an admission limit: a single large
+            // artifact may use up to the original hard byte cap.
+            let target_entries = Self::ENTRIES * 3 / 4;
+            let target_bytes = (Self::BYTES * 3 / 4).max(bytes);
+            let mut oldest: Vec<_> = self
+                .entries
+                .iter()
+                .map(|(key, entry)| (entry.used, key.clone()))
+                .collect();
+            oldest.sort_unstable_by_key(|(used, _)| *used);
+            for (_, evicted) in oldest {
+                self.bytes -= self
+                    .entries
+                    .remove(&evicted)
+                    .expect("the entry remains")
+                    .bytes;
+                if self.entries.len() < target_entries && self.bytes + bytes <= target_bytes {
+                    break;
+                }
+            }
+        }
+        self.entries.insert(
+            key,
+            Artifact {
+                value: Arc::clone(&value),
+                bytes,
+                used: self.clock,
+            },
+        );
+        self.bytes += bytes;
+        value
+    }
+
+    fn forget(&mut self, program: &Arc<Loaded>) {
+        let identity = Arc::downgrade(program);
+        let mut bytes = 0;
+        self.entries.retain(|key, entry| {
+            let kept = !key.program.ptr_eq(&identity);
+            if !kept {
+                bytes += entry.bytes;
+            }
+            kept
+        });
+        self.bytes -= bytes;
+    }
+}
+
+/// Build outside the process lock. Concurrent first calls may duplicate the
+/// work, but only the winner remains in the bounded cache.
+pub(crate) fn plan_shape(
+    program: &LoadedProgram,
+    directive: Option<usize>,
+    make: impl FnOnce() -> Arc<PlanShape>,
+) -> Arc<PlanShape> {
+    let key = ArtifactKey {
+        program: Arc::downgrade(&program.0),
+        directive,
+        mode: (),
+    };
+    let kept = PARSES.lock().plans.get(&key);
+    if let Some(kept) = kept {
+        return kept;
+    }
+    let shape = make();
+    let bytes = shape.cache_bytes();
+    let mut parses = PARSES.lock();
+    if program.0.retained.load(Ordering::Relaxed) {
+        parses.plans.keep(key, shape, bytes)
+    } else {
+        // The parse was displaced while this thread built the artifact.
+        shape
+    }
+}
+
+/// Use validated immutable code, with all runtime caches newly materialized.
+/// The trace setting and whether its external switches were settled are part
+/// of the identity. Reduced widths in tests deliberately bypass the cache.
+pub(crate) fn chunk(
+    program: &LoadedProgram,
+    directive: Option<usize>,
+    trace: ChunkTrace,
+    settled: bool,
+    make: impl FnOnce() -> Result<Chunk, Refused>,
+) -> Result<Chunk, Refused> {
+    if crate::ir::Widths::current() != crate::ir::Widths::REAL {
+        return make();
+    }
+    let key = ArtifactKey {
+        program: Arc::downgrade(&program.0),
+        directive,
+        mode: (trace, settled),
+    };
+    let kept = PARSES.lock().chunks.get(&key);
+    if let Some(kept) = kept {
+        return Ok(Chunk::from_code(kept));
+    }
+    let chunk = make()?;
+    let code = chunk.immutable_code();
+    let bytes = code.cache_bytes();
+    // The other first reader may have won. Our freshly compiled code is
+    // equivalent, so keep its local wrapper without another memo allocation.
+    let mut parses = PARSES.lock();
+    if program.0.retained.load(Ordering::Relaxed) {
+        parses.chunks.keep(key, code, bytes);
+    }
+    Ok(chunk)
 }
 
 /// What [`Parses`] knows of a source.
@@ -160,6 +379,8 @@ enum Found {
 pub(crate) struct Parses {
     /// The least recently used first.
     entries: Vec<Entry>,
+    plans: Artifacts<(), PlanShape>,
+    chunks: Artifacts<(ChunkTrace, bool), ChunkCode>,
 }
 
 struct Entry {
@@ -188,6 +409,8 @@ impl Parses {
     const fn new() -> Parses {
         Parses {
             entries: Vec::new(),
+            plans: Artifacts::new(),
+            chunks: Artifacts::new(),
         }
     }
 
@@ -217,12 +440,20 @@ impl Parses {
         if program.source.size() > Self::BYTES {
             return;
         }
-        self.take(hash, form);
+        let replaced = self.take(hash, form);
+        program.0.retained.store(true, Ordering::Relaxed);
         self.remember(Entry {
             hash,
             form: form.clone(),
             program: Some(program.clone()),
         });
+        if let Some(Entry {
+            program: Some(replaced),
+            ..
+        }) = replaced
+        {
+            self.release(&replaced);
+        }
     }
 
     fn take(&mut self, hash: u64, form: &ReadAs) -> Option<Entry> {
@@ -239,8 +470,28 @@ impl Parses {
         self.entries.push(entry);
         let mut bytes: usize = self.entries.iter().map(Entry::bytes).sum();
         while self.entries.len() > Self::ENTRIES || bytes > Self::BYTES {
-            bytes -= self.entries.remove(0).bytes();
+            let removed = self.entries.remove(0);
+            bytes -= removed.bytes();
+            if let Some(program) = removed.program {
+                self.release(&program);
+            }
         }
+    }
+
+    fn release(&mut self, program: &LoadedProgram) {
+        // Ordinarily an Arc has one cache entry. Keep admission if an entry
+        // for it remains, including when a concurrent read replaced itself.
+        if self.entries.iter().any(|entry| {
+            entry
+                .program
+                .as_ref()
+                .is_some_and(|kept| Arc::ptr_eq(&kept.0, &program.0))
+        }) {
+            return;
+        }
+        program.0.retained.store(false, Ordering::Relaxed);
+        self.plans.forget(&program.0);
+        self.chunks.forget(&program.0);
     }
 }
 
@@ -342,5 +593,154 @@ mod tests {
     fn the_library_is_read_once() {
         let read = || library().unwrap_or_else(|_| panic!("the library parses"));
         assert!(same(&read(), &read()));
+    }
+}
+
+#[cfg(test)]
+mod artifact_tests {
+    use super::*;
+
+    #[test]
+    fn artifacts_are_bounded_by_weight_as_well_as_entry_count() {
+        let program = ProgramSource::new(b"nop".to_vec(), correxxt_parse::SourceKind::Program);
+        let program = read(program, ReadAs::Program).expect("parse");
+        let key = |directive| ArtifactKey {
+            program: Arc::downgrade(&program.0),
+            directive: Some(directive),
+            mode: (),
+        };
+        let mut cache: Artifacts<(), u32> = Artifacts::new();
+        let quarter = Artifacts::<(), u32>::BYTES / 4;
+        for id in 1..=4 {
+            cache.keep(key(id), Arc::new(u32::try_from(id).unwrap()), quarter);
+        }
+        assert_eq!(*cache.get(&key(1)).unwrap(), 1);
+        cache.keep(key(5), Arc::new(5), quarter);
+        assert!(cache.get(&key(2)).is_none());
+        assert!(cache.get(&key(3)).is_none());
+        for id in [1, 4, 5] {
+            assert_eq!(*cache.get(&key(id)).unwrap(), u32::try_from(id).unwrap());
+        }
+        assert_eq!(cache.bytes, 3 * quarter);
+        // The batch leaves room for the next insertion without evicting.
+        cache.keep(key(6), Arc::new(6), quarter);
+        assert!(cache.get(&key(4)).is_some());
+        assert_eq!(cache.bytes, 4 * quarter);
+        cache.keep(key(7), Arc::new(7), Artifacts::<(), u32>::BYTES + 1);
+        assert!(cache.get(&key(7)).is_none());
+        assert_eq!(cache.bytes, 4 * quarter);
+    }
+
+    #[test]
+    fn artifacts_are_bounded_by_entries_even_when_tiny() {
+        let program = LoadedProgram::from(correxxt_parse::parse_program(b"nop".to_vec()).unwrap());
+        let key = |directive| ArtifactKey {
+            program: Arc::downgrade(&program.0),
+            directive: Some(directive),
+            mode: (),
+        };
+        let mut cache: Artifacts<(), usize> = Artifacts::new();
+        let cap = Artifacts::<(), usize>::ENTRIES;
+        let target = cap * 3 / 4;
+        for index in 0..cap {
+            cache.keep(key(index), Arc::new(index), 1);
+        }
+        // Make the oldest entry hot: the batch must keep it.
+        assert_eq!(*cache.get(&key(0)).unwrap(), 0);
+        cache.keep(key(cap), Arc::new(cap), 1);
+        assert_eq!(cache.entries.len(), target);
+        assert_eq!(cache.bytes, target);
+        assert!(cache.get(&key(1)).is_none());
+        assert!(cache.get(&key(cap - target + 1)).is_none());
+        assert_eq!(*cache.get(&key(0)).unwrap(), 0);
+        assert_eq!(
+            *cache.get(&key(cap - target + 2)).unwrap(),
+            cap - target + 2
+        );
+        // Fill the headroom without evicting any more entries.
+        for index in cap + 1..=cap + (cap - target) {
+            cache.keep(key(index), Arc::new(index), 1);
+        }
+        assert_eq!(cache.entries.len(), cap);
+        assert_eq!(cache.bytes, cap);
+        assert!(cache.get(&key(0)).is_some());
+    }
+
+    #[test]
+    fn one_artifact_may_exceed_the_low_water_mark_but_not_the_hard_cap() {
+        let program = LoadedProgram::from(correxxt_parse::parse_program(b"nop".to_vec()).unwrap());
+        let key = |directive| ArtifactKey {
+            program: Arc::downgrade(&program.0),
+            directive: Some(directive),
+            mode: (),
+        };
+        let mut cache: Artifacts<(), u32> = Artifacts::new();
+        let cap = Artifacts::<(), u32>::BYTES;
+        cache.keep(key(1), Arc::new(1), cap / 2);
+        let large = cap * 7 / 8;
+        cache.keep(key(2), Arc::new(2), large);
+        assert!(cache.get(&key(1)).is_none());
+        assert_eq!(*cache.get(&key(2)).unwrap(), 2);
+        assert_eq!(cache.bytes, large);
+        cache.keep(key(3), Arc::new(3), cap);
+        assert!(cache.get(&key(2)).is_none());
+        assert_eq!(*cache.get(&key(3)).unwrap(), 3);
+        assert_eq!(cache.bytes, cap);
+        cache.keep(key(4), Arc::new(4), cap + 1);
+        assert!(cache.get(&key(4)).is_none());
+        assert_eq!(*cache.get(&key(3)).unwrap(), 3);
+        assert_eq!(cache.bytes, cap);
+    }
+
+    #[test]
+    fn retiring_a_parse_revokes_admission_and_releases_artifacts_but_not_live_wrappers() {
+        use crate::plan::{BodyKind, Plan};
+        use crate::trace::TraceMode;
+        let mut parses = Parses::new();
+        let form = ReadAs::Program;
+        let program = LoadedProgram::from(
+            correxxt_parse::parse_program(b"say 'kept code'".to_vec()).unwrap(),
+        );
+        parses.keep(1, &form, &program);
+        assert!(program.0.retained.load(Ordering::Relaxed));
+        let trace = ChunkTrace::of(TraceMode::NORMAL);
+        let plan = Plan::build(
+            &program.main,
+            &program.symbols,
+            Some(&program.source),
+            BodyKind::Plain,
+        );
+        let chunk = crate::ir::compile(&program.main, &program.symbols, &plan, trace).unwrap();
+        let code = chunk.immutable_code();
+        let shape = Arc::new(PlanShape::default());
+        let plan_key = ArtifactKey {
+            program: Arc::downgrade(&program.0),
+            directive: None,
+            mode: (),
+        };
+        let chunk_key = ArtifactKey {
+            program: Arc::downgrade(&program.0),
+            directive: None,
+            mode: (trace, true),
+        };
+        parses
+            .plans
+            .keep(plan_key.clone(), Arc::clone(&shape), shape.cache_bytes());
+        parses
+            .chunks
+            .keep(chunk_key.clone(), Arc::clone(&code), code.cache_bytes());
+        assert!(parses.plans.get(&plan_key).is_some());
+        assert!(parses.chunks.get(&chunk_key).is_some());
+        for index in 2..=u64::try_from(Parses::ENTRIES).unwrap() + 1 {
+            parses.find(index, &form);
+        }
+        assert!(!program.0.retained.load(Ordering::Relaxed));
+        assert!(parses.plans.get(&plan_key).is_none());
+        assert!(parses.chunks.get(&chunk_key).is_none());
+        assert_eq!(parses.plans.bytes, 0);
+        assert_eq!(parses.chunks.bytes, 0);
+        // A running interpreter still owns its local wrapper even though the
+        // process cache no longer owns the code.
+        assert!(Arc::ptr_eq(&chunk.immutable_code(), &code));
     }
 }

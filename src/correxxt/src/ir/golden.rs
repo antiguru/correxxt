@@ -49,7 +49,7 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::ParseStore { slot, value, .. } => {
                 out.push_str(&format!(
                     "{index}: ParseStore slot={slot} value={:?}\n",
-                    value.decode()
+                    value.object().decode()
                 ));
             }
             Op::ParseBegin {

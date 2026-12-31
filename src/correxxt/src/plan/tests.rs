@@ -1105,3 +1105,51 @@ fn detached_programs_share_no_rc() {
     assert_eq!(Rc::strong_count(held), 1);
     assert_eq!(held.source, program.source);
 }
+
+#[test]
+fn retained_parse_shares_shape_but_not_plan_state() {
+    use crate::loaded::{ReadAs, read};
+    use correxxt_parse::SourceKind;
+    let source = b"parse value 'abcd ef' with shared_plan_x shared_plan_y\nshared_plan_x = 1\n";
+    let read = || {
+        read(
+            ProgramSource::new(source.to_vec(), SourceKind::Program),
+            ReadAs::Program,
+        )
+        .expect("the source parses")
+    };
+    let first = read();
+    let second = read();
+    let third = read();
+    let plan = |interp: &mut Interp, program: LoadedProgram| {
+        let program = Rc::new(program);
+        let program_id = interp.programs.insert(Rc::clone(&program));
+        interp.plan_for(
+            BodyKey {
+                program: program_id,
+                directive: None,
+            },
+            &program.main,
+            &program.symbols,
+            &program.source,
+        )
+    };
+    let mut a = Interp::new();
+    let first = plan(&mut a, first);
+    let second = plan(&mut a, second);
+    // A different interpreter may assign a different ProgramId to the same parse.
+    let mut b = Interp::new();
+    let third = plan(&mut b, third);
+    assert!(!Arc::ptr_eq(&first.shape, &second.shape));
+    assert!(Arc::ptr_eq(&second.shape, &third.shape));
+    assert!(!Rc::ptr_eq(&second, &third));
+    assert!(!std::ptr::eq(
+        second.pool_hints.as_ptr(),
+        third.pool_hints.as_ptr()
+    ));
+    assert!(!std::ptr::eq(&second.last_chunk, &third.last_chunk));
+    let writes = second.literal_parse(0).expect("prepared literal PARSE");
+    assert_eq!(writes.len(), 2);
+    assert_eq!(writes[0].1.object(), ObjRef::inline_text(b"abcd").unwrap());
+    assert_eq!(writes[1].1.object(), ObjRef::inline_text(b"ef").unwrap());
+}

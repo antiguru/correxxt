@@ -98,6 +98,29 @@ pub enum Decoded {
     Nil,
 }
 
+/// A handle-sized text value that names no heap object. The private bits
+/// are produced by `ObjRef::inline_text`, so this is safe to share between
+/// interpreters and convert back without checking for an instance-local slot.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+#[repr(transparent)]
+pub struct CarriedText(u64);
+
+impl CarriedText {
+    pub fn new(bytes: &[u8]) -> Option<Self> {
+        ObjRef::inline_text(bytes).map(|value| Self(value.bits()))
+    }
+
+    #[inline(always)]
+    pub const fn bits(self) -> u64 {
+        self.0
+    }
+
+    #[inline(always)]
+    pub const fn object(self) -> ObjRef {
+        ObjRef(self.0, PhantomData)
+    }
+}
+
 impl ObjRef {
     pub const NIL: ObjRef = ObjRef(TAG_NIL, PhantomData);
 

@@ -2,7 +2,7 @@
 //! its header and body, and where a raised condition goes while one is open
 //! (`r[instr.catch.covers]`, `r[instr.catch.precedence]`).
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use correxxt_core::{Body, Decoded, ObjRef};
 use correxxt_parse::{
@@ -71,6 +71,22 @@ pub(crate) enum ClauseCode {
 }
 
 impl GuardInfo {
+    pub(crate) fn cache_bytes(&self) -> usize {
+        let mut bytes = size_of::<Self>()
+            + 2 * size_of::<usize>()
+            + self.catches.len() * size_of::<CatchInfo>();
+        for catch in &self.catches {
+            bytes += catch.names.len() * size_of::<CatchName>();
+            for name in &catch.names {
+                bytes += name.name.len();
+                if let Some(ClauseCode::Literal(value) | ClauseCode::Variable(value)) = &name.code {
+                    bytes += value.len();
+                }
+            }
+        }
+        bytes
+    }
+
     /// The guard of the block `owner` opens in `body`, whose symbols are in
     /// `symbols`, or `None` where that instruction opens no block with CATCH
     /// clauses. The entries of the clauses are left for the compiler to fill
@@ -141,7 +157,7 @@ impl GuardInfo {
 
 /// One open guard on the frame stack.
 pub(crate) struct GuardFrame {
-    pub(super) info: Rc<GuardInfo>,
+    pub(super) info: Arc<GuardInfo>,
     /// The activation whose code the block is in.
     pub(super) activation: ActivationId,
     pub(super) state: GuardState,
@@ -402,7 +418,7 @@ fn clause_takes(
 
 impl Interp {
     /// Opens the guard `info` describes for the running activation.
-    pub(crate) fn enter_guard(&mut self, info: &Rc<GuardInfo>) {
+    pub(crate) fn enter_guard(&mut self, info: &Arc<GuardInfo>) {
         if info.lostdigits {
             self.lostdigits_armed = true;
         }
@@ -412,7 +428,7 @@ impl Interp {
             start: info.owner + 1,
             end: info.handlers,
             kind: FrameKind::Guard(GuardFrame {
-                info: Rc::clone(info),
+                info: Arc::clone(info),
                 activation,
                 state: GuardState::Body,
             }),
@@ -820,7 +836,7 @@ impl Interp {
         offered: bool,
         condition: &[u8],
         code: RaisedCode<'_>,
-    ) -> (Option<(usize, Rc<GuardInfo>, usize)>, Option<usize>) {
+    ) -> (Option<(usize, Arc<GuardInfo>, usize)>, Option<usize>) {
         let frames = self.activity.frames.len();
         for at in (base..frames).rev() {
             let FrameKind::Guard(guard) = &self.activity.frames[at].kind else {
@@ -832,7 +848,7 @@ impl Interp {
                 continue;
             }
             if offered && matches!(guard.state, GuardState::Body) {
-                let info = Rc::clone(&guard.info);
+                let info = Arc::clone(&guard.info);
                 let activation = guard.activation;
                 let clause = info.catches.iter().position(|catch| {
                     clause_takes(

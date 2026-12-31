@@ -740,7 +740,7 @@ fn precomputed_parse_requires_fixed_inline_pieces() {
         .ops
         .iter()
         .filter_map(|op| match *op {
-            Op::ParseStore { value, .. } => Some(value),
+            Op::ParseStore { value, .. } => Some(value.object()),
             _ => None,
         })
         .collect();
@@ -883,4 +883,91 @@ fn forward_options_compile_with_early_checks_and_their_own_slots() {
         after += at + line.len();
     }
     assert!(!ops.contains(" Exec "), "{ops}");
+}
+
+#[test]
+fn retained_parse_shares_code_but_never_interpreter_memos_or_trace_mode() {
+    use crate::loaded::{ReadAs, read};
+    use correxxt_parse::{ProgramSource, SourceKind};
+    use std::sync::Arc;
+
+    let text =
+        b"shared_chunk_x = 1\nshared_chunk_x = shared_chunk_x + 1\nsay 'immutable-code-witness'\n";
+    let read = || {
+        read(
+            ProgramSource::new(text.to_vec(), SourceKind::Program),
+            ReadAs::Program,
+        )
+        .expect("test source parses")
+    };
+    drop(read());
+    let shared = Rc::new(read());
+    let later = Rc::new(read());
+    let untraced = ChunkTrace::of(TraceMode::NORMAL);
+
+    let enter = |interp: &mut Interp, program: &Rc<crate::loaded::LoadedProgram>| {
+        let key = BodyKey {
+            program: interp.programs.insert(Rc::clone(program)),
+            directive: None,
+        };
+        let plan = interp.plan_for(key, &program.main, &program.symbols, &program.source);
+        let chunk = interp
+            .chunk_for(key, untraced, &program.main, &program.symbols, &plan)
+            .expect("the body compiles");
+        (key, plan, chunk)
+    };
+    let mut a = Interp::new();
+    let before = super::compile::compile_calls();
+    let (_, _, first) = enter(&mut a, &shared);
+    assert!(!first.consts.is_empty());
+    assert!(!first.hints.slots.is_empty());
+    first.remember_konst(0, crate::ObjRef::inline_byte(b'Z'));
+    first.saw_general(0);
+    first.set_plain(0, super::drive::plain::Plain::No);
+
+    let mut b = Interp::new();
+    let (key, plan, second) = enter(&mut b, &later);
+    assert_eq!(super::compile::compile_calls() - before, 1);
+    assert!(Arc::ptr_eq(
+        &first.immutable_code(),
+        &second.immutable_code()
+    ));
+    assert!(!Rc::ptr_eq(&first, &second));
+    assert_eq!(second.interned_konst(0), crate::ObjRef::NIL);
+    assert!(second.tries_small_int(0));
+    assert_eq!(second.plain_at(0), second.plain_initial[0]);
+    assert_ne!(second.plain_initial[0], super::drive::plain::Plain::No);
+
+    let echoing = b
+        .chunk_for(key, traced(), &later.main, &later.symbols, &plan)
+        .expect("trace variant");
+    assert!(!Arc::ptr_eq(
+        &first.immutable_code(),
+        &echoing.immutable_code()
+    ));
+    assert_ne!(render(&first), render(&echoing));
+    b.make_trace_switchable();
+    let unsettled = b
+        .chunk_for(key, untraced, &later.main, &later.symbols, &plan)
+        .expect("unsettled variant");
+    assert!(!unsettled.settled());
+    assert!(!Arc::ptr_eq(
+        &first.immutable_code(),
+        &unsettled.immutable_code()
+    ));
+
+    // Tests can reduce widths. A cached normally valid code must not erase
+    // a refusal under that intentionally constrained compiler configuration.
+    let mut c = Interp::new();
+    let key = BodyKey {
+        program: c.programs.insert(Rc::clone(&later)),
+        directive: None,
+    };
+    let plan = c.plan_for(key, &later.main, &later.symbols, &later.source);
+    let reduced = Widths {
+        ops: 1,
+        ..Widths::REAL
+    };
+    let result = reduced.lowered(|| c.chunk_for(key, untraced, &later.main, &later.symbols, &plan));
+    assert!(matches!(result, Err(Refused::Body(super::Width::Ops))));
 }

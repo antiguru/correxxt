@@ -2473,6 +2473,63 @@ fn an_embedding_hosts_next_instance_reads_a_changed_package() {
     );
 }
 
+/// One host loads identical package bytes at distinct paths across four
+/// instances. The second activates external trace in a native call; the
+/// third uses the retained parse under the other path. Constants, class
+/// state, condition locations, and remapped INTERPRET slots must still be
+/// those of the instance running the code, not of the earlier one.
+// spec: env.objects.deviation.85, native.threads.trace
+#[test]
+fn retained_compiler_artifacts_keep_instance_identity_and_trace() {
+    let (output, trace, status) = run_driver("hostsharedcompiler", &[]);
+    assert_eq!(status, 0, "{output}\n{trace}");
+    // The embedding's printf and the interpreter's held standard output
+    // are flushed independently. Assert both streams, not their interleaving.
+    let (conditions, lines): (Vec<_>, Vec<_>) = output
+        .lines()
+        .partition(|line| line.starts_with("CONDITION "));
+    let mut next = 0;
+    for folder in ["A", "A", "B", "B"] {
+        for (prefix, name) in [
+            ("DRIVER ", "driver.rex"),
+            ("PACKAGE-SOURCE ", "same.cls"),
+            ("PACKAGE-NAME ", "same.cls"),
+        ] {
+            let line = lines[next];
+            assert!(
+                line.starts_with(prefix) && line.ends_with(&format!("/{folder}/{name}")),
+                "{line:?}"
+            );
+            next += 1;
+        }
+        for expected in [
+            "CLASS-STATE 1",
+            "CONSTANT a literal too long to be inline",
+            "FRAGMENT 13 ab cd",
+        ] {
+            assert_eq!(lines[next], expected);
+            next += 1;
+        }
+    }
+    assert_eq!(lines.len(), next);
+    assert_eq!(conditions.len(), 2);
+    for (line, folder) in conditions.into_iter().zip(["A", "B"]) {
+        assert!(
+            line.starts_with("CONDITION 42003 12 ")
+                && line.ends_with(&format!("/{folder}/same.cls")),
+            "{line:?}"
+        );
+    }
+    assert!(
+        trace.contains("/A/same.cls") && !trace.contains("/B/same.cls"),
+        "{trace}"
+    );
+    assert!(
+        trace.contains("parse value 'ab cd' with xx yy") && trace.contains("\"13\""),
+        "{trace}"
+    );
+}
+
 /// An instance finds nothing of what a program left in an earlier one, also where it starts from
 /// the copy that the process keeps of the installed library: twelve instances, some of them live at
 /// once, answer the same. With the same driver, the oracle's find the changed class and what is in
