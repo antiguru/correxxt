@@ -54,7 +54,8 @@ unsafe_code = "deny"
 # `--cfg sendable_refs` drops the marker that keeps an `ObjRef` on its thread, so
 # that the compiler checks the rest of what the kept copy of an interpreter
 # holds (`src/correxxt/src/template.rs`). Nothing built with it runs.
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)', 'cfg(jit_eager)', 'cfg(fuzzing)', 'cfg(sendable_refs)'] }
+# `--cfg hegel_tests` enables the nightly property-test dependency and tests.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)', 'cfg(jit_eager)', 'cfg(fuzzing)', 'cfg(sendable_refs)', 'cfg(hegel_tests)'] }
 
 # Adopted from `TimelyDataflow/timely-dataflow`'s `Cargo.toml`. Levels follow
 # that file except where a line below says otherwise.

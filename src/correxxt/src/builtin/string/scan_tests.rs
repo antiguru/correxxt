@@ -264,7 +264,7 @@ fn split_long_separator_is_linear_and_preserves_empty_pieces() {
         assert!(work > 0 && work <= 16 * (n + m), "split {n}/{m}: {work}");
 
         let text = separator.repeat(4);
-        assert_eq!(split_slices(&text, &separator), vec![&[][..]; 4]);
+        assert_eq!(split_slices(&text, &separator), vec![b"".as_slice(); 4]);
         let text = [
             &b"head"[..],
             separator.as_slice(),

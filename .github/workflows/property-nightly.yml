@@ -1,0 +1,45 @@
+name: Property tests nightly
+# The beta Hegel engine and generated tests are opt-in, not part of the PR matrix.
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+  CARGO_BUILD_JOBS: 1
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  properties:
+    name: Hegel properties
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      RUSTFLAGS: -D warnings --cfg hegel_tests
+      HEGEL_STATISTICS: "1"
+      HEGEL_DEFAULT_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: property-nightly
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Both properties
+        shell: bash
+        run: |
+          ulimit -v 8388608
+          # A missing cfg/filter must not produce a successful zero-test run.
+          cargo test --locked -p correxxt --lib hegel_ -- --list | tee "$RUNNER_TEMP/hegel-tests.txt"
+          grep -F 'hegel_generated_plain_run_programs_match_the_driver: test' "$RUNNER_TEMP/hegel-tests.txt"
+          grep -F 'hegel_queue_operations_agree_with_a_vector: test' "$RUNNER_TEMP/hegel-tests.txt"
+          cargo test --locked -p correxxt --lib hegel_ -- --nocapture --test-threads=1

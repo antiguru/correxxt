@@ -22,3 +22,6 @@
 # SDD scratch; ledgers are force-added.
 /.superpowers/
 __pycache__/
+
+# The property-test engine saves local counterexamples in the working directory.
+.hegel/

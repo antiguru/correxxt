@@ -34,14 +34,146 @@ fn outcome(program: &str, on: bool) -> (Outcome, usize) {
 /// and answers its standard output and how many clauses ran in plain runs.
 #[track_caller]
 fn same(program: &str) -> (String, usize) {
+    let (runs, plain) = matching_outcomes(program);
+    (String::from_utf8_lossy(&runs.stdout).into_owned(), plain)
+}
+
+#[track_caller]
+fn matching_outcomes(program: &str) -> (Outcome, usize) {
     let (alone, none) = outcome(program, false);
     let (runs, plain) = outcome(program, true);
     assert_eq!(none, 0, "{program}");
-    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-    assert_eq!(text(&runs.stdout), text(&alone.stdout), "{program}");
-    assert_eq!(text(&runs.stderr), text(&alone.stderr), "{program}");
+    // Compare the bytes as well as providing readable diagnostics for Rexx
+    // programs which print text.
+    assert_eq!(runs.stdout, alone.stdout, "{program}");
+    assert_eq!(runs.stderr, alone.stderr, "{program}");
     assert_eq!(runs.exit_code, alone.exit_code, "{program}");
-    (text(&runs.stdout), plain)
+    (runs, plain)
+}
+
+#[cfg(all(
+    hegel_tests,
+    target_os = "linux",
+    target_pointer_width = "64",
+    not(miri),
+    not(loom)
+))]
+#[hegel::test(test_cases = 100)]
+fn hegel_generated_plain_run_programs_match_the_driver(tc: hegel::TestCase) {
+    use hegel::generators as gs;
+
+    // All loops are finite. The first two passes warm the comparison with a
+    // small integer. After pass two changes v, the third reaches that same
+    // clause from a plain run with a value it cannot compare. The driver must
+    // take the clause back from its opening and keep the observable tally q.
+    // A mandatory generated branch and extra statements vary the clauses
+    // around this hand-back without changing the loop's control variable.
+    const GRAMMAR: &str = r#"
+        start: setup head branch extra handback tail
+        setup: "a = " digit "\nb = " digit "\nc = " digit "\nn = 0\nv = 1\nq = 0\n"
+        head: "do i = 1 to " count "\n  a = a + 1\n  b = a\n  c = b\n"
+        tail: "  say a b c n q y\nend\nsay 'done'\n"
+        branch: "  if " condition " then n = n + 1\n  else n = n + 2\n"
+        condition: relation | "(" relation ")" logical "(" relation ")"
+        relation: atom comparison atom
+        logical: " & " | " | " | " && "
+        extra: statement | statement statement | statement statement statement
+        statement: "  " variable " = " atom [" + " digit | " - " digit] "\n"
+                 | branch
+                 | "  nop\n"
+        handback: "  x = a\n  y = x\n  if v = 1 then q = q + 1\n  else q = q + 2\n  if i = 2 then " change "\n"
+        change: "v = '01'" | "v = 1.5" | "v = 'x'" | "drop v"
+        atom: variable | digit | "+" digit | "-" digit
+        variable: "a" | "b" | "c"
+        comparison: " = " | " < " | " > " | " <= " | " >= "
+        digit: "0" | "1" | "2" | "3" | "4" | "5"
+        count: "4" | "5" | "6"
+    "#;
+
+    let program = tc.draw(gs::from_lark(GRAMMAR).max_size(768).max_depth(16));
+    for (spelling, event) in [
+        (" = ", "equality"),
+        (" < ", "less than"),
+        (" > ", "greater than"),
+        (" <= ", "less or equal"),
+        (" >= ", "greater or equal"),
+    ] {
+        if program.lines().any(|line| {
+            if !line.ends_with(" then n = n + 1") {
+                return false;
+            }
+            line.strip_prefix("  if ")
+                .and_then(|line| line.split_once(" then "))
+                .is_some_and(|(condition, _)| condition.contains(spelling))
+        }) {
+            tc.event(event);
+        }
+    }
+    for (spelling, event) in [
+        (" & ", "logical AND"),
+        (" | ", "logical OR"),
+        (" && ", "logical XOR"),
+    ] {
+        if program.contains(spelling) {
+            tc.event(event);
+        }
+    }
+    for (spelling, event) in [
+        ("then v = '01'", "noncanonical integer"),
+        ("then v = 1.5", "fraction"),
+        ("then v = 'x'", "text"),
+        ("then drop v", "unset variable"),
+    ] {
+        if program.contains(spelling) {
+            tc.event(event);
+        }
+    }
+    let before = PLAIN_REFUSALS.with(Cell::get);
+    let (runs, plain) = matching_outcomes(&program);
+    let refusals = PLAIN_REFUSALS.with(Cell::get) - before;
+    assert!(refusals > 0, "no value refusal in:\n{program}");
+    // Two runs of an invalid or prematurely terminated program are not
+    // evidence. Check that every pass printed its state and that the whole
+    // program ended normally.
+    assert_eq!(runs.exit_code, 0, "{program}");
+    assert!(runs.stderr.is_empty(), "{program}");
+    assert!(runs.stdout.ends_with(b"done\n"), "{program}");
+    let passes: usize = program
+        .lines()
+        .find_map(|line| line.strip_prefix("do i = 1 to "))
+        .expect("literal loop bound")
+        .parse()
+        .expect("integer loop bound");
+    assert_eq!(
+        runs.stdout.iter().filter(|&&byte| byte == b'\n').count(),
+        passes + 1,
+        "{program}"
+    );
+    // Independently check the observable tally of the hand-back comparison.
+    // Noncanonical '01' compares numerically equal; the other transitions
+    // do not. The first two passes still see the small integer.
+    let same_value = program.contains("then v = '01'");
+    for (index, line) in std::str::from_utf8(&runs.stdout)
+        .expect("the generated program prints numbers")
+        .lines()
+        .take(passes)
+        .enumerate()
+    {
+        let pass = index + 1;
+        let tally: usize = line
+            .split_ascii_whitespace()
+            .nth(4)
+            .expect("the hand-back tally")
+            .parse()
+            .expect("integer hand-back tally");
+        let expected = if same_value || pass <= 2 {
+            pass
+        } else {
+            2 * pass - 2
+        };
+        assert_eq!(tally, expected, "pass {pass}: {program}");
+    }
+    assert!(plain >= 8, "only {plain} plain clauses:\n{program}");
 }
 
 #[test]
