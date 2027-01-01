@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Testing - The correxxt documentation</title>
+        <title>Testing for compatibility - The correxxt documentation</title>
 
 
         <!-- Custom HTML head -->
@@ -90,7 +90,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html" class="active"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Running programs</li><li class="chapter-item expanded "><a href="../running.html"><strong aria-hidden="true">1.</strong> Install and run</a></li><li class="chapter-item expanded "><a href="../migration.html"><strong aria-hidden="true">2.</strong> Moving from ooRexx</a></li><li class="chapter-item expanded "><a href="../embedding.html"><strong aria-hidden="true">3.</strong> Embedding correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Reference</li><li class="chapter-item expanded "><a href="../platforms.html"><strong aria-hidden="true">4.</strong> Platforms and packages</a></li><li class="chapter-item expanded "><a href="../runtime.html"><strong aria-hidden="true">5.</strong> Output, memory and shared queues</a></li><li class="chapter-item expanded "><a href="../compatibility.html"><strong aria-hidden="true">6.</strong> Compatibility between releases</a></li><li class="chapter-item expanded "><a href="../implementation-limits.html"><strong aria-hidden="true">7.</strong> Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Contributing</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">8.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../design/testing.html" class="active"><strong aria-hidden="true">9.</strong> Testing for compatibility</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">9.1.</strong> Executable semantic references</a></li></ol></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">10.</strong> Measuring performance</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">11.</strong> Continuous integration</a></li><li class="chapter-item expanded affix "><li class="part-title">Interpreter design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">12.</strong> Architecture</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">12.1.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.2.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">12.3.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">12.4.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">12.5.</strong> Tutorial and playground</a></li></ol></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">13.</strong> Design decisions</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">14.</strong> Experiments and nightly packages</a></li><li class="chapter-item expanded affix "><li class="part-title">Maintaining correxxt</li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">15.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">16.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">17.</strong> Releasing</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle">
                 <div class="sidebar-resize-indicator"></div>
@@ -176,16 +176,30 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="testing"><a class="header" href="#testing">Testing</a></h1>
+<p>A <a href="../migration.html">comparison with ooRexx</a> can reveal a difference.
+The <a href="../../../spec/main/introduction.html#authority">specification</a> decides which result to expect.
+Choose a check that can distinguish the two results and run it against the original code.
+For setup and commands, see <a href="../developing.html#checks">Developing correxxt</a>.</p>
+<div class="table-wrapper"><table><thead><tr><th>Question</th><th>Check</th></tr></thead><tbody>
+<tr><td>Does one input expose the difference every time?</td><td>Add a program to the <a href="#the-differential-corpus">differential corpus</a>.</td></tr>
+<tr><td>Does the rule itself need a new example?</td><td>Run the <a href="../developing.html#the-specifications-examples">specification's examples</a> on both interpreters.</td></tr>
+<tr><td>Can simpler operations compute the same value independently?</td><td>Compare the result with an <a href="reference-semantics.html">executable reference</a> and an independent expectation.</td></tr>
+<tr><td>Does the failure depend on the order of activities?</td><td>Use <a href="#simulation">simulation</a> and <a href="#shrinking-a-failing-simulation-trace">shrink the failing trace</a>.</td></tr>
+<tr><td>How much of ooRexx's suite agrees?</td><td>Read the <a href="#the-ootest-suite-gate">ooTest results</a> and the exclusions in the <a href="https://antiguru.github.io/correxxt/conformance/">conformance summary</a>.</td></tr>
+</tbody></table>
+</div>
 <h2 id="what-correct-means"><a class="header" href="#what-correct-means">What correct means</a></h2>
-<p>The language specification under <code>spec/</code> is normative. ooRexx is the differential instrument: a
-program's stdout, stderr and exit status on correxxt must match ooRexx's byte for byte, compared
-as separate streams. Every intended difference in what the specification fixes is a numbered
-Deviation in <code>spec/src/deviations.md</code>; such a difference with no Deviation is a defect on one side,
-settled in the specification before it is settled in code. A new Deviation needs the project
-owner's ruling. Each active Deviation has a check that catches drift: a spec rule ending
-<code>.deviation.N</code>, a model test or gate table it licenses, or a witness in <code>licensed_divergences.rs</code>,
-recorded in <code>corpus/deviations.tsv</code>. One that no test here can show is marked <code>untestable</code> in that
-table, and its entry says why (<code>every_active_deviation_is_checked</code> in <code>tests/spec.rs</code>).</p>
+<p>For specified behaviour, compare stdout, stderr and exit status separately against the pinned
+ooRexx. The goal is a byte-for-byte match except where a numbered
+<a href="../../../spec/main/deviations.html">Deviation</a> says otherwise. Settle a disagreement about the rule
+in the specification before changing the implementation. A new Deviation requires the project
+owner's ruling.</p>
+<p>Each active Deviation needs a check that detects a change in behaviour.
+The <a href="https://github.com/antiguru/correxxt/blob/main/corpus/deviations.tsv">inventory</a> records the check, which can be a rule ending in
+<code>.deviation.N</code>, a model test, a gate table or a witness in <code>licensed_divergences.rs</code>.
+If no test here can demonstrate the difference, mark the entry <code>untestable</code> and explain why.
+<code>every_active_deviation_is_checked</code> in <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/tests/spec.rs">the specification tests</a>
+checks the inventory.</p>
 <p>A comparison checks only what the specification fixes. For an error that is the code and the
 subcode (<code>r[conv.error.name]</code>): the wording of a message (<code>r[conv.error.text]</code>) and the items of
 <code>ADDITIONAL</code> for an error the interpreter raises (<code>r[conv.error.additional]</code>) are free, so a check
@@ -619,11 +633,11 @@ rule ID inside a comment in a tracked <code>.rs</code> or <code>.rex</code> file
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../design/decisions.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../developing.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <i class="fa fa-angle-left"></i>
                             </a>
 
-                            <a rel="next prefetch" href="../design/performance.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="../design/reference-semantics.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <i class="fa fa-angle-right"></i>
                             </a>
 
@@ -633,11 +647,11 @@ rule ID inside a comment in a tracked <code>.rs</code> or <code>.rex</code> file
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../design/decisions.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../developing.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <i class="fa fa-angle-left"></i>
                     </a>
 
-                    <a rel="next prefetch" href="../design/performance.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="../design/reference-semantics.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <i class="fa fa-angle-right"></i>
                     </a>
             </nav>

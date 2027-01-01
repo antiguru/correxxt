@@ -90,7 +90,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="developing.html" class="active"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Running programs</li><li class="chapter-item expanded "><a href="running.html"><strong aria-hidden="true">1.</strong> Install and run</a></li><li class="chapter-item expanded "><a href="migration.html"><strong aria-hidden="true">2.</strong> Moving from ooRexx</a></li><li class="chapter-item expanded "><a href="embedding.html"><strong aria-hidden="true">3.</strong> Embedding correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Reference</li><li class="chapter-item expanded "><a href="platforms.html"><strong aria-hidden="true">4.</strong> Platforms and packages</a></li><li class="chapter-item expanded "><a href="runtime.html"><strong aria-hidden="true">5.</strong> Output, memory and shared queues</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">6.</strong> Compatibility between releases</a></li><li class="chapter-item expanded "><a href="implementation-limits.html"><strong aria-hidden="true">7.</strong> Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Contributing</li><li class="chapter-item expanded "><a href="developing.html" class="active"><strong aria-hidden="true">8.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="design/testing.html"><strong aria-hidden="true">9.</strong> Testing for compatibility</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="design/reference-semantics.html"><strong aria-hidden="true">9.1.</strong> Executable semantic references</a></li></ol></li><li class="chapter-item expanded "><a href="design/performance.html"><strong aria-hidden="true">10.</strong> Measuring performance</a></li><li class="chapter-item expanded "><a href="ci.html"><strong aria-hidden="true">11.</strong> Continuous integration</a></li><li class="chapter-item expanded affix "><li class="part-title">Interpreter design</li><li class="chapter-item expanded "><a href="design/architecture.html"><strong aria-hidden="true">12.</strong> Architecture</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="design/expressions.html"><strong aria-hidden="true">12.1.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="design/native-api.html"><strong aria-hidden="true">12.2.</strong> The native API</a></li><li class="chapter-item expanded "><a href="design/extensions.html"><strong aria-hidden="true">12.3.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="design/rxapi.html"><strong aria-hidden="true">12.4.</strong> The API service</a></li><li class="chapter-item expanded "><a href="design/tutorial.html"><strong aria-hidden="true">12.5.</strong> Tutorial and playground</a></li></ol></li><li class="chapter-item expanded "><a href="design/decisions.html"><strong aria-hidden="true">13.</strong> Design decisions</a></li><li class="chapter-item expanded "><a href="design/experimental.html"><strong aria-hidden="true">14.</strong> Experiments and nightly packages</a></li><li class="chapter-item expanded affix "><li class="part-title">Maintaining correxxt</li><li class="chapter-item expanded "><a href="generated-files.html"><strong aria-hidden="true">15.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="updating-oorexx.html"><strong aria-hidden="true">16.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="releasing.html"><strong aria-hidden="true">17.</strong> Releasing</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle">
                 <div class="sidebar-resize-indicator"></div>
@@ -176,23 +176,35 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="developing-correxxt"><a class="header" href="#developing-correxxt">Developing correxxt</a></h1>
-<p>This page takes you from a fresh clone to a change that is ready for review. The table below names
-the section or page that answers each question. The language specification is in <code>spec/</code>, and the
-design notes are in <code>docs/design/</code>. <a href="design/decisions.html"><code>docs/design/decisions.md</code></a> holds the
-standing decisions and the reasons for them; read it before you propose to change one. Whatever you
-work on, read the <a href="#clean-room-rule">clean-room rule</a> before you write any code.</p>
-<div class="table-wrapper"><table><thead><tr><th>You want to</th><th>Read</th></tr></thead><tbody>
-<tr><td>build correxxt and run its tests</td><td><a href="#setup">Setup</a></td></tr>
-<tr><td>run correxxt beside ooRexx</td><td><a href="#running-oorexx-and-correxxt">Running ooRexx and correxxt</a></td></tr>
-<tr><td>run one test, or find what else to run for your change</td><td><a href="#checks">Checks</a></td></tr>
-<tr><td>know which behaviour is right</td><td><a href="#what-correct-means">What correct means</a></td></tr>
-<tr><td>know what you may read, copy and name</td><td><a href="#clean-room-rule">Clean-room rule</a></td></tr>
-<tr><td>write code in the project's style</td><td><a href="#code-conventions">Code conventions</a></td></tr>
-<tr><td>find out what a CI job does and when it runs</td><td><a href="ci.html">CI</a></td></tr>
-<tr><td>change an error message, a built-in class, a C header or a derived table</td><td><a href="generated-files.html">Generated files</a></td></tr>
-<tr><td>move to a newer ooRexx, ooTest or oodocs</td><td><a href="updating-oorexx.html">Updating the ooRexx pin</a></td></tr>
-<tr><td>make a release</td><td><a href="releasing.html">Releasing</a></td></tr>
-<tr><td>learn how the tests and gates work</td><td><a href="design/testing.html">Testing</a></td></tr>
+<p>Start with a program that shows the behaviour you want to change.
+The <a href="../../spec/main/introduction.html">language specification</a> defines what the program should do.
+A run on the pinned ooRexx gives you <a href="#what-correct-means">evidence about that rule</a>.
+Read the <a href="#clean-room-rule">clean-room rule</a> before investigating and the
+<a href="design/decisions.html">design decisions</a> before proposing a change to one of them.</p>
+<h2 id="trace-a-difference-to-a-test"><a class="header" href="#trace-a-difference-to-a-test">Trace a difference to a test</a></h2>
+<p>Suppose the <a href="running.html#a-program-in-two-files">two-file greeting</a> calls the wrong routine.
+Put a copy of <code>greet.rex</code> beside <code>main.rex</code> and another in the working directory.
+Give each copy a different greeting so the output identifies the file that ran.
+The <a href="../../spec/main/environment/search.html#the-places">search rule</a> says the file beside the
+caller wins over one in the working directory. The
+<a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/tests/package_requires.rs">package tests</a> exercise that choice by putting
+a different file in each directory and checking which answer both interpreters give.</p>
+<p>After <a href="#add-oorexx">setting up ooRexx</a>, run the test under the <a href="#memory-cap">memory cap</a>.
+The command below selects the test by name. Check that the runner reports one test.
+If the case you found needs a new test, run it before and after the fix and verify that it
+fails for the reason you expected on the old code.</p>
+<pre><code class="language-sh">cargo nextest run -p correxxt --test package_requires --profile ci \
+  -E 'test(the_earliest_route_wins_when_every_one_of_them_holds_a_copy)'
+</code></pre>
+<h2 id="choose-the-checks"><a class="header" href="#choose-the-checks">Choose the checks</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Task</th><th>Start here</th></tr></thead><tbody>
+<tr><td>Make a first change without an ooRexx build</td><td><a href="#run-the-regular-tests">Regular tests</a> and <a href="#code-conventions">code conventions</a></td></tr>
+<tr><td>Reproduce a report</td><td><a href="#compare-the-two">Compare the two interpreters</a> and <a href="design/testing.html">choose a test</a></td></tr>
+<tr><td>Locate the implementation</td><td><a href="design/architecture.html">Follow a program through the interpreter</a> or <a href="design/architecture.html#crates">look up a crate</a></td></tr>
+<tr><td>Check an optimisation</td><td><a href="design/performance.html">Measure the change</a></td></tr>
+<tr><td>Edit this book</td><td><a href="#check-the-documentation">Build and check the documentation</a></td></tr>
+<tr><td>Prepare a pull request</td><td><a href="#for-every-pull-request">Required checks</a>, <a href="#what-else-to-run-for-your-change">additional checks</a> and <a href="ci.html">CI jobs</a></td></tr>
+<tr><td>Maintain the distribution</td><td><a href="generated-files.html">Generated files</a>, <a href="updating-oorexx.html">upstream revisions</a> and <a href="releasing.html">releases</a></td></tr>
 </tbody></table>
 </div>
 <h2 id="setup"><a class="header" href="#setup">Setup</a></h2>
@@ -447,6 +459,29 @@ rather than sizing one request to cross.</li>
 <li>A table of inputs and expected outputs is a datadriven file, not cases written out in Rust: a new
 case is a few lines of data, and a rewrite switch re-records the expectations.</li>
 </ul>
+<h2 id="check-the-documentation"><a class="header" href="#check-the-documentation">Check the documentation</a></h2>
+<p>The site publishes this guide and the specification as two mdBook books.
+Add each new page to <code>docs/SUMMARY.md</code> once and use relative links to
+repository files. The preprocessor sends links to the specification to the matching version
+of that book and other repository links to GitHub. For the API references, tutorial and
+playground, use the site's unversioned URLs in Markdown so they work on GitHub.
+For the tutorial's interpreter, WASI helper and notices, use URLs under <code>tutorial/main/</code>.
+The published guide turns them into relative links to the same version as the guide.</p>
+<p>Install mdBook 0.4.40 and run these commands from the repository root under the
+<a href="#memory-cap">memory cap</a>.</p>
+<pre><code class="language-sh">cargo test --locked -p correxxt-spec --test docs
+cargo test --locked -p correxxt --test sdk_example
+cargo build --locked -p correxxt-spec --bin mdbook-rexx-spec --bin mdbook-repo-docs
+export PATH="$PWD/target/debug:$PATH"
+mdbook build spec -d "$PWD/target/site/spec/main"
+mdbook build docs -d "$PWD/target/site/docs/main"
+</code></pre>
+<p>Open <code>target/site/docs/main/index.html</code> and follow the links you changed.
+The first test checks the chapter list, files and headings.
+The second checks the <a href="embedding.html#the-sdk-example">native host example</a> against the
+files the release workflow builds. For a runnable Rexx example, use <strong>Copy link</strong> in the
+<a href="../../tutorial/main/playground.html">playground</a> and check that the link opens
+the program you show.</p>
 <h2 id="what-correct-means"><a class="header" href="#what-correct-means">What correct means</a></h2>
 <p>The specification is normative; ooRexx is evidence. A program's stdout, stderr and exit status match
 ooRexx's byte for byte, with two exceptions. A Deviation in <code>spec/src/deviations.md</code> may say
@@ -546,7 +581,7 @@ and reopens it, or runs <code>test.yml</code> on its branch by hand. <a href="re
                                 <i class="fa fa-angle-left"></i>
                             </a>
 
-                            <a rel="next prefetch" href="ci.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="design/testing.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <i class="fa fa-angle-right"></i>
                             </a>
 
@@ -560,7 +595,7 @@ and reopens it, or runs <code>test.yml</code> on its branch by hand. <a href="re
                         <i class="fa fa-angle-left"></i>
                     </a>
 
-                    <a rel="next prefetch" href="ci.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="design/testing.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <i class="fa fa-angle-right"></i>
                     </a>
             </nav>

@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Performance - The correxxt documentation</title>
+        <title>Measuring performance - The correxxt documentation</title>
 
 
         <!-- Custom HTML head -->
@@ -90,7 +90,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html" class="active"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Running programs</li><li class="chapter-item expanded "><a href="../running.html"><strong aria-hidden="true">1.</strong> Install and run</a></li><li class="chapter-item expanded "><a href="../migration.html"><strong aria-hidden="true">2.</strong> Moving from ooRexx</a></li><li class="chapter-item expanded "><a href="../embedding.html"><strong aria-hidden="true">3.</strong> Embedding correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Reference</li><li class="chapter-item expanded "><a href="../platforms.html"><strong aria-hidden="true">4.</strong> Platforms and packages</a></li><li class="chapter-item expanded "><a href="../runtime.html"><strong aria-hidden="true">5.</strong> Output, memory and shared queues</a></li><li class="chapter-item expanded "><a href="../compatibility.html"><strong aria-hidden="true">6.</strong> Compatibility between releases</a></li><li class="chapter-item expanded "><a href="../implementation-limits.html"><strong aria-hidden="true">7.</strong> Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Contributing</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">8.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">9.</strong> Testing for compatibility</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">9.1.</strong> Executable semantic references</a></li></ol></li><li class="chapter-item expanded "><a href="../design/performance.html" class="active"><strong aria-hidden="true">10.</strong> Measuring performance</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">11.</strong> Continuous integration</a></li><li class="chapter-item expanded affix "><li class="part-title">Interpreter design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">12.</strong> Architecture</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">12.1.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.2.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">12.3.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">12.4.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">12.5.</strong> Tutorial and playground</a></li></ol></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">13.</strong> Design decisions</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">14.</strong> Experiments and nightly packages</a></li><li class="chapter-item expanded affix "><li class="part-title">Maintaining correxxt</li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">15.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">16.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">17.</strong> Releasing</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle">
                 <div class="sidebar-resize-indicator"></div>
@@ -176,6 +176,12 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="performance"><a class="header" href="#performance">Performance</a></h1>
+<p>Choose the measurement according to the question. To check whether a change makes
+correxxt do less work, count <a href="#measuring-a-change-of-our-own">instructions in two builds</a>
+on the same input. To find out which interpreter finishes a job sooner, compare
+<a href="#measuring-against-oorexx">elapsed time or cycles</a> on the same machine.
+In both cases, <a href="../migration.html#compare-the-two-runs">check the results</a> before drawing a
+conclusion from the measurements.</p>
 <h2 id="measuring-a-change-of-our-own"><a class="header" href="#measuring-a-change-of-our-own">Measuring a change of our own</a></h2>
 <p>Compare two builds of correxxt by <strong>retired instructions</strong>, not wall clock. Instruction counts
 reproduce to several significant figures; wall clock on a busy host moves several percent and has
@@ -318,11 +324,11 @@ ancestry stamp, <code>is_a</code> is at most 0.4% of any bench program (<code>pi
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../design/testing.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../design/reference-semantics.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <i class="fa fa-angle-left"></i>
                             </a>
 
-                            <a rel="next prefetch" href="../design/expressions.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="../ci.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <i class="fa fa-angle-right"></i>
                             </a>
 
@@ -332,11 +338,11 @@ ancestry stamp, <code>is_a</code> is at most 0.4% of any bench program (<code>pi
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../design/testing.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../design/reference-semantics.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <i class="fa fa-angle-left"></i>
                     </a>
 
-                    <a rel="next prefetch" href="../design/expressions.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="../ci.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <i class="fa fa-angle-right"></i>
                     </a>
             </nav>

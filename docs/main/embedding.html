@@ -1,0 +1,400 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Embedding correxxt - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon.svg">
+        <link rel="shortcut icon" href="favicon.png">
+        <link rel="stylesheet" href="css/variables.css">
+        <link rel="stylesheet" href="css/general.css">
+        <link rel="stylesheet" href="css/chrome.css">
+        <link rel="stylesheet" href="css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="highlight.css">
+        <link rel="stylesheet" href="tomorrow-night.css">
+        <link rel="stylesheet" href="ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Running programs</li><li class="chapter-item expanded "><a href="running.html"><strong aria-hidden="true">1.</strong> Install and run</a></li><li class="chapter-item expanded "><a href="migration.html"><strong aria-hidden="true">2.</strong> Moving from ooRexx</a></li><li class="chapter-item expanded "><a href="embedding.html" class="active"><strong aria-hidden="true">3.</strong> Embedding correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Reference</li><li class="chapter-item expanded "><a href="platforms.html"><strong aria-hidden="true">4.</strong> Platforms and packages</a></li><li class="chapter-item expanded "><a href="runtime.html"><strong aria-hidden="true">5.</strong> Output, memory and shared queues</a></li><li class="chapter-item expanded "><a href="compatibility.html"><strong aria-hidden="true">6.</strong> Compatibility between releases</a></li><li class="chapter-item expanded "><a href="implementation-limits.html"><strong aria-hidden="true">7.</strong> Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Contributing</li><li class="chapter-item expanded "><a href="developing.html"><strong aria-hidden="true">8.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="design/testing.html"><strong aria-hidden="true">9.</strong> Testing for compatibility</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="design/reference-semantics.html"><strong aria-hidden="true">9.1.</strong> Executable semantic references</a></li></ol></li><li class="chapter-item expanded "><a href="design/performance.html"><strong aria-hidden="true">10.</strong> Measuring performance</a></li><li class="chapter-item expanded "><a href="ci.html"><strong aria-hidden="true">11.</strong> Continuous integration</a></li><li class="chapter-item expanded affix "><li class="part-title">Interpreter design</li><li class="chapter-item expanded "><a href="design/architecture.html"><strong aria-hidden="true">12.</strong> Architecture</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="design/expressions.html"><strong aria-hidden="true">12.1.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="design/native-api.html"><strong aria-hidden="true">12.2.</strong> The native API</a></li><li class="chapter-item expanded "><a href="design/extensions.html"><strong aria-hidden="true">12.3.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="design/rxapi.html"><strong aria-hidden="true">12.4.</strong> The API service</a></li><li class="chapter-item expanded "><a href="design/tutorial.html"><strong aria-hidden="true">12.5.</strong> Tutorial and playground</a></li></ol></li><li class="chapter-item expanded "><a href="design/decisions.html"><strong aria-hidden="true">13.</strong> Design decisions</a></li><li class="chapter-item expanded "><a href="design/experimental.html"><strong aria-hidden="true">14.</strong> Experiments and nightly packages</a></li><li class="chapter-item expanded affix "><li class="part-title">Maintaining correxxt</li><li class="chapter-item expanded "><a href="generated-files.html"><strong aria-hidden="true">15.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="updating-oorexx.html"><strong aria-hidden="true">16.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="releasing.html"><strong aria-hidden="true">17.</strong> Releasing</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="embedding-correxxt"><a class="header" href="#embedding-correxxt">Embedding correxxt</a></h1>
+<p>A host program can run Rexx and decide what to do with the result.
+The <a href="#rust">Rust crate</a> and the <a href="#c-and-c">C and C++ API</a> let the host read the value
+that <code>RETURN</code> gives it. A <a href="#webassembly">web page</a> can run the <code>rexx</code> command in the
+browser and display what the program writes with <code>SAY</code>.</p>
+<h2 id="rust"><a class="header" href="#rust">Rust</a></h2>
+<p>Use the <code>correxxt</code> crate's <code>run_program</code> to run source text on a fresh interpreter.
+An <code>Invocation</code> supplies the argument, input and working directory.
+The <code>Outcome</code> keeps the return value, output streams, exit code and error separate.
+The <a href="../../api/main/">Rust API reference</a> includes a runnable
+example that checks both what the program prints and what it returns.</p>
+<h2 id="webassembly"><a class="header" href="#webassembly">WebAssembly</a></h2>
+<p>The <a href="../../tutorial/main/playground.html">playground</a> runs Rexx in your browser.
+You can use the same interpreter in your own page.
+The interpreter uses the WebAssembly System Interface (WASI) to read files and write
+output. The JavaScript module answers those calls using files in memory and functions
+you supply.</p>
+<p>Create a directory called <code>hello</code> and save the tutorial's
+<a href="../../tutorial/main/correxxt.wasm"><code>correxxt.wasm</code></a>,
+<a href="../../tutorial/main/wasi.js"><code>wasi.js</code></a> and
+<a href="../../tutorial/main/THIRD-PARTY-NOTICES.txt"><code>THIRD-PARTY-NOTICES.txt</code></a>
+there. Take all three files from the same version. You can also
+<a href="#build-the-browser-module">build them from source</a>.</p>
+<p>Save this page as <code>hello/index.html</code>. It runs the <a href="running.html#run-a-program">command-line example</a>
+with <code>Ada Lovelace</code> as its argument. The path in <code>args</code> names the file in <code>files</code>.
+You can change the program or the argument without rebuilding the interpreter.</p>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;Rexx in a browser&lt;/title&gt;
+&lt;pre id="output"&gt;&lt;/pre&gt;
+&lt;script type="module"&gt;
+  import { Wasi } from "./wasi.js";
+
+  const module = await WebAssembly.compileStreaming(fetch("./correxxt.wasm"));
+  const output = document.querySelector("#output");
+  const decoder = new TextDecoder();
+  const wasi = new Wasi({
+    args: ["rexx", "/hello.rex", "Ada Lovelace"],
+    files: {
+      "/hello.rex": `parse arg name
+if name = '' then name = 'Ada'
+say 'Hello,' name`,
+    },
+    readInput: () =&gt; null,
+    write(stream, bytes) {
+      output.append(decoder.decode(bytes, { stream: true }));
+    },
+  });
+  const status = await wasi.run(module);
+  output.append(decoder.decode(), "Exit status: " + status);
+&lt;/script&gt;
+</code></pre>
+<p>Serve the directory over HTTP with a server that sends <code>.wasm</code> files as <code>application/wasm</code>.
+For example, run the following command from the directory containing <code>hello</code> and open
+<code>http://127.0.0.1:8000/</code> in your browser.</p>
+<pre><code class="language-sh">python3 -m http.server 8000 --bind 127.0.0.1 --directory hello
+</code></pre>
+<p>You should see <code>Hello, Ada Lovelace</code> followed by <code>Exit status: 0</code>.
+Remove the last argument from <code>args</code> and reload. The program now uses its default name,
+just as it does when you <a href="../../tutorial/main/playground.html#program=parse%20arg%20name%0Aif%20name%20%3D%20%27%27%20then%20name%20%3D%20%27Ada%27%0Asay%20%27Hello%2C%27%20name">run the Rexx part in the playground</a>.</p>
+<p>The page displays both standard output (stream 1) and standard error (stream 2).
+Returning <code>null</code> from <code>readInput</code> tells the interpreter that it has reached the end of input.
+For an interactive page, <a href="design/tutorial.html#the-interpreter-in-the-pages">run each program in a worker</a>
+so the reader can stop it even during an endless loop. Use a native host for programs
+that <a href="design/architecture.html#webassembly">run shell commands, open sockets or load native libraries</a>.</p>
+<h3 id="build-the-browser-module"><a class="header" href="#build-the-browser-module">Build the browser module</a></h3>
+<p>The tutorial on <code>main</code> reuses its last build until the tutorial or the browser launcher
+changes. To try a change to the interpreter itself, run the following commands from
+the root of a <a href="running.html#from-source">source checkout</a>. They put the same three files
+in <code>hello</code> for the page above.</p>
+<pre><code class="language-sh">rustup target add wasm32-wasip1
+cargo build --locked --profile wasm -p correxxt-browser --target wasm32-wasip1
+mkdir -p hello
+cp target/wasm32-wasip1/wasm/correxxt-browser.wasm hello/correxxt.wasm
+cp tutorial/page/wasi.js hello/
+python3 scripts/third_party_notices.py --target wasm32-wasip1 --out "$PWD/hello/THIRD-PARTY-NOTICES.txt"
+</code></pre>
+<h2 id="c-and-c"><a class="header" href="#c-and-c">C and C++</a></h2>
+<p>The SDK supplies the headers and libraries for a native host.
+You can <a href="#sdk-from-a-release-archive">use an unpacked archive</a> or
+<a href="#debian-sdk">install the Debian development package</a>.
+Both routes use the same pair of files from <a href="https://github.com/antiguru/correxxt/tree/main/docs/sdk"><code>docs/sdk/</code></a>.
+The release checks build the example against each distribution.</p>
+<h3 id="the-sdk-example"><a class="header" href="#the-sdk-example">The SDK example</a></h3>
+<p>Save the following as <code>host.c</code>. The host calls <code>RexxStart</code> with one argument, the three
+bytes of <code>Ada</code>. It checks the status and result pointer before printing the returned bytes.
+The host then frees the result with <code>RexxFreeMemory</code>.</p>
+<pre><code class="language-c">#include &lt;stdio.h&gt;
+#include &lt;rexx.h&gt;
+
+int main(void)
+{
+    CONSTRXSTRING arg = {3, "Ada"};
+    RXSTRING result = {0, NULL};
+    short rc = 0;
+    int status = RexxStart(1, &amp;arg, "host.rex", NULL, NULL, RXCOMMAND,
+                           NULL, &amp;rc, &amp;result);
+    if (status != 0 || result.strptr == NULL)
+        return 1;
+    printf("%.*s\n", (int)result.strlength, result.strptr);
+    RexxFreeMemory(result.strptr);
+    return 0;
+}
+</code></pre>
+<p>Save <code>host.rex</code> beside it.</p>
+<pre><code class="language-rexx">parse arg name
+return 'Hello,' name
+</code></pre>
+<p><a href="../../tutorial/main/playground.html#program=say%20hello%28%27Ada%27%29%0Aexit%0A%0Ahello%3A%0A%20%20parse%20arg%20name%0A%20%20return%20%27Hello%2C%27%20name">Run the Rexx part in the playground</a>.
+The playground uses a Rexx caller to pass <code>Ada</code> and print the result.
+Try changing <code>RETURN</code> to return a different greeting. To exercise <code>RexxStart</code> itself,
+compile the C host locally.</p>
+<p>Build and run the host from the directory containing both files so that <code>RexxStart</code> finds
+<code>host.rex</code>. Each set of commands below should print <code>Hello, Ada</code>.
+A C++ host can include <code>&lt;oorexxapi.h&gt;</code> and link the same libraries with a C++ compiler.
+The <a href="../../capi/main/">C and C++ reference</a> documents both interfaces.</p>
+<h2 id="sdk-from-a-release-archive"><a class="header" href="#sdk-from-a-release-archive">SDK from a release archive</a></h2>
+<p>Set <code>SDK</code> to the absolute path of the unpacked archive, replacing the example paths below.
+The headers live in <code>include/</code> on every platform. Linux and macOS load shared libraries
+from <code>lib/</code>. On Windows, the linker uses the MSVC import libraries in <code>lib/</code> and the
+running program needs the DLLs in <code>bin/</code>.</p>
+<h3 id="linux-and-macos"><a class="header" href="#linux-and-macos">Linux and macOS</a></h3>
+<pre><code class="language-sh">SDK=$HOME/correxxt-v0.1.0-x86_64-unknown-linux-gnu
+cc host.c -o host -I "$SDK/include" -L "$SDK/lib" -lrexx -lrexxapi \
+    -Wl,-rpath,"$SDK/lib"
+./host
+</code></pre>
+<p>The linker records the archive's library directory in the executable.
+If you move the host to another machine, use the path the libraries will have there.
+Without <code>-Wl,-rpath</code>, set <code>LD_LIBRARY_PATH</code> on Linux or <code>DYLD_LIBRARY_PATH</code> on macOS
+to that directory when you run the host.
+An installed ooRexx can supply libraries with the same names, such as <code>librexx.so.4</code>,
+so check the paths with <code>ldd ./host</code> on Linux or <code>DYLD_PRINT_LIBRARIES=1 ./host</code> on macOS.</p>
+<h3 id="windows"><a class="header" href="#windows">Windows</a></h3>
+<p>In a Developer Command Prompt for Visual Studio, build the host with <code>cl</code>.
+Put the archive's <code>bin</code> directory first on <code>PATH</code> for that session.
+Windows also searches beside <code>host.exe</code>, so check for stale DLLs there.
+To distribute the host with its libraries, copy the DLLs from <code>bin</code> beside the executable.</p>
+<pre><code class="language-bat">set SDK=%USERPROFILE%\correxxt-v0.1.0-x86_64-pc-windows-msvc
+cl /nologo host.c /I "%SDK%\include" "%SDK%\lib\rexx.lib" ^
+    "%SDK%\lib\rexxapi.lib"
+set PATH=%SDK%\bin;%PATH%
+host.exe
+</code></pre>
+<h2 id="debian-sdk"><a class="header" href="#debian-sdk">Debian SDK</a></h2>
+<p>Download <code>correxxt</code> and <code>correxxt-dev</code> from the same release and follow the
+<a href="https://github.com/antiguru/correxxt/blob/main/README.md#debian-package-download">checksum and installation instructions</a>.
+The runtime <strong>replaces the <code>oorexx</code> package</strong>, which includes its own SDK.
+The development package requires the exact Debian version of the runtime, including its
+package revision. If you built an older, unsplit package locally, first reinstall the new
+runtime with <code>apt install --reinstall</code> and its local filename.</p>
+<p>The runtime contains the versioned shared libraries. The development package adds the
+headers under <code>/usr/include</code> and the linker symlinks in <code>/usr/lib</code>.
+Removing it leaves the runtime and already linked programs usable.
+With both packages installed, build the <a href="#the-sdk-example">example</a> without any additional
+search paths.</p>
+<pre><code class="language-sh">sudo apt install gcc g++ libc6-dev
+cc host.c -o host -lrexx -lrexxapi
+./host
+</code></pre>
+<h2 id="more-than-one-interpreter"><a class="header" href="#more-than-one-interpreter">More than one interpreter</a></h2>
+<p>Each interpreter owns its objects and its <code>.environment</code>.
+Keep a native handle with the instance that created it.
+The <a href="design/native-api.html#handles-and-lifetimes">handle lifetime rules</a> also limit how long
+a reference survives within an instance. If your host calls Rexx from several threads, see
+<a href="design/native-api.html#attached-threads">attached threads</a>.</p>
+<p>On Unix a host can fork while other threads run Rexx and run programs in the child.
+The interpreter manages its own threads, but a lock held by a host thread at the fork can
+stay locked in the child, including a lock inside the C library.
+A fork can also wait while a program finishes flushing a C stream.
+On Linux, if the pipe is full, the fork can wait until the reader consumes data.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="migration.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="platforms.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="migration.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="platforms.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr.min.js"></script>
+        <script src="mark.min.js"></script>
+        <script src="searcher.js"></script>
+
+        <script src="clipboard.min.js"></script>
+        <script src="highlight.js"></script>
+        <script src="book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

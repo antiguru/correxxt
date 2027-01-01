@@ -90,7 +90,7 @@
 
         <nav id="sidebar" class="sidebar" aria-label="Table of contents">
             <div class="sidebar-scrollbox">
-                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html" class="active"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Running programs</li><li class="chapter-item expanded "><a href="../running.html"><strong aria-hidden="true">1.</strong> Install and run</a></li><li class="chapter-item expanded "><a href="../migration.html"><strong aria-hidden="true">2.</strong> Moving from ooRexx</a></li><li class="chapter-item expanded "><a href="../embedding.html"><strong aria-hidden="true">3.</strong> Embedding correxxt</a></li><li class="chapter-item expanded affix "><li class="part-title">Reference</li><li class="chapter-item expanded "><a href="../platforms.html"><strong aria-hidden="true">4.</strong> Platforms and packages</a></li><li class="chapter-item expanded "><a href="../runtime.html"><strong aria-hidden="true">5.</strong> Output, memory and shared queues</a></li><li class="chapter-item expanded "><a href="../compatibility.html"><strong aria-hidden="true">6.</strong> Compatibility between releases</a></li><li class="chapter-item expanded "><a href="../implementation-limits.html"><strong aria-hidden="true">7.</strong> Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Contributing</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">8.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">9.</strong> Testing for compatibility</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">9.1.</strong> Executable semantic references</a></li></ol></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">10.</strong> Measuring performance</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">11.</strong> Continuous integration</a></li><li class="chapter-item expanded affix "><li class="part-title">Interpreter design</li><li class="chapter-item expanded "><a href="../design/architecture.html" class="active"><strong aria-hidden="true">12.</strong> Architecture</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">12.1.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.2.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">12.3.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">12.4.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">12.5.</strong> Tutorial and playground</a></li></ol></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">13.</strong> Design decisions</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">14.</strong> Experiments and nightly packages</a></li><li class="chapter-item expanded affix "><li class="part-title">Maintaining correxxt</li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">15.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">16.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">17.</strong> Releasing</a></li></ol>
             </div>
             <div id="sidebar-resize-handle" class="sidebar-resize-handle">
                 <div class="sidebar-resize-indicator"></div>
@@ -176,55 +176,46 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="architecture"><a class="header" href="#architecture">Architecture</a></h1>
-<p>correxxt runs ooRexx programs. It keeps ooRexx's object model and replaces the execution model:
-a register IR run by a stackless driver, activities as continuations under a per-interpreter
-scheduler, and value representations a program cannot observe.</p>
-<h2 id="crates"><a class="header" href="#crates">Crates</a></h2>
-<p>All under <code>src/</code>, each in a directory named for the crate without its
-<code>correxxt-</code> prefix (<code>correxxt</code> itself is in <code>src/correxxt/</code>).</p>
-<div class="table-wrapper"><table><thead><tr><th>crate</th><th>role</th></tr></thead><tbody>
-<tr><td><code>correxxt-forks</code></td><td>locks, once-made values and threads that a fork of the host leaves usable</td></tr>
-<tr><td><code>correxxt-num</code></td><td>decimal arithmetic under <code>NUMERIC DIGITS</code>, <code>FUZZ</code> and <code>FORM</code></td></tr>
-<tr><td><code>correxxt-core</code></td><td>object handles, the arena heap and collector, behaviours, register frame arenas</td></tr>
-<tr><td><code>correxxt-held</code></td><td>the derive of <code>HeldBytes</code>, the bytes a heap object holds outside its slot, from a rule on each field</td></tr>
-<tr><td><code>correxxt-parse</code></td><td>source retention, scanner, clause splitter, grammar; produces the AST</td></tr>
-<tr><td><code>correxxt-classes</code></td><td>the class and method-dictionary model, and the native class table</td></tr>
-<tr><td><code>correxxt-lib</code></td><td>correxxt's own Rexx-written class library (<code>rexx/</code>), embedded at build time as one program</td></tr>
-<tr><td><code>correxxt-inventory</code></td><td>tables derived mechanically from the ooRexx tree (builtins, error messages)</td></tr>
-<tr><td><code>correxxt</code></td><td>the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the <code>rexx</code>, <code>rexxc</code> and <code>rexx-ir</code> binaries</td></tr>
-<tr><td><code>correxxt-api</code></td><td>the C ABI boundary: context interface tables, value conversion, library loading</td></tr>
-<tr><td><code>correxxt-rxapi</code></td><td>the API service: queues, registries, macrospace; the <code>rxapi</code>, <code>rxqueue</code> and <code>rxsubcom</code> binaries</td></tr>
-<tr><td><code>correxxt-capi</code></td><td><code>librexx.so.4</code> (<code>librexx.4.dylib</code> on macOS): the C entry points, and owner of the API's client state</td></tr>
-<tr><td><code>correxxt-capi-rxapi</code></td><td><code>librexxapi.so.4</code> (<code>librexxapi.4.dylib</code> on macOS): the classic API names, forwarding to <code>librexx</code></td></tr>
-<tr><td><code>correxxt-browser</code></td><td>the <code>rexx</code> command as a WebAssembly module, for a page that runs programs (<a href="#webassembly">WebAssembly</a>)</td></tr>
-<tr><td><code>correxxt-oracle</code></td><td>runs a program under an interpreter and captures stdout, stderr and exit status separately</td></tr>
-<tr><td><code>correxxt-extract</code></td><td>lifts ooTest test methods into standalone programs</td></tr>
-<tr><td><code>correxxt-bench</code></td><td>the benchmark harness and suite tools</td></tr>
-<tr><td><code>correxxt-spec</code></td><td>parser and checker for the language specification under <code>spec/</code></td></tr>
-</tbody></table>
-</div>
+<p>Consider the <a href="../../../tutorial/main/playground.html#program=say%20greeting%28%27Ada%27%29%0A%0A%3A%3Aroutine%20greeting%20public%0A%20%20use%20arg%20name%0A%20%20return%20%27Hello%2C%27%20name">greeting routine</a>
+in the playground. Open <strong>IR</strong> to see the instructions for the caller and the routine.
+The parser turns each body into a syntax tree, and the compiler translates it into an
+intermediate representation (IR) that names the registers holding the values.
+The <a href="#the-ir-view">IR view</a> shows which instructions belong to each Rexx clause.</p>
+<p>When the caller evaluates <code>greeting('Ada')</code>, the driver saves where the result belongs and
+starts a frame for the routine. <code>RETURN</code> puts the greeting in a register in the caller's
+frame. The driver resumes the caller, which <a href="#streams-and-platform">writes the result</a>
+with <code>SAY</code>. Keeping these frames in the <a href="#concurrency">activity</a> lets the same driver
+run a chain of Rexx calls without adding a Rust stack frame for each call.</p>
+<p>The <a href="#values-and-the-object-model">object model</a> constrains what the compiler can do with
+those registers. For example, it can store a small integer directly in a handle, but a
+program can still send that value a message. The interpreter has to preserve the behaviour
+the program can observe, including any side effects of a method call. The
+<a href="#crates">crate list</a> locates the code responsible for each step.</p>
 <h2 id="parsing"><a class="header" href="#parsing">Parsing</a></h2>
-<p>A hand-written scanner turns retained source bytes into tokens, a clause splitter cuts them at
-<code>;</code>, line ends and continuations, and a hand-written parser builds the AST, with a stack of open
-blocks for the instructions and operator precedence for the expressions. Neither recurses, so the
-nesting of a program costs no native stack.
-Keyword-ness is decided by position, never by the scanner, because Rexx has no reserved words.
-Blanks are significant (<code>f(x)</code> is a call, <code>f (x)</code> is abuttal), so the scanner reports them. The AST
-is plain owned Rust data, not heap objects: nothing in the language or the C API exposes code
-below Method, Routine and Package, and source is exposed only as text. Each code body keeps its
-expressions in one arena of nodes in post-order, so the nodes of a subtree are a contiguous range
-and every pass over an expression is a loop over that range (<code>docs/design/expressions.md</code>). The
-parser has its own nesting limit, past which it raises 11.1.</p>
+<p>The scanner reads source bytes and reports tokens, including blanks. A blank can change
+the parse of an expression, as in <code>f(x)</code> and <code>f (x)</code>. The first calls a function and the
+second concatenates values with a blank. The parser also decides from the position of a
+word whether it acts as a keyword, since Rexx has no reserved words.</p>
+<p>The clause splitter finds clause boundaries at semicolons and line ends, accounting for
+continuations. The parser builds an abstract syntax tree (AST) with a stack of open blocks
+for instructions and operator precedence for expressions. These passes work iteratively,
+so nesting does not consume a native stack frame per level. The parser enforces its own
+<a href="../../../spec/main/expressions/index.html#nesting">nesting limit</a> and raises <code>11.1</code> beyond it.</p>
+<p>The AST consists of ordinary Rust data. Neither the language nor the C API exposes code
+below Method, Routine and Package, and programs see source only as text.
+Each body stores its <a href="expressions.html">expressions</a> in a single arena in post-order.
+The nodes of a subtree occupy a contiguous range, so a pass can walk the range in a loop.</p>
 <h2 id="the-ir-and-executor"><a class="header" href="#the-ir-and-executor">The IR and executor</a></h2>
-<p>There is one engine. A code body compiles lazily, on first entry, into a <code>Chunk</code>: an immutable
-stream of 16-byte <code>Op</code>s over a register file. Chunks are cached keyed by body and by the trace
-setting they were compiled under; a change of trace setting recompiles. Every instruction compiles
-unless it passes an index width of the compiled form, which raises <code>SYNTAX 5</code>: a width of the body
-(its ops, instructions, constants, or arithmetic or send sites) when the body is entered, a
-width of one clause (the registers live at once, the arguments of one call, the entries of one
-<code>PARSE</code> template) when that clause runs (<code>expressions.md</code>, "Where Error 5 is raised"). The one
-loud refusal left is a compiler defect: an op naming a register outside its chunk, or a body
-shape the parser never builds and the image decoder refuses.</p>
+<p>The first time the interpreter enters a body, it compiles the body into a <code>Chunk</code>.
+Each chunk holds an immutable stream of 16-byte operations (<code>Op</code>s) over a register file.
+The interpreter caches chunks by body and trace setting.
+A change to the trace setting causes the interpreter to recompile the body.</p>
+<p>The compiled form uses fixed-width indices. If the body's operations, instructions,
+constants, arithmetic sites or send sites exceed those widths, the interpreter raises
+<code>SYNTAX 5</code> on entry. If a clause needs too many live registers, arguments to one call or
+entries in one <code>PARSE</code> template, the interpreter <a href="expressions.html#where-error-5-is-raised">raises the error when the clause runs</a>.
+An operation that names a register outside its chunk indicates a compiler defect, as does
+a body shape that the parser never produces and the image decoder rejects.</p>
 <ul>
 <li><strong>Variables.</strong> A per-body plan maps each upcased name to a slot, built by one walk of the body
 and cached on the interpreter. Retained parses can share immutable plan shapes and validated
@@ -541,7 +532,7 @@ preemptions among the first k contended steps), <code>uniform:p</code>, and <cod
 floor. Knobs include <code>gc=q</code>, <code>halt@K</code>, <code>fail=wait:K</code> and <code>hash=SEED</code>, which a <code>REXX_HASH_SEED</code>
 override records so that a trace replays under the same hash seed, and <code>ordinal=N</code>, the ordinal
 of the handle key a recording held when another simulated interpreter of its seed held ordinal
-0's (see <code>native-api.md</code>), so that a replay makes the same key and hands native code the handles
+0's (see <a href="native-api.html">The native API</a>), so that a replay makes the same key and hands native code the handles
 its recording did; a replay whose key a running simulated interpreter holds is refused. The scheduler checks its own
 invariants at every switch. Record decisions with <code>sim:SEED,trace=FILE</code> and replay them with
 <code>sim:replay=FILE</code>. The <a href="testing.html#shrinking-a-failing-simulation-trace">trace shrinker</a> removes
@@ -683,8 +674,7 @@ past <code>usize::MAX</code> with their 26 errors.</li>
 are the target's widths: an argument outside one is 88.907 naming that range, and a reader
 such as <code>ObjectToWholeNumber</code> refuses a value its type cannot hold.</li>
 <li>An <code>ObjRef</code> is 64 bits, wider than a native handle: the handle encoding, a per-interpreter
-numbering of the references an address cannot carry, is in <code>native-api.md</code>, Handles and
-lifetimes.</li>
+numbering of the references an address cannot carry, is in <a href="native-api.html#handles-and-lifetimes">Handles and lifetimes</a>.</li>
 <li>A <code>REXX_HEAP_LIMIT</code> past <code>usize::MAX</code> is refused as a value the host cannot address
 (<code>r[env.invocation.heap-limit]</code>), so the largest limit is just under 4 GiB.</li>
 <li>The interpreter thread's stack is 192 MiB and a pool thread's 64 MiB, as on a 64-bit target, so
@@ -693,9 +683,32 @@ the address space holds only a limited number of them.</li>
 <code>Class~methods</code> and the other orders that follow a name map's come out the same.</li>
 <li><code>PARSE VERSION</code> names the width, <code>32-bit</code>, as <code>.RexxInfo~architecture</code> does.</li>
 </ul>
-<p>The <code>i686</code> CI job runs the <code>standalone</code> profile on a 32-bit build (<code>docs/ci.md</code>,
-The test suite). A test that pins a 64-bit layout, range or resource bound is compiled for 64-bit targets
+<p>The <code>i686</code> CI job runs the <code>standalone</code> profile on a 32-bit build (<a href="../ci.html#the-test-suite">CI</a>). A test that pins a 64-bit layout, range or resource bound is compiled for 64-bit targets
 only, with the reason beside its <code>cfg</code>.</p>
+<h2 id="crates"><a class="header" href="#crates">Crates</a></h2>
+<p>All under <code>src/</code>, each in a directory named for the crate without its
+<code>correxxt-</code> prefix (<code>correxxt</code> itself is in <code>src/correxxt/</code>).</p>
+<div class="table-wrapper"><table><thead><tr><th>crate</th><th>role</th></tr></thead><tbody>
+<tr><td><code>correxxt-forks</code></td><td>locks, once-made values and threads that a fork of the host leaves usable</td></tr>
+<tr><td><code>correxxt-num</code></td><td>decimal arithmetic under <code>NUMERIC DIGITS</code>, <code>FUZZ</code> and <code>FORM</code></td></tr>
+<tr><td><code>correxxt-core</code></td><td>object handles, the arena heap and collector, behaviours, register frame arenas</td></tr>
+<tr><td><code>correxxt-held</code></td><td>the derive of <code>HeldBytes</code>, the bytes a heap object holds outside its slot, from a rule on each field</td></tr>
+<tr><td><code>correxxt-parse</code></td><td>source retention, scanner, clause splitter, grammar; produces the AST</td></tr>
+<tr><td><code>correxxt-classes</code></td><td>the class and method-dictionary model, and the native class table</td></tr>
+<tr><td><code>correxxt-lib</code></td><td>correxxt's own Rexx-written class library (<code>rexx/</code>), embedded at build time as one program</td></tr>
+<tr><td><code>correxxt-inventory</code></td><td>tables derived mechanically from the ooRexx tree (builtins, error messages)</td></tr>
+<tr><td><code>correxxt</code></td><td>the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the <code>rexx</code>, <code>rexxc</code> and <code>rexx-ir</code> binaries</td></tr>
+<tr><td><code>correxxt-api</code></td><td>the C ABI boundary: context interface tables, value conversion, library loading</td></tr>
+<tr><td><code>correxxt-rxapi</code></td><td>the API service: queues, registries, macrospace; the <code>rxapi</code>, <code>rxqueue</code> and <code>rxsubcom</code> binaries</td></tr>
+<tr><td><code>correxxt-capi</code></td><td><code>librexx.so.4</code> (<code>librexx.4.dylib</code> on macOS): the C entry points, and owner of the API's client state</td></tr>
+<tr><td><code>correxxt-capi-rxapi</code></td><td><code>librexxapi.so.4</code> (<code>librexxapi.4.dylib</code> on macOS): the classic API names, forwarding to <code>librexx</code></td></tr>
+<tr><td><code>correxxt-browser</code></td><td>the <code>rexx</code> command as a WebAssembly module, for a page that runs programs (<a href="#webassembly">WebAssembly</a>)</td></tr>
+<tr><td><code>correxxt-oracle</code></td><td>runs a program under an interpreter and captures stdout, stderr and exit status separately</td></tr>
+<tr><td><code>correxxt-extract</code></td><td>lifts ooTest test methods into standalone programs</td></tr>
+<tr><td><code>correxxt-bench</code></td><td>the benchmark harness and suite tools</td></tr>
+<tr><td><code>correxxt-spec</code></td><td>parser and checker for the language specification under <code>spec/</code></td></tr>
+</tbody></table>
+</div>
 <h2 id="standing-decisions"><a class="header" href="#standing-decisions">Standing decisions</a></h2>
 <div class="table-wrapper"><table><thead><tr><th></th><th>decision</th><th>reason</th></tr></thead><tbody>
 <tr><td>D1</td><td>arena of slots with tagged, generation-checked handles; one traced <code>Body</code> enum</td><td>memory safety without hand-written mark methods; full-GC pause measured within 1.5x of ooRexx</td></tr>
@@ -726,11 +739,11 @@ only, with the reason beside its <code>cfg</code>.</p>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../releasing.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../ci.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <i class="fa fa-angle-left"></i>
                             </a>
 
-                            <a rel="next prefetch" href="../design/decisions.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="../design/expressions.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <i class="fa fa-angle-right"></i>
                             </a>
 
@@ -740,11 +753,11 @@ only, with the reason beside its <code>cfg</code>.</p>
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../releasing.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../ci.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <i class="fa fa-angle-left"></i>
                     </a>
 
-                    <a rel="next prefetch" href="../design/decisions.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="../design/expressions.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <i class="fa fa-angle-right"></i>
                     </a>
             </nav>
