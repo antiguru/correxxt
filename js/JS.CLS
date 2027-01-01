@@ -62,6 +62,10 @@
   .JS~release(handle)
 
 ::class JSObject
+::method release
+  expose handle
+  call jsRelease handle
+
 ::attribute handle get
 ::method init
   expose handle

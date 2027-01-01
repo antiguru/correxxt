@@ -10,10 +10,11 @@ export interface RexxObject {
 export interface Routine extends RexxObject {
   (...args: Argument[]): Value;
 }
+export type Member = string | { name: string; result: Members };
 export interface Members {
-  read?: string[];
+  read?: Member[];
   write?: string[];
-  call?: string[];
+  call?: Member[];
 }
 type HostResult = Text | number | bigint | boolean | null | undefined | void;
 type HostArgument = Text | null | undefined;

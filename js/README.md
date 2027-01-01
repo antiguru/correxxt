@@ -134,8 +134,8 @@ revoke();
 
 `JS.CLS` is a Rexx package in the session's file system. `get`, `set` and `call` use exact
 JavaScript names. Allow assignment with `write: ["count"]`. Every alias refers to the
-same live object until revocation or session shutdown. Expose a returned object separately
-before returning it. JavaScript null and undefined results both become `.nil`. A denied
+same live object until revocation or session shutdown. An object result needs either a separate exposure
+or a result rule on the member that returns it. JavaScript null and undefined results both become `.nil`. A denied
 operation or a JS exception raises SYNTAX 40.1. Expose only operations safe for arbitrary
 guest input. The session keeps exposed objects alive until revoked or closed.
 
@@ -261,5 +261,45 @@ Rexx activities waiting for Promises that settle in reverse order.
 
 The bridge package is installed at `/JS.CLS`; use the absolute path after changing the
 working directory. A host can explicitly supply that path in the `files` option to
-replace the package. The bridge routine names `jsBind`, `jsUnbind`, `jsReference`, `jsMembers`, `jsInvoke` are
+replace the package. The bridge routine names `jsBind`, `jsUnbind`, `jsReference`, `jsMembers`, `jsInvoke`, `jsRelease` are
 reserved (case-insensitively) and cannot be replaced by `register`.
+
+## Grant access to an object result
+
+A method or getter can grant access to a result without naming every possible target.
+
+```js
+const revoke = rx.expose("document", document, {
+  call: [{
+    name: "getElementById",
+    result: { read: ["textContent"], write: ["textContent"] },
+  }],
+});
+try {
+  rx.runRexx(`
+    heading = .js~document~getElementById("title")
+    if heading \\== .nil then do
+      heading~textContent = "Hello"
+      heading~release
+    end
+    ::requires "/JS.CLS"
+  `);
+} finally {
+  revoke();
+}
+```
+
+Use the same `{ name, result }` declaration in `read` for a getter. A result can itself
+have result rules. The host snapshots the rules on exposure and applies them when
+delivering the result, including after a Promise resolves. Scalars and missing results
+keep their usual meaning. A simple member name still refuses unnamed object results.
+
+Repeated results of one member on one parent share a handle for the same target.
+Different paths have independent handles and permissions, even for a separately named
+target. A change to that target is visible through every permitted read. Use `release`
+when done with a result. This invalidates every alias of that handle and its descendants.
+Another lookup gets a fresh handle. The session refuses more than 4,096 live result
+handles. Only the host can revoke a named object. Revocation
+also releases all results obtained through that name, and shutdown releases everything.
+A host method that accepts an object argument receives the underlying JavaScript object,
+so expose only methods safe to call with any such object.

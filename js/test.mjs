@@ -808,3 +808,116 @@ page.expose("Document", { title }, { read: ["title"] });
 assert.throws(() => rex("return .js~document"), /Ambiguous JS name DOCUMENT/);
 assert.equal(rex('return .js~object("Document")~title~textContent'), "after");
 page.destroy();
+
+// A result grant belongs to its path, even if another path reaches the
+// same object with broader permissions. Direct requests use that grant too.
+for (const async of WebAssembly.promising ? [false, true] : [false]) {
+  const session = await loadCorrexxt({ module, async });
+  const run = source => session.runRexx(source + "\n::requires '/JS.CLS'");
+  const denied = fn => assert.rejects(async () => fn(), e => e instanceof RexxError && e.major === 40);
+  const element = { textContent: "before", secret: "hidden", child: { n: 42 } };
+  const read = { read: ["textContent"] };
+  const edit = { read: ["textContent", { name: "child", result: { read: ["n"] } }],
+    write: ["textContent"] };
+  let announce;
+  async function lookup(message = "") {
+    const ready = new Promise(resolve => { announce = resolve; });
+    const result = run("return .js~doc~lookup" + message);
+    const resolve = await Promise.race([ready, result]);
+    return { result, resolve };
+  }
+  const host = {
+    find(id) { return id === "title" ? element : null; },
+    get current() { return element; },
+    lookup() { return new Promise(resolve => announce(resolve)); },
+  };
+  const revoke = session.expose("doc", host, {
+    call: ["find", { name: "lookup", result: edit }],
+    read: [{ name: "current", result: read }],
+  });
+  const removeEditor = session.expose("editor", { find: host.find }, {
+    call: [{ name: "find", result: edit }],
+  });
+  read.write = ["textContent"]; // Permissions are fixed at exposure.
+  assert.throws(() => session.register("jsRelease", () => {}), /reserved/);
+  assert.throws(() => session.expose("bad", {}, { read: [{ name: "a", result: {
+    call: ["constructor"],
+  } }] }), /invalid/);
+  await denied(() => run("return .js~doc~find('title')"));
+  await denied(() => run(".js~doc~release"));
+  assert.equal(await run("return .js~editor~find('missing')"), null);
+  const id = await run(`
+    a = .js~editor~find("title")
+    do 100
+      b = .js~editor~find("title")
+      if b~handle \\== a~handle then return "leak"
+    end
+    a~textContent = "after"
+    if b~textContent \\== "after" then return "wrong object"
+    return b~handle
+  `);
+  assert.match(id, /^\d+$/);
+  assert.equal(element.textContent, "after");
+  const child = await run("return .js~editor~find('title')~child");
+  assert.equal(await child.send("n"), "42");
+  const view = await run("return .js~doc~current~handle");
+  assert.notEqual(view, id);
+  // A separate, broader grant must not replace the narrower result grant.
+  const revokeNamed = session.expose("named", element, { read: ["secret"] });
+  assert.equal(await run("return .js~doc~current~handle"), view);
+  await denied(() => run("return .js~doc~current~get('secret')"));
+  assert.equal(await run("return .js~named~secret"), "hidden");
+  revokeNamed();
+  await denied(() => run(`return jsInvoke(${view},'set','textContent','S41')`));
+  await denied(() => run(`return jsInvoke(${id},'get','secret','')`));
+  assert.equal(element.textContent, "after");
+  await run(".js~editor~find('title')~release");
+  await denied(() => child.send("n"));
+  child.destroy();
+  const fresh = await run("return .js~editor~find('title')~handle");
+  assert.notEqual(fresh, id);
+  await denied(() => run(`return jsInvoke(${id},'get','textContent','')`));
+  removeEditor();
+  await denied(() => run(`return jsInvoke(${fresh},'get','textContent','')`));
+  assert.equal(await run("return .js~doc~current~textContent"), "after");
+  if (async) {
+    const pending = await lookup("~textContent");
+    pending.resolve(element);
+    assert.equal(await pending.result, "after");
+    const before = await lookup("~handle");
+    before.resolve(element);
+    const priorId = Number(await before.result);
+    const cancelled = await lookup();
+    assert.equal(session.cancelPending(), true);
+    await denied(() => cancelled.result);
+    cancelled.resolve({});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const after = await lookup("~handle");
+    after.resolve({});
+    assert.equal(Number(await after.result), priorId + 1, "a cancelled result allocated no handle");
+    const late = await lookup();
+    revoke();
+    late.resolve(element);
+    await denied(() => late.result);
+  } else revoke();
+  await denied(() => run(`return jsInvoke(${view},'get','textContent','')`));
+  await session.destroy();
+}
+
+// Exercise the result budget without thousands of interpreter entries.
+{
+  const { objectTable } = await import(pathToFileURL(resolve(path, "objects.js")));
+  const table = objectTable();
+  const revoke = table.expose("factory", { make: () => ({}) }, { call: [{ name: "make", result: {} }] });
+  const make = () => table.invoke(table.reference("factory"), "call", "make", "").slice(1);
+  const first = make();
+  for (let i = 1; i < 4096; i++) make();
+  assert.throws(make, /too many retained/);
+  table.release(first);
+  assert.notEqual(make(), first);
+  revoke();
+  table.expose("factory", { make: () => ({}) }, { call: [{ name: "make", result: {} }] });
+  const last = make();
+  table.clear();
+  assert.throws(() => table.describe(last), /released/);
+}
