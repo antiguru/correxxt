@@ -131,6 +131,12 @@ use correxxt::session::routine::{RexxNumber, RoutineError};
 fn total(a: RexxNumber, b: RexxNumber) -> Result<RexxNumber, RoutineError> {
     a.checked_add(&b)
 }
+# fn main() -> Result<(), correxxt::session::Error> {
+#     let mut rx = correxxt::session::Session::new()?;
+#     total::register(&mut rx);
+#     rx.run(b"if total(0.1,0.2) <> 0.3 then raise syntax 93.900", &[])?;
+#     Ok(())
+# }
 ```
 
 Session routines and native library routines see the caller's settings.
