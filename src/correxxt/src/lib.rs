@@ -121,6 +121,15 @@ use correxxt_parse::{CodeBody, InstructionKind, Operator, SymbolId, SymbolTable,
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
 
+// Run the examples readers copy without adding these pages to the public API or the crate package.
+#[cfg(doctest)]
+#[doc = include_str!("../../../README.md")]
+mod readme {}
+
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/embedding.md")]
+mod embedding_guide {}
+
 // `pinned!` and `park_point!`, ahead of every module that uses them.
 #[macro_use]
 mod pinning;

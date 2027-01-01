@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -7,6 +8,18 @@ import { pathToFileURL } from "node:url";
 const path = resolve(process.argv[2]);
 const { loadCorrexxt, RexxError } = await import(pathToFileURL(resolve(path, "index.js")));
 const wasmBytes = await readFile(resolve(path, "correxxt_session.wasm"));
+
+// Run the guide as a separate host. Only relocate its import to the package under test.
+const guide = await readFile(new URL("../docs/embedding.md", import.meta.url), "utf8");
+const example = /^```js\r?\n([\s\S]*?)^```/m.exec(guide)?.[1];
+assert.ok(example?.includes('"./target/npm/index.js"'), "the guide imports the local build");
+const entry = pathToFileURL(resolve(path, "index.js")).href;
+const greeting = execFileSync(process.execPath, ["--input-type=module"], {
+  input: example.replace('"./target/npm/index.js"', () => JSON.stringify(entry)),
+  encoding: "utf8",
+  timeout: 30_000,
+});
+assert.equal(greeting, "Hello, Ada\n");
 
 // The reactor relies on wasm-ld's stack-first layout. Its first global is
 // the mutable i32 stack pointer, initialized to the reserved stack size.
