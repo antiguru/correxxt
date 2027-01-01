@@ -396,6 +396,11 @@ fn a_program_that_cannot_run_is_passed_over_and_one_that_fails_is_not() {
                 .all(|line| line == "install/lib/../bin/rxapi"),
         "{started:?}"
     );
+    // The client tries for five seconds, with 250 ms or more from one start to the next. A slow
+    // machine has fewer starts, and a client that starts `rxapi` twice each time has more.
+    let log = std::fs::read_to_string(layout.path("started.log")).expect("the starts");
+    let starts = log.lines().count();
+    assert!(starts <= 20, "{starts} starts");
 }
 
 /// The tests that need root, to run a host as another user or with another user's rights. They are
