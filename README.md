@@ -55,6 +55,7 @@ It also shows how a C application can run a file with `RexxStart`.
 The goal is to match ooRexx's output and exit status byte for byte wherever the
 [language specification](https://antiguru.github.io/correxxt/spec/main/) defines
 the behaviour, subject to [documented differences](https://antiguru.github.io/correxxt/spec/main/deviations.html).
+The reference is ooRexx at SVN revision 14476 of its 5.3.0 release branch, run on Linux.
 The [nightly comparison](https://antiguru.github.io/correxxt/conformance/) runs
 ooTest and a corpus of programs on Linux x86-64 and reports failures and exclusions.
 [Coverage varies by platform](https://antiguru.github.io/correxxt/docs/main/platforms.html).
@@ -64,8 +65,10 @@ on both interpreters.
 ## Where to start
 
 * [Learn Rexx in the browser](https://antiguru.github.io/correxxt/tutorial/).
-* [Read the guide](https://antiguru.github.io/correxxt/docs/). For a specific release,
-  replace `<tag>` in `https://antiguru.github.io/correxxt/docs/<tag>/` with its tag, including the `v`.
+* [Read the guide](https://antiguru.github.io/correxxt/docs/). The links above to
+  `docs/main/` and `spec/main/` describe current development and may include changes not
+  in a release. For a specific release, replace `<tag>` in
+  `https://antiguru.github.io/correxxt/docs/<tag>/` with its tag, including the `v`.
 * [Explore the interpreter](https://antiguru.github.io/correxxt/docs/main/design/architecture.html)
   or [contribute a change](https://github.com/antiguru/correxxt/blob/main/CONTRIBUTING.md).
 

@@ -84,7 +84,8 @@ js/build.sh
 Save this example as `hello.mjs` in the same directory and run `node hello.mjs`.
 In a browser, serve the files in `target/npm` together and import `index.js`
 from that directory in a module script. Loading the interpreter is asynchronous.
-Calls on the session are synchronous, so use a worker if a call might delay the page.
+Calls on the session are synchronous by default. Use a worker if a synchronous call might
+delay the page.
 
 ```js
 import { loadCorrexxt } from "./target/npm/index.js";
