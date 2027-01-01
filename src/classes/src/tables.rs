@@ -12,6 +12,7 @@ mod tests;
 use correxxt_core::{BehaviourHandle, MethodId, NameMap, ObjRef};
 use names::{NameId, Names};
 use order::{Order, Place, Slot, Stands};
+use smallvec::SmallVec;
 use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
@@ -85,11 +86,18 @@ struct Methods {
     front: Table,
 }
 
+/// Keep up to two superclasses (a base and a mixin, for example)
+/// inline so copying a short list needs no separate allocation.
+type Superclasses = SmallVec<[ObjRef; 2]>;
+
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(size_of::<Superclasses>() <= size_of::<Vec<ObjRef>>());
+
 /// One class.
 #[derive(Clone)]
 struct ClassRecord {
     class: ObjRef,
-    superclasses: Vec<ObjRef>,
+    superclasses: Superclasses,
     /// What [`ClassTables::subclasses`] answers.
     subclasses: Vec<ObjRef>,
     /// The classes whose orders are made from the orders of this one, once for
@@ -287,7 +295,7 @@ impl ClassTables {
     fn enter(&mut self, class: ObjRef) -> Slot {
         let record = ClassRecord {
             class,
-            superclasses: Vec::new(),
+            superclasses: Superclasses::new(),
             subclasses: Vec::new(),
             followers: Vec::new(),
             made_from: None,
