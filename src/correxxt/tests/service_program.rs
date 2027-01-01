@@ -10,6 +10,7 @@ mod bounded;
 #[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
 
+use std::cell::Cell;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -62,6 +63,23 @@ struct Layout {
     service: PathBuf,
     /// The `bounded-run` that runs the host.
     bounded_run: PathBuf,
+    /// The calls of [`Layout::run`] so far.
+    runs: Cell<u64>,
+}
+
+/// The service directory of the call number `run` of [`Layout::run`]; `api` is for other runs.
+fn api(run: u64) -> String {
+    match run {
+        0 => "api".to_string(),
+        run => format!("api-{run}"),
+    }
+}
+
+/// Makes the directory `dir` and those above it, and lets only this user into it.
+fn private_dir(dir: &Path) {
+    std::fs::create_dir_all(dir).expect("a service directory");
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+        .expect("a private service directory");
 }
 
 impl Layout {
@@ -73,9 +91,7 @@ impl Layout {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("api")).expect("a service directory");
-        std::fs::set_permissions(root.join("api"), std::fs::Permissions::from_mode(0o700))
-            .expect("a private service directory");
+        private_dir(&root.join("api"));
         let root = std::fs::canonicalize(&root).expect("the layout's root");
         let host = root.join("host.c");
         std::fs::write(&host, HOST).expect("the host's source");
@@ -95,6 +111,7 @@ impl Layout {
             root,
             service: real_rxapi(),
             bounded_run: PathBuf::from(env!("CARGO_BIN_EXE_bounded-run")),
+            runs: Cell::new(0),
         }
     }
 
@@ -165,8 +182,14 @@ impl Layout {
 
     /// The host at `host` run with `library` and `path` as its `PATH`: its answer and the
     /// `rxapi` programs started, relative to the layout.
+    ///
+    /// Each run has a service directory of its own: a service can outlive its host for a moment, and
+    /// would answer the next run, which then starts none.
     fn run(&self, host: &Path, library: &Path, path: &str) -> (String, Vec<String>) {
-        self.run_as(host, library, &[], path, "api", None)
+        self.runs.set(self.runs.get() + 1);
+        let api = api(self.runs.get());
+        private_dir(&self.path(&api));
+        self.run_as(host, library, &[], path, &api, None)
     }
 
     /// [`Layout::run`] with further arguments for the host and the service directory `api` of the
@@ -198,10 +221,10 @@ impl Layout {
         }
         let output = command.output().expect("the host runs");
         let output = bounded::ended_on_its_own(output, "the host");
-        let log = std::fs::read_to_string(self.path("started.log")).unwrap_or_default();
         let root = format!("{}/", self.root.display());
-        let started = log
-            .lines()
+        let started = self
+            .logged("started.log")
+            .iter()
             .map(|line| line.strip_prefix(&root).unwrap_or(line).to_string())
             .collect();
         (
@@ -213,14 +236,25 @@ impl Layout {
     fn host(&self) -> PathBuf {
         self.path("host")
     }
+
+    /// The lines of the log at `relative`, one for lines that repeat each other: the client starts
+    /// the service again while nothing answers, so a service slow to start is logged twice.
+    fn logged(&self, relative: &str) -> Vec<String> {
+        let log = std::fs::read_to_string(self.path(relative)).unwrap_or_default();
+        let mut lines: Vec<String> = log.lines().map(str::to_string).collect();
+        lines.dedup();
+        lines
+    }
 }
 
 impl Drop for Layout {
     fn drop(&mut self) {
-        let _ = Command::new(real_rxapi())
-            .arg("--stop")
-            .env("REXX_API_DIR", self.path("api"))
-            .output();
+        for run in 0..=self.runs.get() {
+            let _ = Command::new(real_rxapi())
+                .arg("--stop")
+                .env("REXX_API_DIR", self.path(&api(run)))
+                .output();
+        }
         let _ = std::fs::remove_dir_all(&self.root);
     }
 }
@@ -295,13 +329,13 @@ fn a_host_whose_current_directory_is_gone_finds_the_installations_rxapi() {
         .output()
         .expect("the host runs");
     let output = bounded::ended_on_its_own(output, "the host");
-    let log = std::fs::read_to_string(layout.path("started.log")).unwrap_or_default();
+    let rxapi = layout.path("install/lib/../bin/rxapi");
     assert_eq!(
-        (String::from_utf8_lossy(&output.stdout).into_owned(), log),
         (
-            "0\n".to_string(),
-            format!("{}\n", layout.path("install/lib/../bin/rxapi").display())
-        )
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            layout.logged("started.log")
+        ),
+        ("0\n".to_string(), vec![rxapi.display().to_string()])
     );
 }
 
@@ -323,18 +357,10 @@ fn the_program_s_directory_and_then_path_follow() {
         layout.run(&layout.path("hosted/host"), &library, &path),
         ("0\n".to_string(), vec!["hosted/rxapi".to_string()])
     );
-    let _ = Command::new(real_rxapi())
-        .arg("--stop")
-        .env("REXX_API_DIR", layout.path("api"))
-        .output();
     assert_eq!(
         layout.run(&layout.host(), &library, &path),
         ("0\n".to_string(), vec!["path/rxapi".to_string()])
     );
-    let _ = Command::new(real_rxapi())
-        .arg("--stop")
-        .env("REXX_API_DIR", layout.path("api"))
-        .output();
     assert_eq!(
         layout.run(&layout.host(), &library, "/nonexistent"),
         ("1004\n".to_string(), Vec::new())
@@ -360,10 +386,6 @@ fn a_program_that_cannot_run_is_passed_over_and_one_that_fails_is_not() {
         layout.run(&layout.host(), &library, &path),
         ("0\n".to_string(), vec!["path/rxapi".to_string()])
     );
-    let _ = Command::new(real_rxapi())
-        .arg("--stop")
-        .env("REXX_API_DIR", layout.path("api"))
-        .output();
     layout.rxapi_running("install/bin/rxapi", "exit 1");
     let (answer, started) = layout.run(&layout.host(), &library, &path);
     assert_eq!(answer, "1004\n");
@@ -638,15 +660,15 @@ mod needs_root {
 
     /// What the one `rxapi` started was given: its service directory and whether the host's
     /// environment reached it.
-    fn given(layout: &Layout) -> String {
-        std::fs::read_to_string(layout.path("given.log")).expect("an rxapi was started")
+    fn given(layout: &Layout) -> Vec<String> {
+        layout.logged("given.log")
     }
 
     /// [`given`] for the directory `dir`, which the client names with its links resolved. A
     /// directory that no service made has its own name here, so that a comparison shows both.
-    fn given_line(dir: &Path, environment: &str) -> String {
+    fn given_line(dir: &Path, environment: &str) -> Vec<String> {
         let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-        format!("{} {environment}\n", dir.display())
+        vec![format!("{} {environment}", dir.display())]
     }
 }
 

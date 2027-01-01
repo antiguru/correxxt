@@ -1,0 +1,17 @@
+[package]
+name = "correxxt-doctests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Executable Rust examples from the repository documentation"
+publish = false
+
+[dev-dependencies]
+correxxt.workspace = true
+correxxt-api.workspace = true
+correxxt-macros = { path = "../macros" }
+
+[lints]
+workspace = true

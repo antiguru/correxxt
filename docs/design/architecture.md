@@ -701,3 +701,4 @@ All under `src/`, each in a directory named for the crate without its
 | `correxxt-extract` | lifts ooTest test methods into standalone programs |
 | `correxxt-bench` | the benchmark harness and suite tools |
 | `correxxt-spec` | parser and checker for the language specification under `spec/` |
+| `correxxt-doctests` | unpublished crate that runs Rust examples in the README and guide |
