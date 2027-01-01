@@ -2251,6 +2251,33 @@ fn an_object_of_another_instance_names_nothing_there() {
     assert!(output.status.success(), "{output:?}");
 }
 
+/// Two instances whose heaps are laid out alike (Deviation 85): each runs the same program, which
+/// answers an Array that takes the same place in its heap, and the driver keeps both handles past
+/// the calls. The handles differ, each names its own Array in its own instance and nothing in the
+/// other, where `AT` answers `NULLOBJECT`, and a string of 3 bytes, which the reference carries, is
+/// the same value in both. This holds on a 32-bit target as on a 64-bit one; the oracle, with the
+/// same driver built against it, answers `handles differ` but `second sees first's a` and
+/// `first sees second's x`, because its instances share one space of objects.
+// spec: env.objects.deviation.85
+#[test]
+fn kept_handles_of_instances_laid_out_alike_name_nothing_in_each_other() {
+    let output = run_driver(
+        "kept_alike",
+        &[(
+            "make.rex",
+            "parse arg list\nreturn .array~of(list~word(1), list~word(2), list~word(3))\n",
+        )],
+        &["make.rex"],
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "handles differ\nfirst own a\nsecond own x\nsecond sees first's (none)\n\
+         first sees second's (none)\nsecond carried 3\ndone\n",
+        "{output:?}"
+    );
+    assert!(output.status.success(), "{output:?}");
+}
+
 /// The rest of the classic family, from a driver: `RexxGetErrorMessage`,
 /// `RexxGetErrorMessageByNumber` and `RexxGetVersionInformation`; `RexxStart`'s leading-blank
 /// argument, its emptied result, its `//T` translation, an in-store source's image reused and

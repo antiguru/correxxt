@@ -360,12 +360,16 @@ fn carried(object: ObjRef) -> Option<usize> {
 }
 
 /// `object`'s handle, as an address, where the address carries the `ObjRef`
-/// itself: on a target narrower than an `ObjRef`, one whose bits fit in one
-/// bit less than an address, shifted up with the low bit set, so the address
-/// is odd and never null. `None` for any other, which a [`HandleSpace`]
-/// numbers.
+/// itself: on a target narrower than an `ObjRef`, a value the reference
+/// carries (an integer, a short string, `.nil`) whose bits fit in one bit less
+/// than an address, shifted up with the low bit set, so the address is odd and
+/// never null. `None` for any other, which a [`HandleSpace`] numbers: every
+/// heap object, so that no two interpreters' heap objects share a handle.
 #[cfg(not(target_pointer_width = "64"))]
 fn carried(object: ObjRef) -> Option<usize> {
+    if matches!(object.decode(), correxxt_core::Decoded::Heap { .. }) {
+        return None;
+    }
     let bits = object.bits();
     (bits < 1 << (usize::BITS - 1)).then(|| {
         (usize::try_from(bits).expect("the bits are below half the address range") << 1) | 1
@@ -373,23 +377,27 @@ fn carried(object: ObjRef) -> Option<usize> {
 }
 
 /// The handles of one interpreter. On a 64-bit target a handle is the
-/// `ObjRef`'s bits and the space holds nothing.
+/// `ObjRef`'s bits mixed with the space's key, and the space holds nothing.
 ///
-/// On a narrower target an `ObjRef` the address cannot carry (`carried`) is
-/// given a number, and its handle is that number shifted up, so it is even and
-/// never null. A number is held by each [`Table`] that registered the
-/// `ObjRef`, released handles included, and by each holder the interpreter
-/// keeps beside them ([`HandleSpace::hold`]); it is given back when the last
-/// holder lets it go. Numbers are handed out in turn and wrap at the largest
-/// an address carries, skipping those held, so a number given back is not
-/// given to another `ObjRef` until every other number has been handed out
-/// since: a handle an extension kept past its activation does not name the
-/// next object it might, short of that. The space is the interpreter's, as
-/// its tables are: nothing resolves one interpreter's handle in another's.
+/// On a narrower target every heap object, and any other `ObjRef` the address
+/// cannot carry (`carried`), is given a number, and its handle is that number
+/// shifted up, so it is even and never null. The numbers are the process's,
+/// one turn for every space ([`NUMBERING`]), so no two interpreters hold one
+/// number at once: a handle one interpreter minted names nothing in another.
+/// A number is held by each [`Table`] that registered the `ObjRef`, released
+/// handles included, and by each holder the interpreter keeps beside them
+/// ([`HandleSpace::hold`]); it is given back when the last holder lets it go.
+/// Numbers are handed out in turn and wrap at the largest an address carries,
+/// skipping those held, so a number given back is not given to another
+/// `ObjRef`, of this interpreter or another, until every other number has been
+/// handed out since: a handle an extension kept past its activation, or past
+/// its interpreter, does not name the next object it might, short of that.
 #[derive(Clone, Default)]
 pub struct HandleSpace {
+    /// The space's own part of every number's key in [`NUMBERING`], which no
+    /// other space of the process has.
     #[cfg(not(target_pointer_width = "64"))]
-    numbering: std::sync::Arc<std::sync::Mutex<Numbering>>,
+    id: SpaceId,
     /// The key mixed into every heap object's handle, shared by every clone,
     /// so that re-keying a fresh interpreter ([`HandleSpace::set_key`])
     /// reaches the tables already made in its space.
@@ -431,18 +439,18 @@ impl HandleSpace {
             .or_else(|| ObjRef::carried(bits))
     }
 
-    /// The `ObjRef` a handle this space minted names, if its bits say: on a
-    /// 32-bit target only an odd handle carries one, a heap object's
-    /// reference or a carried value, with no key. A numbered handle resolves
-    /// through the tables and holders that hold its number, not its bits.
+    /// The `ObjRef` a handle names by its bits alone: on a 32-bit target only
+    /// an odd handle does, and only a carried value (an integer, a short
+    /// string, `.nil`), which is the same value in every interpreter. A heap
+    /// object's handle is a number, which resolves through the tables and
+    /// holders that hold it, not its bits.
     #[cfg(not(target_pointer_width = "64"))]
     pub fn decode(&self, handle: RexxObjectPtr) -> Option<ObjRef> {
         let address = handle.addr();
         if address & 1 == 0 {
             return None;
         }
-        let bits = u64::cast_from(address >> 1);
-        ObjRef::heap_bits(bits).or_else(|| ObjRef::carried(bits))
+        ObjRef::carried(u64::cast_from(address >> 1))
     }
 
     /// `object`'s handle: a heap object's bits mixed with the key, a carried
@@ -489,7 +497,7 @@ impl HandleSpace {
     /// If every number an address carries is held.
     #[cfg(not(target_pointer_width = "64"))]
     pub fn hold(&self, object: ObjRef) -> usize {
-        carried(object).unwrap_or_else(|| self.numbering().hold(object.bits()) << 1)
+        carried(object).unwrap_or_else(|| numbering().hold((self.id.0, object.bits())) << 1)
     }
 
     /// `object`'s handle, as an address, without holding it: `None` when the
@@ -497,8 +505,8 @@ impl HandleSpace {
     #[cfg(not(target_pointer_width = "64"))]
     pub fn peek(&self, object: ObjRef) -> Option<usize> {
         carried(object).or_else(|| {
-            self.numbering()
-                .peek(object.bits())
+            numbering()
+                .peek((self.id.0, object.bits()))
                 .map(|number| number << 1)
         })
     }
@@ -508,30 +516,70 @@ impl HandleSpace {
     #[cfg(not(target_pointer_width = "64"))]
     pub fn unhold(&self, object: ObjRef) {
         if carried(object).is_none() {
-            self.numbering().unhold(object.bits());
+            numbering().unhold((self.id.0, object.bits()));
         }
     }
 
-    /// How many `ObjRef`s hold a number, which is what the space's memory
-    /// grows with.
+    /// How many of this space's `ObjRef`s hold a number, which is what the
+    /// process's numbering grows with for this interpreter.
     #[cfg(not(target_pointer_width = "64"))]
     pub fn numbered(&self) -> usize {
-        self.numbering().held.len()
-    }
-
-    #[cfg(not(target_pointer_width = "64"))]
-    fn numbering(&self) -> std::sync::MutexGuard<'_, Numbering> {
-        self.numbering
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        numbering()
+            .held
+            .keys()
+            .filter(|(space, _)| *space == self.id.0)
+            .count()
     }
 }
 
-/// The numbers of a [`HandleSpace`] on a narrow target.
+/// A [`HandleSpace`]'s part of the key of each of its numbers: one that no
+/// other space of the process has, handed out in turn from 1.
+#[cfg(not(target_pointer_width = "64"))]
+#[derive(Clone, Copy)]
+struct SpaceId(u64);
+
+#[cfg(not(target_pointer_width = "64"))]
+impl Default for SpaceId {
+    fn default() -> SpaceId {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        SpaceId(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+/// The numbers of every [`HandleSpace`] of the process on a narrow target,
+/// by the space and the `ObjRef`'s bits: one turn, so that a number one
+/// interpreter holds is held by no other.
+#[cfg(not(target_pointer_width = "64"))]
+static NUMBERING: correxxt_forks::Mutex<Option<Numbering>> =
+    correxxt_forks::Mutex::new(correxxt_forks::Order::Leaf, None);
+
+/// The process's [`Numbering`], made at its first use.
+#[cfg(not(target_pointer_width = "64"))]
+fn numbering() -> impl std::ops::DerefMut<Target = Numbering> {
+    struct Made(correxxt_forks::MutexGuard<'static, Option<Numbering>>);
+    impl std::ops::Deref for Made {
+        type Target = Numbering;
+        fn deref(&self) -> &Numbering {
+            self.0.as_ref().expect("the numbering is made")
+        }
+    }
+    impl std::ops::DerefMut for Made {
+        fn deref_mut(&mut self) -> &mut Numbering {
+            self.0.as_mut().expect("the numbering is made")
+        }
+    }
+    let mut guard = NUMBERING.lock();
+    guard.get_or_insert_with(Numbering::default);
+    Made(guard)
+}
+
+/// The numbers of the [`HandleSpace`]s on a narrow target.
 #[cfg(not(target_pointer_width = "64"))]
 struct Numbering {
-    /// Each numbered `ObjRef`'s bits, its number and how many hold it.
-    held: FxHashMap<u64, (usize, usize)>,
+    /// Each numbered `ObjRef`, by its space's id and its bits: its number
+    /// and how many hold it.
+    held: FxHashMap<(u64, u64), (usize, usize)>,
     /// The numbers in `held`.
     taken: rustc_hash::FxHashSet<usize>,
     /// The number handed out next, unless it is taken.
@@ -558,8 +606,8 @@ impl Numbering {
         }
     }
 
-    fn hold(&mut self, bits: u64) -> usize {
-        if let Some((number, holders)) = self.held.get_mut(&bits) {
+    fn hold(&mut self, key: (u64, u64)) -> usize {
+        if let Some((number, holders)) = self.held.get_mut(&key) {
             *holders += 1;
             return *number;
         }
@@ -575,22 +623,22 @@ impl Numbering {
             }
         };
         self.taken.insert(number);
-        self.held.insert(bits, (number, 1));
+        self.held.insert(key, (number, 1));
         number
     }
 
-    fn peek(&self, bits: u64) -> Option<usize> {
-        self.held.get(&bits).map(|(number, _)| *number)
+    fn peek(&self, key: (u64, u64)) -> Option<usize> {
+        self.held.get(&key).map(|(number, _)| *number)
     }
 
-    fn unhold(&mut self, bits: u64) {
-        let Some((number, holders)) = self.held.get_mut(&bits) else {
+    fn unhold(&mut self, key: (u64, u64)) {
+        let Some((number, holders)) = self.held.get_mut(&key) else {
             return;
         };
         *holders -= 1;
         if *holders == 0 {
             let number = *number;
-            self.held.remove(&bits);
+            self.held.remove(&key);
             self.taken.remove(&number);
         }
     }
@@ -625,14 +673,18 @@ mod tests {
         assert!(!table.holds(objects[1]));
     }
 
-    /// On a narrow target the references carried in the address and the
-    /// numbered ones never share a handle, none is null, and the numbered
-    /// ones answer the same handle in every table of the space.
+    /// On a narrow target the values carried in the address and the numbered
+    /// heap objects never share a handle, none is null, and the numbered ones
+    /// answer the same handle in every table of the space.
     #[cfg(not(target_pointer_width = "64"))]
     #[test]
     fn narrow_handles_are_distinct_and_shared_between_tables() {
-        let carried = [ObjRef::heap(0, 0), ObjRef::heap(1, 0), ObjRef::NIL];
-        let numbered = [ObjRef::heap(0, 1), ObjRef::heap(1, 1), ObjRef::heap(0, 2)];
+        let carried = [
+            ObjRef::NIL,
+            ObjRef::small_int(5).expect("a small integer"),
+            ObjRef::inline_text(b"ab").expect("a short string"),
+        ];
+        let numbered = [ObjRef::heap(0, 0), ObjRef::heap(1, 0), ObjRef::heap(0, 1)];
         let space = HandleSpace::new();
         let mut first = Table::new(&space);
         let mut second = Table::new(&space);
@@ -694,26 +746,47 @@ mod tests {
     #[test]
     fn a_number_given_back_waits_for_the_turn_to_wrap() {
         let mut numbering = Numbering::up_to(3);
-        assert_eq!(numbering.hold(10), 1);
-        assert_eq!(numbering.hold(11), 2);
-        numbering.unhold(10);
+        let key = |bits| (1, bits);
+        assert_eq!(numbering.hold(key(10)), 1);
+        assert_eq!(numbering.hold(key(11)), 2);
+        numbering.unhold(key(10));
         assert_eq!(
-            numbering.hold(12),
+            numbering.hold(key(12)),
             3,
             "1 was given back but its turn has passed"
         );
         assert_eq!(
-            numbering.hold(13),
+            numbering.hold(key(13)),
             1,
             "the turn wraps to the number given back"
         );
-        assert_eq!(numbering.peek(10), None);
-        numbering.unhold(12);
+        assert_eq!(numbering.peek(key(10)), None);
+        numbering.unhold(key(12));
         assert_eq!(
-            numbering.hold(14),
+            numbering.hold(key(14)),
             3,
             "the wrapped turn skips 2, still held"
         );
-        assert_eq!(numbering.hold(11), 2, "a held ObjRef keeps its number");
+        assert_eq!(numbering.hold(key(11)), 2, "a held ObjRef keeps its number");
+    }
+
+    /// On a narrow target two spaces give one heap object's bits different
+    /// handles, a table of one does not resolve the other's handle, and a
+    /// carried value has the same handle in both.
+    #[cfg(not(target_pointer_width = "64"))]
+    #[test]
+    fn two_spaces_never_share_a_heap_handle() {
+        let object = ObjRef::heap(0, 0);
+        let value = ObjRef::inline_text(b"abc").expect("a short string");
+        let (first, second) = (HandleSpace::new(), HandleSpace::new());
+        let mut one = Table::new(&first);
+        let mut two = Table::new(&second);
+        let ours = one.register(object);
+        let theirs = two.register(object);
+        assert_ne!(ours, theirs);
+        assert_eq!(two.resolve(ours), None);
+        assert_eq!(second.decode(ours), None);
+        assert_eq!(one.register(value), two.register(value));
+        assert_eq!(second.decode(one.register(value)), Some(value));
     }
 }

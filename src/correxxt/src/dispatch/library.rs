@@ -3022,9 +3022,9 @@ impl Host for Interp {
             .heap
             .peek_mut(object)
             .map(correxxt_core::Object::mark_lent);
-        // On a 32-bit target a handle the address cannot carry is a number,
-        // which the interpreter holds for later calls as it holds any
-        // borrowed handle's, until a collection finds the object gone.
+        // On a 32-bit target a heap object's handle is a number, which the
+        // interpreter holds for later calls as it holds any borrowed handle's,
+        // until a collection finds the object gone.
         #[cfg(not(target_pointer_width = "64"))]
         if lent.is_some() && handle.addr() & 1 == 0 {
             self.borrow_native_handle(object);

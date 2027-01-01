@@ -92,31 +92,38 @@ statics of `unsafe extern "C" fn` slots.
 * A handle is derived from the object reference, so the same object has the same handle in every
   table of one interpreter. On a 64-bit target the handle's address is the reference's bits,
   mixed with the interpreter's key for a heap object (below). On
-  a 32-bit target a reference that fits in 31 bits is carried in the address, and every other is
-  given a number by the interpreter's handle space. A number is held while any table of the
+  a 32-bit target a carried value whose reference fits in 31 bits is carried in the address, and
+  every heap object, with every other value, is given a number from one numbering that every
+  interpreter of the process shares (`handles::NUMBERING`, keyed by the handle space and the
+  reference). A number is held while any table of the
   interpreter holds the reference, released handles included, or the interpreter keeps the
   handle for later callbacks, and is given back when the last holder lets it go. Numbers are
   handed out in turn, wrapping at 2^31 and skipping held ones, so a number given back names
-  nothing else until about two billion others have been handed out since: a handle kept past its
-  activation misses rather than naming another object, short of that. The space grows with the
+  nothing else, in this interpreter or another, until about two billion others have been handed
+  out since: a handle kept past its activation misses rather than naming another object, short of
+  that. The space grows with the
   handles in use, not with the handles ever made. Two handles to one object agree while either
   resolves; one that no longer resolves may differ from a fresh handle to the object. A kept
-  handle resolves on a 32-bit target as on a 64-bit one: one carried in the address by decoding
-  it (the lent check included), and a numbered one because registering a lent object whose
-  handle is a number holds that number in the interpreter's borrowed handles until a collection
-  finds the object gone. A value carried in a handle never dies, so a kept handle to one whose
+  handle resolves on a 32-bit target as on a 64-bit one: a carried value by decoding it, and a
+  heap object's number because registering a lent object holds its number in the
+  interpreter's borrowed handles until a collection finds the object gone. A value carried in a
+  handle never dies, so a kept handle to one whose
   bits a 32-bit address cannot carry (an integer that is negative or 2^29 or more, a string of 4
-  to 7 bytes, or of 3 whose third byte is not ASCII) is not held: its number is given back with its call, and the kept handle misses. A 32-bit handle carries no key, so there two interpreters' heaps laid
-  out alike make the same handles, and a handle kept from one can name a lent object of the
-  other: instance isolation of kept handles is a 64-bit property, and its tests run there only.
+  to 7 bytes, or of 3 whose third byte is not ASCII) is not held: its number is given back with
+  its call, and the kept handle misses. Because no two interpreters hold one number at once, a
+  handle kept from one names nothing in another, whose heaps may be laid out alike, as on a
+  64-bit target (`kept_handles_of_instances_laid_out_alike_name_nothing_in_each_other`, which
+  runs on both). The price is paid on 32-bit targets only: each heap object handed to native
+  code takes the process's lock and an entry in the numbering, and each lent one an entry in the
+  interpreter's borrowed handles too, until a collection finds it gone.
 * `RequestGlobalReference` holds an object in a separate table until `ReleaseGlobalReference`.
   Each request adds a hold and each release drops one, so an object requested twice stays held
   until it has been released twice.
 * Memory lent to a native call (a `CSTRING` argument, `BufferData`, `MutableBufferData`) stays
   valid until that call completes. A buffer that grows during the call gets new storage, and the
   old stays alive until the call returns.
-* Objects never cross interpreter instances through the API; such a call is refused. A heap
-  object's handle is its reference's bits mixed with its interpreter's key
+* Objects never cross interpreter instances through the API; such a call is refused. On a
+  64-bit target a heap object's handle is its reference's bits mixed with its interpreter's key
   (`handles::instance_key`, splitmix64 of a per-process random base and a counter, tag bits
   clear), so instances whose heaps are laid out alike still make different handles for their
   objects: another instance's handle decodes here to a random slot and a random 30-bit
@@ -128,7 +135,10 @@ statics of `unsafe extern "C" fn` slots.
   0. A replay needs exactly its recording's key, of the recorded ordinal or else of 0; if a
   running simulated interpreter holds that key (the recording itself, or another replay of the
   same trace), the replay is refused before it starts (`rexx` status 2) rather than given
-  another, so a replay that runs hands out its recording's handles. A child `rexx` takes a key of
+  another, so a replay that runs hands out its recording's handles. On a 32-bit target a heap
+  object's handle is a number of the process's numbering, which the key does not choose, so a
+  replay hands out its recording's handles only where the interpreters before it in the process
+  took the same numbers as those before the recording. A child `rexx` takes a key of
   its own. A handle that carries its value is not keyed,
   and is the same value in every instance. Because carried values decode without a table, an
   address that is no handle can read as one (Deviation 95): an address that is 2 mod 4 reads as
