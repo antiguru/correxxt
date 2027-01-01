@@ -8,12 +8,12 @@ called `rexx`. If `rexx -v` already prints a banner that starts with `correxxt`,
 
 For a published version, download an archive and its `SHA256SUMS` from the same
 [release](https://github.com/antiguru/correxxt/releases). Follow the instructions for
-[Linux and macOS](../README.md#linux-and-macos-archives) or
-[Windows](../README.md#windows-archive-powershell) to verify the checksum and unpack the archive.
+[Linux and macOS](downloads.md#linux-and-macos-archives) or
+[Windows](downloads.md#windows-archive-powershell) to verify the checksum and unpack the archive.
 Keep the directory intact because the executable loads the interpreter from a shared library.
 If there is no release for your system, [build from source](#from-source).
 
-On Debian and Ubuntu, the [runtime package](../README.md#debian-package-download) installs the
+On Debian and Ubuntu, the [runtime package](downloads.md#debian-package-download) installs the
 command in `/usr/bin`. It **replaces an installed `oorexx` package** because the two packages use
 the same command and library names. To [compare the interpreters](migration.md), use the archive
 instead. You only need [the development package](embedding.md#debian-sdk) to compile a native
@@ -151,8 +151,8 @@ cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxa
 
 Keep the commands and libraries together in `target/release`. Building only the launcher
 with `cargo install correxxt` leaves it without the library it needs to run a program.
-For a system installation, see the [macOS library names](../README.md#windows-and-macos-source-installs)
-or [build a Debian package](../README.md#debian-package).
+For a system installation, see the [macOS library names](#install-a-source-build)
+or [build a Debian package](#debian-package).
 To test the build, [run the greeting](#run-a-program) with the executable above.
 
 ### The JIT (unstable)
@@ -171,3 +171,39 @@ On 32-bit x86 the feature builds but Cranelift has no backend for the target.
 The interpreter runs the loops as it would with the feature off. On supported targets,
 check that both builds give the same results before you [measure performance](design/performance.md).
 A change in a program's specified output is a defect.
+
+## Install a source build
+
+On Windows, keep `rexx.exe`, `rexx.dll`, `rexxapi.dll` and `rxapi.exe` together.
+On macOS, put `rexx` and `rxapi` in the installation's `bin/` directory.
+Copy `librexx.dylib` and `librexxapi.dylib` into its `lib/` directory under the names
+`librexx.4.dylib` and `librexxapi.4.dylib`.
+
+For native extension development on macOS, add the install-name aliases in Cargo's
+output directory. Use `target/debug` for a debug build.
+
+```sh
+cd target/release
+ln -sf librexx.dylib librexx.4.dylib
+ln -sf librexxapi.dylib librexxapi.4.dylib
+```
+
+### Debian package
+
+[cargo-deb](https://github.com/kornelski/cargo-deb) builds a `.deb`. Installing it **replaces** the `oorexx` package.
+Run these commands from the repository root.
+
+```sh
+cargo install cargo-deb --locked
+python3 scripts/third_party_notices.py
+cargo deb -p correxxt
+scripts/split-debian-package.sh target/debian/correxxt_*.deb target/debian
+sudo apt install ./target/debian/correxxt_*.deb
+```
+
+The [runtime package](downloads.md#debian-package-download) installs the commands under
+`/usr/bin` and the libraries `librexx.so.4` and `librexxapi.so.4` under `/usr/lib`.
+The `[package.metadata.deb]` table in [the manifest](../src/correxxt/Cargo.toml) lists
+the files. The split script moves the stripped libraries to their versioned names and
+puts the headers and linker symlinks in `correxxt-dev`. To build a native host, install
+[the matching development package](embedding.md#debian-sdk).

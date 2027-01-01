@@ -5,6 +5,7 @@
 # Running programs
 
 * [Install and run](running.md)
+  * [Release downloads](downloads.md)
 * [Moving from ooRexx](migration.md)
 * [Embedding correxxt](embedding.md)
 

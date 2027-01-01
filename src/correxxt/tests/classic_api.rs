@@ -19,6 +19,8 @@ mod api_socket;
 mod bounded;
 #[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
+#[path = "support/guide.rs"]
+mod guide;
 #[path = "../../capi-rxapi/tests/support/names.rs"]
 mod names;
 #[path = "support/system_name.rs"]
@@ -1215,9 +1217,13 @@ fn driver(name: &str) -> PathBuf {
 /// threads or in processes, and one can start it while another links it, which fails with
 /// ETXTBSY. So each build writes a file of its own and renames it to `out`.
 fn driver_linked(name: &str, out: &str, flags: &[&str]) -> PathBuf {
-    static BUILDS: AtomicUsize = AtomicUsize::new(0);
     let source =
         Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/classic_api/{name}.cpp"));
+    compile_driver(&source, out, flags)
+}
+
+fn compile_driver(source: &Path, out: &str, flags: &[&str]) -> PathBuf {
+    static BUILDS: AtomicUsize = AtomicUsize::new(0);
     let build = BUILDS.fetch_add(1, Ordering::Relaxed);
     let linked = staged().join(format!("{out}.{}.{build}", std::process::id()));
     let out = staged().join(out);
@@ -1225,7 +1231,7 @@ fn driver_linked(name: &str, out: &str, flags: &[&str]) -> PathBuf {
     let output = Command::new("c++")
         .arg("-o")
         .arg(&linked)
-        .arg(&source)
+        .arg(source)
         .arg(format!("-I{}", api.display()))
         .arg(format!("-I{}", api.join("platform/unix").display()))
         .arg(format!("-L{}", staged().display()))
@@ -1293,6 +1299,18 @@ fn run_binary_with(
         .expect("the driver runs");
     stop_service(&api);
     output
+}
+
+#[test]
+fn the_guides_cpp_host_reads_the_greeting_from_the_returned_array() {
+    let page = std::fs::read_to_string(repository().join("docs/embedding.md")).expect("the guide");
+    let example = guide::block(&page, "## C++ interpreter instance", "cpp");
+    let source = scratch().join("greeting.cpp");
+    std::fs::write(&source, example).expect("the C++ example");
+    let host = compile_driver(&source, "greeting", &["-std=c++11", "-lrexx", "-lrexxapi"]);
+    let output = run_binary(&host, "greeting", &[], &[]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"Hello, Ada\n");
 }
 
 /// How many children of the host in `mode` answer, of those `hostforks.cpp` forks.
