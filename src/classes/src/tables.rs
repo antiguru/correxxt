@@ -569,12 +569,16 @@ impl ClassTables {
             Some(base) => base,
             None => return Err(InheritRefusal::NotAMixin),
         };
-        let ancestors = &self.class_order(slot).classes;
-        if ancestors.contains(&mixin) || self.class_order(self.slot(mixin)).classes.contains(&class)
+        let ancestors = self.class_order(slot).classes(self);
+        if ancestors.contains(&mixin)
+            || self
+                .class_order(self.slot(mixin))
+                .classes(self)
+                .contains(&class)
         {
             return Err(InheritRefusal::Recursive);
         }
-        if !ancestors.contains(&base) || !self.instance_order(slot).classes.contains(&base) {
+        if !ancestors.contains(&base) || !self.instance_order(slot).classes(self).contains(&base) {
             return Err(InheritRefusal::BaseClass(base));
         }
         let superclasses = &self.record(slot).superclasses;
@@ -1045,7 +1049,10 @@ impl ClassTables {
     ) -> Option<(ObjRef, MethodId)> {
         let name = self.names.get(name.as_ref())?;
         let order = self.order_of(view);
-        let at = order.classes.iter().position(|&class| class == start)?;
+        let at = order
+            .classes(self)
+            .iter()
+            .position(|&class| class == start)?;
         self.tables_of(&order.places[at..])
             .filter(|&(owner, _)| owner != ObjRef::NIL)
             .find_map(|(owner, table)| match table.get(&name) {
@@ -1056,7 +1063,7 @@ impl ClassTables {
 
     /// The classes of the order, each once, the class itself first.
     pub fn order(&self, view: BehaviourHandle) -> &[ObjRef] {
-        &self.order_of(view).classes
+        self.order_of(view).classes(self)
     }
 
     /// The class that follows `class` in the order: what `SUPER` is in a

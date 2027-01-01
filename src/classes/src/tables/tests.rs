@@ -980,3 +980,29 @@ fn a_copy_detaches_only_the_class_whose_methods_change() {
     assert!(copy.find(copy.class_view(class), b"NEW").is_none());
     assert!(tables.own_entry(object, "COPY").is_some());
 }
+
+#[test]
+fn a_copy_keeps_search_places_until_its_own_ancestry_changes() {
+    let mut w = World::new();
+    let base = w.sub(w.object);
+    let leaf = w.sub(base);
+    let mixin = w.mixin(w.object);
+    let view = w.tables.instance_view(leaf);
+    let class_view = w.tables.class_view(leaf);
+    assert_eq!(w.tables.order(view), [leaf, base, w.object]);
+    let original = w.tables.order(class_view);
+    let mut copy = w.tables.clone();
+    for handle in [view, class_view] {
+        let places = &w.tables.order_of(handle).places;
+        assert!(std::ptr::eq(&places[..], &copy.order_of(handle).places[..]));
+        assert_eq!(copy.order(handle), w.tables.order(handle));
+        assert!(!std::ptr::eq(copy.order(handle), w.tables.order(handle)));
+    }
+    copy.inherit(base, mixin, NONE).unwrap();
+    assert_eq!(copy.order(view), [leaf, base, mixin, w.object]);
+    assert!(copy.order(class_view).contains(&mixin));
+    assert_eq!(w.tables.order(view), [leaf, base, w.object]);
+    assert_eq!(w.tables.order(class_view), original);
+    copy.uninherit(base, mixin).unwrap();
+    assert_eq!(copy.order(class_view), original);
+}
