@@ -5103,7 +5103,8 @@ impl Interp {
     /// Keys this interpreter's handles with `key` from now on, before any
     /// native call has been handed one: every table of its space mints with
     /// it, and the directories' handles, if built already, are re-keyed. A
-    /// 32-bit target's handles carry no key, and nothing changes there.
+    /// 32-bit target's handles carry no key: there the key starts the turn
+    /// in which the space numbers its heap objects from now on.
     #[cfg_attr(
         not(target_pointer_width = "64"),
         expect(
@@ -5130,7 +5131,7 @@ impl Interp {
             }
         }
         #[cfg(not(target_pointer_width = "64"))]
-        let _ = key;
+        self.handle_space.set_key(key);
     }
 
     /// Writes to the run's standard error that its [`HASH_SEED_ENV`] value

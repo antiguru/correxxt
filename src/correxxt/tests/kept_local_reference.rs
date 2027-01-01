@@ -237,9 +237,6 @@ fn the_same_simulation_seed_hands_out_the_same_handles() {
 /// publishes its kept handle and waits; B's own kept handle names its string,
 /// and A's names nothing in B. The replay half of the rule is
 /// [`the_same_simulation_seed_hands_out_the_same_handles`].
-// A 32-bit target's handles carry no instance key (native-api.md, Handles
-// and lifetimes), so instance isolation of kept handles is a 64-bit property.
-#[cfg(target_pointer_width = "64")]
 #[test]
 fn simulated_interpreters_running_at_once_share_no_objects() {
     let _alone = SIMULATED
@@ -302,9 +299,6 @@ fn simulated_interpreters_running_at_once_share_no_objects() {
 /// its recording did. The recording that held ordinal 1 carries its key in
 /// its trace header (`ordinal=1`); the other carries none, and its replay
 /// takes ordinal 0's key.
-// A 32-bit target's handles carry no instance key (native-api.md, Handles
-// and lifetimes), so instance isolation of kept handles is a 64-bit property.
-#[cfg(target_pointer_width = "64")]
 #[test]
 fn a_replay_hands_out_its_recordings_handles_whatever_ran_beside_it() {
     let _alone = SIMULATED
@@ -371,7 +365,6 @@ fn a_replay_hands_out_its_recordings_handles_whatever_ran_beside_it() {
 /// of the trace is refused before it starts (`rexx` status 2) rather than
 /// given another key; once that run has ended, the replay runs and hands out
 /// the handle its recording did.
-#[cfg(target_pointer_width = "64")]
 #[test]
 fn a_replay_whose_key_is_held_is_refused_until_it_is_free() {
     let _alone = SIMULATED

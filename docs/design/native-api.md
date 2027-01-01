@@ -97,11 +97,14 @@ statics of `unsafe extern "C" fn` slots.
   interpreter of the process shares (`handles::NUMBERING`, keyed by the handle space and the
   reference). A number is held while any table of the
   interpreter holds the reference, released handles included, or the interpreter keeps the
-  handle for later callbacks, and is given back when the last holder lets it go. Numbers are
-  handed out in turn, wrapping at 2^31 and skipping held ones, so a number given back names
-  nothing else, in this interpreter or another, until about two billion others have been handed
-  out since: a handle kept past its activation misses rather than naming another object, short of
-  that. The space grows with the
+  handle for later callbacks, and is given back when the last holder lets it go; an interpreter
+  that ends gives back every number it still holds. Each interpreter hands its numbers out in a
+  turn of its own, which starts where its handle key puts it (below), wraps at 2^31 and skips
+  the numbers any interpreter holds. So a number given back names nothing else in its
+  interpreter until about two billion others have been handed out there since, and names
+  something in another interpreter only once that one's turn, started at another point the key
+  picks at random, reaches it: a handle kept past its activation or its interpreter misses
+  rather than naming another object, short of that. The space grows with the
   handles in use, not with the handles ever made. Two handles to one object agree while either
   resolves; one that no longer resolves may differ from a fresh handle to the object. A kept
   handle resolves on a 32-bit target as on a 64-bit one: a carried value by decoding it, and a
@@ -135,10 +138,9 @@ statics of `unsafe extern "C" fn` slots.
   0. A replay needs exactly its recording's key, of the recorded ordinal or else of 0; if a
   running simulated interpreter holds that key (the recording itself, or another replay of the
   same trace), the replay is refused before it starts (`rexx` status 2) rather than given
-  another, so a replay that runs hands out its recording's handles. On a 32-bit target a heap
-  object's handle is a number of the process's numbering, which the key does not choose, so a
-  replay hands out its recording's handles only where the interpreters before it in the process
-  took the same numbers as those before the recording. A child `rexx` takes a key of
+  another, so a replay that runs hands out its recording's handles. On a 32-bit target the key
+  picks where the interpreter's turn of numbers starts, so a replay hands out its recording's
+  handles where no other interpreter of the process holds those numbers. A child `rexx` takes a key of
   its own. A handle that carries its value is not keyed,
   and is the same value in every instance. Because carried values decode without a table, an
   address that is no handle can read as one (Deviation 95): an address that is 2 mod 4 reads as
