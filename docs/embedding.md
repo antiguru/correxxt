@@ -1,17 +1,171 @@
 # Embedding correxxt
 
-A host program can run Rexx and decide what to do with the result.
-The [Rust crate](#rust) and the [C and C++ API](#c-and-c) let the host read the value
-that `RETURN` gives it. A [web page](#webassembly) can run the `rexx` command in the
-browser and display what the program writes with `SAY`.
+Suppose a form asks for a name and displays a greeting. The application knows how to
+read the field. A Rexx routine decides how to greet the person. The application can
+run the routine again whenever the field changes, keeping the same interpreter.
+
+## Choose how to call Rexx
+
+For a single run, [`run_program` in Rust](#rust) and [`RexxStart` in C](#the-sdk-example)
+give the host the value of `RETURN` separately from what `SAY` writes.
+A [web page can run the command](#webassembly) and collect its output and exit status.
+If the program returns an object you want to use later, keep the interpreter alive in
+a [Rust session](#rust), a [JavaScript session](#javascript) or a
+[C++ interpreter instance](#c-interpreter-instance).
+
+The three hosts below run the same Rexx routine. It calls a function named `guest`
+that the host supplies and returns an array of greetings. After the routine has
+returned, the host sends the array the message `AT` with the index `1`.
+Each host prints `Hello, Ada`.
+
+```rexx
+return .array~of('Hello,' guest())
+```
+
+[Run both sides in the playground](https://antiguru.github.io/correxxt/playground/#program=say%20greetings%28%29%7Eat%281%29%0Aexit%0A%0Agreetings%3A%0A%20%20return%20.array%7Eof%28%27Hello%2C%27%20guest%28%29%29%0A%0Aguest%3A%0A%20%20return%20%27Ada%27).
+Here a Rexx caller sends the message and a local routine supplies the name.
+Try returning a second greeting in the array and changing the index to `2`.
+In the host examples, change the name in the callback and leave the Rexx code alone.
 
 ## Rust
 
-Use the `correxxt` crate's `run_program` to run source text on a fresh interpreter.
+Use `correxxt::run_program` to run source text on a fresh interpreter.
 An `Invocation` supplies the argument, input and working directory.
 The `Outcome` keeps the return value, output streams, exit code and error separate.
 The [Rust API reference](https://antiguru.github.io/correxxt/api/) includes a runnable
 example that checks both what the program prints and what it returns.
+
+A `Session` stays on the thread that created it. The session looks for a registered
+function when Rexx cannot otherwise resolve the name. The callback below returns the
+name as bytes. The result of the routine is an object that the host can pass back to
+the same session.
+
+To run this example from an application beside a correxxt checkout, add
+`correxxt = { path = "../correxxt/src/correxxt" }` under `[dependencies]` in
+`Cargo.toml`. Save the program as `src/main.rs` and run `cargo run`.
+
+```rust
+use correxxt::session::{Error, Scalar, Session, Value};
+
+fn main() -> Result<(), Error> {
+    let mut rx = Session::new()?;
+    rx.register(b"guest", Box::new(|_| Ok(Some(Scalar::Bytes(b"Ada".to_vec())))));
+    let routine = rx.new_routine(b"greetings", b"return .array~of('Hello,' guest())")?;
+    let Some(Value::Object(greetings)) = rx.call(&routine, &[])? else {
+        panic!("expected an array");
+    };
+    let Some(Value::Bytes(text)) = rx.send(&greetings, b"AT", &[Some(Value::from("1"))])? else {
+        panic!("expected a greeting");
+    };
+    assert_eq!(text, b"Hello, Ada");
+    println!("{}", String::from_utf8_lossy(&text));
+    Ok(())
+}
+```
+
+Keep `routine` to call it again without parsing its source again. Each call gets new
+local variables, but the session keeps its objects and installed packages. Dropping
+the last copy of a handle lets the session release its reference on the next entry.
+Call `rx.close()` if you need the final output and diagnostics before the session ends.
+
+## JavaScript
+
+The [JavaScript package](../js/README.md) lets Node or a browser call a Rexx routine
+and send messages to its result. It loads `correxxt_session.wasm` and creates an
+interpreter for each call to `loadCorrexxt()`. The [playground module](#webassembly)
+runs the command instead. To build the session package, start in the root of a
+[source checkout](running.md#from-source).
+
+```sh
+rustup target add wasm32-wasip1
+js/build.sh
+```
+
+Save this example as `hello.mjs` in the same directory and run `node hello.mjs`.
+In a browser, serve the files in `target/npm` together and import `index.js`
+from that directory in a module script. Loading the interpreter is asynchronous.
+Calls on the session are synchronous, so use a worker if a call might delay the page.
+
+```js
+import { loadCorrexxt } from "./target/npm/index.js";
+
+const rx = await loadCorrexxt();
+try {
+  rx.register("guest", () => "Ada");
+  const routine = rx.newRoutine("greetings", "return .array~of('Hello,' guest())");
+  const greetings = routine();
+  console.log(greetings.send("AT", 1));
+  greetings.destroy();
+  routine.destroy();
+} finally {
+  rx.destroy();
+}
+```
+
+A JavaScript proxy keeps its Rexx object alive until you destroy the proxy or its
+session. A string result crosses by value, so the greeting survives `rx.destroy()`.
+Register only functions the program may call with arbitrary arguments.
+A callback must finish before JavaScript can call the same session again.
+
+## C++ interpreter instance
+
+The ooRexx native API also lets a host keep objects across calls. Here the host
+registers a package called `form` when it creates the interpreter. The
+`::REQUIRES` directive makes the package's `guest` routine visible to the Rexx code.
+The thread context compiles the routine, calls it and sends the message.
+
+```cpp
+#include <cstdio>
+#include <oorexxapi.h>
+
+RexxRoutine0(RexxStringObject, guest) {
+    return context->String("Ada");
+}
+
+static RexxRoutineEntry routines[] = {
+    REXX_TYPED_ROUTINE(guest, guest),
+    REXX_LAST_ROUTINE()
+};
+static RexxPackageEntry package = {
+    STANDARD_PACKAGE_HEADER REXX_INTERPRETER_4_0_0, "form", "1.0",
+    nullptr, nullptr, routines, nullptr
+};
+
+int main() {
+    RexxLibraryPackage library = {"form", &package};
+    RexxOption options[2] = {};
+    options[0].optionName = REGISTER_LIBRARY;
+    options[0].option = static_cast<POINTER>(&library);
+
+    RexxInstance *instance;
+    RexxThreadContext *rx;
+    if (!RexxCreateInterpreter(&instance, &rx, options))
+        return 1;
+
+    const char source[] = "return .array~of('Hello,' guest())\n::requires 'form' library";
+    auto routine = rx->NewRoutine("greetings", source, sizeof(source) - 1);
+    auto greetings = routine ? rx->CallRoutine(routine, nullptr) : NULLOBJECT;
+    auto text = greetings ? rx->SendMessage1(greetings, "AT", rx->WholeNumber(1)) : NULLOBJECT;
+    const char *line = text ? rx->CString(text) : nullptr;
+    bool ok = line && !rx->CheckCondition();
+    if (ok)
+        std::puts(line);
+    instance->Terminate();
+    return ok ? 0 : 1;
+}
+```
+
+Save this program as `hello.cpp`. On Linux or macOS, set `SDK` to the absolute path
+of the [unpacked archive](#sdk-from-a-release-archive) and run the commands below.
+The host reads the greeting before terminating the instance because the interpreter
+owns the returned string. The [native API design](design/native-api.md#handles-and-lifetimes)
+explains when to request a global reference.
+
+```sh
+c++ -std=c++11 hello.cpp -o hello -I "$SDK/include" -L "$SDK/lib" -lrexx -lrexxapi \
+    -Wl,-rpath,"$SDK/lib"
+./hello
+```
 
 ## WebAssembly
 
@@ -205,7 +359,9 @@ cc host.c -o host -lrexx -lrexxapi
 
 ## More than one interpreter
 
-Each interpreter owns its objects and its `.environment`.
+Each interpreter owns its objects and its [`.environment`](../spec/src/deviations.md#85-environment-per-interpreter).
+Two instances can store different values under the same name there. In ooRexx they
+share that directory. Separate instances still share a process and its permissions.
 Keep a native handle with the instance that created it.
 The [handle lifetime rules](design/native-api.md#handles-and-lifetimes) also limit how long
 a reference survives within an instance. If your host calls Rexx from several threads, see
