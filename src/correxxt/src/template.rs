@@ -547,6 +547,31 @@ mod tests {
             ((), None)
         });
     }
+    #[test]
+    fn adopted_packages_share_class_names_but_own_their_entries() {
+        crate::on_interpreter_thread(|| {
+            let _first = started();
+            let _second = started();
+            let mut a = Interp::new();
+            let mut b = Interp::new();
+            assert!(adopt(&mut a, true));
+            assert!(adopt(&mut b, true));
+            let original = a.package_data(a.rexx_package.unwrap()).unwrap();
+            let copy = b.package_data_mut(b.rexx_package.unwrap()).unwrap();
+            let (name, class) = original.public_classes.iter().next().unwrap();
+            let key: &[u8] = name;
+            let (own, _) = copy.classes.get_key_value(key).unwrap();
+            let (public, _) = copy.public_classes.get_key_value(key).unwrap();
+            assert_eq!(name.as_ptr(), public.as_ptr());
+            assert_eq!(own.as_ptr(), public.as_ptr());
+
+            assert_eq!(copy.classes.remove(key), Some(*class));
+            assert_eq!(copy.public_classes.get(key), Some(class));
+            assert_eq!(original.classes.get(key), Some(class));
+            ((), None)
+        });
+    }
+
     /// The post-local copy holds the complete graph before any mint runs
     /// in its adopter, and the copied mutable objects belong to that adopter.
     #[test]

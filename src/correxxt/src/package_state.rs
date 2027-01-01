@@ -4,6 +4,7 @@ use correxxt_core::{ObjRef, PackageFields, PackageState, SomePackageFields};
 
 use correxxt_core::NameMap;
 use rustc_hash::FxHashMap;
+use std::sync::Arc;
 
 use crate::options::PackageOptions;
 use crate::plan::{Package, ProgramHold, ProgramId};
@@ -41,11 +42,12 @@ pub(crate) struct PackageData {
     /// keeping its first entry (the library and required merges).
     pub(crate) merged_public_routines: FxHashMap<Box<[u8]>, MergedRoutine>,
     /// The classes the package's `::CLASS` directives and
-    /// `~addClass` installed, by uppercased name.
-    pub(crate) classes: NameMap<Box<[u8]>, ObjRef>,
+    /// `~addClass` installed, by uppercased name. The package tables and
+    /// copies of the heap share the spelling alone, never the binding.
+    pub(crate) classes: NameMap<Arc<[u8]>, ObjRef>,
     /// The public ones among them, a second table beside
     /// [`PackageData::classes`] and not a flag on its entries.
-    pub(crate) public_classes: NameMap<Box<[u8]>, ObjRef>,
+    pub(crate) public_classes: NameMap<Arc<[u8]>, ObjRef>,
     /// The imported classes, merged alongside the routines above.
     pub(crate) merged_public_classes: NameMap<Box<[u8]>, ObjRef>,
     /// The packages `::REQUIRES ... NAMESPACE` directives registered, under
@@ -111,9 +113,9 @@ impl PackageFields for PackageData {
         }
         // A package pins the classes it declares: a `::CLASS` class survives a
         // forced collection.
-        for table in [classes, public_classes, merged_public_classes] {
-            out.extend(table.values().copied());
-        }
+        out.extend(classes.values().copied());
+        out.extend(public_classes.values().copied());
+        out.extend(merged_public_classes.values().copied());
         out.extend(namespaces.values().copied());
         out.extend(*local);
         out.extend(imports.iter().copied());
@@ -130,6 +132,15 @@ impl PackageFields for PackageData {
 }
 
 impl PackageData {
+    /// Enters a class in this package. A private entry leaves the public
+    /// table alone, even if that table already holds the same name.
+    pub(crate) fn install_class(&mut self, name: Arc<[u8]>, class: ObjRef, public: bool) {
+        if public {
+            self.public_classes.insert(Arc::clone(&name), class);
+        }
+        self.classes.insert(name, class);
+    }
+
     /// A fresh package's fields, over `program`.
     pub(crate) fn state(program: Option<ProgramId>) -> PackageState {
         PackageState::new(Box::new(PackageData {
