@@ -65,6 +65,27 @@ fn a_rule_gives_the_offsets_in_winter_and_in_summer() {
     }
 }
 
+/// A day that can't be read leaves no summer time in any part of the year, its first and its last
+/// hours included.
+// spec: bif.time.zone
+#[test]
+fn a_day_that_cannot_be_read_leaves_no_summer_time_all_year() {
+    for rule in [
+        "EST5EDT,M13.1.0,M11.1.0",
+        "EST5EDT,M3.2.0,M13.1.0",
+        "EST5EDT,x",
+    ] {
+        let zone = zone(Some(rule.as_bytes()), Some(b"/none/such"));
+        for hours in 0..=365 * 24 {
+            assert_eq!(
+                shown(&zone, WINTER + hours * 3_600),
+                "-300",
+                "{rule}, {hours} hours into 2026"
+            );
+        }
+    }
+}
+
 /// Without a rule for them, the changes are at two o'clock on the second Sunday in March and on the
 /// first in November: in 2026 the 8th and the 1st.
 #[test]
