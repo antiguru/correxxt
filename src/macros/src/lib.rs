@@ -37,6 +37,18 @@ use syn::{Error, ItemFn, LitByteStr, Safety, parse_macro_input};
 /// implements `IntoRexx`, including `()` for a subroutine without a result
 /// and `Result<T, RoutineError>` for a routine that can fail.
 ///
+/// With `#[routine(native)]`, a library depending on `correxxt-api`
+/// gets a `name::Entry` implementing `correxxt_api::routine::Routine`.
+/// The library needs no session or interpreter dependency.
+///
+/// ```compile_fail
+/// #[correxxt_macros::routine(unknown)]
+/// fn invalid() {}
+/// # fn main() {
+/// # let _ = <invalid::Entry as correxxt_api::routine::Routine>::NAME;
+/// # }
+/// ```
+///
 /// The adapter needs a concrete signature and a synchronous result.
 ///
 /// ```compile_fail
@@ -70,14 +82,22 @@ use syn::{Error, ItemFn, LitByteStr, Safety, parse_macro_input};
 /// ```
 #[proc_macro_attribute]
 pub fn routine(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let _ = parse_macro_input!(attr as syn::parse::Nothing);
+    let native = !attr.is_empty();
+    if native {
+        let mode = parse_macro_input!(attr as syn::Ident);
+        if mode != "native" {
+            return Error::new_spanned(mode, "expected native")
+                .into_compile_error()
+                .into();
+        }
+    }
     let function = parse_macro_input!(item as ItemFn);
-    expand(&function)
+    expand(&function, native)
         .unwrap_or_else(Error::into_compile_error)
         .into()
 }
 
-fn expand(function: &ItemFn) -> syn::Result<Tokens> {
+fn expand(function: &ItemFn, native: bool) -> syn::Result<Tokens> {
     let sig = &function.sig;
     if sig.asyncness.is_some()
         || !matches!(sig.safety, Safety::Default)
@@ -99,19 +119,49 @@ fn expand(function: &ItemFn) -> syn::Result<Tokens> {
         .map(|n| format_ident!("arg{n}"))
         .collect();
     let mutable = (!args.is_empty()).then(|| quote!(mut));
-    Ok(quote! {
-        #function
-
-        /// Registration for the Rust routine of the same name.
-        #visible mod #name {
-            /// Install this routine in one interpreter.
-            pub fn register(session: &mut ::correxxt::session::Session) {
-                session.register_routine(#external, |#mutable arguments| {
-                    #(let #args = arguments.take()?;)*
-                    arguments.finish()?;
-                    ::correxxt::session::routine::IntoRexx::into_rexx(super::#name(#(#args),*))
-                });
+    let api = if native {
+        quote!(::correxxt_api::routine)
+    } else {
+        quote!(::correxxt::session::routine)
+    };
+    let call = quote! {
+        #(let #args = arguments.take()?;)*
+        arguments.finish()?;
+        #api::IntoRexx::into_rexx(super::#name(#(#args),*))
+    };
+    let adapter = if native {
+        let name_literal = native_name(name)?;
+        quote! {
+            /// A package table entry for the function of the same name.
+            pub struct Entry;
+            impl #api::Routine for Entry {
+                const NAME: &'static ::std::ffi::CStr = #name_literal;
+                fn call(#mutable arguments: #api::Arguments<'_>) -> #api::Answer { #call }
             }
         }
+    } else {
+        quote! {
+            /// Install this routine in one interpreter.
+            pub fn register(session: &mut ::correxxt::session::Session) {
+                session.register_routine(#external, |#mutable arguments| { #call });
+            }
+        }
+    };
+    Ok(quote! {
+        #function
+        /// Adapter for the Rust routine of the same name.
+        #visible mod #name { #adapter }
     })
+}
+
+fn native_name(name: &syn::Ident) -> syn::Result<syn::LitCStr> {
+    let text = name.unraw().to_string();
+    if !text.is_ascii() {
+        return Err(Error::new_spanned(
+            name,
+            "expected an ASCII package entry name",
+        ));
+    }
+    let name_text = std::ffi::CString::new(text).expect("identifiers contain no NUL");
+    Ok(syn::LitCStr::new(&name_text, name.span()))
 }

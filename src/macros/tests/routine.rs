@@ -117,3 +117,28 @@ fn zero_parameters_and_no_result() {
         })
     ));
 }
+
+#[rexx::routine(native)]
+fn echo(value: Option<Vec<u8>>) -> Vec<u8> {
+    value.unwrap_or_default()
+}
+
+#[test]
+fn package_adapter_runs_without_a_session() {
+    use correxxt_api::routine::{Arguments, Routine};
+
+    assert_eq!(echo::Entry::NAME, c"echo");
+    let mut read = |_| Ok(Some(Scalar::Bytes(vec![0, 255])));
+    assert_eq!(
+        echo::Entry::call(Arguments::new(1, &mut read)),
+        Ok(Some(Scalar::Bytes(vec![0, 255])))
+    );
+    assert_eq!(
+        echo::Entry::call(Arguments::new(2, &mut read)),
+        Err(RoutineError::TooMany(1))
+    );
+    assert_eq!(
+        echo::Entry::call(Arguments::new(0, &mut read)),
+        Ok(Some(Scalar::Bytes(vec![])))
+    );
+}

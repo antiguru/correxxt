@@ -16,6 +16,7 @@ quote = "1.0.47"
 syn = { version = "3.0.10", default-features = false, features = ["full", "parsing", "printing", "proc-macro"] }
 
 [dev-dependencies]
+correxxt-api = { path = "../api" }
 correxxt = { path = "../correxxt" }
 
 [lints]
