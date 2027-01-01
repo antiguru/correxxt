@@ -61,3 +61,28 @@ whose `condition`, `major` and `minor` identify it. The message contains the Rex
 Install the Rust target with `rustup target add wasm32-wasip1`. Run `js/build.sh` from the
 repository root, then `node js/test.mjs target/npm`. Run `npm pack` inside `target/npm` to
 make a local archive.
+
+## Call a host function from Rexx
+
+Register a synchronous function on a session. Rexx looks for a registered function after
+its usual routine search. A label, built-in or program with the same name takes precedence.
+
+```js
+rx.register("greet", name => `Hello, ${name}!`);
+console.log(rx.runRexx("return greet('Ada')")); // "Hello, Ada!"
+```
+
+Register a name beginning with an ASCII letter or one of `_ . ! ?`, followed by those
+characters or ASCII digits. Names are matched without regard to ASCII case. Arguments and
+results cross by value. A handler can receive strings, byte arrays, `null` and `undefined`.
+Other Rexx objects are refused rather than converted. It can also return a number, bigint
+or boolean. Returning `undefined` works for a subroutine called with `CALL`. A function
+used in an expression must return a value (44.1 otherwise).
+
+A thrown JavaScript exception fails the routine in Rexx with SYNTAX 40.1. The original
+JavaScript exception is not retained in the returned Rexx condition. If you need its
+details, record them in the handler before throwing. A handler cannot enter the same
+session again. A later registration under the same name replaces the earlier function.
+
+Only expose functions that the program may call with arbitrary inputs. The in-memory WASI
+device `/dev/correxxt` carries callback requests and replies and is visible to Rexx code.

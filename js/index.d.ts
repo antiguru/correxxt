@@ -11,6 +11,7 @@ export interface Routine extends RexxObject {
   (...args: Argument[]): Value;
 }
 export interface Session {
+  register(name: string, callback: (...args: (Text | null | undefined)[]) => Text | number | bigint | boolean | null | undefined | void): void;
   runRexx(source: Text, ...args: Argument[]): Value;
   newRoutine(name: string, source: Text): Routine;
   callProgram(path: string, ...args: Argument[]): Value;

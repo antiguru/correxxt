@@ -58,7 +58,61 @@ export async function loadCorrexxt({
   module ??= await loadModule(new URL("./correxxt_session.wasm", import.meta.url));
   let input = bytes(stdin);
   const streams = [null, stdout, stderr];
+  // Only named functions registered with this session are reachable. A
+  // callback never enters Wasm again while Rust holds the interpreter.
+  const callbacks = new Map();
+  let next = 1;
+  let reply = null;
+  const device = {
+    read() {
+      const chunk = reply;
+      reply = null;
+      return chunk;
+    },
+    write(request) {
+      reply = Uint8Array.of(3);
+      try {
+        const view = new DataView(request.buffer, request.byteOffset, request.length);
+        const callback = callbacks.get(view.getUint32(0, true));
+        if (!callback) return;
+        const args = [];
+        for (let i = 4; i < request.length;) {
+          const tag = request[i++];
+          if (tag === 0) args.push(undefined);
+          else if (tag === 1) args.push(null);
+          else if (tag === 2) {
+            const size = view.getUint32(i, true);
+            i += 4;
+            if (i + size > request.length) return;
+            args.push(decode(request.slice(i, i + size)));
+            i += size;
+          } else return;
+        }
+        const [kind, , data] = argument(callback(...args));
+        if (kind > 2) return;
+        reply = new Uint8Array(1 + (data?.length ?? 0));
+        reply[0] = kind;
+        if (data) reply.set(data, 1);
+      } catch {
+        // An exception must return to Rexx as a failed external routine.
+      }
+    },
+  };
+  const ids = new Map();
+  function register(name, callback) {
+    if (typeof name !== "string" || !/^[A-Za-z_.!?][A-Za-z0-9_.!?]*$/.test(name)) {
+      throw new TypeError("expected a routine name");
+    }
+    if (typeof callback !== "function") throw new TypeError("expected a function");
+    name = name.toUpperCase();
+    const id = ids.get(name) ?? next++;
+    if (id > 0xffffffff) throw new RangeError("too many registered routines");
+    invoke(8, id, name);
+    ids.set(name, id);
+    callbacks.set(id, callback);
+  }
   const wasi = new Wasi({
+    devices: { correxxt: device },
     args: ["correxxt"], env, files,
     sleep: blockingSleep(),
     readInput() {
@@ -181,12 +235,14 @@ export async function loadCorrexxt({
     if (!wasm) return;
     if (busy) throw new Error("recursive entry into a Rexx session");
     try { invoke(7); } finally {
+      callbacks.clear();
       wasm = null;
       wasi.memory = null;
     }
   }
   invoke(0);
   return {
+    register,
     runRexx: (source, ...args) => invoke(1, 0, source, args),
     newRoutine: (name, source) => invoke(2, 0, name, [bytes(source)]),
     callProgram: (path, ...args) => invoke(5, 0, path, args),

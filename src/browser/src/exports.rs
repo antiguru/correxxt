@@ -96,6 +96,13 @@ impl State {
                 }
                 Ok(None)
             }
+            8 => {
+                rx.register(
+                    &input,
+                    Box::new(move |args| crate::callback::call(handle, args)),
+                );
+                Ok(None)
+            }
             _ => Err(invalid()),
         }
     }

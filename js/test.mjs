@@ -50,6 +50,45 @@ const rx = await loadCorrexxt({
   stderr: text => diagnostics.push(text),
 });
 const other = await loadCorrexxt({ module });
+rx.register("greet", name => `Hello ${name}!`);
+assert.equal(rx.runRexx("return greet('Ada')"), "Hello Ada!");
+// The symbol's spelling is normalized at registration and at lookup, even
+// where a literal call preserves the lower-case bytes.
+rx.register("MiXeD", () => "case-folded");
+assert.equal(rx.runRexx("return 'mixed'()"), "case-folded");
+for (const name of ["a.b", "a!b", "a?b", "!leading", "?leading", ".leading"]) {
+  rx.register(name, () => name);
+  assert.equal(rx.runRexx(`return ${name}()`), name);
+  assert.equal(rx.runRexx(`return '${name}'()`), name);
+}
+for (const invalid of ["", "bad name", "path/name", "1leading", 1]) {
+  assert.throws(() => rx.register(invalid, () => ""), /expected a routine name/);
+}
+assert.throws(() => rx.register("greet", 1), /expected a function/);
+assert.equal(rx.runRexx("return greet('Ada')"), "Hello Ada!");
+let scalarCalls = 0;
+rx.register("scalaronly", () => { scalarCalls++; return "called"; });
+assert.throws(() => rx.runRexx("return scalaronly(.array~new)"), error =>
+  error instanceof RexxError && error.major === 40 && error.minor === 1);
+assert.equal(scalarCalls, 0);
+assert.equal(rx.runRexx("return scalaronly('001')"), "called");
+assert.equal(scalarCalls, 1);
+rx.register("hostvoid", () => undefined);
+assert.equal(rx.runRexx("call hostvoid; return 'called'"), "called");
+assert.throws(() => rx.runRexx("return hostvoid()"), error =>
+  error instanceof RexxError && error.major === 44 && error.minor === 1);
+rx.register("greet", (...args) => {
+  assert.deepEqual(args, [undefined, null, Uint8Array.of(255)]);
+  return args[2];
+});
+assert.deepEqual(rx.runRexx("return greet(,.nil,'ff'x)"), Uint8Array.of(255));
+rx.register("fail", () => { throw new Error("oops"); });
+assert.throws(() => rx.runRexx("return fail()"), error =>
+  error instanceof RexxError && error.condition === "SYNTAX" &&
+  error.major === 40 && error.minor === 1);
+assert.throws(() => other.runRexx("return greet()"), RexxError);
+rx.register("nested", () => rx.runRexx("return 2"));
+assert.throws(() => rx.runRexx("return nested()"), RexxError);
 assert.equal(rx.runRexx("parse pull line; return line"), "typed line");
 assert.equal(rx.runRexx("return value('CORREXXT_JS_TEST_VALUE',,'ENVIRONMENT')"), "from-js");
 assert.equal(other.runRexx("return value('CORREXXT_JS_TEST_VALUE',,'ENVIRONMENT')"), "");
