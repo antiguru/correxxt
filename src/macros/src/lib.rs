@@ -1,4 +1,5 @@
-//! Register module-level Rust functions with a Correxxt session.
+//! Adapt Rust functions for a Correxxt session or a Rust package table.
+//! See [`package`] for named adapters and [`method`] for per-receiver state.
 //!
 //! Add `correxxt` and `correxxt-macros` to the embedding program. Each
 //! routine keeps its ordinary Rust function and gains a module of the same
@@ -231,4 +232,90 @@ fn native_name(name: &syn::Ident) -> syn::Result<syn::LitCStr> {
     }
     let name_text = std::ffi::CString::new(text).expect("identifiers contain no NUL");
     Ok(syn::LitCStr::new(&name_text, name.span()))
+}
+
+/// List the entries in a native package. The order of each table is the
+/// order of the names in the attribute. The first entry has index zero.
+/// These tables do not export a C ABI symbol.
+///
+/// ```
+/// use correxxt_macros as rexx;
+/// use correxxt::session::{Session, Value};
+///
+/// #[rexx::routine(native)]
+/// fn echo(value: Vec<u8>) -> Vec<u8> { value }
+///
+/// #[rexx::package(routines(echo))]
+/// struct Demo;
+///
+/// # fn main() -> Result<(), correxxt::session::Error> {
+/// let mut rx = Session::new()?;
+/// for &(name, call) in Demo::ROUTINES {
+///     rx.register_routine(name.to_bytes(), call);
+/// }
+/// assert!(matches!(rx.run(b"return echo('00ff'x)", &[])?,
+///     Some(Value::Bytes(s)) if s == [0, 255]));
+/// # Ok(())
+/// # }
+/// ```
+///
+/// ```compile_fail
+/// #[correxxt_macros::routine(native)]
+/// fn echo() {}
+/// use echo as Echo;
+/// #[correxxt_macros::package(routines(echo, Echo))]
+/// struct Demo;
+/// ```
+#[proc_macro_attribute]
+pub fn package(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let item = parse_macro_input!(item as syn::ItemStruct);
+    let mut routines = Vec::new();
+    let mut methods = Vec::new();
+    let parser = syn::meta::parser(|group| {
+        let table = if group.path.is_ident("routines") {
+            &mut routines
+        } else if group.path.is_ident("methods") {
+            &mut methods
+        } else {
+            return Err(group.error("expected routines(...) or methods(...)"));
+        };
+        group.parse_nested_meta(|entry| {
+            let Some(name) = entry.path.get_ident() else {
+                return Err(entry.error("expected an entry name"));
+            };
+            let text = name.unraw().to_string();
+            if table
+                .iter()
+                .any(|old: &syn::Ident| old.unraw().to_string().eq_ignore_ascii_case(&text))
+            {
+                return Err(entry.error("duplicate package entry"));
+            }
+            table.push(name.clone());
+            Ok(())
+        })
+    });
+    parse_macro_input!(attr with parser);
+    if routines.is_empty() && methods.is_empty() {
+        return Error::new_spanned(item, "expected at least one entry")
+            .into_compile_error()
+            .into();
+    }
+    let name = &item.ident;
+    let api = quote!(::correxxt_api);
+    quote! {
+        #item
+        impl #name {
+            /// The routine names and their adapters.
+            pub const ROUTINES: &'static [(&'static ::std::ffi::CStr, #api::routine::Call)] = &[
+                #((<#routines::Entry as #api::routine::Routine>::NAME,
+                   <#routines::Entry as #api::routine::Routine>::call)),*
+            ];
+            /// The method names and their adapters.
+            pub const METHODS: &'static [(&'static ::std::ffi::CStr, #api::method::Call)] = &[
+                #((<#methods::Entry as #api::method::Method>::NAME,
+                   <#methods::Entry as #api::method::Method>::call)),*
+            ];
+        }
+    }
+    .into()
 }
