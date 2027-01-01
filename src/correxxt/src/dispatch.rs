@@ -173,6 +173,8 @@ use method_arguments::{
     pad_method_argument, refuse_method_argument, required_position_argument,
     string_method_argument, whole_method_argument,
 };
+#[cfg(test)]
+pub(crate) use method_entry::count_reused_arguments;
 
 // `Class`'s own methods: its readers, the mutators, the class factory.
 mod class_protocol;

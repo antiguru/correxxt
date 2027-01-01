@@ -293,3 +293,187 @@ fn a_literal_return_checks_the_deadline_in_its_own_activation() {
     assert_eq!(crate::clause::countdown_visits(), before + 1);
     assert_eq!(interp.activation_depth(), depth);
 }
+
+thread_local! {
+    static REUSED_ARGUMENTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub(crate) fn count_reused_arguments() {
+    REUSED_ARGUMENTS.with(|count| count.set(count.get() + 1));
+}
+
+/// What `source` prints under the ordinary collector and under one that runs
+/// at every allocation, which must agree.
+fn said(source: &str) -> String {
+    let ran = [
+        crate::run_program("/entry.rex", source.into(), crate::Invocation::none()),
+        crate::run_program_collect_every_alloc(
+            "/entry.rex",
+            source.into(),
+            crate::Invocation::none(),
+        ),
+    ]
+    .map(|outcome| {
+        assert_eq!(outcome.exit_code, 0, "{outcome:?}");
+        String::from_utf8(outcome.stdout).expect("the lines are text")
+    });
+    assert_eq!(ran[0], ran[1]);
+    let [said, _] = ran;
+    said
+}
+
+/// The name a body was last entered under is kept on its plan, and a body
+/// two names reach is entered under the one each send used.
+#[test]
+fn a_body_answers_each_send_with_the_name_it_was_sent() {
+    let names = said(
+        "m = .method~new('BODY', 'return .context~name')\n\
+         .k~define('A', m); .k~define('LONGER', m)\n\
+         o = .k~new\n\
+         names = ''\n\
+         do 3; names = names o~a o~longer o~c o~a; end\n\
+         say names\n\
+         ::class k\n\
+         ::method c\n\
+           return .context~name\n",
+    );
+    assert_eq!(names, " A LONGER C A A LONGER C A A LONGER C A\n");
+}
+
+/// A method called in turn with others finds its own plan and a spare
+/// argument list, whatever the others were entered with.
+#[test]
+fn sends_of_different_methods_in_turn_reuse_their_argument_lists() {
+    let before = REUSED_ARGUMENTS.with(std::cell::Cell::get);
+    let outcome = crate::execute(
+        "/entry.rex",
+        b"o = .k~new\n\
+          total = 0\n\
+          do i = 1 to 500; total = o~outer(i, 1) + o~one(1) + o~none; end\n\
+          say total\n\
+          ::class k\n\
+          ::method outer\n\
+            use arg a, b\n\
+            return self~one(a) + b\n\
+          ::method one\n\
+            use arg a\n\
+            return a + 0\n\
+          ::method none\n\
+            return 0 + 0\n"
+            .to_vec(),
+        false,
+        crate::Invocation::none(),
+    );
+    assert_eq!(outcome.stdout, b"502\n", "{outcome:?}");
+    let reused = REUSED_ARGUMENTS.with(std::cell::Cell::get) - before;
+    assert!(
+        reused > 1400,
+        "reused {reused} lists in 1500 sends with one"
+    );
+}
+
+/// A retained stack frame keeps its copied arguments across later sends.
+/// An omitted argument is not the value an earlier call left in its place.
+#[test]
+fn a_held_argument_list_outlives_later_sends() {
+    let lists = said(
+        "o = .k~new\n\
+         keep = .array~new\n\
+         do i = 1 to 3\n\
+           keep~append(o~frames(i, i * 10))\n\
+           x = o~other(i + 100, i + 200)\n\
+           x = o~other(, i + 300)\n\
+         end\n\
+         do frame over keep\n\
+           list = frame~arguments\n\
+           say frame~name list~items list[1] list[2]\n\
+         end\n\
+         say o~other(1, 2) o~other(, 4) o~other(5)\n\
+         ::class k\n\
+         ::method frames\n\
+           return .context~stackFrames[1]\n\
+         ::method other\n\
+           use arg a, b\n\
+           return a b\n",
+    );
+    assert_eq!(
+        lists,
+        "FRAMES 2 1 10\nFRAMES 2 2 20\nFRAMES 2 3 30\n1 2 A 4 5 B\n"
+    );
+}
+
+/// What runs after a `REPLY` reads the arguments its method was entered with,
+/// while the sender goes on to send as many arguments to other methods.
+/// This checks the still-live replying activation, not a shared ended list.
+#[test]
+fn a_method_reads_its_own_arguments_after_a_reply() {
+    let seen = said(
+        "o = .k~new\n\
+         do i = 1 to 3\n\
+           o~later(i, 'v'i)\n\
+           x = o~other('zz', 'yy')\n\
+         end\n\
+         say o~seen(3)\n\
+         ::class k\n\
+         ::method init\n\
+           expose seen\n\
+           seen = .set~new\n\
+         ::method later\n\
+           reply\n\
+           use arg a, b\n\
+           self~note(a b)\n\
+         ::method note\n\
+           expose seen\n\
+           use arg what\n\
+           seen~put(what)\n\
+         ::method seen\n\
+           expose seen\n\
+           use arg count\n\
+           guard on when seen~items = count\n\
+           return seen~allItems~sort~toString('l', ',')\n\
+         ::method other\n\
+           use arg a, b\n\
+           return a b\n",
+    );
+    assert_eq!(seen, "1 v1,2 v2,3 v3\n");
+}
+
+/// A package-traced `>I>` comes before the method's first clause, and its
+/// `STACKFRAME` has the arguments the method was entered with all the same.
+#[test]
+fn a_traced_entrys_frame_has_the_methods_arguments() {
+    let frames = said(
+        "d = .collect~new\n\
+         .traceOutput~destination(d)\n\
+         o = .t~new\n\
+         x = o~m(1, 'two')\n\
+         x = o~m(, 'four')\n\
+         .traceOutput~destination(.stderr)\n\
+         do line over d~seen; say line; end\n\
+         exit\n\
+         ::options trace l\n\
+         ::class t\n\
+         ::method m\n\
+           use arg a, b\n\
+           return b\n\
+         ::class collect subclass object\n\
+         ::method init\n\
+           expose seen\n\
+           trace off\n\
+           seen = .array~new\n\
+         ::method seen\n\
+           expose seen\n\
+           trace off\n\
+           return seen\n\
+         ::method lineout\n\
+           expose seen\n\
+           trace off\n\
+           use arg t\n\
+           if t['TRACELINE']~pos('>I> Method \"M\"') > 0 then do\n\
+             list = t['STACKFRAME']~arguments\n\
+             seen~append(list~size list[1] list[2])\n\
+           end\n\
+           return 0\n",
+    );
+    assert_eq!(frames, "2 1 two\n2 The NIL object four\n");
+}

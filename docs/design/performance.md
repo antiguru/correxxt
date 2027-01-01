@@ -45,6 +45,7 @@ budget is a small whole-process percentage per program, so cumulative drift is v
 ## The bench suite
 
 `bench/programs/` holds one program per dimension: `dispatch`, `dispatchclass`, `sendloop`,
+`exprtree` (short methods that send one another in turn),
 `varlookup`, `compound`, `strings`, `arith`, `bigdigits` (`NUMERIC DIGITS 1000`), `textnum`,
 `decloop`, `decrender`, `parse`, `alloc`, `alloc4c`, `churn`, `heapshape` (full-GC pause), `nop`
 and `assign` (per-clause cost), `fibcall`,
@@ -68,6 +69,17 @@ counts at `9a290e1`, release builds, whole process; startup is 19M and is left i
 the source read, the piece strings and the stores, saved 8.3% on `parse` and 1.3% on `rexxcps`:
 `PARSE` costs its strings, allocations and collections, not its interpretation. Blanking every
 target (no pieces built) saved 45% and 9.4%, which is not a reachable bound.
+
+**Entering and leaving a method** (2026-12-31). A send of `use arg a, b` and `return a + b` from a
+loop retired about 3,800 instructions at `73a74f5`, 2,200 of them around the body. Resolving the
+send took 270, building the activation 940, switching the driver to the callee's body and back 560,
+and ending the activation and delivering the answer 450. Two methods sent in turn cost more: the
+name and the plan were kept for the last send only, so every send allocated its name and hashed for
+its plan. In `exprtree`, 82% of the sends did. Keeping the name on the body's plan,
+finding the plan by index and reusing ended calls' argument lists brought the 940 to 670, or from
+1,230 to 670 for two methods in turn. That saved 5% on the first shape, 12% on the second and 7% on
+`exprtree`. The rest is spread over some forty field writes with nothing that stands out, so the
+switch between bodies is the next place to look.
 
 ## Tried and rejected
 

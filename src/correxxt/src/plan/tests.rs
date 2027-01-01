@@ -1153,3 +1153,82 @@ fn retained_parse_shares_shape_but_not_plan_state() {
     assert_eq!(writes[0].1.object(), ObjRef::inline_text(b"abcd").unwrap());
     assert_eq!(writes[1].1.object(), ObjRef::inline_text(b"ef").unwrap());
 }
+
+/// A plan is found under its own program and body alone: not under another
+/// body, not by the id a freed program had, and not by the id of the program
+/// that took its slot.
+#[test]
+fn a_plan_is_filed_under_one_program_and_one_body() {
+    let key = |program, directive| BodyKey { program, directive };
+    let (old, new) = (ProgramId::new(3, 0), ProgramId::new(3, 1));
+    let mut plans = Plans::default();
+    let [main, second] = [(); 2].map(|()| Rc::new(Plan::default()));
+    plans.insert(key(old, None), Rc::clone(&main));
+    plans.insert(key(old, Some(1)), Rc::clone(&second));
+    let is = |found: Option<&Rc<Plan>>, plan| found.is_some_and(|found| Rc::ptr_eq(found, plan));
+    assert!(is(plans.get(&key(old, None)), &main));
+    assert!(is(plans.get(&key(old, Some(1))), &second));
+    assert_eq!(plans.values().count(), 2);
+    for absent in [
+        key(old, Some(0)),
+        key(old, Some(2)),
+        key(new, None),
+        key(ProgramId::nth(2), None),
+        key(ProgramId::nth(4), None),
+    ] {
+        assert!(plans.get(&absent).is_none(), "{absent:?}");
+    }
+
+    plans.insert(key(new, None), Rc::clone(&second));
+    assert!(is(plans.get(&key(new, None)), &second));
+    assert!(plans.get(&key(old, None)).is_none());
+    assert!(!plans.holds_program(old));
+    assert_eq!(plans.values().count(), 1);
+
+    plans.drop_programs(|program| *program == new);
+    assert_eq!(plans.values().count(), 0);
+    assert!(!plans.holds_program(new));
+}
+
+thread_local! {
+    static REUSED_INVOCATION_NAMES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub(super) fn count_reused_invocation_name() {
+    REUSED_INVOCATION_NAMES.with(|count| count.set(count.get() + 1));
+}
+
+/// Two bodies sent in turn retain their own invocation name allocation.
+/// Count actual warm RC clones rather than timing the calls or checking
+/// their contents, which would also pass if every send allocated afresh.
+#[test]
+fn alternating_method_sends_reuse_their_invocation_names() {
+    let before = REUSED_INVOCATION_NAMES.with(std::cell::Cell::get);
+    let outcome = crate::execute(
+        "/names.rex",
+        br#"
+o = .k~new
+do i = 1 to 500
+  total = o~one(i) + o~two(i)
+end
+say total
+::class k
+::method one
+  use arg a
+  return a + 1
+::method two
+  use arg a
+  return a + 2
+"#
+        .to_vec(),
+        false,
+        crate::Invocation::none(),
+    );
+    assert_eq!(outcome.exit_code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout, b"1003\n", "{outcome:?}");
+    let reused = REUSED_INVOCATION_NAMES.with(std::cell::Cell::get) - before;
+    assert!(
+        reused >= 998,
+        "reused {reused} names in 1000 alternating sends"
+    );
+}

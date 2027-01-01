@@ -87,9 +87,6 @@ impl Interp {
         let Some(directive) = program.directives.get(installed.directive) else {
             return Err(Loud::missing_body().into());
         };
-        let Some(body) = body_of(&program, Some(installed.directive)) else {
-            return Err(Loud::missing_body().into());
-        };
         let guarded = self.sends_guarded(
             resolution.method,
             crate::guards::directive_guarded(&directive.kind),
@@ -139,15 +136,20 @@ impl Interp {
             tests::count_inlined_method();
             return Ok(Started::Ran(value));
         }
-        let plan = self.plan_for(
-            BodyKey {
-                program: installed.program,
-                directive: Some(installed.directive),
-            },
-            body,
-            &program.symbols,
-            &program.source,
-        );
+        let key = BodyKey {
+            program: installed.program,
+            directive: Some(installed.directive),
+        };
+        // A plan is only ever built for a body, so one on file answers for it.
+        let plan = match self.plans.get(&key) {
+            Some(plan) => Rc::clone(plan),
+            None => {
+                let Some(body) = body_of(&program, key.directive) else {
+                    return Err(Loud::missing_body().into());
+                };
+                self.plan_for(key, body, &program.symbols, &program.source)
+            }
+        };
         let frame = self.roots.push_slots(plan.len());
         let (self_slot, super_slot) = (plan.self_slot, plan.super_slot);
         let reserve_at_once =
@@ -163,8 +165,8 @@ impl Interp {
         // the activation carries, the `SELF` the body reads and the caller a
         // send inside the body resolves as all name one field rather than
         // each taking its own copy of this function's argument.
-        let arguments = self.shared_arguments(args);
-        let name = self.activity.invocation_name(name);
+        let arguments = self.entry_arguments(args);
+        let name = plan.invocation_name(name);
         let saved_context = std::mem::replace(
             &mut self.activity.call_context,
             crate::CallContext {
@@ -228,13 +230,16 @@ impl Interp {
         }
         // With one activity the lock is the activation's flag alone, taken
         // here unless a package-traced `>I>` has to come first.
-        let reserve_at_once = reserve_at_once && !callee.trace_mode.labels;
+        let traces_entry = callee.trace_mode.labels;
+        let reserve_at_once = reserve_at_once && !traces_entry;
         callee.flags = crate::activation::ActivationFlags::method(guarded, reserve_at_once);
         self.push_boxed_activation(callee);
         // A package-traced `>I>` comes before the method's first clause, which
         // records the arguments its `STACKFRAME` reads: record them for it.
-        self.record_call_convention();
-        self.trace_package_invocation_entry();
+        if traces_entry {
+            self.record_call_convention();
+            self.trace_package_invocation_entry();
+        }
         if guarded && !reserve_at_once {
             self.reserve_for_method(crate::guards::GuardKey {
                 object: receiver,
@@ -278,3 +283,5 @@ impl Interp {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(crate) use tests::count_reused_arguments;

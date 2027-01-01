@@ -1723,18 +1723,8 @@ struct Interp {
     /// Whether any package has ever carried settings, which is the one test
     /// an activation's start makes while none has.
     options_armed: bool,
-    /// **`NameHasher` and not `RandomState`**, for the reason that alias's own
-    /// doc gives and with the same shape of key behind it: a `BodyKey` is a
-    /// pair of small integers this interpreter mints itself, so the
-    /// chosen-collision resistance `RandomState` buys is resistance to an
-    /// input nothing outside can choose, and SipHash's setup dominates a key
-    /// this short. Measured on a probe whose loop is one `CALL` into a label
-    /// that returns at once, the two lookups here and on `chunks` cost 9.7% of
-    /// the program between them.
-    plans: NameMap<BodyKey, Rc<Plan>>,
-    /// The entry of `plans` `Interp::plan_for` answered last, which it asks
-    /// ahead of the map. Cleared with the rows of a freed program.
-    last_plan: Option<(BodyKey, Rc<Plan>)>,
+    /// Every body's plan, which each entry into the body asks for.
+    plans: plan::Plans,
     /// The wall-clock bound `Interp::count_clause_against_deadline` honours,
     /// or `None` for the unbounded run every shipped caller asks for.
     deadline: Option<crate::clause::Deadline>,
@@ -1764,6 +1754,15 @@ struct Interp {
     slice_deferred: bool,
     /// The chunk cache, under `plans`' own `BodyKey` **paired with the trace
     /// setting the chunk was compiled under**.
+    ///
+    /// **`NameHasher` and not `RandomState`**, for the reason that alias's own
+    /// doc gives and with the same shape of key behind it: a `BodyKey` is a
+    /// pair of small integers this interpreter mints itself, so the
+    /// chosen-collision resistance `RandomState` buys is resistance to an
+    /// input nothing outside can choose, and SipHash's setup dominates a key
+    /// this short. Measured on a probe whose loop is one `CALL` into a label
+    /// that returns at once, while `plans` was hashed too, the two lookups cost
+    /// 9.7% of the program between them.
     chunks: NameMap<(BodyKey, ChunkTrace), Rc<crate::ir::Chunk>>,
     /// The chunks [`Interp::make_trace_switchable`] took out of `chunks`, kept until their
     /// program is freed: a frame may still run one, and its interned literals, pinned copies
@@ -2918,22 +2917,56 @@ impl Interp {
         Rc::from(values)
     }
 
-    /// [`Interp::shared_arguments`] written into `spare` where that has the
-    /// same length and no other holder.
+    /// [`Interp::shared_arguments`] for an activation about to be pushed,
+    /// written into a list an ended one left where there is one to reuse.
     #[inline]
-    pub(crate) fn shared_arguments_over(
-        &self,
-        spare: Option<Rc<[Option<ObjRef>]>>,
-        values: &[Option<ObjRef>],
-    ) -> Rc<[Option<ObjRef>]> {
-        if let Some(mut spare) = spare
-            && spare.len() == values.len()
-            && let Some(slots) = Rc::get_mut(&mut spare)
-        {
-            slots.copy_from_slice(values);
-            return spare;
+    pub(crate) fn entry_arguments(&mut self, values: &[Option<ObjRef>]) -> Rc<[Option<ObjRef>]> {
+        match self.activity.spare_arguments.reuse(values) {
+            Some(reused) => reused,
+            None => self.shared_arguments(values),
         }
-        self.shared_arguments(values)
+    }
+}
+
+/// The argument lists of ended activations, by length, kept for the next
+/// activations entered with as many arguments. Repeated calls with a kept
+/// length can reuse a list regardless of calls with other lengths in between.
+#[derive(Default)]
+struct SpareArguments([Vec<Rc<[Option<ObjRef>]>>; SpareArguments::LENGTHS]);
+
+impl SpareArguments {
+    /// How many lengths have a place, from one argument up.
+    const LENGTHS: usize = 4;
+    /// How many lists of one length are kept, so that calls nested in one
+    /// another reuse theirs too.
+    const KEPT: usize = 4;
+
+    #[inline]
+    fn of_length(&mut self, length: usize) -> Option<&mut Vec<Rc<[Option<ObjRef>]>>> {
+        self.0.get_mut(length.wrapping_sub(1))
+    }
+
+    /// Keeps `arguments` whose activation has ended. The call's own convention
+    /// may still share the list for a moment; [`SpareArguments::reuse`] only
+    /// overwrites a uniquely owned list.
+    #[inline]
+    fn keep(&mut self, arguments: Rc<[Option<ObjRef>]>) {
+        if let Some(lists) = self.of_length(arguments.len())
+            && lists.len() < Self::KEPT
+        {
+            lists.push(arguments);
+        }
+    }
+
+    /// `values` in the list kept last of their length, unless something else
+    /// holds that one: it is given up then.
+    #[inline]
+    fn reuse(&mut self, values: &[Option<ObjRef>]) -> Option<Rc<[Option<ObjRef>]>> {
+        let mut list = self.of_length(values.len())?.pop()?;
+        Rc::get_mut(&mut list)?.copy_from_slice(values);
+        #[cfg(test)]
+        dispatch::count_reused_arguments();
+        Some(list)
     }
 }
 
@@ -3053,8 +3086,7 @@ impl Interp {
             security_armed: false,
             unasked_run: false,
             options_armed: false,
-            plans: NameMap::default(),
-            last_plan: None,
+            plans: plan::Plans::default(),
             deadline: None,
             clause_countdown: crate::clause::Deadline::CLAUSES_PER_CHECK,
             #[cfg(test)]
@@ -4283,7 +4315,6 @@ impl Interp {
             unasked_run: _,
             options_armed: _,
             plans: _,
-            last_plan: _,
             deadline: _,
             clause_countdown: _,
             #[cfg(test)]
@@ -4797,14 +4828,7 @@ impl Interp {
     fn prune_program_rows(&mut self, freed: &[ProgramId]) {
         let freed: rustc_hash::FxHashSet<ProgramId> = freed.iter().copied().collect();
         let dead = |program: &ProgramId| freed.contains(program);
-        self.plans.retain(|key, _| !dead(&key.program));
-        if self
-            .last_plan
-            .as_ref()
-            .is_some_and(|(key, _)| dead(&key.program))
-        {
-            self.last_plan = None;
-        }
+        self.plans.drop_programs(dead);
         let mut interned = Vec::new();
         let mut pinned = Vec::new();
         let mut holds = 0;
