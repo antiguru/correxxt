@@ -172,8 +172,8 @@ pub use rxapi_client::use_api_service;
 pub mod capi;
 mod classic;
 pub mod embedding;
-pub mod session;
 mod exits;
+pub mod session;
 
 // What a command line supplies to a top-level program: the one argument string
 // it can carry, how a list of words becomes that string, and where `.input`
