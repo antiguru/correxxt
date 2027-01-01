@@ -6,6 +6,14 @@ use super::{
     Annotated, BehaviourId, Body, ClassPackage, EnvScope, Failure, Interp, Loud, NativeObject,
     ObjRef, Package, ProgramId, default_object_name, env_seam, hash, package_root_key,
 };
+use std::sync::Arc;
+
+/// Uppercase directly in the buffer the package tables will keep.
+fn class_key(name: &[u8]) -> Arc<[u8]> {
+    let mut key: Arc<[u8]> = name.into();
+    Arc::make_mut(&mut key).make_ascii_uppercase();
+    key
+}
 
 impl Interp {
     /// Records the package a `::CLASS` directive's class belongs to.
@@ -40,11 +48,8 @@ impl Interp {
     ) -> Result<(), Failure> {
         self.invalidate_rexx_class_cache();
         let data = self.program_fields_mut(program)?;
-        data.classes.insert(name.to_ascii_uppercase().into(), class);
-        if public {
-            data.public_classes
-                .insert(name.to_ascii_uppercase().into(), class);
-        }
+        let name = class_key(name);
+        data.install_class(Arc::clone(&name), class, public);
         // The REXX package's own tables hold a class of the interpreter's own
         // library too, the first library program's declaration of a name
         // standing.
@@ -56,13 +61,9 @@ impl Interp {
         let Some(data) = self.package_data_mut(rexx) else {
             return Ok(());
         };
-        data.classes
-            .entry(name.to_ascii_uppercase().into())
-            .or_insert(class);
+        data.classes.entry(Arc::clone(&name)).or_insert(class);
         if public {
-            data.public_classes
-                .entry(name.to_ascii_uppercase().into())
-                .or_insert(class);
+            data.public_classes.entry(name).or_insert(class);
         }
         Ok(())
     }
@@ -113,11 +114,7 @@ impl Interp {
         let Some(data) = self.package_data_mut(package) else {
             return;
         };
-        data.classes.insert(name.to_ascii_uppercase().into(), class);
-        if public {
-            data.public_classes
-                .insert(name.to_ascii_uppercase().into(), class);
-        }
+        data.install_class(class_key(name), class, public);
     }
 
     /// The package object `class~package` answers, or `.nil` for a class that
@@ -979,7 +976,7 @@ impl Interp {
             &data.classes
         }
         .iter()
-        .map(|(name, class)| (name.clone(), *class))
+        .map(|(name, class)| (Box::from(name.as_ref()), *class))
         .collect();
         if data.program.is_some() {
             return own;
