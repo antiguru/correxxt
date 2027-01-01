@@ -77,12 +77,49 @@ pub fn routine(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
     }
     let function = parse_macro_input!(item as ItemFn);
-    expand(&function, native)
+    expand(
+        &function,
+        if native { Kind::Routine } else { Kind::Session },
+    )
+    .unwrap_or_else(Error::into_compile_error)
+    .into()
+}
+
+/// Export a method with a first parameter of type `&mut T`, where
+/// `T: correxxt_api::method::State`. Use `#[method(init)]` on a function
+/// returning the initial `T` without a receiver.
+///
+/// ```compile_fail
+/// #[correxxt_macros::method]
+/// fn bad() {}
+/// ```
+#[proc_macro_attribute]
+pub fn method(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let kind = if attr.is_empty() {
+        Kind::Method
+    } else {
+        let mode = parse_macro_input!(attr as syn::Ident);
+        if mode != "init" {
+            return Error::new_spanned(mode, "expected init")
+                .into_compile_error()
+                .into();
+        }
+        Kind::Init
+    };
+    let function = parse_macro_input!(item as ItemFn);
+    expand(&function, kind)
         .unwrap_or_else(Error::into_compile_error)
         .into()
 }
 
-fn expand(function: &ItemFn, native: bool) -> syn::Result<Tokens> {
+enum Kind {
+    Session,
+    Routine,
+    Init,
+    Method,
+}
+
+fn expand(function: &ItemFn, kind: Kind) -> syn::Result<Tokens> {
     let sig = &function.sig;
     if sig.asyncness.is_some()
         || !matches!(sig.safety, Safety::Default)
@@ -100,35 +137,80 @@ fn expand(function: &ItemFn, native: bool) -> syn::Result<Tokens> {
     let name = &sig.ident;
     let visible = &function.vis;
     let external = LitByteStr::new(name.unraw().to_string().as_bytes(), name.span());
-    let args: Vec<_> = (0..sig.inputs.len())
+    let is_method = matches!(kind, Kind::Method);
+    if is_method
+        && !matches!(sig.inputs.first(), Some(syn::FnArg::Typed(param))
+        if matches!(param.ty.as_ref(), syn::Type::Reference(ty) if ty.mutability.is_some()))
+    {
+        return Err(Error::new_spanned(
+            sig,
+            "expected &mut T as the first method parameter",
+        ));
+    }
+    let args: Vec<_> = (usize::from(is_method)..sig.inputs.len())
         .map(|n| format_ident!("arg{n}"))
         .collect();
     let mutable = (!args.is_empty()).then(|| quote!(mut));
-    let api = if native {
-        quote!(::correxxt_api::routine)
-    } else {
+    let api = if matches!(kind, Kind::Session) {
         quote!(::correxxt::session::routine)
+    } else {
+        quote!(::correxxt_api::routine)
     };
-    let call = quote! {
+    let read = quote! {
         #(let #args = arguments.take()?;)*
         arguments.finish()?;
+    };
+    let call = quote! {
+        #read
         #api::IntoRexx::into_rexx(super::#name(#(#args),*))
     };
-    let adapter = if native {
-        let name_literal = native_name(name)?;
-        quote! {
-            /// A package table entry for the function of the same name.
-            pub struct Entry;
-            impl #api::Routine for Entry {
-                const NAME: &'static ::std::ffi::CStr = #name_literal;
-                fn call(#mutable arguments: #api::Arguments<'_>) -> #api::Answer { #call }
+    let adapter = match kind {
+        Kind::Method | Kind::Init => {
+            let name_literal = native_name(name)?;
+            let action = if is_method {
+                quote! {
+                    ::correxxt_api::method::update(state, |receiver| {
+                        #api::IntoRexx::into_rexx(super::#name(receiver, #(#args),*))
+                    })
+                }
+            } else {
+                quote! {
+                    *state = Some(::correxxt_api::method::State::encode(super::#name(#(#args),*))?);
+                    Ok(None)
+                }
+            };
+            quote! {
+                /// A native method with state in the receiver's class scope.
+                pub struct Entry;
+                impl ::correxxt_api::method::Method for Entry {
+                    const NAME: &'static ::std::ffi::CStr = #name_literal;
+                    fn call(
+                        state: &mut ::std::option::Option<::std::vec::Vec<u8>>,
+                        #mutable arguments: #api::Arguments<'_>,
+                    ) -> #api::Answer {
+                        #read
+                        #action
+                    }
+                }
             }
         }
-    } else {
-        quote! {
-            /// Install this routine in one interpreter.
-            pub fn register(session: &mut ::correxxt::session::Session) {
-                session.register_routine(#external, |#mutable arguments| { #call });
+        Kind::Routine => {
+            let name_literal = native_name(name)?;
+            quote! {
+                /// A package table entry for the function of the same name.
+                pub struct Entry;
+                impl #api::Routine for Entry {
+                    const NAME: &'static ::std::ffi::CStr = #name_literal;
+                    fn call(#mutable arguments: #api::Arguments<'_>) -> #api::Answer { #call }
+                }
+            }
+        }
+        Kind::Session => {
+            quote! {
+                /// Install this routine in one interpreter.
+                pub fn register(session: &mut ::correxxt::session::Session) {
+                    session.register_routine(#external, |#mutable arguments| { #call });
+                }
             }
         }
     };
