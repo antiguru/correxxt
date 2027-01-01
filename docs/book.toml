@@ -1,0 +1,11 @@
+[book]
+title = "The correxxt documentation"
+language = "en"
+src = "."
+
+[build]
+build-dir = "../target/docs-book"
+create-missing = false
+
+[preprocessor.repo-docs]
+command = "mdbook-repo-docs"

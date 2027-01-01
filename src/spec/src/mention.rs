@@ -243,7 +243,7 @@ fn bytes_count(bytes: &[u8], c: u8) -> usize {
     bytes.iter().filter(|b| **b == c).count()
 }
 
-fn run_length(bytes: &[u8], at: usize, c: u8) -> usize {
+pub(crate) fn run_length(bytes: &[u8], at: usize, c: u8) -> usize {
     bytes
         .get(at..)
         .map_or(0, |rest| rest.iter().take_while(|b| **b == c).count())
@@ -251,7 +251,7 @@ fn run_length(bytes: &[u8], at: usize, c: u8) -> usize {
 
 /// The index after the first run of exactly `len` backticks at or after
 /// `from`, which closes a code span opened by such a run.
-fn closing_run(bytes: &[u8], from: usize, len: usize) -> Option<usize> {
+pub(crate) fn closing_run(bytes: &[u8], from: usize, len: usize) -> Option<usize> {
     let mut i = from;
     while i < bytes.len() {
         if bytes.get(i) == Some(&b'`') {
@@ -269,7 +269,7 @@ fn closing_run(bytes: &[u8], from: usize, len: usize) -> Option<usize> {
 
 /// The index of the `)` that ends a link target starting at `from`, nested
 /// parentheses counted; the paragraph's end when there is none.
-fn link_end(bytes: &[u8], from: usize) -> usize {
+pub(crate) fn link_end(bytes: &[u8], from: usize) -> usize {
     let mut depth = 0usize;
     let mut i = from;
     while let Some(&b) = bytes.get(i) {

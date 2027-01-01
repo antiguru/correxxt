@@ -1,9 +1,10 @@
 name: "Deploy documentation"
 # Builds the language specification (spec/, an mdBook), the API
 # documentation of the workspace's published libraries (rustdoc), the C and
-# C++ API reference of the headers in include/ (Doxygen) and the interactive
-# tutorial with the playground (tutorial/), and publishes them to the gh-pages
-# branch under `spec/`, `api/`, `capi/` and `tutorial/`, one directory per
+# C++ API reference of the headers in include/ (Doxygen), the pages under docs/
+# (an mdBook too) and the interactive tutorial with the playground (tutorial/),
+# and publishes them to the gh-pages branch under `spec/`, `api/`, `capi/`,
+# `docs/` and `tutorial/`, one directory per
 # version: `<doc>/main/` for every push to main, `<doc>/<tag>/` for every `v*`
 # tag. The deploy starts from the published branch, deletes the directories of
 # its own version and writes them afresh, so a page for an item that is gone
@@ -12,7 +13,7 @@ name: "Deploy documentation"
 # `versions.json` lists the version directories it has, which is not the same
 # list for all, since tags deployed before a document was added have no
 # directory of it; the book's version picker reads `spec/versions.json`.
-# `spec/index.html`, `api/index.html`, `capi/index.html` and
+# `spec/index.html`, `api/index.html`, `capi/index.html`, `docs/index.html` and
 # `tutorial/index.html` redirect to that document's newest tag, or to `main/`
 # while it has none, and `playground/index.html` to the tutorial's playground
 # with the program that its address names. Other documents get
@@ -59,9 +60,10 @@ jobs:
           curl -sSL "https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
             | tar -xz -C "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Build the preprocessor
+      - name: Build the preprocessors
         run: |
-          cargo build --locked --release -p correxxt-spec --bin mdbook-rexx-spec
+          cargo build --locked --release -p correxxt-spec --bin mdbook-rexx-spec \
+            --bin mdbook-repo-docs
           echo "$PWD/target/release" >> "$GITHUB_PATH"
       - name: Name the version
         id: version
@@ -80,9 +82,19 @@ jobs:
           if git fetch --depth=1 origin gh-pages 2>/dev/null; then
             git archive FETCH_HEAD | tar -x -C "$site"
           fi
-          rm -rf "$site/spec/$VERSION" "$site/api/$VERSION" "$site/capi/$VERSION"
+          rm -rf "$site/spec/$VERSION" "$site/api/$VERSION" "$site/capi/$VERSION" \
+            "$site/docs/$VERSION"
       - name: Build the book
         run: mdbook build spec -d "$RUNNER_TEMP/site/spec/${{ steps.version.outputs.name }}"
+      - name: Build the book of docs/
+        env:
+          DOCS_VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          mdbook build docs -d "$RUNNER_TEMP/site/docs/$DOCS_VERSION"
+          # mdBook copies every file that is no page, and the pages link to those on GitHub.
+          git ls-files -z docs ':!docs/*.md' | cut -z -d/ -f2- \
+            | (cd "$RUNNER_TEMP/site/docs/$DOCS_VERSION" && xargs -0 rm -f)
+          find "$RUNNER_TEMP/site/docs/$DOCS_VERSION" -type d -empty -delete
       - name: The wasm-bindgen version the highlighter is built with
         # As the `wasm` job of `test.yml` reads it: the tool refuses a module from another version.
         id: bindgen
@@ -163,7 +175,7 @@ jobs:
           site="$RUNNER_TEMP/site"
           # Each document's versions are the directories it has: main first, then tags newest
           # first by version order.
-          for doc in spec api capi tutorial; do
+          for doc in spec api capi docs tutorial; do
             all=$(find "$site/$doc" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -u)
             { printf '%s\n' "$all" | grep -x main || true
               printf '%s\n' "$all" | grep -vx main | sort -rV || true
@@ -183,6 +195,7 @@ jobs:
           redirect "$site/spec/index.html" "The correxxt Language Specification" "$(latest spec)"
           redirect "$site/api/index.html" "correxxt API documentation" "$(latest api)"
           redirect "$site/capi/index.html" "correxxt C and C++ API reference" "$(latest capi)"
+          redirect "$site/docs/index.html" "The correxxt documentation" "$(latest docs)"
           redirect "$site/tutorial/index.html" "correxxt tutorial" "$(latest tutorial)"
           # A script leads to the playground, since a refresh would drop the program after `#`.
           mkdir -p "$site/playground"
@@ -207,6 +220,7 @@ jobs:
           <ul>
           <li><a href="tutorial/">correxxt tutorial, in the browser</a></li>
           <li><a href="playground/">correxxt playground, for programs of your own</a></li>
+          <li><a href="docs/">User guide and developer documentation</a></li>
           <li><a href="spec/">The correxxt Language Specification</a></li>
           <li><a href="api/">correxxt API documentation</a></li>
           <li><a href="capi/">correxxt C and C++ API reference</a></li>
@@ -215,7 +229,7 @@ jobs:
           EOF
           touch "$site/.nojekyll"
           cat "$site/spec/versions.json" "$site/api/versions.json" "$site/capi/versions.json" \
-            "$site/tutorial/versions.json"
+            "$site/docs/versions.json" "$site/tutorial/versions.json"
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
