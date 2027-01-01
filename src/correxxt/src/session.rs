@@ -317,9 +317,65 @@ impl Drop for Session {
     }
 }
 
+/// A host function called at the scripting exit, after Rexx's own search.
+/// Omissions, .nil, and bytes stay distinct. Other objects fail the call:
+/// converting them to a string could run a method behind the host's back.
+pub type HostFunction =
+    dyn Fn(&[Option<Scalar>]) -> Result<Option<Scalar>, HostError> + Send + Sync;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Scalar {
+    Nil,
+    Bytes(Vec<u8>),
+}
+
+/// The handler failed. Rexx sees the same condition as for a failing
+/// external routine.
+#[derive(Debug)]
+pub struct HostError;
+
+impl Session {
+    /// Register a fallback for an unresolved routine. A later registration
+    /// under the same name replaces it.
+    pub fn register(&mut self, name: &[u8], function: Box<HostFunction>) {
+        self.interp.register_host_function(name, function);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scripting_exit_calls_the_host_only_after_rexx_lookup() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let mut rx = Session::new().unwrap();
+        let count = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&count);
+        rx.register(
+            b"localHost",
+            Box::new(move |args| {
+                seen.fetch_add(1, Ordering::Relaxed);
+                assert_eq!(
+                    args,
+                    &[None, Some(Scalar::Nil), Some(Scalar::Bytes(vec![0, 255]))]
+                );
+                Ok(args[2].clone())
+            }),
+        );
+        rx.run(b"call localhost; exit; localhost: return", &[])
+            .unwrap();
+        assert_eq!(count.load(Ordering::Relaxed), 0);
+        let returned = rx.run(b"return localhost(,.nil,'00ff'x)", &[]).unwrap();
+        assert!(matches!(returned, Some(Value::Bytes(bytes)) if bytes == [0,255]));
+        assert_eq!(count.load(Ordering::Relaxed), 1);
+        rx.register(b"LOCALHOST", Box::new(|_| Err(HostError)));
+        assert!(matches!(
+            rx.run(b"call localhost", &[]),
+            Err(Error::Condition { .. })
+        ));
+    }
 
     #[test]
     fn retain_across_calls() {

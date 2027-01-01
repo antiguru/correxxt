@@ -13,6 +13,18 @@ const rx = await loadCorrexxt({
   stdout: text => output.push(text),
 });
 const other = await loadCorrexxt({ module });
+rx.register("greet", name => `Hello ${name}!`);
+assert.equal(rx.runRexx("return greet('Ada')"), "Hello Ada!");
+rx.register("greet", (...args) => {
+  assert.deepEqual(args, [undefined, null, Uint8Array.of(255)]);
+  return args[2];
+});
+assert.deepEqual(rx.runRexx("return greet(,.nil,'ff'x)"), Uint8Array.of(255));
+rx.register("fail", () => { throw new Error("oops"); });
+assert.throws(() => rx.runRexx("return fail()"), RexxError);
+assert.throws(() => other.runRexx("return greet()"), RexxError);
+rx.register("nested", () => rx.runRexx("return 2"));
+assert.throws(() => rx.runRexx("return nested()"), RexxError);
 assert.equal(rx.runRexx("parse pull line; return line"), "typed line");
 const square = rx.newRoutine("square", "use arg n; return n*n");
 assert.equal(square(12), "144");

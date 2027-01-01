@@ -16,10 +16,13 @@ use crate::activation::{CallType, Entry, TraceEntry};
 use crate::capi::Registry;
 use crate::command::{CommandOutcome, ReturnStatus, Supplied, whole_value};
 use crate::error::Raised;
+use crate::session::{HostFunction, Scalar};
 use crate::{Failure, Interp};
+use std::sync::Arc;
 
 /// The exits one interpreter has installed, by function code.
 pub(crate) struct Exits {
+    functions: rustc_hash::FxHashMap<Vec<u8>, Arc<HostFunction>>,
     handlers: [Option<ExitHandler>; exit_code::COUNT],
     /// The interpreter is an embedding instance, whose own root program runs no
     /// initialization or termination exit: only the programs it is asked to call do.
@@ -53,6 +56,7 @@ impl Interp {
         instance: bool,
     ) {
         let mut exits = Exits {
+            functions: Default::default(),
             handlers: [None; exit_code::COUNT],
             instance,
         };
@@ -182,6 +186,43 @@ impl Interp {
         Ok(None)
     }
 
+    pub(crate) fn register_host_function(&mut self, name: &[u8], function: Box<HostFunction>) {
+        let exits = self.exits.get_or_insert_with(|| {
+            Box::new(Exits {
+                handlers: [None; exit_code::COUNT],
+                instance: true,
+                functions: Default::default(),
+            })
+        });
+        exits
+            .functions
+            .insert(name.to_ascii_uppercase(), Arc::from(function));
+    }
+
+    fn call_host_function(
+        &mut self,
+        name: &[u8],
+        function: &HostFunction,
+        arguments: &[Option<ObjRef>],
+    ) -> Result<Option<ObjRef>, Failure> {
+        let mut values = Vec::with_capacity(arguments.len());
+        for item in arguments {
+            values.push(match item {
+                None => None,
+                Some(value) if *value == ObjRef::NIL => Some(Scalar::Nil),
+                Some(value) if correxxt_api::callbacks::Surface::is_string(self, *value) => {
+                    Some(Scalar::Bytes(self.to_text(*value).into_owned()))
+                }
+                _ => return Err(Raised::routine_failed(name).into()),
+            });
+        }
+        let value = function(&values).map_err(|_| Raised::routine_failed(name))?;
+        Ok(value.map(|value| match value {
+            Scalar::Nil => ObjRef::NIL,
+            Scalar::Bytes(bytes) => self.text(&bytes),
+        }))
+    }
+
     /// The scripting function exit, the last step before 43.1.
     pub(crate) fn scripting_exit(
         &mut self,
@@ -190,6 +231,16 @@ impl Interp {
         arguments: &[Option<ObjRef>],
     ) -> Result<Option<Option<ObjRef>>, Failure> {
         let subroutine = call_type != CallType::Function;
+        if let Some(function) = self
+            .exits
+            .as_ref()
+            .filter(|exits| !exits.functions.is_empty())
+            .and_then(|exits| exits.functions.get(&name.to_ascii_uppercase()))
+            .cloned()
+        {
+            let value = self.call_host_function(name, &*function, arguments)?;
+            return function_answer(name, subroutine, 0, value).map(Some);
+        }
         let request = ExitRequest::ObjectFunction {
             scripting: true,
             name,
