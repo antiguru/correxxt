@@ -1539,13 +1539,19 @@ impl Interp {
     /// [`Interp::frames`], innermost first: the innermost method, else the
     /// outermost program. The instance root an embedding's host calls run on
     /// stands for ooRexx's native base, which owns no table, so the lowest
-    /// activation above it owns one instead: each `CallProgram`,
+    /// activation above it owns one instead. The native base of an attached
+    /// thread likewise owns no table. Each `CallProgram`,
     /// `CallRoutine` or `LoadPackage` of the host starts with a table of its
     /// own, as in ooRexx, where two `CallProgram`s in a row each read a file
     /// from its start.
     fn stream_owner(&self) -> Option<usize> {
         let mut program = None;
         let mut lowest = None;
+        let native_base = self
+            .activity
+            .native_handles
+            .first()
+            .is_some_and(|frame| frame.base);
         for (at, frame) in self.frames().enumerate() {
             if self.is_instance_root(frame.program_id) {
                 return lowest;
@@ -1557,7 +1563,7 @@ impl Interp {
                 Entry::InternalCall | Entry::Routine => {}
             }
         }
-        program
+        if native_base { lowest } else { program }
     }
 
     /// Whether every activation from depth `from` of [`Interp::frames`] out

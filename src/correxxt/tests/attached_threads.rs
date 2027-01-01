@@ -2366,6 +2366,25 @@ fn an_idle_embedding_instance_has_no_pool_worker() {
     );
 }
 
+/// An embedding root has no stream table of its own. A guest routine's
+/// external call shares the routine's stream table, but consecutive calls
+/// from the host begin with fresh read positions.
+#[test]
+fn host_routines_share_streams_with_their_callees_but_not_other_host_calls() {
+    let ours = run_driver("hoststreams", &[]);
+    assert_eq!(
+        ours,
+        (
+            "first second\nfirst second\nattached first second\nattached first second\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("hoststreams", &[], SECONDS), ours);
+    }
+}
+
 /// An embedding host's program waits on an event semaphore that only a thread of the host posts,
 /// after it attaches: the host holds the instance, so the wait is not refused, and the routine
 /// answers once the thread has posted.
