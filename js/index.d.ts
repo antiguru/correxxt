@@ -10,7 +10,13 @@ export interface RexxObject {
 export interface Routine extends RexxObject {
   (...args: Argument[]): Value;
 }
+export interface Members {
+  read?: string[];
+  write?: string[];
+  call?: string[];
+}
 export interface Session {
+  expose(name: string, target: object, members: Members): () => void;
   register(name: string, callback: (...args: (Text | null | undefined)[]) => Text | number | bigint | boolean | null | undefined | void): void;
   runRexx(source: Text, ...args: Argument[]): Value;
   newRoutine(name: string, source: Text): Routine;

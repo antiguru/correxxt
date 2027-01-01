@@ -238,3 +238,64 @@ try {
 } finally {
   Atomics.wait = originalWait;
 }
+
+// JS.CLS runs in the same in-memory filesystem as the caller's program.
+const bridge = await loadCorrexxt({ module });
+const run = source => bridge.runRexx(source + "\n::requires '/JS.CLS'");
+const counter = {
+  total: 1, secret: 9,
+  add(n) { this.total = Number(this.total) + Number(n); return this.total; },
+  echo(...args) { return args[0]; },
+  hidden() { return { secret: 1 }; },
+  check(...args) {
+    assert.deepEqual(args, ["001", null, undefined, Uint8Array.of(255), ""]);
+    return true;
+  },
+  get broken() { throw new Error("broken"); },
+};
+const access = { read: ["total", "broken"], write: ["total"], call: ["add", "echo", "hidden", "check"] };
+const revoke = bridge.expose("counter", counter, access);
+for (const name of ["jsReference", "jsInvoke"]) {
+  assert.throws(() => bridge.register(name.toLowerCase(), () => "wrong"), /reserved/);
+}
+assert.throws(() => bridge.expose("counter", {}, {}), /already exposed/);
+assert.throws(() => bridge.expose("alias", counter, {}), /already exposed/);
+assert.throws(() => bridge.expose("badTarget", null, {}), /expected a name and an object/);
+assert.throws(() => bridge.expose("badTarget", 1, {}), /expected a name and an object/);
+assert.throws(() => bridge.expose("badList", {}, { read: "value" }), /expected a list/);
+bridge.expose("fixed", Object.freeze({ n: 1 }), { write: ["n"] });
+assert.throws(() => run("return .js~object('fixed')~set('n', 2)"), e =>
+  e instanceof RexxError && e.major === 40 && e.minor === 1);
+assert.throws(() => run("return .js~object('counter')~call('echo', .array~new)"), e =>
+  e instanceof RexxError && e.major === 93 && e.minor === 900);
+bridge.runRexx("call directory '/tmp'");
+const override = await loadCorrexxt({ module, files: { "/JS.CLS": "::routine customBridge public\n return 'custom'" } });
+assert.equal(override.runRexx("return customBridge()\n::requires '/JS.CLS'"), "custom");
+override.destroy();
+
+access.read.push("secret");
+const first = run("return .js~object('counter')");
+const second = run("return .js~object('counter')");
+assert.equal(first.call("add", 2), "3");
+assert.equal(second.get("total"), "3");
+second.set("total", "007");
+assert.equal(counter.total, "007");
+assert.equal(first.call("check", "001", null, undefined, Uint8Array.of(255), ""), "1");
+assert.deepEqual(first.call("echo", Uint8Array.of(255)), Uint8Array.of(255));
+assert.equal(first.call("echo", second).get("total"), "007");
+for (const name of ["secret", "constructor", "broken", "add"]) {
+  assert.throws(() => first.get(name), RexxError);
+}
+assert.throws(() => first.call("hidden"), RexxError);
+assert.throws(() => run("return jsInvoke(1,'get','secret','')"), RexxError);
+assert.throws(() => bridge.expose("bad", {}, { read: ["__proto__"] }), TypeError);
+assert.throws(() => run("return .js~object('globalThis')"), RexxError);
+assert.equal(first.call("add", 2), "9");
+revoke();
+bridge.expose("counter", counter, access);
+revoke();
+assert.throws(() => second.get("total"), RexxError);
+assert.equal(run("return .js~object('counter')~get('total')"), "9");
+bridge.destroy();
+assert.throws(() => first.get("total"), /released/);
+assert.throws(() => bridge.expose("test", {}, {}), /closed/);

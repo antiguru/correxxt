@@ -1,4 +1,6 @@
 import { Wasi } from "./wasi.js";
+import { objectTable } from "./objects.js";
+import source from "./classes.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -113,7 +115,7 @@ export async function loadCorrexxt({
   }
   const wasi = new Wasi({
     devices: { correxxt: device },
-    args: ["correxxt"], env, files,
+    args: ["correxxt"], env, files: { "/JS.CLS": source, ...files },
     sleep: blockingSleep(),
     readInput() {
       const chunk = input;
@@ -236,13 +238,28 @@ export async function loadCorrexxt({
     if (busy) throw new Error("recursive entry into a Rexx session");
     try { invoke(7); } finally {
       callbacks.clear();
+      objects.clear();
       wasm = null;
       wasi.memory = null;
     }
   }
   invoke(0);
+  const objects = objectTable(decode);
+  register("jsReference", objects.reference);
+  register("jsInvoke", objects.invoke);
+  const reserved = new Set(["JSREFERENCE", "JSINVOKE"]);
+  function registerPublic(name, callback) {
+    if (typeof name === "string" && reserved.has(name.toUpperCase())) {
+      throw new TypeError("reserved JS bridge routine");
+    }
+    return register(name, callback);
+  }
   return {
-    register,
+    register: registerPublic,
+    expose(name, target, members) {
+      if (!wasm) throw new Error("closed Rexx session");
+      return objects.expose(name, target, members);
+    },
     runRexx: (source, ...args) => invoke(1, 0, source, args),
     newRoutine: (name, source) => invoke(2, 0, name, [bytes(source)]),
     callProgram: (path, ...args) => invoke(5, 0, path, args),

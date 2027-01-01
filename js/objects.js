@@ -1,0 +1,96 @@
+const forbidden = new Set(["__proto__", "prototype", "constructor"]);
+
+function members(names = []) {
+  if (!Array.isArray(names)) throw new TypeError("expected a list of member names");
+  for (const name of names) {
+    if (typeof name !== "string" || !name || forbidden.has(name)) {
+      throw new TypeError("invalid exposed member");
+    }
+  }
+  return new Set(names);
+}
+
+// A handle is an index, not authority. Even a direct device request can
+// reach only objects and operations the host exposed to this session.
+export function objectTable(decode) {
+  const byName = new Map();
+  const byId = new Map();
+  const byObject = new Map();
+  let next = 1;
+
+  function expose(name, target, { read, write, call } = {}) {
+    if (typeof name !== "string" || !name || typeof target !== "object" || target === null) {
+      throw new TypeError("expected a name and an object");
+    }
+    if (byName.has(name) || byObject.has(target)) throw new Error("already exposed");
+    const id = String(next++);
+    byId.set(id, {
+      target, get: members(read), set: members(write), call: members(call),
+    });
+    byName.set(name, id);
+    byObject.set(target, id);
+    return () => {
+      if (!byId.delete(id)) return;
+      byName.delete(name);
+      byObject.delete(target);
+    };
+  }
+
+  function reference(name) {
+    const id = byName.get(name);
+    if (!id) throw new Error("unknown JS object");
+    return id;
+  }
+
+  function entry(id) {
+    const item = byId.get(id);
+    if (!item) throw new Error("released JS object");
+    return item;
+  }
+
+  function unpack(arg) {
+    if (arg === "N") return null;
+    if (arg === "U") return undefined;
+    if (arg.startsWith("O")) return entry(arg.slice(1)).target;
+    if (!/^S(?:[0-9A-F]{2})*$/.test(arg)) throw new TypeError("invalid JS argument");
+    const bytes = new Uint8Array((arg.length - 1) / 2);
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = parseInt(arg.slice(1 + 2 * i, 3 + 2 * i), 16);
+    }
+    return decode(bytes);
+  }
+
+  function pack(value) {
+    if (value == null) return null;
+    if (byObject.has(value)) return "O" + byObject.get(value);
+    if (typeof value === "boolean") return value ? "S1" : "S0";
+    if (["string", "number", "bigint"].includes(typeof value)) return "S" + value;
+    if (value instanceof Uint8Array) {
+      const result = new Uint8Array(value.length + 1);
+      result[0] = 83; // S
+      result.set(value, 1);
+      return result;
+    }
+    throw new TypeError("unexposed JS result");
+  }
+
+  function invoke(id, op, name, list) {
+    const item = entry(id);
+    if (!["get", "set", "call"].includes(op) || !item[op].has(name)) {
+      throw new TypeError("member not exposed");
+    }
+    const args = list === "" ? [] : list.split(",").map(unpack);
+    const { target } = item;
+    if (op === "call") return pack(Reflect.apply(Reflect.get(target, name), target, args));
+    if (op === "get" && !args.length) return pack(Reflect.get(target, name));
+    if (op === "set" && args.length === 1 && Reflect.set(target, name, args[0])) return null;
+    throw new TypeError("invalid JS operation");
+  }
+
+  function clear() {
+    byName.clear();
+    byObject.clear();
+    byId.clear();
+  }
+  return { expose, reference, invoke, clear };
+}

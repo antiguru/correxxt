@@ -1,0 +1,45 @@
+/* The host chooses which objects and members this session may use. */
+::class JS public
+::method object class
+  use strict arg name
+  return .JSObject~new(jsReference(name))
+
+::class JSObject
+::attribute handle get
+::method init
+  expose handle
+  use strict arg handle
+
+::method get
+  use strict arg name
+  return self~invoke("get", name, .array~new)
+
+::method set
+  use strict arg name, value
+  return self~invoke("set", name, .array~of(value))
+
+::method call
+  use strict arg name, ...
+  return self~invoke("call", name, arg(2, "A"))
+
+-- A scripting exit takes scalars. Keep holes, .nil, references and byte
+-- strings distinct in the argument list, including an empty last string.
+::method invoke private
+  expose handle
+  use strict arg op, name, args
+  list = ""
+  do i = 1 to args~size
+    if i > 1 then list ||= ","
+    value = args[i]
+    select
+      when \args~hasIndex(i) then list ||= "U"
+      when value == .nil then list ||= "N"
+      when value~isA(.JSObject) then list ||= "O" || value~handle
+      when value~isA(.String) then list ||= "S" || value~c2x
+      otherwise raise syntax 93.900 array("Expected a scalar or JS object")
+    end
+  end
+  result = jsInvoke(handle, op, name, list)
+  if result == .nil then return .nil
+  if result~left(1) == "O" then return .JSObject~new(result~substr(2))
+  return result~substr(2)
