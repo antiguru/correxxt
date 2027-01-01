@@ -13,10 +13,14 @@ If the program returns an object you want to use later, keep the interpreter ali
 a [Rust session](#rust), a [JavaScript session](#javascript) or a
 [C++ interpreter instance](#c-interpreter-instance).
 
-The three hosts below run the same Rexx routine. It calls a function named `guest`
-that the host supplies and returns an array of greetings. After the routine has
-returned, the host sends the array the message `AT` with the index `1`.
-Each host prints `Hello, Ada`.
+A Rexx method can [handle a button click](#handle-a-button-click-in-rexx) and update
+the page. A script you run with `rexx` can [load a Rust library](#load-a-rust-package-from-rexx)
+without a separate host program.
+
+The Rust, JavaScript and C++ hosts below run the same Rexx routine. It calls a
+function named `guest` that the host supplies and returns an array of greetings.
+The host then sends the array the message `AT` with the index `1` and prints
+`Hello, Ada`.
 
 ```rexx
 return .array~of('Hello,' guest())
@@ -161,12 +165,65 @@ that can be reconstructed on each call.
 
 ### Load a Rust package from Rexx
 
-Build a native Rust library with `crate-type = ["cdylib"]` in the `[lib]`
-section of Cargo.toml. Add `correxxt-api` and `correxxt-macros` as dependencies.
-Use `library` on one package in the crate. For example, change the attribute
-on `Demo` above to `#[rexx::package(library, routines(rxbytesdemo))]`.
-The library exports `RexxGetPackage` and uses the interpreter's context tables.
-It can run under either correxxt or ooRexx.
+Use `::requires` to load Rust routines from a script. For example, build a
+library called `greetings` that exports one routine, `rxgreet`. Create the crate
+beside a checkout named `correxxt`. Start in their parent directory.
+
+```sh
+cargo new --lib greetings
+cd greetings
+```
+
+Replace the empty `[dependencies]` section in `Cargo.toml` with these two sections.
+
+```toml
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+correxxt-api = { path = "../correxxt/src/api" }
+correxxt-macros = { path = "../correxxt/src/macros" }
+```
+
+Save this code as `src/lib.rs`.
+
+```rust
+use correxxt_macros as rexx;
+
+#[rexx::routine(native)]
+fn rxgreet(name: String) -> String {
+    format!("Hello, {name}")
+}
+
+#[rexx::package(library, routines(rxgreet))]
+pub struct Greetings;
+```
+
+`routine(native)` adapts the function for a package table. The `library` option
+on `package` exports that table through `RexxGetPackage`. Use it once per library.
+The library uses the calling interpreter's context tables, so the same binary
+can run under correxxt and ooRexx.
+
+Save the caller as `hello.rex`. The directive names the library and the call names
+the routine.
+
+```rexx
+say rxgreet('Ada')
+::requires 'greetings' library
+```
+
+On Linux, build the library and put its directory on the loader's search path
+for this invocation. With `rexx` on your `PATH`, the script prints `Hello, Ada`.
+
+```sh
+cargo build
+LD_LIBRARY_PATH="$PWD/target/debug${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" rexx hello.rex
+```
+
+Load only trusted libraries. They run in the interpreter's process.
+The WebAssembly build does not load native libraries.
+
+### Export methods for a Rexx class
 
 The [Rust example](../src/macros/examples/rxcounter.rs) exports routines
 and a counter's methods. The [Rexx program](../src/macros/examples/rxcounter.rex)
@@ -197,9 +254,6 @@ unwinding panic leaves the old bytes in place. An unwinding panic raises
 40.1. The default Rust panic hook still writes to standard error. With
 `panic = "abort"` the process exits instead.
 
-Load only trusted libraries. They run in the interpreter's process.
-The WebAssembly build does not load native libraries.
-
 ## JavaScript
 
 The [JavaScript package](../js/README.md) lets Node or a browser call a Rexx routine
@@ -213,11 +267,11 @@ rustup target add wasm32-wasip1
 js/build.sh
 ```
 
-Save this example as `hello.mjs` in the same directory and run `node hello.mjs`.
-In a browser, serve the files in `target/npm` together and import `index.js`
-from that directory in a module script. Loading the interpreter is asynchronous.
-Calls on the session are synchronous by default. Use a worker if a synchronous call might
-delay the page.
+### Call a Rexx routine from JavaScript
+
+Save this example as `hello.mjs` in the repository root and run `node hello.mjs`.
+Loading the interpreter is asynchronous. Calls on the session are synchronous by
+default. Use a worker if a synchronous call might delay the page.
 
 ```js
 import { loadCorrexxt } from "./target/npm/index.js";
@@ -235,10 +289,115 @@ try {
 }
 ```
 
+Use `rx.newRoutine` to compile a routine once and call it repeatedly. For a single
+call, `rx.runRexx(source, ...args)` compiles and runs the source in the session.
 A JavaScript proxy keeps its Rexx object alive until you destroy the proxy or its
 session. A string result crosses by value, so the greeting survives `rx.destroy()`.
 Register only functions the program may call with arbitrary arguments.
-A callback must finish before JavaScript can call the same session again.
+Wait for the current call to finish before entering the same session again.
+
+### Handle a button click in Rexx
+
+The page supplies three objects. Rexx can read the name, write the greeting
+and attach or remove a listener. Each click sends `clicked` to the same
+`Greeter` object, even after the program that created it has returned.
+
+Save this page as `target/npm/form.html` alongside the built package.
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<title>Greet a visitor</title>
+<label>Name <input id="name" value="Ada"></label>
+<button id="greet" disabled>Greet</button>
+<output id="result"></output>
+<button id="stop" disabled>Disconnect</button>
+<script type="module">
+  import { loadCorrexxt } from "./index.js";
+
+  const rx = await loadCorrexxt();
+  const button = document.getElementById("greet");
+  const stop = document.getElementById("stop");
+  rx.expose("field", document.getElementById("name"), { read: ["value"] });
+  rx.expose("result", document.getElementById("result"), { write: ["textContent"] });
+  rx.expose("button", button, { call: ["addEventListener", "removeEventListener"] });
+
+  const listener = rx.runRexx(`
+    listener = .js~callback(.Greeter~new, "clicked", 0)
+    .js~button~addEventListener("click", listener)
+    return listener
+
+    ::requires "/JS.CLS"
+    ::class Greeter
+    ::method clicked
+      .js~result~textContent = "Hello," .js~field~value
+  `);
+
+  button.disabled = stop.disabled = false;
+  stop.onclick = () => {
+    button.disabled = stop.disabled = true;
+    rx.runRexx(`
+      use arg listener
+      .js~button~removeEventListener("click", listener)
+      listener~release
+      ::requires "/JS.CLS"
+    `, listener);
+    listener.destroy();
+    rx.destroy();
+  };
+</script>
+```
+
+From the repository root, serve the package over HTTP.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory target/npm
+```
+
+Open [the form](http://127.0.0.1:8000/form.html) and click **Greet**.
+Change the name and click again. The method reads the field on each click.
+**Disconnect** removes the listener, releases its Rexx target and closes the session.
+
+The package supplies `/JS.CLS`. It translates Rexx messages into operations on
+the objects named by `rx.expose`. For example, `.js~field~value` reads the
+`value` property of the input. Matching ignores ASCII case. Use
+[explicit names](../js/README.md#use-exact-javascript-names) when a name conflicts
+with a Rexx method. The function returned by `rx.expose` revokes access through
+all references to the object.
+
+The `0` in `.js~callback` tells the listener to ignore the browser's event
+argument. Keep the listener so you can pass the same function to
+`removeEventListener` before you release it.
+
+### Wait for a JavaScript Promise
+
+A registered function or an exposed method can return a Promise in an asynchronous
+session. The engine must support WebAssembly JavaScript Promise Integration (JSPI).
+Save this program as `input.mjs` in the repository root and run
+`printf 'Ada\n' | node input.mjs`.
+The routine waits for the end of standard input and returns `Hello, Ada`.
+
+```js
+import { text } from "node:stream/consumers";
+import { loadCorrexxt } from "./target/npm/index.js";
+
+const rx = await loadCorrexxt({ async: true });
+try {
+  rx.register("guest", async () => (await text(process.stdin)).trim());
+  console.log(await rx.runRexx("return 'Hello,' guest()"));
+} finally {
+  await rx.destroy();
+}
+```
+
+Only the Rexx activity that called `guest` waits for the Promise. Other activities
+in the interpreter can run. JavaScript still enters the session one call at a
+time. Await routine creation, calls, message sends and shutdown.
+
+A rejected Promise raises Rexx syntax error 40.1. To stop waiting for all pending
+Promises, call `rx.cancelPending()`. The host must cancel the underlying work
+separately. See [Await a host operation](../js/README.md#await-a-host-operation)
+for the full calling conventions.
 
 ## C++ interpreter instance
 

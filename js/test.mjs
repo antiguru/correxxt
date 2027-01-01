@@ -11,15 +11,18 @@ const wasmBytes = await readFile(resolve(path, "correxxt_session.wasm"));
 
 // Run the guide as a separate host. Only relocate its import to the package under test.
 const guide = await readFile(new URL("../docs/embedding.md", import.meta.url), "utf8");
-const example = /^```js\r?\n([\s\S]*?)^```/m.exec(guide)?.[1];
-assert.ok(example?.includes('"./target/npm/index.js"'), "the guide imports the local build");
-const entry = pathToFileURL(resolve(path, "index.js")).href;
-const greeting = execFileSync(process.execPath, ["--input-type=module"], {
-  input: example.replace('"./target/npm/index.js"', () => JSON.stringify(entry)),
-  encoding: "utf8",
-  timeout: 30_000,
-});
-assert.equal(greeting, "Hello, Ada\n");
+const examples = Array.from(guide.matchAll(/^```js\r?\n([\s\S]*?)^```/gm), match => match[1]);
+assert.equal(examples.length, 2, "the guide has synchronous and asynchronous Node examples");
+function checkGreeting(example, name, input = "") {
+  assert.ok(example.includes('"./target/npm/index.js"'), "the guide imports the local build");
+  const entry = pathToFileURL(resolve(path, "index.js")).href;
+  const source = example.replace('"./target/npm/index.js"', () => JSON.stringify(entry));
+  const greeting = execFileSync(process.execPath, ["--input-type=module", "--eval", source], {
+    input, encoding: "utf8", timeout: 30_000,
+  });
+  assert.equal(greeting, `Hello, ${name}\n`);
+}
+checkGreeting(examples[0], "Ada");
 
 // The reactor relies on wasm-ld's stack-first layout. Its first global is
 // the mutable i32 stack pointer, initialized to the reserved stack size.
@@ -449,6 +452,7 @@ if (!suspending || !WebAssembly.promising) {
 }
 if (suspending && WebAssembly.promising) {
   console.log("Running async JSPI package tests");
+  checkGreeting(examples[1], "Grace", "Grace\n");
   globalThis.FinalizationRegistry = TestFinalizationRegistry;
   const session = await loadCorrexxt({
     module, async: true, files: { "/async.rex": "return lookup(41)" },
