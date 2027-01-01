@@ -15,9 +15,12 @@ export interface Members {
   write?: string[];
   call?: string[];
 }
+type HostResult = Text | number | bigint | boolean | null | undefined | void;
+type HostArgument = Text | null | undefined;
 export interface Session {
+  cancelPending(): boolean;
   expose(name: string, target: object, members: Members): () => void;
-  register(name: string, callback: (...args: (Text | null | undefined)[]) => Text | number | bigint | boolean | null | undefined | void): void;
+  register(name: string, callback: (...args: HostArgument[]) => HostResult): void;
   runRexx(source: Text, ...args: Argument[]): Value;
   newRoutine(name: string, source: Text): Routine;
   callProgram(path: string, ...args: Argument[]): Value;
@@ -36,4 +39,24 @@ export class RexxError extends Error {
   readonly major: number;
   readonly minor: number;
 }
-export function loadCorrexxt(options?: Options): Promise<Session>;
+export type AsyncArgument = Exclude<Argument, RexxObject> | AsyncRexxObject;
+export type AsyncValue = HostArgument | AsyncRexxObject | AsyncRoutine;
+export interface AsyncRexxObject {
+  send(message: string, ...args: AsyncArgument[]): Promise<AsyncValue>;
+  toJs(): Promise<AsyncValue[]>;
+  destroy(): void;
+}
+export interface AsyncRoutine extends AsyncRexxObject {
+  (...args: AsyncArgument[]): Promise<AsyncValue>;
+}
+export interface AsyncSession {
+  expose(name: string, target: object, members: Members): () => void;
+  register(name: string, callback: (...args: HostArgument[]) => HostResult | PromiseLike<HostResult>): void;
+  cancelPending(): boolean;
+  runRexx(source: Text, ...args: AsyncArgument[]): Promise<AsyncValue>;
+  newRoutine(name: string, source: Text): Promise<AsyncRoutine>;
+  callProgram(path: string, ...args: AsyncArgument[]): Promise<AsyncValue>;
+  destroy(): Promise<void>;
+}
+export function loadCorrexxt(options: Options & { async: true }): Promise<AsyncSession>;
+export function loadCorrexxt(options?: Options & { async?: false }): Promise<Session>;

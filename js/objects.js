@@ -1,3 +1,12 @@
+// Assimilate native, foreign-realm and custom thenables. Read then exactly
+// once (it may be a getter), and call it with its original receiver.
+export function promiseOf(value) {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) return null;
+  const then = value.then;
+  if (typeof then !== "function") return null;
+  return Promise.resolve({ then(resolve, reject) { Reflect.apply(then, value, [resolve, reject]); } });
+}
+
 const forbidden = new Set(["__proto__", "prototype", "constructor"]);
 
 function members(names = []) {
@@ -97,6 +106,8 @@ export function objectTable(decode, dispatch) {
       result.set(value, 1);
       return result;
     }
+    const pending = promiseOf(value);
+    if (pending) return pending.then(pack);
     throw new TypeError("unexposed JS result");
   }
 
