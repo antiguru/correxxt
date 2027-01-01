@@ -450,9 +450,18 @@ no trap of the Rexx code that called that native code takes such a condition.
 The native code that made the call holds a `HALT` or a `NOMETHOD` as the error
 that an untrapped one is, a `SYNTAX` of error 4 or 97. Any other condition is
 dropped, and the call answers the result that the condition was raised with,
-or else the routine's own. A host that calls a routine with no Rexx code
-running is such native code. The tests that witness this rule and the next do
-so outside this page.
+or else the routine's own. A host that calls a native routine with no Rexx
+code running is such native code. When the host instead calls a Rexx routine
+or program through `CallRoutine` or `CallProgram`, an untrapped `RAISE`
+offered to the host is held on its native context, whether the context
+created the instance or attached to it. `HALT` and `NOMETHOD` are held as
+the `SYNTAX` errors they become (4.1 and an error in 97), and `SYNTAX`
+keeps its own error code. `USER`, `ERROR`, `FAILURE`, `NOTREADY`,
+`NOVALUE`, `LOSTDIGITS` and `NOSTRING` are held by name, and the call
+answers the result of the raise. `CheckCondition` answers 1 and
+`GetConditionInfo` the condition object. The host can clear the condition
+with `ClearCondition`. The tests that witness this rule and the next do so
+outside this page.
 
 r[native.calls.condition.deviation.297]
 A host that raises a condition by name itself, with no Rexx code and no native

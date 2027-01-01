@@ -236,6 +236,16 @@ Raising and throwing differ, as in ooRexx:
   Other threads can halt or trace the run. `RexxCreateInterpreter` makes an instance; several may
   exist in one process, each isolated. `AttachThread` joins a foreign thread to an instance (see
   Attached threads), and `AddCommandEnvironment` registers a command handler for it.
+* An embedding instance's root owns a native base frame, not a Rexx program or activation.
+  The context and its local references remain valid between the host's callbacks; a guest
+  routine/program runs above that frame and owns its own outermost stream table. The root has
+  no clause to halt or trace and contributes no Rexx level to a condition's traceback.
+  On the instance's waiting thread, that native frame's vacancy and API entry remain in flight
+  until Terminate. A lone recall of the idle root can claim the vacancy on the host's thread;
+  other recalls and started activities use the existing vacancy server. Terminate first closes
+  callback admission and drains the callbacks in flight, then takes back the vacancy, ends the
+  native base and reports any outstanding refusal. No reference from this frame is released
+  before the admitted callbacks have finished.
 * A program run through `RexxStart` or `RexxCreateInterpreter` is marked as run by an outside host,
   which turns off the refusal of waits nothing can end (see `architecture.md`, Concurrency). The
   `rexx` executable and the in-process test harnesses do not set the mark.

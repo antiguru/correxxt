@@ -716,7 +716,6 @@ pub(crate) fn live_levels_of(interp: &mut Interp, from: usize, count: usize) -> 
         .into_iter()
         .flatten()
     };
-    let mut above_root = false;
     let mut asked = 0;
     for (depth, activation) in interp.frames().enumerate().skip(from).take(count) {
         asked += 1;
@@ -724,11 +723,6 @@ pub(crate) fn live_levels_of(interp: &mut Interp, from: usize, count: usize) -> 
         levels.extend(internal.of(id).map(LiveLevel::Internal));
         levels.extend(native.of(id).flat_map(called));
         levels.extend(methods.of(id).map(LiveLevel::Method));
-        // The instance's root is no Rexx code, only what its host called from it.
-        if interp.is_instance_root(activation.program_id) {
-            above_root = true;
-            break;
-        }
         levels.extend(fragments.of(id).map(LiveLevel::Fragment));
         levels.push(LiveLevel::Activation(depth));
         // The method that entered the activation has the first row, before those that sent it.
@@ -736,7 +730,7 @@ pub(crate) fn live_levels_of(interp: &mut Interp, from: usize, count: usize) -> 
         levels.extend(entering.of(id).map(LiveLevel::Entering));
         levels[from..].reverse();
     }
-    if !above_root && asked < count && from <= interp.frames().count() {
+    if asked < count && from <= interp.frames().count() {
         let host = ActivationId::HOST;
         levels.extend(internal.of(host).map(LiveLevel::Internal));
         levels.extend(native.of(host).flat_map(called));

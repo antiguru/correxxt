@@ -1993,10 +1993,6 @@ struct Interp {
     /// objects of the native handlers, and the commands handlers written in
     /// Rexx are running.
     environments: command::Environments,
-    /// Whether the next native call is an embedding instance's root call,
-    /// which waits on the interpreter thread with the baton vacated. A pool
-    /// worker is needed only when callbacks or other activities need it.
-    pub(crate) next_native_is_root: bool,
     /// Whether the main activity runs to its end on the thread it began on, one
     /// of the host's: its waits are pinned, so another thread runs what goes on
     /// meanwhile ([`RunStack::Host`]).
@@ -2004,11 +2000,6 @@ struct Interp {
     /// An embedding instance's `INITIAL_ADDRESS_ENVIRONMENT`, the `ADDRESS` a
     /// program `CallProgram` runs starts with; `None` the platform default.
     pub(crate) default_address: Option<Rc<[u8]>>,
-    /// An embedding instance's root program, the one its host calls run on
-    /// ([`INSTANCE_ROOT`]), which stands in for ooRexx's native base: it owns
-    /// no stream table, runs no clause exit and is not a user program;
-    /// `None` outside an embedding.
-    pub(crate) instance_root: Option<ProgramId>,
     /// An embedding instance's `REGISTERED_ENVIRONMENTS`: the classic
     /// subcommand handler an upper-cased environment name is served by.
     pub(crate) subcom_aliases: FxHashMap<Vec<u8>, Vec<u8>>,
@@ -3155,10 +3146,8 @@ impl Interp {
             borrowed_native_handles: FxHashMap::default(),
             command_handlers: FxHashMap::default(),
             environments: command::Environments::default(),
-            next_native_is_root: false,
             main_stays: false,
             default_address: None,
-            instance_root: None,
             subcom_aliases: FxHashMap::default(),
             exits: None,
             clause_exits: false,
@@ -3797,11 +3786,9 @@ impl Interp {
         // not only the first: a called external program and a `::REQUIRES` prologue
         // each trace and prompt under `RXTRACE=ON` too. **Not the library
         // bootstrap**, whose programs are this crate's stand-in for the startup
-        // image and have no activation to trace, and not an embedding's instance root, which
-        // stands in for the native code a host's calls run on (`r[native.threads.trace]`).
-        let external_trace = !self.library_bootstrap
-            && !self.is_instance_root(program_id)
-            && self.external_trace_enabled();
+        // image and have no activation to trace. An embedding root is a real
+        // native base now, so it never enters this path.
+        let external_trace = !self.library_bootstrap && self.external_trace_enabled();
         // The caller's clause, which its `StackFrame` goes on reporting while
         // this runs and which a program this installs must not leave behind.
         let caller_clause = self.save_clause_state();
@@ -4429,10 +4416,8 @@ impl Interp {
             // Entry points, not objects.
             command_handlers: _,
             environments,
-            next_native_is_root: _,
             main_stays: _,
             default_address: _,
-            instance_root: _,
             subcom_aliases: _,
             // Entry points, not objects.
             exits: _,
@@ -6131,18 +6116,6 @@ fn free_ended() {
     drop(ballast);
 }
 
-/// The program an embedding instance's root activity runs: the native call
-/// it waits in, which the thread that created the instance acts as until
-/// `Terminate`. A halt that finds it running is taken quietly.
-const INSTANCE_ROOT: &[u8] = b"signal on halt name done\n\
-call WAIT\n\
-done:\n\
-exit\n\
-::routine WAIT external 'LIBRARY REXXEMBEDDING WAIT'\n";
-
-/// The name the root program's library is registered under.
-const INSTANCE_LIBRARY: &[u8] = b"REXXEMBEDDING";
-
 /// Everything an embedding instance's interpreter thread does: the
 /// interpreter is built and bootstrapped, `options` applied, `started` told
 /// the root thread context, the instance and the inbox, and the root activity waits in a
@@ -6155,11 +6128,6 @@ pub(crate) fn run_instance(
     use correxxt_api::callbacks::Surface as _;
     let probe = 0u8;
     let base = (&raw const probe).addr();
-    let program = correxxt_parse::program_from(correxxt_parse::ProgramSource::new(
-        INSTANCE_ROOT.to_vec(),
-        correxxt_parse::SourceKind::Program,
-    ))
-    .unwrap_or_else(|_| panic!("the instance's root program parses"));
     let mut interp = Interp::new();
     // Only `RexxCreateInterpreter` creates an instance, for a host that holds
     // it and may attach a thread at any time (Deviation 20).
@@ -6187,7 +6155,7 @@ pub(crate) fn run_instance(
     });
     interp.warn_of_refused_hash_seed();
     interp.set_heap_limit(None);
-    let result = interp.bootstrap_library().and_then(|()| {
+    let result = interp.bootstrap_library().map(|()| {
         interp.default_address = options.initial_address.as_deref().map(Rc::from);
         interp.call_search = require::Instance {
             path: options.external_call_path,
@@ -6209,8 +6177,6 @@ pub(crate) fn run_instance(
             interp.load_library(library);
         }
         interp.install_exits(&options.registered_exits, &options.context_exits, true);
-        let library = correxxt_api::load::embedding_library(embedding::wait_in_root);
-        interp.register_library(INSTANCE_LIBRARY, Ok(Some(library)));
         let thread = interp.thread_context();
         thread.keep();
         thread.set_application_data(options.application_data);
@@ -6219,11 +6185,7 @@ pub(crate) fn run_instance(
             thread.instance_address(),
             interp.timer.inbox(),
         );
-        interp.next_native_is_root = true;
-        let program = Rc::new(LoadedProgram::from(program));
-        let program_id = interp.load_program(Rc::clone(&program));
-        interp.instance_root = Some(program_id);
-        interp.run_loaded(program, program_id, CallType::Command, None, None)
+        interp.wait_explicit_embedding_root(&thread);
     });
     let mut stderr = Vec::new();
     if let Err(Failure::Loud(loud)) = &result {

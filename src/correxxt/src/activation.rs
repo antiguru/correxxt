@@ -1537,10 +1537,8 @@ impl Interp {
 
     /// Where the activation that owns the stream table is among
     /// [`Interp::frames`], innermost first: the innermost method, else the
-    /// outermost program. The instance root an embedding's host calls run on
-    /// stands for ooRexx's native base, which owns no table, so the lowest
-    /// activation above it owns one instead. The native base of an attached
-    /// thread likewise owns no table. Each `CallProgram`,
+    /// outermost program. An embedding's native base owns no table; the
+    /// lowest guest activation above it owns one instead: each `CallProgram`,
     /// `CallRoutine` or `LoadPackage` of the host starts with a table of its
     /// own, as in ooRexx, where two `CallProgram`s in a row each read a file
     /// from its start.
@@ -1553,9 +1551,6 @@ impl Interp {
             .first()
             .is_some_and(|frame| frame.base);
         for (at, frame) in self.frames().enumerate() {
-            if self.is_instance_root(frame.program_id) {
-                return lowest;
-            }
             lowest = Some(at);
             match frame.entry {
                 Entry::Method => return Some(at),
@@ -1566,20 +1561,9 @@ impl Interp {
         if native_base { lowest } else { program }
     }
 
-    /// Whether every activation from depth `from` of [`Interp::frames`] out
-    /// is the instance's root, or there is none: the activation at `from`
-    /// minus one has nothing of the program below it.
+    /// Whether the activation at depth `from - 1` has no Rexx caller.
     pub(crate) fn nothing_below(&self, from: usize) -> bool {
-        self.frames()
-            .skip(from)
-            .all(|frame| self.is_instance_root(frame.program_id))
-    }
-
-    /// The program of the running activation, where that is Rexx code: `None`
-    /// also where the instance's root is all that runs.
-    pub(crate) fn running_code(&self) -> Option<crate::ProgramId> {
-        self.running_program()
-            .filter(|&program| !self.is_instance_root(program))
+        self.frames().nth(from).is_none()
     }
 
     /// Gives the running activation, which has nothing below it, the stream

@@ -2349,6 +2349,29 @@ routine SYNTAX holds SYNTAX 88.0 [] PROGRAM [{program}]
     }
 }
 
+/// A Rexx routine or program called through the host API offers an untrapped USER condition
+/// to the host's native base, not to a synthetic Rexx activation, on either context.
+// spec: native.calls.condition.native-caller
+#[test]
+fn a_host_retains_a_condition_raised_by_called_rexx_code() {
+    let expected = (
+        "creating routine exit USER BOOM d\ncreating routine return USER BOOM r\n\
+         creating program exit USER BOOM d\ncreating program return USER BOOM r\n\
+         attached routine exit USER BOOM d\nattached routine return USER BOOM r\n\
+         attached program exit USER BOOM d\nattached program return USER BOOM r\n"
+            .to_owned(),
+        String::new(),
+        0,
+    );
+    assert_eq!(run_driver("hostguestcondition", &[]), expected);
+    if gate_mode() {
+        assert_eq!(
+            run_oracle_driver("hostguestcondition", &[], SECONDS),
+            expected
+        );
+    }
+}
+
 /// An unused instance needs no worker to wait for its host. Its root context and a context
 /// attached by another thread still answer as soon as the host calls them.
 /// Root data and guest calls need no worker; started activities still progress while the host is idle.

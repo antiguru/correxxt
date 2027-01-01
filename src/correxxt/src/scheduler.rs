@@ -4145,21 +4145,12 @@ impl Interp {
     /// while it is in flight ([`Activities::in_flight`]).
     fn root_call_in_flight(&self) -> Option<(ActivityId, u64)> {
         let (activity, frame) = self.activities.root_call?;
-        let record = if activity == self.activities.running {
-            Some(&self.activity)
-        } else {
-            (self.activities.idle.get(activity.index()))
-                .and_then(Option::as_ref)
-                .map(|idle| &idle.activity)
-        };
-        let pooled = record
-            .and_then(|record| record.native_call.as_ref())
-            .is_some_and(|call| call.frame() == frame && call.left());
-        let served = self
-            .activities
+        // An explicit root is never a pooled guest call. Only a
+        // vacancy handed to a server counts toward in_flight.
+        self.activities
             .vacancy(activity, frame)
-            .is_some_and(|vacancy| vacancy.served && !vacancy.returned);
-        (pooled || served).then_some((activity, frame))
+            .is_some_and(|vacancy| vacancy.served && !vacancy.returned)
+            .then_some((activity, frame))
     }
 
     /// Whether this native call is the embedding instance's root vacancy.
@@ -6306,7 +6297,7 @@ impl Interp {
         let Some(record) = record else {
             return true;
         };
-        let queued = request_halt(record, self.instance_root, description, false, false);
+        let queued = request_halt(record, description, false, false);
         // It ends the waits a signal's halt ends, and the first one the
         // activity begins before it takes the HALT (`r[conc.halt.deviation.10]`,
         // `r[rxsock.sockets.deviation.293]`, `r[oosockets.index.timeouts.halt]`).
@@ -6366,13 +6357,12 @@ impl Interp {
     /// woken as [`Interp::halt_all`] asks it. Answers whether the running one is among them.
     pub(crate) fn halt_named(&mut self, named: Named) -> bool {
         let mut reached = false;
-        let root = self.instance_root;
         for activity in self.named_activities(named) {
             let activity = self.delivery_of(activity);
             reached |= activity == self.activities.running;
             if self
                 .record_of(activity)
-                .and_then(|record| request_halt(record, root, None, false, false))
+                .and_then(|record| request_halt(record, None, false, false))
                 == Some(true)
             {
                 self.halt_wait(activity);
@@ -6420,8 +6410,7 @@ impl Interp {
         crate::embedding::OtherRun::enter(self.timer.inbox_ref(), activity)
     }
 
-    /// Whether an activity runs Rexx code of a program: any but the interpreter's own and the
-    /// root program of an instance, which stands for the host.
+    /// Whether an activity runs Rexx code other than the interpreter's own library.
     fn runs_a_program(&self) -> bool {
         self.activities
             .idle
@@ -6430,10 +6419,7 @@ impl Interp {
             .map(|idle| &idle.activity)
             .chain(std::iter::once(&self.activity))
             .flat_map(|activity| activity.running.iter().chain(&activity.suspended))
-            .any(|frame| {
-                !self.library_programs.contains(&frame.program_id)
-                    && !self.is_instance_root(frame.program_id)
-            })
+            .any(|frame| !self.library_programs.contains(&frame.program_id))
     }
 
     /// A halt for the running activity (`HaltThread`): its running Rexx frame
@@ -6450,8 +6436,7 @@ impl Interp {
 
     fn request_running_activity_halt(&mut self, polled: bool) {
         let running = self.activities.running;
-        let root = self.instance_root;
-        if request_halt(&mut self.activity, root, None, false, polled) == Some(true) {
+        if request_halt(&mut self.activity, None, false, polled) == Some(true) {
             self.halt_wait(running);
         }
     }
@@ -6462,7 +6447,6 @@ impl Interp {
     pub(crate) fn request_running_halt(&mut self, description: Vec<u8>, description_is_nil: bool) {
         request_halt(
             &mut self.activity,
-            self.instance_root,
             Some(description),
             description_is_nil,
             false,
@@ -6472,7 +6456,6 @@ impl Interp {
     /// [`Interp::halt_all`] before the order of the activities it readies is
     /// settled.
     fn halt_each(&mut self, arrived: Option<&crate::sync::Arc<crate::signal::Arrived>>) {
-        let root = self.instance_root;
         let running = self.activities.running;
         // An activity whose trace line is being delivered is halted once, in
         // the delivery, which runs as part of it
@@ -6494,7 +6477,7 @@ impl Interp {
             };
             // A request already queued, as `Message~halt` queues one, is ended
             // a wait by the signal's all the same.
-            if request_halt(record, root, None, false, false).is_some() {
+            if request_halt(record, None, false, false).is_some() {
                 if let Some(arrived) = arrived
                     && let Some(pending) = record
                         .pending_traps
@@ -6871,20 +6854,15 @@ pub(crate) fn drop_ended_halts(activity: &mut Activity) {
 
 /// Queues a halt request for `target`'s running activation, or for the code
 /// that issued the command it hands to a handler ([`halt_target`]): `None`
-/// where it has none or runs `root`, the program that stands for an
-/// instance's host and has no clause boundary to come, `Some(false)` where one
-/// is already queued, else `Some(true)`.
+/// where it has none, including an idle embedding root with no Rexx
+/// activation; `Some(false)` where one is already queued, else `Some(true)`.
 fn request_halt(
     target: &mut Activity,
-    root: Option<crate::ProgramId>,
     description: Option<Vec<u8>>,
     description_is_nil: bool,
     polled: bool,
 ) -> Option<bool> {
     let (activation, fragment_depth) = halt_target(target)?;
-    if root.is_some() && target.running.as_ref().map(|running| running.program_id) == root {
-        return None;
-    }
     drop_ended_halts(target);
     if target.pending_traps.iter().any(|pending| pending.request) {
         return Some(false);
