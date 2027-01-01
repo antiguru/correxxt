@@ -36,34 +36,35 @@
 //! a command's included, are collected in the [`Outcome`] rather than written
 //! to this process's own streams; [`Sinks`] hands them over as the run goes.
 //! Each run has its own `.environment` and objects. [`Outcome::stack`]
-//! reports the stack the run's calls took, as a [`StackSpan`].
+//! reports the stack the run's calls took, as an implementation diagnostic.
 //!
 //! * [`run_program_named`] takes a program name that is not UTF-8.
 //! * [`translate_program`] checks a program without running it, and
 //!   [`translate_program_with_image`] also writes the image `rexxc` makes;
-//!   [`compiled`] reads such an image back.
+//!   Pass that image to `run_program` on the same interpreter version.
 //! * [`install_signal_handlers`] installs the SIGINT, SIGTERM and SIGHUP
 //!   handlers that halt every running program. A host that does not call it
 //!   keeps its own dispositions.
 //! * [`flush_c_streams`] writes out what native code left in C's standard
 //!   streams, for a sink to call before it writes.
-//! * [`INTERPRETER_STACK_BYTES`] is the stack each interpreter thread asks
-//!   for.
+//! * [`INTERPRETER_STACK_BYTES`] is the current stack size each interpreter
+//!   thread asks for, not a promised limit.
 //!
 //! # Embedding through the C API
 //!
 //! A host written in C or C++, and an extension written for ooRexx, use the C
 //! API instead: the headers in `include/` and the `librexx` library the
 //! `correxxt-capi` crate builds ([what it promises][compatibility]). The
-//! [`embedding`] module (`RexxStart`, `RexxCreateInterpreter`) and the
-//! [`capi`] module (external queues, registrations and the macrospace) are
-//! the safe code behind those exports, in the C API's shapes.
+//! `embedding` module (`RexxStart`, `RexxCreateInterpreter`) and the
+//! `capi` module (external queues, registrations and the macrospace) are
+//! internal Rust bridges behind those exports. Native hosts use the C API
+//! or the Rust host interface above, not these implementation bridges.
 //!
 //! # The rest of the crate root
 //!
 //! * The environment variables a run reads: [`UNBUFFERED_ENV`],
-//!   [`HEAP_LIMIT_ENV`] and [`HASH_SEED_ENV`], with [`unbuffered_requested`],
-//!   [`parse_heap_limit`] and [`parse_hash_seed`] to read them as a run does.
+//!   [`HEAP_LIMIT_ENV`] and [`HASH_SEED_ENV`]. [`parse_heap_limit`] reads
+//!   the heap limit as a run does; `REXX_HASH_SEED` is a diagnostic setting.
 //! * The exit codes a run can end with besides the program's own:
 //!   [`NOT_IMPLEMENTED_EXIT`], and [`DEADLINE_EXIT`] with its message
 //!   [`DEADLINE_REPORT`] for a run past [`Invocation::with_deadline`].
@@ -76,10 +77,16 @@
 //!
 //! # What stays the same between releases
 //!
-//! [The user guide][compatibility] promises the items these pages show, built
-//! with the default features, except the [`sim`] module. Hidden items,
-//! [`sim`], what a non-default feature adds, and the other crates, which are
-//! this crate's parts, can change in any release.
+//! [The user guide][compatibility] defines the supported host API: the
+//! one-shot execution and translation functions, their invocation and
+//! output types, the explicit signal and stream helpers, and the synchronous
+//! session interface including documented Rust routine and method adapters.
+//! The C API's separate compatibility promise is unchanged.
+//!
+//! Rust visibility alone is not a compatibility promise. Repository tools,
+//! C and JavaScript implementation bridges, raw image helpers, diagnostics
+//! and simulation, non-default feature additions, and the implementation
+//! crates may change in any release.
 //!
 //! # The other crates
 //!
@@ -169,8 +176,10 @@ use queue::Queue;
 mod rxapi_client;
 #[doc(hidden)]
 pub use rxapi_client::use_api_service;
+#[doc(hidden)]
 pub mod capi;
 mod classic;
+#[doc(hidden)]
 pub mod embedding;
 mod exits;
 pub mod session;
@@ -330,6 +339,7 @@ use options::PackageOptions;
 pub mod launcher;
 
 // The compiled program image `rexxc` writes.
+#[doc(hidden)]
 pub mod compiled;
 
 // `::REQUIRES`: the routes a required file's name is searched over
@@ -5056,7 +5066,7 @@ fn named_heap_limit(environment: &[(Vec<u8>, Vec<u8>)]) -> Result<Option<usize>,
 /// leaves the seed unset, `Ok(Some(seed))` for decimal digits, with no sign,
 /// naming a number below 2**64, and otherwise `Err` with the message that
 /// refuses it.
-pub fn parse_hash_seed(value: &[u8]) -> Result<Option<u64>, String> {
+pub(crate) fn parse_hash_seed(value: &[u8]) -> Result<Option<u64>, String> {
     if value.is_empty() {
         return Ok(None);
     }
@@ -5187,7 +5197,7 @@ pub fn flush_c_streams() {
 }
 
 /// Whether [`UNBUFFERED_ENV`] is set to anything but the empty string.
-pub fn unbuffered_requested() -> bool {
+pub(crate) fn unbuffered_requested() -> bool {
     std::env::var_os(UNBUFFERED_ENV).is_some_and(|value| !value.is_empty())
 }
 
