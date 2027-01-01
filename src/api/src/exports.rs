@@ -144,7 +144,7 @@ exports! {
     RexxGetVersionInformation in "rexx.h" alias "REXXGETVERSIONINFORMATON"
         pointer PFNGETVERSIONINFORMATION = extern "C" fn() -> *mut c_char;
     /// Registers a subcommand handler with the API service: the environment name, the
-    /// library, the procedure in it, a 16-byte user area or `NULL`, and `RXSUBCOM_NONDROP`
+    /// library, the procedure in it, a two-pointer user area or `NULL`, and `RXSUBCOM_NONDROP`
     /// where only the registering process may drop it. Answers `RXSUBCOM_OK`, `RXSUBCOM_DUP`
     /// where the name is already registered for that library, `RXSUBCOM_BADENTRY` where the
     /// library or the procedure is `NULL`, and `RXSUBCOM_NOTINIT` where the service is
@@ -152,16 +152,17 @@ exports! {
     RexxRegisterSubcomDll in "rexx.h" alias "REXXREGISTERSUBCOMDLL"
         pointer PFNREXXREGISTERSUBCOMDLL = extern "C" fn(CSTRING, CSTRING, CSTRING, CSTRING, usize) -> RexxReturnCode;
     /// Registers a subcommand handler by its entry point, for this process only: the environment
-    /// name, the handler and a 16-byte user area or `NULL`. Answers `RXSUBCOM_OK`,
+    /// name, the handler and a two-pointer user area or `NULL`. Answers `RXSUBCOM_OK`,
     /// `RXSUBCOM_BADENTRY` where the handler is `NULL`, and `RXSUBCOM_DUP` where this process
     /// already registered one under the name, compared without regard to case, which stays.
     RexxRegisterSubcomExe in "rexx.h" alias "REXXREGISTERSUBCOMEXE"
         pointer PFNREXXREGISTERSUBCOMEXE = extern "C" fn(CSTRING, REXXPFN, CSTRING) -> RexxReturnCode;
     /// Answers `RXSUBCOM_OK` where a subcommand handler is registered under the name for the
-    /// library given, setting the flag word to `RXSUBCOM_ISREG` and copying the 16-byte user area
-    /// where not `NULL`; `RXSUBCOM_NOTREG` where none is, the flag word then 0; `RXSUBCOM_NOTINIT`
-    /// where the service is unreachable. A `NULL` or empty library matches any, and `NULL` also
-    /// looks at this process's handlers by address, first; an empty library does not.
+    /// library given, setting the flag word to `RXSUBCOM_ISREG` and copying the two-pointer user
+    /// area where not `NULL`; `RXSUBCOM_NOTREG` where none is, the flag word then 0;
+    /// `RXSUBCOM_NOTINIT` where the service is unreachable. A `NULL` or empty library matches
+    /// any, and `NULL` also looks at this process's handlers by address, first; an empty library
+    /// does not.
     RexxQuerySubcom in "rexx.h" alias "REXXQUERYSUBCOM"
         pointer PFNREXXQUERYSUBCOM = extern "C" fn(CSTRING, CSTRING, *mut c_ushort, *mut c_char) -> RexxReturnCode;
     /// Drops a subcommand handler's registration by name and library. A `NULL` or empty library
@@ -221,7 +222,7 @@ exports! {
     RexxQueryFunction in "rexx.h" alias "REXXQUERYFUNCTION"
         pointer PFNREXXQUERYFUNCTION = extern "C" fn(CSTRING) -> RexxReturnCode;
     /// Registers an exit handler with the API service, for a `RexxStart` exit list to name:
-    /// the handler name, the library, the procedure in it, a 16-byte user area or `NULL`, and
+    /// the handler name, the library, the procedure in it, a two-pointer user area or `NULL`, and
     /// `RXEXIT_NONDROP` where only the registering process may drop it. Answers `RXEXIT_OK`,
     /// `RXEXIT_DUP` where the name is already registered for that library, `RXEXIT_BADENTRY`
     /// where the library or the procedure is `NULL`, and `RXEXIT_NOTINIT` where the service is
@@ -229,8 +230,8 @@ exports! {
     RexxRegisterExitDll in "rexx.h" alias "REXXREGISTEREXITDLL"
         pointer PFNREXXREGISTEREXITDLL = extern "C" fn(CSTRING, CSTRING, CSTRING, CSTRING, usize) -> RexxReturnCode;
     /// Registers an exit handler by its entry point, for this process only: the handler name, the
-    /// handler and a 16-byte user area or `NULL`. Answers `RXEXIT_OK`, `RXEXIT_BADENTRY` where the
-    /// handler is `NULL`, and `RXEXIT_DUP` where this process already registered one under the
+    /// handler and a two-pointer user area or `NULL`. Answers `RXEXIT_OK`, `RXEXIT_BADENTRY` where
+    /// the handler is `NULL`, and `RXEXIT_DUP` where this process already registered one under the
     /// name, compared without regard to case, which stays.
     RexxRegisterExitExe in "rexx.h" alias "REXXREGISTEREXITEXE"
         pointer PFNREXXREGISTEREXITEXE = extern "C" fn(CSTRING, REXXPFN, CSTRING) -> RexxReturnCode;
@@ -243,8 +244,8 @@ exports! {
     RexxDeregisterExit in "rexx.h" alias "REXXDEREGISTEREXIT"
         pointer PFNREXXDEREGISTEREXIT = extern "C" fn(CSTRING, CSTRING) -> RexxReturnCode;
     /// Answers `RXEXIT_OK` where an exit handler is registered under the name for the library
-    /// given, setting the flag word to `RXEXIT_ISREG` and copying the 16-byte user area where not
-    /// `NULL`; `RXEXIT_NOTREG` where none is, the flag word then 0; `RXEXIT_NOTINIT` where the
+    /// given, setting the flag word to `RXEXIT_ISREG` and copying the two-pointer user area where
+    /// not `NULL`; `RXEXIT_NOTREG` where none is, the flag word then 0; `RXEXIT_NOTINIT` where the
     /// service is unreachable. A `NULL` or empty library matches any, and `NULL` also looks at this
     /// process's handlers by address, first; an empty library does not.
     RexxQueryExit in "rexx.h" alias "REXXQUERYEXIT"

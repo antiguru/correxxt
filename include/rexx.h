@@ -1103,7 +1103,7 @@ RexxReturnCode REXXENTRY RexxTranslateInstoreProgram(CSTRING, CONSTRXSTRING *, R
 char *REXXENTRY RexxGetVersionInformation(void);
 /**
  * Registers a subcommand handler with the API service: the environment name, the
- * library, the procedure in it, a 16-byte user area or `NULL`, and `RXSUBCOM_NONDROP`
+ * library, the procedure in it, a two-pointer user area or `NULL`, and `RXSUBCOM_NONDROP`
  * where only the registering process may drop it. Answers `RXSUBCOM_OK`, `RXSUBCOM_DUP`
  * where the name is already registered for that library, `RXSUBCOM_BADENTRY` where the
  * library or the procedure is `NULL`, and `RXSUBCOM_NOTINIT` where the service is
@@ -1112,17 +1112,18 @@ char *REXXENTRY RexxGetVersionInformation(void);
 RexxReturnCode REXXENTRY RexxRegisterSubcomDll(CSTRING, CSTRING, CSTRING, CSTRING, size_t);
 /**
  * Registers a subcommand handler by its entry point, for this process only: the environment
- * name, the handler and a 16-byte user area or `NULL`. Answers `RXSUBCOM_OK`,
+ * name, the handler and a two-pointer user area or `NULL`. Answers `RXSUBCOM_OK`,
  * `RXSUBCOM_BADENTRY` where the handler is `NULL`, and `RXSUBCOM_DUP` where this process
  * already registered one under the name, compared without regard to case, which stays.
  */
 RexxReturnCode REXXENTRY RexxRegisterSubcomExe(CSTRING, REXXPFN, CSTRING);
 /**
  * Answers `RXSUBCOM_OK` where a subcommand handler is registered under the name for the
- * library given, setting the flag word to `RXSUBCOM_ISREG` and copying the 16-byte user area
- * where not `NULL`; `RXSUBCOM_NOTREG` where none is, the flag word then 0; `RXSUBCOM_NOTINIT`
- * where the service is unreachable. A `NULL` or empty library matches any, and `NULL` also
- * looks at this process's handlers by address, first; an empty library does not.
+ * library given, setting the flag word to `RXSUBCOM_ISREG` and copying the two-pointer user
+ * area where not `NULL`; `RXSUBCOM_NOTREG` where none is, the flag word then 0;
+ * `RXSUBCOM_NOTINIT` where the service is unreachable. A `NULL` or empty library matches
+ * any, and `NULL` also looks at this process's handlers by address, first; an empty library
+ * does not.
  */
 RexxReturnCode REXXENTRY RexxQuerySubcom(CSTRING, CSTRING, unsigned short *, char *);
 /**
@@ -1185,7 +1186,7 @@ RexxReturnCode REXXENTRY RexxDeregisterFunction(CSTRING);
 RexxReturnCode REXXENTRY RexxQueryFunction(CSTRING);
 /**
  * Registers an exit handler with the API service, for a `RexxStart` exit list to name:
- * the handler name, the library, the procedure in it, a 16-byte user area or `NULL`, and
+ * the handler name, the library, the procedure in it, a two-pointer user area or `NULL`, and
  * `RXEXIT_NONDROP` where only the registering process may drop it. Answers `RXEXIT_OK`,
  * `RXEXIT_DUP` where the name is already registered for that library, `RXEXIT_BADENTRY`
  * where the library or the procedure is `NULL`, and `RXEXIT_NOTINIT` where the service is
@@ -1194,8 +1195,8 @@ RexxReturnCode REXXENTRY RexxQueryFunction(CSTRING);
 RexxReturnCode REXXENTRY RexxRegisterExitDll(CSTRING, CSTRING, CSTRING, CSTRING, size_t);
 /**
  * Registers an exit handler by its entry point, for this process only: the handler name, the
- * handler and a 16-byte user area or `NULL`. Answers `RXEXIT_OK`, `RXEXIT_BADENTRY` where the
- * handler is `NULL`, and `RXEXIT_DUP` where this process already registered one under the
+ * handler and a two-pointer user area or `NULL`. Answers `RXEXIT_OK`, `RXEXIT_BADENTRY` where
+ * the handler is `NULL`, and `RXEXIT_DUP` where this process already registered one under the
  * name, compared without regard to case, which stays.
  */
 RexxReturnCode REXXENTRY RexxRegisterExitExe(CSTRING, REXXPFN, CSTRING);
@@ -1210,8 +1211,8 @@ RexxReturnCode REXXENTRY RexxRegisterExitExe(CSTRING, REXXPFN, CSTRING);
 RexxReturnCode REXXENTRY RexxDeregisterExit(CSTRING, CSTRING);
 /**
  * Answers `RXEXIT_OK` where an exit handler is registered under the name for the library
- * given, setting the flag word to `RXEXIT_ISREG` and copying the 16-byte user area where not
- * `NULL`; `RXEXIT_NOTREG` where none is, the flag word then 0; `RXEXIT_NOTINIT` where the
+ * given, setting the flag word to `RXEXIT_ISREG` and copying the two-pointer user area where
+ * not `NULL`; `RXEXIT_NOTREG` where none is, the flag word then 0; `RXEXIT_NOTINIT` where the
  * service is unreachable. A `NULL` or empty library matches any, and `NULL` also looks at this
  * process's handlers by address, first; an empty library does not.
  */

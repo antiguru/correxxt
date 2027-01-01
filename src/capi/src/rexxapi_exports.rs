@@ -36,13 +36,24 @@ unsafe fn name<'a>(pointer: *const c_char) -> &'a [u8] {
     unsafe { text(pointer) }.unwrap_or_default()
 }
 
-/// The 16 bytes of a user area, `None` for null.
+/// The bytes of a caller's user area: two pointers' worth, 16 bytes on a 64-bit target and 8
+/// on a 32-bit one.
+const USER_AREA: usize = 2 * size_of::<*const c_void>();
+
+/// A user area as the registries keep it: the caller's [`USER_AREA`] bytes, then zeros up to the
+/// 16 bytes that every target, and the API service's messages, store. `None` for null.
 ///
 /// # Safety
-/// `pointer` is null or addresses 16 readable bytes.
+/// `pointer` is null or addresses [`USER_AREA`] readable bytes.
 unsafe fn user_area(pointer: *const c_char) -> Option<[u8; 16]> {
-    // SAFETY: the caller's guarantee.
-    (!pointer.is_null()).then(|| unsafe { pointer.cast::<[u8; 16]>().read_unaligned() })
+    (!pointer.is_null()).then(|| {
+        let mut area = [0; 16];
+        // SAFETY: the caller's guarantee of `USER_AREA` readable bytes, which `area` holds.
+        unsafe {
+            std::ptr::copy_nonoverlapping(pointer.cast::<u8>(), area.as_mut_ptr(), USER_AREA)
+        };
+        area
+    })
 }
 
 /// The names a macrospace call lists, `None` for a null list.
@@ -152,7 +163,8 @@ unsafe fn register_entry(
     code(status)
 }
 
-/// A query: `*flags` is 0, then 1 when found, and `user` gets the stored area when found.
+/// A query: `*flags` is 0, then 1 when found, and `user` gets the stored area's first
+/// [`USER_AREA`] bytes when found.
 ///
 /// # Safety
 /// As [`RexxQuerySubcom`].
@@ -178,8 +190,8 @@ unsafe fn query(
         if let Some(area) = area
             && !user.is_null()
         {
-            // SAFETY: the caller's guarantee of 16 writable bytes.
-            unsafe { user.cast::<[u8; 16]>().write_unaligned(area) };
+            // SAFETY: the caller's guarantee of `USER_AREA` writable bytes, which `area` holds.
+            unsafe { std::ptr::copy_nonoverlapping(area.as_ptr(), user.cast::<u8>(), USER_AREA) };
         }
     }
     code(status)
@@ -257,7 +269,7 @@ pub unsafe extern "C" fn RexxRegisterSubcomExe(
 /// `RexxQuerySubcom`.
 ///
 /// # Safety
-/// As [`RexxRegisterSubcomDll`]; a non-null `user` has 16 writable bytes.
+/// As [`RexxRegisterSubcomDll`]; a non-null `user` has two pointers' worth of writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn RexxQuerySubcom(
     name: *const c_char,

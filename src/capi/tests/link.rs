@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Every export, linked against this workspace's `librexx` and `librexxapi` from a C and a C++
-//! program compiled against `include/`.
+//! program compiled against `include/`, and C callers of some of them.
 //!
 //! A program that takes the address of every function the headers declare links only where each
 //! declaration names a symbol a library defines: in C++ a declaration without C linkage names a
@@ -81,15 +81,26 @@ fn program() -> String {
     out
 }
 
-/// Compiles and links the program as `compiler`'s language and runs it, answering what it
+/// Compiles and links [`program`] as `compiler`'s language and runs it, answering what it
 /// printed.
 fn link_and_run(compiler: &str, source_name: &str) -> String {
-    let dir = scratch(compiler.replace('+', "x").as_str());
+    build_and_run(
+        compiler,
+        &compiler.replace('+', "x"),
+        source_name,
+        &program(),
+    )
+}
+
+/// Compiles and links `text` as `compiler`'s language in a scratch directory named `name`, and
+/// runs it, answering what it printed.
+fn build_and_run(compiler: &str, name: &str, source_name: &str, text: &str) -> String {
+    let dir = scratch(name);
     let libs = dir.join("libs");
     std::fs::create_dir_all(&libs).unwrap_or_else(|e| panic!("{}: {e}", libs.display()));
     stage_libraries(&libs);
     let source = dir.join(source_name);
-    std::fs::write(&source, program()).unwrap_or_else(|e| panic!("{}: {e}", source.display()));
+    std::fs::write(&source, text).unwrap_or_else(|e| panic!("{}: {e}", source.display()));
     let binary = dir.join("linked");
     let include = include_dir();
     let built = Command::new(compiler)
@@ -140,6 +151,29 @@ fn every_export_links_as_cxx() {
     assert_eq!(
         link_and_run("c++", "linked.cc").trim(),
         EXPORTS.len().to_string()
+    );
+}
+
+/// **A user area is two pointers wide**, 8 bytes on a 32-bit target and 16 on a 64-bit one:
+/// `RexxRegisterSubcomExe` and `RexxRegisterExitExe` read that many bytes of it and no more, and
+/// `RexxQuerySubcom` and `RexxQueryExit` write that many back. The caller's area, and the one it
+/// queries into, each end where a page that can be neither read nor written starts
+/// (`user_area.c`), so a byte read or written past either stops the program.
+#[test]
+fn a_user_area_is_two_pointers_both_ways() {
+    let bytes = |first: usize| {
+        (first..first + 2 * size_of::<usize>())
+            .map(|byte| format!(" {byte:02x}"))
+            .collect::<String>()
+    };
+    assert_eq!(
+        build_and_run(
+            "cc",
+            "user-area",
+            "user_area.c",
+            include_str!("user_area.c")
+        ),
+        format!("subcom{}\nexit{}\n", bytes(0x10), bytes(0x40))
     );
 }
 

@@ -1441,7 +1441,7 @@ fn every_function_of_librexxapi_answers_where_a_program_links_it_alone() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        REXXAPI_ALONE_STDOUT,
+        rexxapi_alone_stdout(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -1461,6 +1461,25 @@ fn every_function_of_librexxapi_answers_where_a_program_links_it_alone() {
     );
 }
 
+/// [`REXXAPI_ALONE_STDOUT`] as this target answers it. A user area is two pointers wide, so on
+/// a 32-bit target a query copies the first 8 of the 16 bytes the driver registered, and the
+/// rest of the driver's buffer keeps its dots.
+fn rexxapi_alone_stdout() -> String {
+    let mut out = REXXAPI_ALONE_STDOUT.to_owned();
+    if cfg!(not(target_pointer_width = "64")) {
+        for area in [
+            "0123456789abcdef",
+            "fedcba9876543210",
+            "ghijklmnopqrstuv",
+            "vutsrqponmlkjihg",
+        ] {
+            out = out.replace(area, &format!("{}........", &area[..8]));
+        }
+    }
+    out
+}
+
+/// The oracle's standard output on a 64-bit target.
 const REXXAPI_ALONE_STDOUT: &str = "\
 memory 1 free 0 null 0\n\
 function exe 0 again 10 query 0 drop 0 query 30\n\
@@ -3838,6 +3857,10 @@ fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
 /// `NewArray` with a size above the largest array is 93.959, where
 /// it sent `NEW` to `Array` and raised what that raises for the size. The expected output is
 /// the oracle's.
+// A 32-bit `size_t` holds at most 4294967295, below the largest array's 10^17 items, so there
+// `NewArray` is never handed a size past it: each of these sizes fails the method's `size_t`
+// argument first.
+#[cfg(target_pointer_width = "64")]
 #[test]
 fn new_array_refuses_a_size_above_the_largest_array() {
     let stdout = run_program(
