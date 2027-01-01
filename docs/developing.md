@@ -454,11 +454,18 @@ against the catalogue of the pinned revision.
 
 ## Code conventions
 
-### Unsafe code
+<a id="unsafe-code"></a>
 
-The workspace denies `unsafe` code (`unsafe_code = "deny"`) outside the modules that
-`src/core/tests/unsafe_sites.rs` lists. A new site needs the owner's approval, and it must clear
-this bar:
+### D-U1. Unsafe code
+
+The workspace denies `unsafe` code by default.
+Each exception requires the project owner's approval and must stay inside the module
+that received it. The [workspace test](../src/core/tests/unsafe_sites.rs) checks both the
+modules that opt in and the files that use `unsafe`. For example, the [native loader](../src/api/src/load.rs)
+uses `libloading` and keeps the checks for opening a library and calling its entry points
+at that boundary.
+
+A new site must meet all four conditions.
 
 * The unsafety sits in one module behind a safe interface.
 * Its invariant is stated there and checkable from that module alone.

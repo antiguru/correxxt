@@ -110,7 +110,7 @@ matter:
 * **Every node is addressable by its id.** An op names a node by its `ExprId`, which addresses any
   node of the body. An address that is a route from the slot's root would have a width, past
   which a node has no address; an id has none.
-* **The AST is plain owned Rust data** (D13). The arena is three vectors.
+* **The AST is plain owned Rust data** ([D13](architecture.md#d13-syntax-trees)). The arena is three vectors.
 
 `Debug`, `PartialEq` and `Clone` are derived on `Exprs`, and over flat vectors they are loops. An
 instruction's `Debug` prints ids; a test that wants an expression's text uses `Exprs::shape` (see
@@ -159,7 +159,7 @@ question about a subtree is a scan of that slice, and running a subtree is a loo
 ## Construction
 
 The expression parser (`src/parse/src/expression.rs` and `expression/reading.rs`) is written by hand
-and reads by operator precedence (D10). It keeps three stacks on the heap: the operators that wait
+and reads by operator precedence ([D10](architecture.md#d10-scanner-and-parser)). It keeps three stacks on the heap: the operators that wait
 for their right operand, the parentheses, brackets and argument lists that are open, and the items
 read so far in them. An operator is applied once its right operand is known and the operator after
 it does not bind tighter. That pushes each node into the arena once its children are there

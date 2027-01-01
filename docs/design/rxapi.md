@@ -1,10 +1,12 @@
 # The API service
 
-Two programs that share a named queue can run in separate processes.
-A per-user service called [`rxapi`](../../src/rxapi) holds their queues, the macrospace
-and the function, subcommand and exit registries.
-The service uses its own protocol, so ooRexx and correxxt clients each contact their own daemon.
-For a program that cannot see another program's queue, check the
+## D7. Shared services
+
+correxxt must keep shared queues, registrations and the macrospace in its own per-user
+[`rxapi` service](../../src/rxapi). Clients and the service must agree on the version of
+the [wire protocol](#wire-protocol) before exchanging requests. The Rust service uses a
+different protocol from ooRexx's daemon, so a queue producer and its consumer must use
+the same implementation. If a program cannot see another program's queue, check the
 [service directory](../runtime.md#shared-queues-and-registrations) first.
 
 The service compares queue, macro, registration and library names without regard to ASCII
