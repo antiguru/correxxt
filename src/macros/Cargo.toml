@@ -21,3 +21,7 @@ correxxt = { path = "../correxxt" }
 
 [lints]
 workspace = true
+
+[[example]]
+name = "rxcounter"
+crate-type = ["cdylib"]

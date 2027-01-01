@@ -261,7 +261,8 @@ fn native_name(name: &syn::Ident) -> syn::Result<syn::LitCStr> {
 
 /// List the entries in a native package. The order of each table is the
 /// order of the names in the attribute. The first entry has index zero.
-/// These tables do not export a C ABI symbol.
+/// Add `library` once in a native cdylib to export `RexxGetPackage`.
+/// Without it, the tables are available only to Rust callers.
 ///
 /// ```
 /// use correxxt_macros as rexx;
@@ -295,15 +296,23 @@ fn native_name(name: &syn::Ident) -> syn::Result<syn::LitCStr> {
 #[proc_macro_attribute]
 pub fn package(attr: TokenStream, item: TokenStream) -> TokenStream {
     let item = parse_macro_input!(item as syn::ItemStruct);
+    let mut library = false;
     let mut routines = Vec::new();
     let mut methods = Vec::new();
     let parser = syn::meta::parser(|group| {
+        if group.path.is_ident("library") {
+            if library {
+                return Err(group.error("duplicate library flag"));
+            }
+            library = true;
+            return Ok(());
+        }
         let table = if group.path.is_ident("routines") {
             &mut routines
         } else if group.path.is_ident("methods") {
             &mut methods
         } else {
-            return Err(group.error("expected routines(...) or methods(...)"));
+            return Err(group.error("expected library, routines(...) or methods(...)"));
         };
         group.parse_nested_meta(|entry| {
             let Some(name) = entry.path.get_ident() else {
@@ -328,7 +337,15 @@ pub fn package(attr: TokenStream, item: TokenStream) -> TokenStream {
     }
     let name = &item.ident;
     let api = quote!(::correxxt_api);
+    let export = library.then(|| {
+        quote! {
+            #api::export_rexx_package!(
+                [#(#routines::Entry),*], [#(#methods::Entry),*]
+            );
+        }
+    });
     quote! {
+        #export
         #item
         impl #name {
             /// The routine names and their adapters.

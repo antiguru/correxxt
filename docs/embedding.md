@@ -96,8 +96,46 @@ can replace the bytes. A failed call leaves the old state intact and a copy
 of the receiver can change independently. Use this approach for values
 that can be reconstructed on each call.
 
-These tables are Rust values. Loading them with `::requires ... library`
-still needs a native package export.
+### Load a Rust package from Rexx
+
+Build a native Rust library with `crate-type = ["cdylib"]` in the `[lib]`
+section of Cargo.toml. Add `correxxt-api` and `correxxt-macros` as dependencies.
+Use `library` on one package in the crate. For example, change the attribute
+on `Demo` above to `#[rexx::package(library, routines(rxbytesdemo))]`.
+The library exports `RexxGetPackage` and uses the interpreter's context tables.
+It can run under either correxxt or ooRexx.
+
+The [Rust example](../src/macros/examples/rxcounter.rs) exports routines
+and a counter's methods. The [Rexx program](../src/macros/examples/rxcounter.rex)
+declares the class and binds the methods. From a Linux checkout with a built
+interpreter, run the example under the [memory cap](developing.md#memory-cap).
+
+```sh
+cargo build --locked -p correxxt-macros --example rxcounter
+LD_LIBRARY_PATH="$PWD/target/debug/examples:$PWD/target/debug" \
+    target/debug/rexx src/macros/examples/rxcounter.rex
+```
+
+Rexx resolves `rxcounter` to `librxcounter.so` on Linux.
+
+```rexx
+counter = .Counter~new
+say counter~add(2)
+::requires 'rxcounter' library
+::class Counter
+::method init external 'LIBRARY rxcounter counter_init'
+::method add external 'LIBRARY rxcounter counter_add'
+```
+
+The native adapter reserves `RXSTATE` in the receiver's class scope.
+It holds the scope guard while it decodes the old bytes, calls the method
+and saves the new bytes. A failed conversion, a returned error or an
+unwinding panic leaves the old bytes in place. An unwinding panic raises
+40.1. The default Rust panic hook still writes to standard error. With
+`panic = "abort"` the process exits instead.
+
+Load only trusted libraries. They run in the interpreter's process.
+The WebAssembly build does not load native libraries.
 
 ## WebAssembly
 
