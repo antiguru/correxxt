@@ -24,6 +24,30 @@ fn links_within_the_book_and_to_the_web_stay() {
 }
 
 #[test]
+fn published_references_and_examples_follow_the_guides_version() {
+    assert_eq!(
+        rendered(
+            "design/native-api.md",
+            "[C](https://antiguru.github.io/correxxt/capi/) \
+             [Rust](https://antiguru.github.io/correxxt/api/)\n"
+        ),
+        "[C](../../../capi/v1/) [Rust](../../../api/v1/)\n"
+    );
+    assert_eq!(
+        rendered(
+            "user-guide.md",
+            "[Learn](https://antiguru.github.io/correxxt/tutorial/) \
+             [Run](https://antiguru.github.io/correxxt/playground/#program=say%202%20%2B%202)\n"
+        ),
+        "[Learn](../../tutorial/v1/) \
+         [Run](../../tutorial/v1/playground.html#program=say%202%20%2B%202)\n"
+    );
+    let fixed = "[Report](https://antiguru.github.io/correxxt/conformance/) \
+                 [Pinned](https://antiguru.github.io/correxxt/api/v0/)\n";
+    assert_eq!(rendered("user-guide.md", fixed), fixed);
+}
+
+#[test]
 fn a_link_to_the_specification_leads_to_the_published_one() {
     assert_eq!(
         rendered(

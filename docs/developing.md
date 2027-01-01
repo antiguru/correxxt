@@ -371,9 +371,12 @@ tree, a host's limits or a pointer width from hiding a failure:
 The site publishes this guide and the specification as two mdBook books.
 Add each new page to `docs/SUMMARY.md` once and use relative links to
 repository files. The preprocessor sends links to the specification to the matching version
-of that book and other repository links to GitHub. To check both the source links and the
-published paths, install mdBook 0.4.40 and run these commands from the repository root under
-the [memory cap](#memory-cap).
+of that book and other repository links to GitHub. For the API references, tutorial and
+playground, use the site's unversioned URLs in Markdown so they work on GitHub.
+The published guide turns them into relative links to the same version as the guide.
+
+Install mdBook 0.4.40 and run these commands from the repository root under the
+[memory cap](#memory-cap).
 
 ```sh
 cargo test --locked -p correxxt-spec --test docs
