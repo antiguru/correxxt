@@ -1030,6 +1030,10 @@ jobs:
           test ! -e build && test ! -L build
       - name: Cargo clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: The fuzz targets' lock file is current
+        # `fuzz/` has its own lock file, which a new dependency of a crate it uses leaves behind.
+        # Only the nightly fuzz run builds it otherwise.
+        run: cargo metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null
       - name: The kept copy of an interpreter holds no Rc of another's
         # The copy changes threads. An `ObjRef` may not, which hides the rest of the copy from the
         # compiler, so this build lets it: an `Rc` in the copy then fails it

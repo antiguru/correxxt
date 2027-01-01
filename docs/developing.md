@@ -382,6 +382,8 @@ Install mdBook 0.4.40 and run these commands from the repository root under the
 ```sh
 cargo test --locked -p correxxt-spec --test docs
 cargo test --locked -p correxxt --test sdk_example
+cargo test --locked -p correxxt-doctests --doc
+cargo test --locked -p correxxt --test classic_api the_guides_cpp_host
 cargo build --locked -p correxxt-spec --bin mdbook-rexx-spec --bin mdbook-repo-docs
 export PATH="$PWD/target/debug:$PATH"
 mdbook build spec -d "$PWD/target/site/spec/main"
@@ -389,11 +391,25 @@ mdbook build docs -d "$PWD/target/site/docs/main"
 ```
 
 Open `target/site/docs/main/index.html` and follow the links you changed.
-The first test checks the chapter list, files and headings.
-The second checks the [native host example](embedding.md#the-sdk-example) against the
-files the release workflow builds. For a runnable Rexx example, use **Copy link** in the
-[playground](https://antiguru.github.io/correxxt/playground/) and check that the link opens
-the program you show.
+The first test checks the chapter list, files and headings. The second checks the
+[C host](embedding.md#the-sdk-example) against the files the release workflow builds.
+The C++ host test compiles the guide's host against the libraries from the
+[workspace build](#run-the-regular-tests) and checks its output.
+
+The unpublished `correxxt-doctests` crate tests Rust examples in the README and every
+chapter under `docs/` against the public host API. It generates one private module per
+page, with a name derived from the page path for diagnostics. New chapters are included
+automatically. Mark illustrative, incomplete Rust snippets with `rust,ignore`, and
+label non-Rust fences with their language (or `text`). The workspace doc-test job in CI
+also runs these tests.
+
+For a runnable Rexx example, use **Copy link** in the
+[playground](https://antiguru.github.io/correxxt/playground/). Add its expected output
+in page order to the guide examples in [the Chrome test](../tutorial/test-page.mjs).
+After [building the tutorial](design/tutorial.md#building-testing-and-publishing), run
+`node tutorial/test-page.mjs` to check the links and the HTML host. To check the
+JavaScript session example, [build the package](embedding.md#javascript) and run
+`node js/test.mjs target/npm`.
 
 ## What correct means
 
