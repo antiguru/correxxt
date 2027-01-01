@@ -1570,13 +1570,8 @@ fn a_handle_names_its_object_after_a_call_only_once_the_object_was_lent() {
     let mut interp = Interp::new();
     let object = interp.text(b"a string long enough to live on the heap");
     // The handle a call would mint for it, in this interpreter's space: on a
-    // 32-bit target a fresh heap's early slots are carried in the address.
-    let handle = std::ptr::without_provenance_mut(
-        interp
-            .handle_space
-            .peek(object)
-            .expect("the address carries the reference"),
-    );
+    // 32-bit target that takes a number, held here until the test ends.
+    let handle = std::ptr::without_provenance_mut(interp.handle_space.hold(object));
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     assert_eq!(
         Host::resolve(&mut *interp, handle),
@@ -1588,6 +1583,7 @@ fn a_handle_names_its_object_after_a_call_only_once_the_object_was_lent() {
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     assert_eq!(Host::resolve(&mut *interp, handle), Some(object));
     interp.pop_native_frame();
+    interp.handle_space.unhold(object);
 }
 
 /// **A `Buffer` whose bytes can't be allocated fails the call** (`NewBuffer`
