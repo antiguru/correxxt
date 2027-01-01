@@ -1929,6 +1929,13 @@ impl ThreadContext {
         unsafe { (*raw).innermost.instance.expose_provenance() }
     }
 
+    /// Closes the callbacks admitted to the embedding root's native frame.
+    pub fn close_embedding_root(&self) {
+        // SAFETY: self holds its live context; close waits for callbacks
+        // to leave before the native root frame can end.
+        unsafe { close_root(self.address()) }
+    }
+
     /// Sets the `applicationData` the instance this context links carries
     /// (`APPLICATION_DATA`), before any extension is handed it: every
     /// context of the interpreter reads it, as they link one instance.

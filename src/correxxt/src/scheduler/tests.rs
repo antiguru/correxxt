@@ -1222,27 +1222,17 @@ fn a_ring_of_message_waits_raises_after_a_library_loaded() {
 }
 
 /// A library a host registers with the interpreter counts as an external one
-/// loaded: waits are no longer refused as unending (Deviation 20). The
-/// instance's own root library does not count.
+/// loaded: waits are no longer refused as unending (Deviation 20).
 #[test]
 fn a_library_a_host_registers_turns_the_switch_off() {
     use correxxt_api::callbacks::Surface as _;
-    fn nothing(_: usize) -> bool {
-        false
-    }
     let mut interp = Interp::new();
+    assert!(interp.refuses_unending_waits());
     assert!(interp.register_library(
-        crate::INSTANCE_LIBRARY,
-        Ok(Some(correxxt_api::load::embedding_library(nothing)))
+        b"REXXEMBEDDING",
+        Ok(Some(correxxt_api::load::routines_only(&[])))
     ));
-    assert!(
-        interp.refuses_unending_waits(),
-        "the instance's root library counted"
-    );
-    assert!(interp.register_library(
-        b"HOSTLIB",
-        Ok(Some(correxxt_api::load::embedding_library(nothing)))
-    ));
+    // The old private root name is now an ordinary registered library.
     assert!(!interp.refuses_unending_waits());
 }
 
@@ -3872,9 +3862,9 @@ fn a_withdrawn_recall_is_taken_from_the_inbox_and_the_held_callbacks() {
     assert_eq!(left, [other]);
 }
 
-/// A lone host recall can be selected before an OS signal already taken by
-/// another instance is filed. The synthetic embedding root is not guest code:
-/// the signal belongs before entry to the next guest, not to the guest itself.
+/// A signal taken by another instance may be waiting behind a held recall.
+/// The empty host base files that signal before admitting a new guest, without
+/// draining an explicitly posted HALT request or other callbacks.
 // spec: bif.charout.std.halt
 #[cfg(unix)]
 #[test]
@@ -3884,23 +3874,6 @@ fn idle_host_recall_files_a_signal_before_guest_code() {
     use std::rc::Rc;
 
     let mut interp = Interp::new();
-    let program = Rc::new(LoadedProgram::from(
-        parse_program(b"nop".to_vec()).expect("a NOP program"),
-    ));
-    let program_id = interp.programs.insert(Rc::clone(&program));
-    interp.instance_root = Some(program_id);
-    let plan = interp.plan_for(
-        BodyKey {
-            program: program_id,
-            directive: None,
-        },
-        &program.main,
-        &program.symbols,
-        &program.source,
-    );
-    let slots = interp.roots.push_slots(plan.len());
-    let id = interp.next_activation_id();
-    interp.push_activation(Activation::new(id, program, program_id, plan, slots));
     let thread = interp.thread_context();
     interp.push_attached_frame();
     let frame = interp.native_token();
@@ -3935,7 +3908,7 @@ fn idle_host_recall_files_a_signal_before_guest_code() {
     assert!(matches!(remaining.front(), Some(Posted::Halt(None))));
     interp.leave_recall(served);
     // A later signal on an actual guest must still be delivered. The same
-    // recall geometry now has a real guest activation above the root.
+    // recall geometry now has a real guest activation on the native base.
     let guest = Rc::new(LoadedProgram::from(
         parse_program(b"nop".to_vec()).expect("a guest program"),
     ));
@@ -3990,6 +3963,4 @@ fn idle_host_recall_files_a_signal_before_guest_code() {
     interp.roots.activity_mut().pop_slots(ended.frame);
     interp.end_root_call(frame);
     interp.pop_attached_frame();
-    let ended = interp.pop_activation().expect("the synthetic root");
-    interp.roots.activity_mut().pop_slots(ended.frame);
 }

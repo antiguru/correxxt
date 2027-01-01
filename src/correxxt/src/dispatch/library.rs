@@ -167,7 +167,7 @@ impl Interp {
         self.native_frame_mut().package = package;
         self.native_frame_mut().guard = guard;
         let Some((answered, pending)) =
-            self.native_call::<false>(held, args, exits, receiver, resume_library_method)
+            self.native_call(held, args, exits, receiver, resume_library_method)
         else {
             return Ok(Started::Entered);
         };
@@ -411,32 +411,13 @@ impl Interp {
                 .map(Started::Ran);
         }
         let held = HeldCall::Routine(entry.held());
-        let root = std::mem::take(&mut self.next_native_is_root);
-        let exits = !root && self.leaves_driver();
+        let exits = self.leaves_driver();
         self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, name, args, Some(code));
         self.native_frame_mut().executable = executable;
-        self.native_frame_mut().base = root;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let program = self.library_code_program(code);
-        // An instance's root stands for its host, whose calls have no package.
-        self.native_frame_mut().package = program.filter(|_| !root);
-        let frame = self.native_token();
-        let call = if root {
-            self.note_root_call(frame);
-            // The instance's root stays on its interpreter thread. If the
-            // internal wait panics, the call takes the baton back before it
-            // unwinds, and its marker must be cleared on that path too.
-            let call = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                self.native_call::<true>(held, args, false, ObjRef::NIL, resume_library_routine)
-            }));
-            self.end_root_call(frame);
-            match call {
-                Ok(call) => call,
-                Err(payload) => std::panic::resume_unwind(payload),
-            }
-        } else {
-            self.native_call::<false>(held, args, exits, ObjRef::NIL, resume_library_routine)
-        };
+        self.native_frame_mut().package = program;
+        let call = self.native_call(held, args, exits, ObjRef::NIL, resume_library_routine);
         let Some((answered, pending)) = call else {
             return Ok(Started::Entered);
         };
@@ -596,7 +577,7 @@ impl Interp {
     /// record and the activity parked, its continuation `resume` on
     /// `receiver`, and the frame unpinned.
     #[inline(always)]
-    fn native_call<const ROOT: bool>(
+    fn native_call(
         &mut self,
         held: HeldCall,
         args: &[Option<ObjRef>],
@@ -615,7 +596,7 @@ impl Interp {
             let pool = self.opens_variable_pool(&held);
             // A deterministic switch mode runs every native call on the baton.
             if self.switch.is_none() {
-                return Some(self.vacated_native_call::<ROOT>(
+                return Some(self.vacated_native_call(
                     &held,
                     args,
                     &thread,
@@ -700,7 +681,7 @@ impl Interp {
     /// arguments and its result are converted on the baton. `opens` says
     /// whether the call opens the variable pool and whether it collects
     /// between its halves.
-    fn vacated_native_call<const ROOT: bool>(
+    fn vacated_native_call(
         &mut self,
         held: &HeldCall,
         args: &[Option<ObjRef>],
@@ -711,7 +692,6 @@ impl Interp {
     ) -> (Result<Option<ObjRef>, Refused>, Option<usize>) {
         let (pool, stress) = opens;
         let vacated = self.vacated(frame);
-        let mut panicked = None;
         let (answered, pending) = {
             let activation = Activation::new(Conversion {
                 host: HostRef::through(&vacated),
@@ -734,25 +714,7 @@ impl Interp {
                 if activation.between_halves() {
                     activation.conversion().host.between_halves();
                 }
-                let completion = if ROOT {
-                    // In the root wait, unwind only after taking the baton
-                    // back. Entered unlinks the live context on that baton.
-                    // The idle root panic test does not cover a panic while
-                    // another strand is serving its vacancy.
-                    match vacated.around(|| {
-                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            held.call(&mut native, contexts)
-                        }))
-                    }) {
-                        Ok(completion) => completion,
-                        Err(payload) => {
-                            panicked = Some(payload);
-                            return Ok(None);
-                        }
-                    }
-                } else {
-                    vacated.around(|| held.call(&mut native, contexts))
-                };
+                let completion = vacated.around(|| held.call(&mut native, contexts));
                 if activation.between_halves() {
                     activation.conversion().host.between_halves();
                 }
@@ -762,10 +724,68 @@ impl Interp {
         };
         drop(vacated);
         self.pop_vacancy(frame);
-        if let Some(payload) = panicked {
-            std::panic::resume_unwind(payload);
-        }
         (answered, pending)
+    }
+
+    /// Embedding root lifecycle without a Rexx activation or a library stub.
+    /// Keep the existing vacancy and API entry alive until Terminate, so the
+    /// difference from the ordinary root is just its explicit native frame.
+    pub(crate) fn wait_explicit_embedding_root(
+        &mut self,
+        thread: &correxxt_api::ffi::ThreadContext,
+    ) {
+        assert!(
+            self.running_activation().is_none() && self.activity.native_handles.is_empty(),
+            "the embedding root begins at an empty native base"
+        );
+        self.push_attached_frame();
+        pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
+        let frame = self.native_token();
+        self.note_root_call(frame);
+        let _reachable = self.enter_native();
+        let vacated = self.vacated(frame);
+        let mut strings = CStringPool::new();
+        let activation = Activation::new(Conversion {
+            host: HostRef::through(&vacated),
+            strings: &mut strings,
+        });
+        activation.set_frame(frame);
+        let answered = thread.enter(&activation, |_| {
+            // Catch the complete off-baton operation, including any panic
+            // during closure, so the vacancy is always reclaimed before the
+            // root entry is unlinked. Close admission even when WAIT panics.
+            vacated.around(|| {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        crate::embedding::wait_in_root(thread.address())
+                    }));
+                    thread.close_embedding_root();
+                    match waited {
+                        Ok(waited) => waited,
+                        Err(payload) => std::panic::resume_unwind(payload),
+                    }
+                }))
+            })
+        });
+        drop(activation);
+        drop(vacated);
+        self.pop_vacancy(frame);
+        self.end_root_call(frame);
+        pin_leave!(self);
+        assert!(
+            self.running_activation().is_none()
+                && self.activity.native_handles.len() == 1
+                && self.native_token() == frame,
+            "Terminate reclaims the embedding root's native base"
+        );
+        // A refusal is not a Rexx condition: preserve it for the host's
+        // termination report even though this native base has no caller.
+        correxxt_api::callbacks::Surface::clear_condition(self);
+        self.pop_attached_frame();
+        match answered {
+            Ok(waited) => assert!(waited, "an explicit embedding root is registered"),
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
     }
 
     /// The baton as the running activity's native call in the native frame

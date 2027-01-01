@@ -221,7 +221,7 @@ impl Interp {
         origin: Option<(Package, Option<usize>)>,
     ) -> Result<ObjRef, Failure> {
         self.roots.activity_mut().push_temp(object);
-        if origin.is_none() && self.running_code().is_none() {
+        if origin.is_none() && self.running_program().is_none() {
             let program = self.text(b"");
             self.condition_put(object, Key::Program.name(), program)?;
             for key in [Key::Position, Key::Package] {
@@ -799,7 +799,7 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         let (running, line) = match stack {
             Some(stack) => (stack.program, stack.line),
-            None => (self.running_code(), self.activity.clause_state.line()),
+            None => (self.running_program(), self.activity.clause_state.line()),
         };
         let frame = self.roots.activity_mut().push_frame();
         let supplied = self.activity.pending_entries.take();

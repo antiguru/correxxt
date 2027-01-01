@@ -878,9 +878,7 @@ impl Interp {
         // add no line, the trapping one's callers among them: the object's
         // traceback has theirs, and the report names the clause it is raised
         // again in (`r[instr.raise.propagate]`).
-        // The root of an embedding's instance is no such level.
-        let received = (self.frame_at(sender.depth))
-            .is_some_and(|frame| !self.is_instance_root(frame.program_id));
+        let received = self.frame_at(sender.depth).is_some();
         let absorbed = match received {
             true => trapper.max(sender.depth.saturating_sub(1)),
             false => trapper,
@@ -1206,13 +1204,23 @@ impl Interp {
             .frame_at(top)
             .is_some_and(|activation| activation.reply != ReplyState::None);
         let replied = !in_fragment && reply_issued;
+        let caller = self.frame_at(depth).map(|activation| activation.id);
         let api = !in_fragment
-            && self
-                .frame_at(depth)
-                .is_some_and(|activation| self.below_api_base(activation.id));
-        let activation = self
-            .frame_at(depth)
-            .map(|activation| activation.id)
+            && match caller {
+                Some(caller) => self.below_api_base(caller),
+                // A CallRoutine or CallProgram from the host's native base
+                // has no Rexx activation beneath it, but that base is still
+                // its native caller and must be offered the condition.
+                None => self.activity.api_bases.last().is_some_and(|base| {
+                    base.below.is_none()
+                        && self
+                            .activity
+                            .native_handles
+                            .get(base.native)
+                            .is_some_and(|frame| frame.base)
+                }),
+            };
+        let activation = caller
             .filter(|_| !replied && !api)
             .filter(|&caller| !self.sent_by_catch_search(caller));
         Sender {

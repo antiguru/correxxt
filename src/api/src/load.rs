@@ -28,7 +28,7 @@ use crate::layout::{
 #[cfg(target_family = "wasm")]
 use crate::no_libraries as libloading;
 use crate::values::{ARGUMENT_TERMINATOR, ResultRead, Written};
-use correxxt_forks::{Mutex, OnceLock, Order};
+use correxxt_forks::{Mutex, Order};
 #[cfg(unix)]
 use libloading::os::unix::Library as PlatformLibrary;
 #[cfg(windows)]
@@ -581,57 +581,6 @@ pub fn names_only(package: &str, routines: &[&str], methods: &[&str]) -> Library
         mapping,
         thread: None,
     }
-}
-
-/// What an embedding instance's root activity waits in, set once per process.
-static EMBEDDING_WAIT: OnceLock<fn(usize) -> bool> = OnceLock::new();
-
-/// The library whose routine `WAIT` an embedding instance's root activity
-/// calls: the routine runs `wait` with the address of the call's thread
-/// context, and returns once it returns. While it runs, a thread attached to
-/// that context reaches its call ([`crate::ffi::attach_current_thread`]).
-#[must_use]
-pub fn embedding_library(wait: fn(usize) -> bool) -> Library {
-    EMBEDDING_WAIT.get_or_init(|| wait);
-    routines_only(&[("WAIT", embedding_wait)])
-}
-
-/// `WAIT()`: runs [`EMBEDDING_WAIT`] with the call's thread context.
-///
-/// # Safety
-/// As every typed routine stub's: `context` is a live call context, and a
-/// non-null `arguments` is the call's descriptor array.
-unsafe extern "C-unwind" fn embedding_wait(
-    context: *mut RexxCallContext_,
-    arguments: *mut ValueDescriptor,
-) -> *mut u16 {
-    use crate::values::code;
-    static SIGNATURE: [u16; 2] = [code::LOGICAL_T, ARGUMENT_TERMINATOR];
-    if arguments.is_null() {
-        return SIGNATURE.as_ptr().cast_mut();
-    }
-    // SAFETY: `context` is the live call context, and `arguments` the
-    // descriptor array `SIGNATURE` declares the result element of. A wait
-    // that served the root call answers with the call still in flight, so its
-    // thread context is live for `close_root`.
-    unsafe {
-        let thread = (*context).threadContext.expose_provenance();
-        if let Some(wait) = EMBEDDING_WAIT.get() {
-            let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| wait(thread)));
-            // On a panic, the root cannot keep admitting callbacks either.
-            // Drain the ones already in flight before its context unwinds.
-            // The idle root panic test does not inject a panic with a
-            // callback already in flight.
-            if !matches!(waited, Ok(false)) {
-                crate::ffi::close_root(thread);
-            }
-            if let Err(payload) = waited {
-                std::panic::resume_unwind(payload);
-            }
-        }
-        (*arguments).value.value_logical_t = 1;
-    }
-    std::ptr::null_mut()
 }
 
 /// `SENDTHENAWAIT(object, message, path)`: sends `message` to `object`
