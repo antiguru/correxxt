@@ -22,6 +22,7 @@ changelog_include = [
     "correxxt-held",
     "correxxt-inventory",
     "correxxt-lib",
+    "correxxt-macros",
     "correxxt-names",
     "correxxt-num",
     "correxxt-parse",
