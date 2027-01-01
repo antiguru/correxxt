@@ -103,6 +103,96 @@ impl<'a> Arguments<'a> {
     }
 }
 
+/// Convert one supplied scalar. The default for an omitted position is
+/// 88.901. `Option<T>` changes only that case, so `Some(Scalar::Nil)`
+/// stays distinct from an omitted argument.
+pub trait FromRexx: Sized {
+    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError>;
+
+    fn omitted(position: usize) -> Result<Self, RoutineError> {
+        Err(RoutineError::Missing(position))
+    }
+}
+
+impl FromRexx for Scalar {
+    fn from_rexx(value: Scalar, _: usize) -> Result<Self, RoutineError> {
+        Ok(value)
+    }
+}
+
+impl FromRexx for Vec<u8> {
+    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
+        match value {
+            Scalar::Bytes(bytes) => Ok(bytes),
+            Scalar::Nil => Err(RoutineError::ExpectedString(position)),
+        }
+    }
+}
+
+/// Rust text requires UTF-8. Use `Vec<u8>` for arbitrary Rexx strings.
+impl FromRexx for String {
+    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
+        String::from_utf8(Vec::from_rexx(value, position)?)
+            .map_err(|_| RoutineError::ExpectedString(position))
+    }
+}
+
+impl<T: FromRexx> FromRexx for Option<T> {
+    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
+        T::from_rexx(value, position).map(Some)
+    }
+
+    fn omitted(_: usize) -> Result<Self, RoutineError> {
+        Ok(None)
+    }
+}
+
+impl Arguments<'_> {
+    /// Convert the next parameter, numbering it from one for errors.
+    pub fn take<T: FromRexx>(&mut self) -> Result<T, RoutineError> {
+        match self.optional()? {
+            Some(value) => T::from_rexx(value, self.consumed),
+            None => T::omitted(self.consumed),
+        }
+    }
+}
+
+/// Convert a routine's result. Return `()` for no result and
+/// `Scalar::Nil` for a result of `.nil`.
+pub trait IntoRexx {
+    fn into_rexx(self) -> Answer;
+}
+
+impl IntoRexx for () {
+    fn into_rexx(self) -> Answer {
+        Ok(None)
+    }
+}
+
+impl IntoRexx for Scalar {
+    fn into_rexx(self) -> Answer {
+        Ok(Some(self))
+    }
+}
+
+impl IntoRexx for Vec<u8> {
+    fn into_rexx(self) -> Answer {
+        Scalar::Bytes(self).into_rexx()
+    }
+}
+
+impl IntoRexx for String {
+    fn into_rexx(self) -> Answer {
+        self.into_bytes().into_rexx()
+    }
+}
+
+impl<T: IntoRexx> IntoRexx for Result<T, RoutineError> {
+    fn into_rexx(self) -> Answer {
+        self?.into_rexx()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -153,5 +243,76 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn typed_adapter_distinguishes_nil_empty_omitted_and_binary() {
+        fn choose(first: Vec<u8>, second: Option<Scalar>) -> Scalar {
+            second.unwrap_or(Scalar::Bytes(first))
+        }
+        let mut rx = Session::new().unwrap();
+        rx.register_routine(b"choose", |mut args| {
+            let first = args.take()?;
+            let second = args.take()?;
+            args.finish()?;
+            choose(first, second).into_rexx()
+        });
+        for (source, bytes) in [
+            ("choose('001')", b"001".as_slice()),
+            ("choose('00ff'x)", &[0, 255]),
+            ("choose('abc','')", b""),
+        ] {
+            let value = rx.run(format!("return {source}").as_bytes(), &[]).unwrap();
+            assert!(matches!(value, Some(Value::Bytes(s)) if s == bytes));
+        }
+        assert!(matches!(
+            rx.run(b"return choose('x',.nil)", &[]),
+            Ok(Some(Value::Nil))
+        ));
+        assert!(matches!(
+            rx.run(b"return choose(.nil)", &[]),
+            Err(Error::Condition {
+                major: 88,
+                minor: 909,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn typed_text_and_void_results() {
+        let mut rx = Session::new().unwrap();
+        rx.register_routine(b"notify", |mut args| {
+            let text: Option<String> = args.take()?;
+            args.finish()?;
+            if text.is_some() {
+                Ok(())
+            } else {
+                Err(RoutineError::Failed)
+            }
+            .into_rexx()
+        });
+        for (source, expected) in [
+            ("notify()", (40, 1)),
+            ("notify(.nil)", (88, 909)),
+            ("notify('ff'x)", (88, 909)),
+            ("notify('abc')", (44, 1)),
+        ] {
+            let error = rx
+                .run(format!("return {source}").as_bytes(), &[])
+                .unwrap_err();
+            assert!(
+                matches!(error, Error::Condition { major, minor, .. }
+                if (major, minor) == expected),
+                "{error:?}"
+            );
+        }
+        let result = rx
+            .run(
+                b"result='set'; call notify 'ok'; return symbol('RESULT')",
+                &[],
+            )
+            .unwrap();
+        assert!(matches!(result, Some(Value::Bytes(s)) if s == b"LIT"));
     }
 }
