@@ -191,8 +191,9 @@ The others now run during the read, as in ooRexx
 Where an activity waits inside a nested construct, such as the comparator of a
 sort, a method that `run` runs, a package's prologue or the installation of a
 `::REQUIRES`, the other activities go on, as in ooRexx, on a thread that the
-interpreter gives them. At most 256 such waits get one at a time, 4 on a 32-bit
-platform and fewer where the process may use little address space. At a wait
+interpreter gives them. The number of such waits that get one at a time is
+limited; the limit is not specified, and is lower on a 32-bit platform and where
+the process may use little address space. At a wait
 beyond these, or where the system gives no further thread, the activities
 suspended beneath the wait go on only once it has ended. There is an exception
 when the main activity runs on the host's thread under `RexxStart`: another
@@ -218,7 +219,7 @@ wait for a guard lock, for a message's completion or for the end of a package's
 prologue, in a callback of a library's call or in a message or a load of an
 attached thread, that only the activity which it stopped can end ([rule](r:native.threads.blocking)). A wait another
 process may end always goes on: for a line of a queue the API service holds, for
-a command's end, or for sockets without a timeout. Once it has waited five
+a command's end, or for sockets without a timeout. Once it has waited several
 seconds with nothing else left to run, a line on stderr says so, and the program
 otherwise runs as it would without the line. A HALT the host asks for ends such
 a wait where it ends the same wait elsewhere. Under a `SIGNAL ON HALT` trap that
@@ -233,9 +234,8 @@ from running whether or not a thread is left, and follows the same switch: it is
 refused only while no such code is present.
 
 On a 32-bit platform the stack of each thread that such a wait gets takes the
-address space of about 255 activities. There about 3,770 activities can be
-alive at once while no wait has a thread, about 3,000 beside three that do and
-about 2,740 beside four, and a start beyond that raises `SYNTAX 48.1`, as one
+address space of many activities, so that fewer activities can be alive at once
+beside such waits. A start that finds no room raises `SYNTAX 48.1`, as one
 does that ooRexx cannot create a thread for
 ([rule](r:class.message.start.memory)). Ruled by the owner on 2026-12-23
 (#2062).
@@ -262,7 +262,7 @@ such as a terminal ([SysWait](r:util.syswait.waiting),
 [SysGetKey](r:util.sysgetkey.terminal), [SysFileCopy](r:util.sysfilecopy.waiting)),
 nor SAY, CHAROUT, LINEOUT and the methods of `.OUTPUT` and `.ERROR` that wait for
 room in the program's own standard output or standard error, once they have waited
-10 to 20 ms ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)), nor a trace
+for a short time ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)), nor a trace
 line or an error report that waits there as long.
 SysFileSearch, SysDumpVariables, SysAddRexxMacro and SysLoadRexxMacroSpace on a
 named pipe, and SysFileMove of one to another file system, still hold the others
@@ -491,8 +491,8 @@ ooRexx raises `35.1` at the colon.
 ## 40. Buffered standard output
 
 A standard output that is a pipe or a file is buffered and handed over
-before a read, before the program idles, before an ADDRESS command, at 64 KiB
-and at exit. For an instance that an embedding creates, exit is the
+before a read, before the program idles, before an ADDRESS command, once a
+certain amount is buffered, how much is not specified, and at exit. For an instance that an embedding creates, exit is the
 embedding's call to `Terminate`.
 While it is buffered, the order of its text against what native
 code writes to the same descriptor itself, an external routine, a handler, an
@@ -2287,30 +2287,32 @@ within the slice runs no other activity. ooRexx runs each activity on its own
 thread, so the others run throughout the call. Once the call has returned, its
 activity goes on as a ready activity does, also where the thread running the
 others is inside a nested construct, such as a method that `run` runs or an
-`UNINIT` method that a collection runs; ooRexx lets it go on at once. At most
-128 callbacks of such calls are under way at a time, 2 on a 32-bit platform, and
-no more than one for each 512 MiB of address space that the process may use. One
-more begins once another has returned, or after a second in which none has; one
+`UNINIT` method that a collection runs; ooRexx lets it go on at once. The number
+of callbacks of such calls that are under way at a time is limited; the limit is
+not specified, and is lower on a 32-bit platform and where the process may use
+little address space. One more begins once another has returned, and begins in
+the end also where none returns, after a time that is not specified; one
 that a callback under way waits for, or that belongs to a call it made, begins
 at once. So does one that asks only for a value, such as a new string, an item
 of an array or the string value of an object, also where the object's own
 `MAKESTRING` method runs for it; such a callback, like the end of a call, does
-not start the second again. Once more than 256 are under way even so, 4 on a
-32-bit platform and fewer where the address space is limited, or where the
+not start that time again. Once more are under way even so than get a thread, a
+number that is not specified either, or where the
 system gives no further thread, a call made by a callback is served by the
 thread that waits for the callback. It then goes on only once that thread has
 left each nested construct it entered meanwhile; one there that waits for that
 activity waits until its wait ends some other way, or for ever. Each blocked
-call, and each thread that runs the others, takes 64 MiB of address space. Under
-a limit on it, a call that finds no room for another thread waits as said above,
-so that 100 calls that block at once take 7 seconds under a limit of 8 GB, where
-ooRexx takes 4. On a 32-bit platform, whose address space holds fewer such
-threads, a call may raise SYNTAX 48.1 where many block at once, and a callback's
-wait for a guard lock may end the program with exit code 120 or last for ever.
+call, and each thread that runs the others, takes a thread with a stack of its
+own. Where many calls block at once and the system gives no further thread, as
+under a limit on the address space or on a 32-bit platform, a call may raise
+SYNTAX 48.1, and a callback's wait for a guard lock may end the program with
+exit code 120 or last for ever.
 ooRexx begins every callback at once. Ruled by the owner on 2026-12-16 (#1701).
 It held every call's activity back until such a construct ended, until the
 redesign that ruling called for narrowed it, and then every call a callback
-made, until the owner ruled on 2026-12-24 that those go on too (#2080).
+made, until the owner ruled on 2026-12-24 that those go on too (#2080). That the
+time after which a callback begins is not specified was ruled by the owner on
+2026-12-31 (#2504).
 
 ## 236. Withdrawn
 
