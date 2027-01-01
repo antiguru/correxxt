@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Error","Scalar","Value"],"struct":["HostError","Object","Session"],"type":["HostFunction"]};
+window.SIDEBAR_ITEMS = {"enum":["Error","Scalar","Value"],"mod":["routine"],"struct":["HostError","Object","Session"],"type":["HostFunction"]};
