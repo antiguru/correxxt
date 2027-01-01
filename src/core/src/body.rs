@@ -1767,7 +1767,12 @@ const _: () = assert!(size_of::<Body>() <= 80);
 impl Body {
     /// Gives this body, a clone of another one, `Rc`s of its own, and answers whether it then
     /// shares nothing with the other and holds nothing that only one thread may use.
-    pub(crate) fn detach(&mut self, source: &Body, local: bool) -> bool {
+    pub(crate) fn detach(
+        &mut self,
+        source: &Body,
+        local: bool,
+        copy_name: &mut impl FnMut(&[u8]) -> Rc<[u8]>,
+    ) -> bool {
         // Each field is named, so that a new one is decided on here. Those left alone are checked
         // above, in a build with `--cfg sendable_refs`.
         match self {
@@ -1807,7 +1812,7 @@ impl Body {
                     value: _,
                 } in entries
                 {
-                    *name = Rc::from(&**name);
+                    *name = copy_name(name);
                 }
                 match native.as_deref_mut() {
                     None

@@ -408,6 +408,12 @@ pub(crate) struct PoolNames {
     methods: Rc<[u8]>,
 }
 
+impl PoolNames {
+    pub(crate) fn shared(&self) -> [&Rc<[u8]>; 2] {
+        [&self.contents, &self.methods]
+    }
+}
+
 impl Default for PoolNames {
     fn default() -> PoolNames {
         PoolNames {

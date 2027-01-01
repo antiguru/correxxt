@@ -162,7 +162,9 @@ pub(crate) fn adopt(interp: &mut Interp, local: bool) -> bool {
     interp.executable_objects.clone_from(executable_objects);
     interp.special_methods.clone_from(special_methods);
     interp.hash_kinds.clone_from(hash_kinds);
-    interp.heap = detached(heap, local).expect("a copy of a copy");
+    interp.heap = heap
+        .detached_for_instance(local, &interp.hash_names.shared())
+        .expect("a copy of a copy");
     interp.roots.adopt(roots.clone());
     for &object in borrowed {
         interp.borrow_native_handle(object);
@@ -568,6 +570,33 @@ mod tests {
             assert_eq!(copy.classes.remove(key), Some(*class));
             assert_eq!(copy.public_classes.get(key), Some(class));
             assert_eq!(original.classes.get(key), Some(class));
+            ((), None)
+        });
+    }
+
+    #[test]
+    fn adopted_hash_stores_use_the_adopters_pool_names() {
+        crate::on_interpreter_thread(|| {
+            let _first = started();
+            let _second = started();
+            let mut interp = Interp::new();
+            assert!(adopt(&mut interp, true));
+            let scope = interp.native_class("Table").unwrap();
+            let names = interp.hash_names.shared();
+            let mut found = false;
+            for object in interp.heap.live_objects() {
+                if let correxxt_core::Body::Instance { pools, .. } = &object.body {
+                    for entry in pools.entries(scope) {
+                        for name in names {
+                            if entry.name == *name {
+                                assert!(std::rc::Rc::ptr_eq(&entry.name, name));
+                                found = true;
+                            }
+                        }
+                    }
+                }
+            }
+            assert!(found);
             ((), None)
         });
     }
