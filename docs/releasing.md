@@ -110,7 +110,7 @@ downloads an Actions artifact, not a quarantined browser download.
 
 1. On Apple silicon, download the final tagged archive and `SHA256SUMS` through a browser.
 2. Verify the archive and extract it.
-3. Test the [download quickstart](../README.md#linux-and-macos-archives), including the documented
+3. Test the [download quickstart](downloads.md#linux-and-macos-archives), including the documented
    per-executable approval path if Gatekeeper refuses an unsigned or unnotarized executable.
 
 Do not remove quarantine marks or disable Gatekeeper.
