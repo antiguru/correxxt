@@ -6,6 +6,9 @@
 //! are this crate's parts ([below](#the-other-crates)), and a program that
 //! only runs Rexx does not need them.
 //!
+//! To call a routine more than once or send messages to an object the
+//! program returns, keep a [session::Session] on the calling thread.
+//!
 //! # Running a program
 //!
 //! [`run_program`] runs a program's source text on an interpreter of its own
@@ -169,6 +172,7 @@ pub use rxapi_client::use_api_service;
 pub mod capi;
 mod classic;
 pub mod embedding;
+pub mod session;
 mod exits;
 
 // What a command line supplies to a top-level program: the one argument string
