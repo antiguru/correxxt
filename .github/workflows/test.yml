@@ -683,6 +683,10 @@ jobs:
           tool: nextest@0.9.150
       - name: Cargo build
         run: cargo build --locked --workspace --all-targets
+      - name: Load the Rust package in correxxt
+        # The all-targets build supplies rexx, the shared libraries and the cdylib example.
+        # This job has no oracle; the gate separately compares both interpreters.
+        run: scripts/check-rust-package.sh --correxxt-only --skip-build
       - name: Cargo nextest
         run: cargo nextest run --locked --workspace --profile standalone --lib
       - name: Cargo doc tests
