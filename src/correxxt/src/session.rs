@@ -232,27 +232,34 @@ impl Session {
             self.interp.release_global_reference(handle);
         }
         let floor = self.interp.roots.activity().temps_len();
-        let answer = (|| {
-            let mut values = Vec::with_capacity(args.len());
-            for value in args {
-                let item = match value {
-                    None => None,
-                    Some(Value::Nil) => Some(ObjRef::NIL),
-                    Some(Value::Object(object)) => Some(self.resolve(object)?),
-                    Some(Value::Bytes(bytes)) => {
-                        let text = self.interp.text(bytes);
-                        self.interp.roots.activity_mut().push_temp(text);
-                        Some(text)
-                    }
-                };
-                values.push(item);
-            }
-            let result = invoke(&mut self.interp, &values);
-            if self.interp.has_condition() {
-                return Err(self.error());
-            }
-            Ok(result.map(|object| self.export(object)))
-        })();
+        // The caller is waiting on this Rust stack. As for a native API
+        // callback, a wait must run the scheduler here and resume this
+        // activity before returning to the host.
+        let answer = pinned!(
+            self.interp,
+            crate::pinning::PinKind::NativeApiCallback,
+            (|| {
+                let mut values = Vec::with_capacity(args.len());
+                for value in args {
+                    let item = match value {
+                        None => None,
+                        Some(Value::Nil) => Some(ObjRef::NIL),
+                        Some(Value::Object(object)) => Some(self.resolve(object)?),
+                        Some(Value::Bytes(bytes)) => {
+                            let text = self.interp.text(bytes);
+                            self.interp.roots.activity_mut().push_temp(text);
+                            Some(text)
+                        }
+                    };
+                    values.push(item);
+                }
+                let result = invoke(&mut self.interp, &values);
+                if self.interp.has_condition() {
+                    return Err(self.error());
+                }
+                Ok(result.map(|object| self.export(object)))
+            })()
+        );
         self.interp.roots.activity_mut().truncate_temps(floor);
         answer
     }
@@ -356,5 +363,45 @@ mod tests {
         let mut other = Session::new().unwrap();
         let target = other.new_routine(b"foreign", b"return 0").unwrap();
         assert!(matches!(rx.call(&target, &[]), Err(Error::ForeignObject)));
+    }
+
+    #[test]
+    fn a_session_resumes_after_sleep() {
+        let mut rx = Session::new().unwrap();
+        let slept = rx.run(b"call SysSleep 0.001; return 'slept'", &[]).unwrap();
+        assert!(matches!(slept, Some(Value::Bytes(s)) if s == b"slept"));
+    }
+
+    #[test]
+    fn wait_for_a_started_method_then_call_again() {
+        let mut rx = Session::new().unwrap();
+        let result = rx
+            .run(
+                b"return .w~new~start('go')~result\n::class w\n::method go\nreturn 'done'",
+                &[],
+            )
+            .unwrap();
+        assert!(matches!(result, Some(Value::Bytes(s)) if s == b"done"));
+        rx.run(b"say 'again'", &[]).unwrap();
+        assert_eq!(
+            String::from_utf8(rx.take_output().0).unwrap().trim(),
+            "again"
+        );
+    }
+
+    #[test]
+    fn a_reply_leaves_the_session_callable() {
+        let mut rx = Session::new().unwrap();
+        let result = rx
+            .run(
+                b"return .w~new~go\n::class w\n::method go\nreply 'replied'\nsay 'continued'",
+                &[],
+            )
+            .unwrap();
+        assert!(matches!(result, Some(Value::Bytes(s)) if s == b"replied"));
+        let next = rx.run(b"return 'again'", &[]).unwrap();
+        assert!(matches!(next, Some(Value::Bytes(s)) if s == b"again"));
+        let end = rx.close().unwrap();
+        assert_eq!(String::from_utf8(end.stdout).unwrap().trim(), "continued");
     }
 }
