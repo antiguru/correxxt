@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -7,6 +8,18 @@ import { pathToFileURL } from "node:url";
 const path = resolve(process.argv[2]);
 const { loadCorrexxt, RexxError } = await import(pathToFileURL(resolve(path, "index.js")));
 const wasmBytes = await readFile(resolve(path, "correxxt_session.wasm"));
+
+// Run the guide as a separate host. Only relocate its import to the package under test.
+const guide = await readFile(new URL("../docs/embedding.md", import.meta.url), "utf8");
+const example = /^```js\r?\n([\s\S]*?)^```/m.exec(guide)?.[1];
+assert.ok(example?.includes('"./target/npm/index.js"'), "the guide imports the local build");
+const entry = pathToFileURL(resolve(path, "index.js")).href;
+const greeting = execFileSync(process.execPath, ["--input-type=module"], {
+  input: example.replace('"./target/npm/index.js"', () => JSON.stringify(entry)),
+  encoding: "utf8",
+  timeout: 30_000,
+});
+assert.equal(greeting, "Hello, Ada\n");
 
 // The reactor relies on wasm-ld's stack-first layout. Its first global is
 // the mutable i32 stack pointer, initialized to the reserved stack size.
@@ -391,6 +404,30 @@ activeUnknown.destroy();
 subscribe(0);
 events.destroy();
 assert.throws(() => notify(), /released Rexx callback/);
+
+// Releasing a listener must also drop the Rexx target, not just disconnect
+// the JavaScript function. The listener is the target's only remaining root.
+const lifetime = await loadCorrexxt({ module });
+const retained = lifetime.runRexx(`
+  .local["TARGET_UNINITS"] = 0
+  return .js~callback(.target~new, "go")
+  ::requires "/JS.CLS"
+  ::class target
+  ::method go
+    return 1
+  ::method uninit
+    .local["TARGET_UNINITS"] += 1
+`);
+const collected = () => lifetime.runRexx(`
+  call gc "force"
+  call gc "force"
+  return .local["TARGET_UNINITS"]
+`);
+assert.equal(collected(), "0", "a bound listener roots its target");
+retained.release();
+assert.equal(collected(), "1", "release drops the listener's target");
+retained.destroy();
+lifetime.destroy();
 
 // Exercise the missing-feature path even on a JSPI-capable test runner.
 const suspending = WebAssembly.Suspending;
