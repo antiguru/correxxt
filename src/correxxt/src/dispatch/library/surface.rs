@@ -1572,7 +1572,7 @@ impl Interp {
 impl Interp {
     /// the condition object's traceback lines, then the error lines its
     /// entries spell.
-    fn condition_report(&mut self, object: ObjRef) -> Vec<u8> {
+    pub(crate) fn condition_report(&mut self, object: ObjRef) -> Vec<u8> {
         let mut report = Vec::new();
         if let Some(traceback) = self.condition_entry(object, b"TRACEBACK") {
             let caller = self.caller();
