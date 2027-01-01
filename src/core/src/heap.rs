@@ -4,6 +4,7 @@ use crate::body::{BehaviourId, Body, Object};
 use crate::roots::RootSet;
 use crate::{Decoded, HeldBytes, ObjRef};
 use correxxt_cast::CastFrom;
+use std::rc::Rc;
 
 /// Why a slot's index fits a `u32`: `alloc_with_uncollected`, the one place a
 /// slot is pushed, refuses one whose index does not, so every index below
@@ -226,23 +227,47 @@ impl Heap {
     /// would share or what only one thread may use: an open stream, an address, or an
     /// extension's state.
     pub fn detached(&self) -> Option<Heap> {
-        self.detach_with_local(false)
+        self.detached_for_instance(false, &[])
     }
 
     /// The empty-argument, completed bootstrap graph contains three special
     /// standard streams. They route through their own interpreter and own no
     /// descriptor; only the exact pristine states may be copied with it.
     pub fn detached_with_local_streams(&self) -> Option<Heap> {
-        self.detach_with_local(true)
+        self.detached_for_instance(true, &[])
     }
 
-    fn detach_with_local(&self, local: bool) -> Option<Heap> {
+    /// Detaches a heap for an interpreter that already owns `names`. The
+    /// caller supplies only names local to the destination, never the
+    /// template's. Reusing them preserves identity-based pool lookups.
+    /// `local` admits the pristine streams of [`Self::detached_with_local_streams`].
+    pub fn detached_for_instance(&self, local: bool, names: &[&Rc<[u8]>]) -> Option<Heap> {
+        // Consecutive bootstrap objects often bind the same one or two
+        // names. Keep two recent spellings for this copy only, without
+        // building a dictionary or retaining names after detachment.
+        let mut recent: [Option<Rc<[u8]>>; 2] = [None, None];
+        let mut copy_name = |bytes: &[u8]| {
+            for &name in names {
+                if &**name == bytes {
+                    return Rc::clone(name);
+                }
+            }
+            for name in recent.iter().flatten() {
+                if &**name == bytes {
+                    return Rc::clone(name);
+                }
+            }
+            let name = Rc::from(bytes);
+            recent[1] = recent[0].take();
+            recent[0] = Some(Rc::clone(&name));
+            name
+        };
         // Its other fields are checked above, in a build with `--cfg sendable_refs`.
         let mut copy = self.clone();
         let mut held_bytes = 0;
         for (source, slot) in self.slots.iter().zip(&mut copy.slots) {
             if let (Slot::Live { object: source, .. }, Slot::Live { object, .. }) = (source, slot) {
-                if !object.body.detach(&source.body, local) {
+                if !object.body.detach(&source.body, local, &mut copy_name) {
                     return None;
                 }
                 // Cloning may shrink a body's reserved capacity. Count the
@@ -1099,6 +1124,31 @@ mod detached_tests {
             pools,
             own: None,
             native: native.map(Box::new),
+        }
+    }
+
+    #[test]
+    fn a_detached_heap_reuses_names_only_within_the_copy() {
+        let mut heap = Heap::new();
+        let mut pools = ScopePools::new();
+        for name in [b"A", b"B"] {
+            pools.set(ObjRef::NIL, name, ObjRef::NIL);
+        }
+        let a = heap.alloc(instance(pools.clone(), None));
+        let b = heap.alloc(instance(pools, None));
+        let copy = heap.detached().unwrap();
+        let other = heap.detached().unwrap();
+        fn entries(heap: &Heap, key: ObjRef) -> &[crate::PoolEntry] {
+            let Body::Instance { pools, .. } = &heap.get(key).unwrap().body else {
+                panic!("missing instance");
+            };
+            pools.entries(ObjRef::NIL)
+        }
+        for i in 0..2 {
+            let name = &entries(&copy, a)[i].name;
+            assert!(Rc::ptr_eq(name, &entries(&copy, b)[i].name));
+            assert!(!Rc::ptr_eq(name, &entries(&heap, a)[i].name));
+            assert!(!Rc::ptr_eq(name, &entries(&other, a)[i].name));
         }
     }
 
