@@ -9,31 +9,127 @@ use correxxt_core::ObjRef;
 
 use super::{Scalar, Session};
 use crate::Interp;
+use crate::dispatch::hash;
 use crate::error::{Failure, Raised};
 use crate::exits::Registered;
 
 pub use correxxt_api::routine::{
-    Answer, Arguments, Form, FromRexx, IntoRexx, Number, RexxNumber, RoutineError, Settings,
+    Answer, Arguments, Array, Directory, Form, FromRexx, IntoRexx, Kind, Number, RexxNumber,
+    RoutineError, Settings, Stem, Value,
 };
+
+fn scalar(interp: &mut Interp, value: ObjRef, position: usize) -> Result<Scalar, RoutineError> {
+    match value {
+        ObjRef::NIL => Ok(Scalar::Nil),
+        value if Surface::is_string(interp, value) => {
+            Ok(Scalar::Bytes(interp.to_text(value).into_owned()))
+        }
+        _ => Err(RoutineError::ExpectedString(position)),
+    }
+}
 
 pub(crate) fn read(
     interp: &mut Interp,
     value: Option<ObjRef>,
     position: usize,
-) -> Result<Option<Scalar>, RoutineError> {
-    match value {
-        None => Ok(None),
-        Some(ObjRef::NIL) => Ok(Some(Scalar::Nil)),
-        Some(value) if Surface::is_string(interp, value) => {
-            Ok(Some(Scalar::Bytes(interp.to_text(value).into_owned())))
+    kind: Kind,
+) -> Answer {
+    let Some(object) = value else { return Ok(None) };
+    let answer = match kind {
+        Kind::Scalar => Value::Scalar(scalar(interp, object, position)?),
+        Kind::Array => {
+            if !Surface::is_of_class(interp, object, "Array")
+                || interp.is_multi_dimensional_array(object)
+            {
+                return Err(RoutineError::ExpectedClass(position, "Array"));
+            }
+            let slots = interp.array_slots_of(object).ok_or(RoutineError::Failed)?;
+            let items = slots
+                .into_iter()
+                .map(|slot| slot.map(|obj| scalar(interp, obj, position)).transpose())
+                .collect::<Result<_, _>>()?;
+            Value::Array(Array(items))
         }
-        Some(_) => Err(RoutineError::ExpectedString(position)),
+        Kind::Directory => {
+            if !Surface::is_of_class(interp, object, "Directory") {
+                return Err(RoutineError::ExpectedClass(position, "Directory"));
+            }
+            let mut entries = Vec::new();
+            for (index, item) in
+                hash::stored_pairs(interp, object).map_err(|_| RoutineError::Failed)?
+            {
+                let key = interp.to_text(index).into_owned();
+                entries.push((key, scalar(interp, item, position)?));
+            }
+            Value::Directory(Directory(entries))
+        }
+        Kind::Stem => {
+            if !Surface::is_of_class(interp, object, "Stem") {
+                return Err(RoutineError::ExpectedClass(position, "Stem"));
+            }
+            let default = interp.stem_own_value(object);
+            let mut tails = Vec::new();
+            for (key, item) in interp.stem_live_tails(object) {
+                tails.push((key, scalar(interp, item, position)?));
+            }
+            Value::Stem(Stem {
+                default: scalar(interp, default, position)?,
+                tails: Directory(tails),
+            })
+        }
+    };
+    Ok(Some(answer))
+}
+
+fn leaf(interp: &mut Interp, value: Scalar) -> ObjRef {
+    match value {
+        Scalar::Nil => ObjRef::NIL,
+        Scalar::Bytes(bytes) => interp.text(&bytes),
+    }
+}
+
+pub(crate) fn write(interp: &mut Interp, value: Value) -> Result<ObjRef, Failure> {
+    match value {
+        Value::Scalar(value) => Ok(leaf(interp, value)),
+        Value::Array(Array(slots)) => {
+            let mut items = Vec::with_capacity(slots.len());
+            for slot in slots {
+                items.push(slot.map(|value| {
+                    let item = leaf(interp, value);
+                    interp.roots.activity_mut().push_temp(item);
+                    item
+                }));
+            }
+            Ok(Surface::new_array(interp, &items))
+        }
+        Value::Directory(Directory(entries)) => {
+            let out = hash::new_directory(interp, entries.len())?;
+            interp.roots.activity_mut().push_temp(out);
+            for (key, value) in entries {
+                let item = leaf(interp, value);
+                interp.roots.activity_mut().push_temp(item);
+                hash::directory_put(interp, out, &key, item)?;
+            }
+            Ok(out)
+        }
+        Value::Stem(stem) => {
+            let default = leaf(interp, stem.default);
+            interp.roots.activity_mut().push_temp(default);
+            let out = interp.stem_assignment_value(b"", default);
+            interp.roots.activity_mut().push_temp(out);
+            for (key, value) in stem.tails.0 {
+                let item = leaf(interp, value);
+                interp.set_tail(out, &key, Some(item));
+            }
+            Ok(out)
+        }
     }
 }
 
 pub(crate) fn into_failure(error: RoutineError, name: &[u8]) -> Failure {
     match error {
         RoutineError::Missing(position) => Raised::missing_native_argument(position),
+        RoutineError::ExpectedClass(i, class) => Raised::native_argument_not_an_instance(i, class),
         RoutineError::ExpectedString(position) => {
             Raised::native_argument_needs_a_string_value(position)
         }
@@ -86,7 +182,7 @@ mod tests {
             let _second = args.required()?;
             args.finish()?;
             seen.fetch_add(1, Ordering::Relaxed);
-            Ok(Some(first))
+            Ok(Some(first.into()))
         });
         for (source, expected) in [
             ("pair(,.array~new)", "88.901 1"),

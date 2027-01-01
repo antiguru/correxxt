@@ -7,6 +7,27 @@ say symbol('RESULT')
 say check('rxchoose(,.array~new)') check('rxchoose(.nil)')
 say check('rxchoose(1,.array~new)') check('rxchoose(1,2,3)')
 say check("rxvalidate('ff'x)") check("rxvalidate('')")
+x = .array~new(4)
+x[2] = .nil
+x[3] = '00ff'x
+y = rxarray(x)
+x[3] = 0
+say rxarray()~size y~size y~items y~hasindex(1) (y[2] == .nil) c2x(y[3])
+d = .directory~new
+d['a'] = '001'
+d['A'] = .nil
+d['610062'x] = '00ff'x
+e = rxdirectory(d)
+d['a'] = 2
+say e~items e['a'] (e['A'] == .nil) c2x(e['610062'x])
+s. = 'fallback'
+s.0 = 2
+s.1 = .nil
+s.2 = '00ff'x
+t = rxstem(s.)
+say t[] t[0] (t[1] == .nil) c2x(t[2])
+say check("rxarray(.nil)") check("rxarray(.array~new(2,2))")
+say check("rxarray(.array~of(.array~new))") check("rxstem('s.')")
 numeric digits 4
 numeric form engineering
 say rxadd('123455') rxadd(' 1.2E-1 ', '0.34')

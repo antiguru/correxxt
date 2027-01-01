@@ -7,7 +7,7 @@
 //! lifetime of the library. It never writes through their C pointers.
 //! A call supplies a live context and a descriptor array matching the
 //! returned signature. The interpreter owns all handles and roots them for
-//! the call. Only owned bytes and nil cross into user code.
+//! the call. Only owned values cross into user code.
 
 use std::ffi::{CStr, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -22,7 +22,9 @@ use crate::layout::{
 };
 use crate::load::{METHOD_TYPED_STYLE, PACKAGE_API_NO, ROUTINE_TYPED_STYLE, Stub};
 use crate::method::Method;
-use crate::routine::{Answer, Arguments, Routine, RoutineError, Scalar};
+use crate::routine::{
+    Answer, Arguments, Array, Directory, Kind, Routine, RoutineError, Scalar, Stem, Value,
+};
 use crate::values::{ARGUMENT_TERMINATOR, code};
 
 /// An immutable descriptor. Only this module constructs one. The ABI
@@ -274,28 +276,181 @@ impl Call {
         }
     }
 
+    fn checked<T>(&self, value: T) -> Result<T, RoutineError> {
+        if self.pending() {
+            Err(RoutineError::Failed)
+        } else {
+            Ok(value)
+        }
+    }
+
+    fn handle<T>(&self, object: *mut T) -> Result<*mut T, RoutineError> {
+        if object.is_null() {
+            return Err(RoutineError::Failed);
+        }
+        self.checked(object)
+    }
+
+    fn scalar(&self, object: RexxObjectPtr, position: usize) -> Result<Scalar, RoutineError> {
+        // SAFETY: object is a present value rooted by this call.
+        if object == unsafe { (*(*self.thread).functions).RexxNil } {
+            return Ok(Scalar::Nil);
+        }
+        self.checked(self.bytes(object))?
+            .map(Scalar::Bytes)
+            .ok_or(RoutineError::ExpectedString(position))
+    }
+
+    fn entries(
+        &self,
+        directory: RexxObjectPtr,
+        position: usize,
+    ) -> Result<Directory, RoutineError> {
+        // SAFETY: directory was checked or made by GetAllStemElements.
+        // Validate the result of the send before using array operations.
+        unsafe {
+            let t = self.thread;
+            let f = (*t).functions;
+            let keys = self.handle(((*f).SendMessage0)(t, directory, c"ALLINDEXES".as_ptr()))?;
+            if self.checked(((*f).IsArray)(t, keys))? == 0 {
+                return Err(RoutineError::Failed);
+            }
+            let size = self.checked(((*f).ArraySize)(t, keys.cast()))?;
+            let mut entries = Vec::new();
+            for i in 1..=size {
+                let key = self.handle(((*f).ArrayAt)(t, keys.cast(), i))?;
+                let bytes = self.checked(self.bytes(key))?.ok_or(RoutineError::Failed)?;
+                let item = self.handle(((*f).SendMessage1)(t, directory, c"AT".as_ptr(), key))?;
+                entries.push((bytes, self.scalar(item, position)?));
+            }
+            Ok(Directory(entries))
+        }
+    }
+
+    fn read(
+        &self,
+        object: RexxObjectPtr,
+        position: usize,
+        kind: Kind,
+    ) -> Result<Value, RoutineError> {
+        // SAFETY: object is a rooted argument. Each class-specific slot
+        // follows a successful type check. Null ArrayAt denotes a hole.
+        unsafe {
+            let t = self.thread;
+            let f = (*t).functions;
+            match kind {
+                Kind::Scalar => self.scalar(object, position).map(Value::Scalar),
+                Kind::Array => {
+                    if self.checked(((*f).IsArray)(t, object))? == 0
+                        || self.checked(((*f).ArrayDimension)(t, object.cast()))? != 1
+                    {
+                        return Err(RoutineError::ExpectedClass(position, "Array"));
+                    }
+                    let size = self.checked(((*f).ArraySize)(t, object.cast()))?;
+                    let mut slots = Vec::new();
+                    slots
+                        .try_reserve_exact(size)
+                        .map_err(|_| RoutineError::Failed)?;
+                    for index in 1..=size {
+                        let item = self.checked(((*f).ArrayAt)(t, object.cast(), index))?;
+                        slots.push(if item.is_null() {
+                            None
+                        } else {
+                            Some(self.scalar(item, position)?)
+                        });
+                    }
+                    Ok(Value::Array(Array(slots)))
+                }
+                Kind::Directory => {
+                    if self.checked(((*f).IsDirectory)(t, object))? == 0 {
+                        return Err(RoutineError::ExpectedClass(position, "Directory"));
+                    }
+                    self.entries(object, position).map(Value::Directory)
+                }
+                Kind::Stem => {
+                    if self.checked(((*f).IsStem)(t, object))? == 0 {
+                        return Err(RoutineError::ExpectedClass(position, "Stem"));
+                    }
+                    let default = self.handle(((*f).GetStemValue)(t, object.cast()))?;
+                    let tails = self.handle(((*f).GetAllStemElements)(t, object.cast()))?;
+                    Ok(Value::Stem(Stem {
+                        default: self.scalar(default, position)?,
+                        tails: self.entries(tails.cast(), position)?,
+                    }))
+                }
+            }
+        }
+    }
+
+    fn leaf(&self, value: Scalar) -> Result<RexxObjectPtr, RoutineError> {
+        // SAFETY: the thread table keeps its nil object for this call.
+        match value {
+            Scalar::Nil => self.handle(unsafe { (*(*self.thread).functions).RexxNil }),
+            Scalar::Bytes(bytes) => self.handle(self.string(&bytes)),
+        }
+    }
+
+    fn write(&self, value: Value) -> Result<RexxObjectPtr, RoutineError> {
+        // SAFETY: New* results and all arguments stay rooted until return.
+        // Use []= with a Rexx string so binary keys survive, including NUL.
+        unsafe {
+            let t = self.thread;
+            let f = (*t).functions;
+            let (target, entries) = match value {
+                Value::Scalar(scalar) => return self.leaf(scalar),
+                Value::Array(Array(slots)) => {
+                    let array = self.handle(((*f).NewArray)(t, slots.len()))?;
+                    for (i, slot) in slots.into_iter().enumerate() {
+                        if let Some(item) = slot {
+                            self.checked(((*f).ArrayPut)(t, array, self.leaf(item)?, i + 1))?;
+                        }
+                    }
+                    return Ok(array.cast());
+                }
+                Value::Directory(entries) => (self.handle(((*f).NewDirectory)(t))?.cast(), entries),
+                Value::Stem(stem) => {
+                    let target = self.handle(((*f).NewStem)(t, null()))?.cast();
+                    self.checked(((*f).SendMessage1)(
+                        t,
+                        target,
+                        c"[]=".as_ptr(),
+                        self.leaf(stem.default)?,
+                    ))?;
+                    (target, stem.tails)
+                }
+            };
+            for (key, item) in entries.0 {
+                let index = self.handle(self.string(&key))?;
+                self.checked(((*f).SendMessage2)(
+                    t,
+                    target,
+                    c"[]=".as_ptr(),
+                    self.leaf(item)?,
+                    index,
+                ))?;
+            }
+            Ok(target)
+        }
+    }
+
     fn invoke(&self, name: &CStr, run: impl FnOnce(Arguments<'_>) -> Answer) -> RexxObjectPtr {
         // SAFETY: The array comes from the ARGLIST descriptor, ArrayAt
         // uses one-based positions and returns null for an omission.
         let t = self.thread;
         let f = unsafe { (*t).functions };
-        let (nil, len) = unsafe { ((*f).RexxNil, ((*f).ArraySize)(t, self.args)) };
+        let len = unsafe { ((*f).ArraySize)(t, self.args) };
         if self.pending() {
             return null_mut();
         }
-        let mut read = |position| {
+        let mut read = |position, kind| {
             let object = unsafe { ((*f).ArrayAt)(t, self.args, position) };
             if self.pending() {
                 return Err(RoutineError::Failed);
             }
             if object.is_null() {
                 Ok(None)
-            } else if object == nil {
-                Ok(Some(Scalar::Nil))
             } else {
-                self.bytes(object)
-                    .map(|bytes| Some(Scalar::Bytes(bytes)))
-                    .ok_or(RoutineError::ExpectedString(position))
+                self.read(object, position, kind).map(Some)
             }
         };
         let answer = catch_unwind(AssertUnwindSafe(|| run(Arguments::new(len, &mut read))))
@@ -303,13 +458,16 @@ impl Call {
         if self.pending() {
             return null_mut();
         }
-        match answer {
-            Ok(None) => null_mut(),
-            Ok(Some(Scalar::Nil)) => nil,
-            Ok(Some(Scalar::Bytes(bytes))) => self.string(&bytes),
+        match answer.and_then(|value| value.map(|value| self.write(value)).transpose()) {
+            Ok(value) => value.unwrap_or(null_mut()),
+            Err(_) if self.pending() => null_mut(),
             Err(error) => {
                 let (code, details) = match error {
                     RoutineError::Missing(i) => (88901, vec![i.to_string().into_bytes()]),
+                    RoutineError::ExpectedClass(i, class) => (
+                        88914,
+                        vec![i.to_string().into_bytes(), class.as_bytes().to_vec()],
+                    ),
                     RoutineError::ExpectedString(i) => (88909, vec![i.to_string().into_bytes()]),
                     RoutineError::ExpectedNumber(i, found) => {
                         (88902, vec![i.to_string().into_bytes(), found])
@@ -442,7 +600,7 @@ mod tests {
                 if FAIL.get() == "error" {
                     return Err(RoutineError::Failed);
                 }
-                Ok(Some(Scalar::Bytes(vec![3])))
+                Ok(Some(Scalar::Bytes(vec![3]).into()))
             }
         }
         let mut functions = RexxThreadInterface {

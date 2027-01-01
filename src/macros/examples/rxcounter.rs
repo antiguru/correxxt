@@ -1,6 +1,6 @@
 //! A native package loaded through ::REQUIRES and external methods.
 use correxxt_api::method::State;
-use correxxt_api::routine::{RexxNumber, RoutineError, Scalar};
+use correxxt_api::routine::{Array, Directory, RexxNumber, RoutineError, Scalar, Stem};
 use correxxt_macros as rexx;
 
 #[rexx::routine(native)]
@@ -27,6 +27,21 @@ fn rxadd(left: RexxNumber, right: Option<RexxNumber>) -> Result<RexxNumber, Rout
 #[rexx::routine(native)]
 fn rxequal(left: RexxNumber, right: RexxNumber, invert: bool) -> Result<bool, RoutineError> {
     Ok(left.equal(&right)? ^ invert)
+}
+
+#[rexx::routine(native)]
+fn rxarray(input: Option<Array>) -> Array {
+    input.unwrap_or_else(|| Array(Vec::new()))
+}
+
+#[rexx::routine(native)]
+fn rxdirectory(input: Directory) -> Directory {
+    input
+}
+
+#[rexx::routine(native)]
+fn rxstem(input: Stem) -> Stem {
+    input
 }
 
 struct Counter(u64);
@@ -56,7 +71,7 @@ fn counter_add(counter: &mut Counter, amount: u64) -> Result<u64, RoutineError> 
 
 #[rexx::package(
     library,
-    routines(rxchoose, rxvalidate, rxadd, rxequal),
+    routines(rxchoose, rxvalidate, rxadd, rxequal, rxarray, rxdirectory, rxstem),
     methods(counter_init, counter_add)
 )]
 pub struct CounterPackage;

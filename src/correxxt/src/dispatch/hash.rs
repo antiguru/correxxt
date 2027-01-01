@@ -781,7 +781,10 @@ fn pairs(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<(ObjRef, ObjRef)>,
 }
 
 /// [`pairs`] without the method table: the contents only, in insertion order.
-fn stored_pairs(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<(ObjRef, ObjRef)>, Failure> {
+pub(crate) fn stored_pairs(
+    interp: &mut Interp,
+    receiver: ObjRef,
+) -> Result<Vec<(ObjRef, ObjRef)>, Failure> {
     let store = store_of(interp, receiver)?;
     let mut pairs = Vec::new();
     for slot in entries_of(interp, receiver)? {

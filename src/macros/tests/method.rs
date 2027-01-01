@@ -34,7 +34,7 @@ fn counter_next(value: &mut Counter, fail: Option<String>) -> Result<String, Rou
 #[test]
 fn updates_commit_only_on_success_and_copies_are_independent() {
     let mut state = None;
-    let mut read = |_| Ok(Some(Scalar::Bytes(b"fail".to_vec())));
+    let mut read = |_, _| Ok(Some(Scalar::Bytes(b"fail".to_vec()).into()));
     assert_eq!(
         counter_next::Entry::call(&mut state, Arguments::new(0, &mut read)),
         Err(RoutineError::Failed)
@@ -51,12 +51,12 @@ fn updates_commit_only_on_success_and_copies_are_independent() {
     for expected in ["1", "2"] {
         assert_eq!(
             counter_next::Entry::call(&mut state, Arguments::new(0, &mut read)),
-            Ok(Some(Scalar::Bytes(expected.as_bytes().to_vec())))
+            Ok(Some(Scalar::Bytes(expected.as_bytes().to_vec()).into()))
         );
     }
     assert_eq!(
         counter_next::Entry::call(&mut copy, Arguments::new(0, &mut read)),
-        Ok(Some(Scalar::Bytes(b"1".to_vec())))
+        Ok(Some(Scalar::Bytes(b"1".to_vec()).into()))
     );
     state = Some(vec![0xff]);
     assert_eq!(
@@ -79,10 +79,10 @@ fn package_tables_keep_the_binding_between_name_and_adapter() {
         panic!("expected one routine")
     };
     assert_eq!(*name, c"greet");
-    let mut empty = |_| panic!("expected no arguments");
+    let mut empty = |_, _| panic!("expected no arguments");
     assert_eq!(
         greet(Arguments::new(0, &mut empty)),
-        Ok(Some(Scalar::Bytes(b"hello".to_vec())))
+        Ok(Some(Scalar::Bytes(b"hello".to_vec()).into()))
     );
     let [(init_name, init), (next_name, next)] = Demo::METHODS else {
         panic!("expected two methods")
@@ -92,7 +92,7 @@ fn package_tables_keep_the_binding_between_name_and_adapter() {
     assert_eq!(init(&mut state, Arguments::new(0, &mut empty)), Ok(None));
     assert_eq!(
         next(&mut state, Arguments::new(0, &mut empty)),
-        Ok(Some(Scalar::Bytes(b"1".to_vec())))
+        Ok(Some(Scalar::Bytes(b"1".to_vec()).into()))
     );
 }
 
@@ -104,17 +104,17 @@ fn rexx_receivers_hold_independent_rust_state() {
     for &(name, call) in Demo::ROUTINES {
         rx.register_routine(name.to_bytes(), call);
     }
-    // A session callback can return just one scalar. For this Counter the
+    // Pack the state and answer in one string. The
     // first four bytes hold the new state and the rest hold the answer.
     for &(name, call) in Demo::METHODS {
         rx.register_routine(name.to_bytes(), move |mut args| {
             let mut state: Option<Vec<u8>> = args.take()?;
             let answer = call(&mut state, args)?;
             let mut bytes = state.ok_or(RoutineError::Failed)?;
-            if let Some(Scalar::Bytes(text)) = answer {
+            if let Some(correxxt_api::routine::Value::Scalar(Scalar::Bytes(text))) = answer {
                 bytes.extend(text);
             }
-            Ok(Some(Scalar::Bytes(bytes)))
+            Ok(Some(Scalar::Bytes(bytes).into()))
         });
     }
     let source = br#"

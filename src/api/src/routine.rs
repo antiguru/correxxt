@@ -1,6 +1,8 @@
-//! Scalar conversions shared by Rust session adapters and native packages.
+//! Value conversions shared by Rust session adapters and native packages.
 
+mod collection;
 mod numeric;
+pub use collection::{Array, Directory, Kind, Stem, Value};
 pub use correxxt_num::{Form, Number, Settings};
 pub use numeric::RexxNumber;
 
@@ -16,6 +18,7 @@ pub enum Scalar {
 #[derive(Debug, PartialEq, Eq)]
 pub enum RoutineError {
     Missing(usize),
+    ExpectedClass(usize, &'static str),
     ExpectedString(usize),
     ExpectedNumber(usize, Vec<u8>),
     ExpectedLogical(Vec<u8>),
@@ -31,22 +34,19 @@ pub enum RoutineError {
 }
 
 /// An absent result drops RESULT for CALL and raises 44.1 in an expression.
-pub type Answer = Result<Option<Scalar>, RoutineError>;
+pub type Answer = Result<Option<Value>, RoutineError>;
 
 /// Read supplied arguments lazily so the first error wins. The reader
 /// takes a one-based position and answers None for an omitted argument.
 pub struct Arguments<'a> {
     len: usize,
-    read: &'a mut dyn FnMut(usize) -> Result<Option<Scalar>, RoutineError>,
+    read: &'a mut dyn FnMut(usize, Kind) -> Answer,
     consumed: usize,
     numeric: Settings,
 }
 
 impl<'a> Arguments<'a> {
-    pub fn new(
-        len: usize,
-        read: &'a mut dyn FnMut(usize) -> Result<Option<Scalar>, RoutineError>,
-    ) -> Self {
+    pub fn new(len: usize, read: &'a mut dyn FnMut(usize, Kind) -> Answer) -> Self {
         Self {
             len,
             read,
@@ -68,11 +68,15 @@ impl<'a> Arguments<'a> {
 
     /// Read one position, including an omission at the end of the list.
     pub fn optional(&mut self) -> Result<Option<Scalar>, RoutineError> {
+        self.take::<Option<Scalar>>()
+    }
+
+    fn next(&mut self, kind: Kind) -> Answer {
         self.consumed += 1;
         if self.consumed > self.len {
             return Ok(None);
         }
-        (self.read)(self.consumed)
+        (self.read)(self.consumed, kind)
     }
 
     /// Read one required position. A supplied nil counts as present.
@@ -93,14 +97,15 @@ impl<'a> Arguments<'a> {
     }
 }
 
-/// Convert one supplied scalar. The default for an omitted position is
+/// Convert one supplied value. The default for an omitted position is
 /// 88.901. `Option<T>` changes only that case, so `Some(Scalar::Nil)`
 /// stays distinct from an omitted argument.
 pub trait FromRexx: Sized {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError>;
+    const KIND: Kind = Kind::Scalar;
+    fn from_rexx(value: Value, position: usize) -> Result<Self, RoutineError>;
 
     /// The call supplies its NUMERIC settings for context-sensitive types.
-    fn from_rexx_with(value: Scalar, position: usize, _: &Settings) -> Result<Self, RoutineError> {
+    fn from_rexx_with(value: Value, position: usize, _: &Settings) -> Result<Self, RoutineError> {
         Self::from_rexx(value, position)
     }
 
@@ -110,14 +115,17 @@ pub trait FromRexx: Sized {
 }
 
 impl FromRexx for Scalar {
-    fn from_rexx(value: Scalar, _: usize) -> Result<Self, RoutineError> {
-        Ok(value)
+    fn from_rexx(value: Value, position: usize) -> Result<Self, RoutineError> {
+        match value {
+            Value::Scalar(value) => Ok(value),
+            _ => Err(RoutineError::ExpectedString(position)),
+        }
     }
 }
 
 impl FromRexx for Vec<u8> {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
-        match value {
+    fn from_rexx(value: Value, position: usize) -> Result<Self, RoutineError> {
+        match Scalar::from_rexx(value, position)? {
             Scalar::Bytes(bytes) => Ok(bytes),
             Scalar::Nil => Err(RoutineError::ExpectedString(position)),
         }
@@ -126,19 +134,20 @@ impl FromRexx for Vec<u8> {
 
 /// Rust text requires UTF-8. Use `Vec<u8>` for arbitrary Rexx strings.
 impl FromRexx for String {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
+    fn from_rexx(value: Value, position: usize) -> Result<Self, RoutineError> {
         String::from_utf8(Vec::from_rexx(value, position)?)
             .map_err(|_| RoutineError::ExpectedString(position))
     }
 }
 
 impl<T: FromRexx> FromRexx for Option<T> {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
+    const KIND: Kind = T::KIND;
+    fn from_rexx(value: Value, position: usize) -> Result<Self, RoutineError> {
         T::from_rexx(value, position).map(Some)
     }
 
     fn from_rexx_with(
-        value: Scalar,
+        value: Value,
         position: usize,
         numeric: &Settings,
     ) -> Result<Self, RoutineError> {
@@ -153,7 +162,7 @@ impl<T: FromRexx> FromRexx for Option<T> {
 impl Arguments<'_> {
     /// Convert the next parameter, numbering it from one for errors.
     pub fn take<T: FromRexx>(&mut self) -> Result<T, RoutineError> {
-        match self.optional()? {
+        match self.next(T::KIND)? {
             Some(value) => T::from_rexx_with(value, self.consumed, &self.numeric),
             None => T::omitted(self.consumed),
         }
@@ -174,7 +183,7 @@ impl IntoRexx for () {
 
 impl IntoRexx for Scalar {
     fn into_rexx(self) -> Answer {
-        Ok(Some(self))
+        Ok(Some(self.into()))
     }
 }
 
@@ -197,7 +206,7 @@ impl<T: IntoRexx> IntoRexx for Result<T, RoutineError> {
 }
 
 /// A named routine callable without an embedded interpreter. A native
-/// package uses the same adapter for signature-independent scalar calls.
+/// package uses the same adapter for signature-independent calls.
 pub trait Routine {
     const NAME: &'static std::ffi::CStr;
     fn call(arguments: Arguments<'_>) -> Answer;
@@ -213,16 +222,16 @@ mod tests {
     #[test]
     fn read_only_declared_positions_and_keep_omissions() {
         let mut positions = Vec::new();
-        let mut read = |position| {
+        let mut read = |position, _| {
             positions.push(position);
-            Ok((position == 2).then_some(Scalar::Nil))
+            Ok((position == 2).then_some(Scalar::Nil.into()))
         };
         let mut args = Arguments::new(2, &mut read);
         assert_eq!(args.take::<Option<String>>(), Ok(None));
         assert_eq!(args.all(), Ok(vec![Some(Scalar::Nil)]));
         assert_eq!(positions, [1, 2]);
 
-        let mut empty = |_| panic!("read past the end");
+        let mut empty = |_, _| panic!("read past the end");
         let mut args = Arguments::new(0, &mut empty);
         assert_eq!(args.take::<Option<Scalar>>(), Ok(None));
         assert_eq!(args.required(), Err(RoutineError::Missing(2)));

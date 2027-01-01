@@ -110,11 +110,46 @@ Use `Option<Scalar>` to distinguish omission, `.nil` and the empty string. Other
 objects are refused without calling their methods. A missing required argument raises
 88.901, an incompatible string argument raises 88.909, and extra arguments raise 88.922.
 
-Return a string, bytes, a `Scalar`, a number or a boolean. Returning `()` drops `RESULT` on `CALL` and raises
+Return a string, bytes, a `Scalar`, a collection, a number or a boolean. Returning `()` drops `RESULT` on `CALL` and raises
 44.1 in an expression. A fallible function can return `Result<T, RoutineError>`.
 The traits `FromRexx` and `IntoRexx` and the error type live in
 `correxxt::session::routine`. For a handwritten adapter, use `Session::register_routine`.
 Use `Session::register` for a callback that takes a slice of scalar arguments.
+
+### Copy a Rexx collection
+
+Use `Array`, `Directory` and `Stem` from `correxxt::session::routine` or
+`correxxt_api::routine` for parameters and results. The adapter reads only
+the requested positions. A collection contains strings and `.nil`. A nested
+object raises 88.909, so a cycle cannot trigger a recursive copy. The wrong
+collection class or a multidimensional array raises 88.914.
+
+```rust
+use correxxt::session::routine::Array;
+
+#[correxxt_macros::routine]
+fn reverse_slots(mut input: Array) -> Array {
+    input.0.reverse();
+    input
+}
+# fn main() -> Result<(), correxxt::session::Error> {
+#     let mut rx = correxxt::session::Session::new()?;
+#     reverse_slots::register(&mut rx);
+#     rx.run(b"if reverse_slots(.array~of(1,2))[1] <> 2 then raise syntax 93.900", &[])?;
+#     Ok(())
+# }
+```
+
+`Array` holds a vector starting at Rexx index 1. A hole is `None`, even at
+the end. A stored `.nil` is `Some(Scalar::Nil)`. `Directory` holds pairs of
+byte keys and scalars. Use ordinary data entries. The session reads stored
+entries directly and the native adapter uses `ALLINDEXES` and `AT`, which
+can run directory methods. Indexes are case-sensitive. For repeated keys
+on return, the last value wins.
+
+A `Stem` has a `default` and a directory of assigned `tails`. An unassigned
+default is copied as the stem's name. Returning any collection builds a new
+object. The caller's object and any aliases remain unchanged.
 
 ### Use the caller's numeric settings
 
