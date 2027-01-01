@@ -926,7 +926,15 @@ waits](r:conc.activities.waiting)), on a thread that the interpreter gives them.
 At most 256 such waits get a thread at a time, 4 on a 32-bit platform and fewer
 where the process may use little address space. At a wait beyond these, or where
 the system gives no further thread, the other activities run above the wait, and
-those suspended beneath it go on only once it has ended. A message that an
+those suspended beneath it go on only once it has ended. This fallback does
+not run another activity on a host's thread while main runs there under
+[`RexxStart`](r:native.threads.start). That wait asks for a worker even beyond
+the optional nested-wait limit. If no worker can be obtained, it raises
+`SYNTAX 48.1` and leaves the other activity ready for a retry. After main
+returns, the interpreter instead reports that it cannot finish the activity
+and gives the host 120 as the program's return code. ooRexx can run such a
+program under an address-space limit that does not admit another correxxt
+worker. A message that an
 attached thread sends is such a construct too where no thread is left: it runs
 above the activity it interrupts, where that one is itself inside a nested
 construct, and that activity goes on only once the message has ended. One that

@@ -206,7 +206,11 @@ table, not guessed.
 
   Each such wait costs a thread for as long as it lasts, up to `Pool::strand_bound`. Beyond them, or
   where the pool gives no thread, the loop runs the others on its own stack, and an activity set
-  aside below it waits until its wait has ended.
+  aside below it waits until its wait has ended. An exception is a host's thread running
+  main under `RexxStart`: other activities must run on a worker to preserve native caller
+  affinity. The wait asks for a worker beyond the optional limit; if no worker can be
+  obtained it raises `SYNTAX 48.1`, leaving the activity ready for retry. After main has
+  returned, inability to finish the activity is reported with program return code 120.
 
   A wait that inverts that nesting is refused loudly until an external native library has loaded or
   an outside host runs the program; after that it goes on, as **Waits nothing can end** says
