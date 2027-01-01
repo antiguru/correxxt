@@ -111,7 +111,33 @@ before returning it. JavaScript null and undefined results both become `.nil`. A
 operation or a JS exception raises SYNTAX 40.1. Expose only operations safe for arbitrary
 guest input. The session keeps exposed objects alive until revoked or closed.
 
+## Listen for JavaScript events
+
+Expose a button with `call: ["addEventListener", "removeEventListener"]`. A Rexx program
+can give it a function that sends a message to a Rexx object after the program returns.
+
+```rexx
+button = .js~object("button")
+listener = .js~callback(.handler~new, "clicked", 0)
+button~call("addEventListener", "click", listener)
+return listener
+
+::requires "/JS.CLS"
+::class handler
+::method clicked
+  say "Clicked"
+```
+
+The optional third argument limits how many arguments reach Rexx. Zero ignores the DOM
+event. Without a limit, the function forwards all arguments accepted by a Rexx message
+send. A method can return a value to JavaScript. Callbacks run synchronously when the
+session is idle. A callback during another call on that session fails.
+
+Keep the listener for removal. Pass it to the matching `removeEventListener` call,
+then send it `release` to drop the target. Destroying the session disconnects all
+callbacks. Remove listeners from their event sources before shutdown.
+
 The bridge package is installed at `/JS.CLS`; use the absolute path after changing the
 working directory. A host can explicitly supply that path in the `files` option to
-replace the package. The bridge routine names `jsReference`, `jsInvoke` are
+replace the package. The bridge routine names `jsBind`, `jsUnbind`, `jsReference`, `jsInvoke` are
 reserved (case-insensitively) and cannot be replaced by `register`.

@@ -10,13 +10,38 @@ function members(names = []) {
   return new Set(names);
 }
 
+// External event sources can keep a listener after removal. Disconnect
+// the function from the session on release, even if the source retains it.
+function listener(send, count) {
+  const call = (...args) => {
+    if (!send) throw new Error("released Rexx callback");
+    return send(count === null ? args : args.slice(0, count));
+  };
+  return { call, release() { send = null; } };
+}
+
 // A handle is an index, not authority. Even a direct device request can
 // reach only objects and operations the host exposed to this session.
-export function objectTable(decode) {
+export function objectTable(decode, dispatch) {
   const byName = new Map();
   const byId = new Map();
   const byObject = new Map();
   let next = 1;
+  const listeners = new Map();
+
+  function bind(count) {
+    if (count !== null && (typeof count !== "string" || !/^\d+$/.test(count))) {
+      throw new TypeError("expected a callback argument count");
+    }
+    const id = String(next++);
+    listeners.set(id, listener(args => dispatch(id, args), count));
+    return id;
+  }
+
+  function unbind(id) {
+    listeners.get(id)?.release();
+    listeners.delete(id);
+  }
 
   function expose(name, target, { read, write, call } = {}) {
     if (typeof name !== "string" || !name || typeof target !== "object" || target === null) {
@@ -52,6 +77,7 @@ export function objectTable(decode) {
     if (arg === "N") return null;
     if (arg === "U") return undefined;
     if (arg.startsWith("O")) return entry(arg.slice(1)).target;
+    if (arg.startsWith("C")) return listeners.get(arg.slice(1)).call;
     if (!/^S(?:[0-9A-F]{2})*$/.test(arg)) throw new TypeError("invalid JS argument");
     const bytes = new Uint8Array((arg.length - 1) / 2);
     for (let i = 0; i < bytes.length; i++) {
@@ -88,9 +114,10 @@ export function objectTable(decode) {
   }
 
   function clear() {
+    for (const id of listeners.keys()) unbind(id);
     byName.clear();
     byObject.clear();
     byId.clear();
   }
-  return { expose, reference, invoke, clear };
+  return { expose, reference, invoke, bind, unbind, clear };
 }

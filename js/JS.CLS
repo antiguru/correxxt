@@ -4,6 +4,40 @@
   use strict arg name
   return .JSObject~new(jsReference(name))
 
+-- A listener keeps the target alive until release. The JavaScript function
+-- calls dispatch later, when the session can accept another message.
+::method callback class
+  expose listeners
+  use strict arg target, message, count = .nil
+  if \var("LISTENERS") then listeners = .directory~new
+  id = jsBind(count)
+  listeners[id] = .array~of(target, message)
+  return .JSCallback~new(id)
+
+-- Keep the selected pair in a local before running arbitrary guest code.
+-- Another activity may release the listener; the in-flight pair stays live.
+::method dispatch class unguarded
+  expose listeners
+  use strict arg id, ...
+  pair = listeners[id]
+  pair[1]~sendWith(pair[2], arg(2, "A"))
+  if var("RESULT") then return result
+
+::method release class
+  expose listeners
+  use strict arg id
+  call jsUnbind id
+  listeners~remove(id)
+
+::class JSCallback
+::attribute handle get
+::method init
+  expose handle
+  use strict arg handle
+::method release
+  expose handle
+  .JS~release(handle)
+
 ::class JSObject
 ::attribute handle get
 ::method init
@@ -35,6 +69,7 @@
       when \args~hasIndex(i) then list ||= "U"
       when value == .nil then list ||= "N"
       when value~isA(.JSObject) then list ||= "O" || value~handle
+      when value~isA(.JSCallback) then list ||= "C" || value~handle
       when value~isA(.String) then list ||= "S" || value~c2x
       otherwise raise syntax 93.900 array("Expected a scalar or JS object")
     end
