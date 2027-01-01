@@ -8,11 +8,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { programIn } from "./page/address.js";
 
 const page = new URL("page/", import.meta.url);
 const pictures = process.argv[2];
 const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", wasm: "application/wasm",
   md: "text/markdown", txt: "text/plain" };
+
+const markdown = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
+const host = /^```html\r?\n([\s\S]*?)^```/m.exec(markdown("docs/embedding.md"))?.[1];
+if (!host) throw new Error("docs/embedding.md has no HTML example");
 
 // The page as the site has it, under `tutorial/main/`, and under `tutorial/old/` as a browser runs it
 // that cannot suspend a module.
@@ -21,7 +26,7 @@ const server = createServer((request, response) => {
   const [, version, path] = /^\/tutorial\/(main|old)\/(.*)$/.exec(pathname) ?? [];
   try {
     const name = path === "" ? "index.html" : path;
-    let body = readFileSync(new URL(name, page));
+    let body = name === "host.html" ? host : readFileSync(new URL(name, page));
     if (version === "old" && name === "wasi.js") {
       const asked = 'return "Suspending" in WebAssembly && "promising" in WebAssembly;';
       if (!body.includes(asked)) throw new Error("wasi.js asks in another way");
@@ -244,6 +249,47 @@ const tests = {
     await click("run");
     await idle();
     expect("the output", await shown("output"), /Only an installed correxxt has those/);
+  },
+  async "the guide's HTML host runs the command"() {
+    await send("Page.navigate", { url: site + "main/host.html" });
+    await until("location.pathname.endsWith('/host.html') && " +
+      "document.getElementById('output')?.textContent.includes('Exit status')", 15);
+    expect("the host output", await shown("output"), "Hello, Ada Lovelace\nExit status: 0");
+    await openPage("main");
+  },
+  async "the guide's playground links run the advertised programs"() {
+    const hello = "Hello, Ada\n";
+    const pages = {
+      "README.md": [hello],
+      "docs/user-guide.md": [hello],
+      "docs/running.md": ["4\n", hello, hello],
+      "docs/embedding.md": [hello, hello, hello],
+      "docs/design/architecture.md": [hello, "1E+10\n10000000000\n"],
+      "docs/design/tutorial.md": [hello],
+    };
+    const link = /\]\(https:\/\/antiguru\.github\.io\/correxxt\/playground\/(#program=[^)]+)\)/g;
+    const chapters = markdown("docs/SUMMARY.md").matchAll(/\]\(([^)]+\.md)\)/g);
+    for (const file of ["README.md", ...Array.from(chapters, ([, path]) => "docs/" + path)]) {
+      const text = markdown(file);
+      const outputs = pages[file] ?? [];
+      const links = [...text.matchAll(link)];
+      expect(file + " link count", links.length, outputs.length);
+      for (const [i, [, hash]] of links.entries()) {
+        const source = programIn(hash);
+        const label = file + " link " + (i + 1);
+        if (file === "README.md" || file === "docs/user-guide.md") {
+          expect(label, source, /^```rexx\r?\n([\s\S]*?)\r?\n```/m.exec(text)?.[1].replaceAll("\r", ""));
+        }
+        await send("Page.navigate", { url: site + "main/playground.html" + hash });
+        await until("location.hash === " + JSON.stringify(hash) + " && " +
+          "document.getElementById('program')?.value === " + JSON.stringify(source), 15);
+        await idle();
+        await click("run");
+        await idle();
+        expect(label, await shown("output"), outputs[i]);
+      }
+    }
+    await openPage("main");
   },
   async "the playground opens a lesson's program and links to it"() {
     const text = "/* 100% (a+b) *~ 'ä' */\nsay 'from a link' 1 + 1\n";

@@ -2,18 +2,14 @@
 //! package (`.github/workflows/release.yml`): its two code blocks are the files in `docs/sdk/`,
 //! `host.c` without its leading comments.
 
+#[path = "support/guide.rs"]
+mod guide;
+
+use guide::block;
 use std::path::{Path, PathBuf};
 
 fn docs() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs")
-}
-
-/// The body of the first fenced block of `language` after the heading `heading` in `text`.
-fn block<'a>(text: &'a str, heading: &str, language: &str) -> &'a str {
-    let section = &text[text.find(heading).expect("the heading")..];
-    let fence = format!("```{language}\n");
-    let body = &section[section.find(&fence).expect("the block") + fence.len()..];
-    &body[..body.find("```").expect("the block's end")]
 }
 
 #[test]

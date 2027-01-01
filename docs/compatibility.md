@@ -45,7 +45,7 @@ until ooRexx changes them.
 
 ## Rust applications
 
-Use the `correxxt` crate to [embed the interpreter](embedding.md#rust).
+Use the `correxxt` crate to [embed the interpreter](embedding.md#rust-sessions).
 The promise covers the items in its [API documentation](https://antiguru.github.io/correxxt/api/)
 with default features, except the `sim` module. Hidden items, `sim` and additions from
 non-default features can change in any release. The same applies to the other crates that
