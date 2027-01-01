@@ -418,6 +418,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "correxxt-macros"
+version = "0.1.0"
+dependencies = [
+ "correxxt",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "correxxt-names"
 version = "0.1.0"
 

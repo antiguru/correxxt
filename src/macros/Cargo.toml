@@ -1,0 +1,22 @@
+[package]
+name = "correxxt-macros"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Register typed Rust routines with a correxxt session"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
+syn = { version = "3.0.10", default-features = false, features = ["full", "parsing", "printing", "proc-macro"] }
+
+[dev-dependencies]
+correxxt = { path = "../correxxt" }
+
+[lints]
+workspace = true
