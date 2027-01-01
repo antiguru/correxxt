@@ -55,7 +55,7 @@ expressions by `ExprId`, the index of the expression's root in its body's arena.
 `INTERPRET` holds a body and so an arena of its own. The `::CONSTANT` value of a directive, the one
 expression outside any code body, holds an arena of its own in `ConstantValue::Expression`.
 
-```rust
+```rust,ignore
 pub struct ExprId(NonZeroU32);       // ExprId(n) is nodes[n - 1]; Option<ExprId> is four bytes
 
 pub struct Exprs {
