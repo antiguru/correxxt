@@ -937,3 +937,46 @@ fn a_class_has_the_kind_of_what_it_was_made_from() {
     assert!(w.tables.has_own_kind(below));
     assert!(!w.tables.has_own_kind(of_object));
 }
+
+#[test]
+fn a_copy_detaches_only_the_class_whose_methods_change() {
+    let World {
+        tables,
+        object,
+        class,
+        ..
+    } = World::new();
+    let mut copy = tables.clone();
+    let shares = |other: &ClassTables, id| {
+        let original = tables.get(id).tables(Stands::Both);
+        let cloned = other.get(id).tables(Stands::Both);
+        original
+            .zip(cloned)
+            .all(|((_, a), (_, b))| std::ptr::eq(a, b))
+    };
+    assert!(shares(&copy, object));
+    assert!(shares(&copy, class));
+
+    let Some(OwnEntry::Method(old)) = tables.own_entry(object, "COPY") else {
+        panic!("Object owns COPY");
+    };
+    let replacement = MethodId(99);
+    copy.exchange(object, "COPY", old, replacement);
+    assert!(!shares(&copy, object));
+    assert!(shares(&copy, class));
+    assert_eq!(
+        tables.own_entry(object, "COPY"),
+        Some(OwnEntry::Method(old))
+    );
+    assert_eq!(
+        copy.own_entry(object, "COPY"),
+        Some(OwnEntry::Method(replacement))
+    );
+
+    assert!(copy.delete(object, "COPY"));
+    copy.hide_class_method(class, "NEW");
+    assert_eq!(copy.own_entry(object, "COPY"), None);
+    assert!(tables.find(tables.class_view(class), b"NEW").is_some());
+    assert!(copy.find(copy.class_view(class), b"NEW").is_none());
+    assert!(tables.own_entry(object, "COPY").is_some());
+}
