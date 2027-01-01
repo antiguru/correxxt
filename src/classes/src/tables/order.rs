@@ -3,6 +3,8 @@
 
 use super::ClassTables;
 use correxxt_core::ObjRef;
+use std::cell::OnceCell;
+use std::sync::Arc;
 
 /// Where a class is kept in [`ClassTables`].
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -44,11 +46,38 @@ pub(super) struct Place {
 }
 
 /// The classes of an order, first to last, each once.
-#[derive(Clone)]
 pub(super) struct Order {
-    pub(super) places: Box<[Place]>,
-    /// The same classes by their objects.
-    pub(super) classes: Box<[ObjRef]>,
+    pub(super) places: Arc<[Place]>,
+    /// Only searches by class object need this view. A copy resolves the
+    /// slots in its own registry, so no object handles are shared.
+    classes: OnceCell<Box<[ObjRef]>>,
+}
+
+impl Clone for Order {
+    fn clone(&self) -> Self {
+        Order {
+            places: Arc::clone(&self.places),
+            classes: OnceCell::new(),
+        }
+    }
+}
+
+impl Order {
+    fn new(places: Vec<Place>) -> Self {
+        Order {
+            places: places.into(),
+            classes: OnceCell::new(),
+        }
+    }
+
+    pub(super) fn classes(&self, tables: &ClassTables) -> &[ObjRef] {
+        self.classes.get_or_init(|| {
+            self.places
+                .iter()
+                .map(|p| tables.record(p.slot).class)
+                .collect()
+        })
+    }
 }
 
 impl ClassTables {
@@ -61,7 +90,7 @@ impl ClassTables {
     pub(super) fn instance_order(&self, slot: Slot) -> &Order {
         self.record(slot)
             .instance_order
-            .get_or_init(|| self.new_order(self.instance_places(slot)))
+            .get_or_init(|| Order::new(self.instance_places(slot)))
     }
 
     /// The order of the class object of the class in `slot`.
@@ -69,14 +98,7 @@ impl ClassTables {
     pub(super) fn class_order(&self, slot: Slot) -> &Order {
         self.record(slot)
             .class_order
-            .get_or_init(|| self.new_order(self.class_places(slot)))
-    }
-
-    fn new_order(&self, places: Vec<Place>) -> Order {
-        Order {
-            classes: places.iter().map(|p| self.record(p.slot).class).collect(),
-            places: places.into(),
-        }
+            .get_or_init(|| Order::new(self.class_places(slot)))
     }
 
     /// `class.methods.order`.
