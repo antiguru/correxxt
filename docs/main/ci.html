@@ -221,7 +221,7 @@ suite</a> the <code>bsf4oorexx</code> job.</p>
 <tr><td><code>msrv-standalone</code></td><td>every target's build, the <code>standalone</code> profile's unit tests (<code>--lib</code>) and the doc tests, on the toolchain that <code>rust-version</code> declares</td></tr>
 <tr><td><code>i686-check</code></td><td><code>cargo check</code> of every target for 32-bit x86</td></tr>
 <tr><td><code>i686</code></td><td>the <code>standalone</code> profile with Rust's i686 Linux toolchain as the host: on a pull request the unit tests and the native API and integration binaries its filter names, on <code>main</code> and by hand the whole profile; the ordinary suite retains the shipped non-JIT layout; a separate feature-on library test checks the 32-bit JIT fallback</td></tr>
-<tr><td><code>wasm</code></td><td>the specification's highlighter and <a href="developing.html#webassembly">the interpreter's module</a>, built for WebAssembly, linted and tried in Node, and <a href="design/tutorial.html">the tutorial</a> that uses both</td></tr>
+<tr><td><code>wasm</code></td><td>the specification's highlighter and <a href="developing.html#webassembly">the interpreter's module</a>, built for WebAssembly, linted and tried in Node, the <a href="https://github.com/antiguru/correxxt/blob/main/js/README.md">JavaScript package</a> checked in Node, and <a href="design/tutorial.html">the tutorial</a></td></tr>
 <tr><td><code>packaging</code></td><td><code>cargo publish --workspace --dry-run</code> and the <a href="releasing.html#crates">licence files of each package</a></td></tr>
 </tbody></table>
 </div>

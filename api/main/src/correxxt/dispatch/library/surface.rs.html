@@ -1572,7 +1572,7 @@
 <a href=#1572 id=1572 data-nosnippet>1572</a><span class="kw">impl </span>Interp {
 <a href=#1573 id=1573 data-nosnippet>1573</a>    <span class="doccomment">/// the condition object's traceback lines, then the error lines its
 <a href=#1574 id=1574 data-nosnippet>1574</a>    /// entries spell.
-<a href=#1575 id=1575 data-nosnippet>1575</a>    </span><span class="kw">fn </span>condition_report(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) -&gt; Vec&lt;u8&gt; {
+<a href=#1575 id=1575 data-nosnippet>1575</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_report(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) -&gt; Vec&lt;u8&gt; {
 <a href=#1576 id=1576 data-nosnippet>1576</a>        <span class="kw">let </span><span class="kw-2">mut </span>report = Vec::new();
 <a href=#1577 id=1577 data-nosnippet>1577</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(traceback) = <span class="self">self</span>.condition_entry(object, <span class="string">b"TRACEBACK"</span>) {
 <a href=#1578 id=1578 data-nosnippet>1578</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
