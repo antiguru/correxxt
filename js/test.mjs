@@ -405,6 +405,30 @@ subscribe(0);
 events.destroy();
 assert.throws(() => notify(), /released Rexx callback/);
 
+// Releasing a listener must also drop the Rexx target, not just disconnect
+// the JavaScript function. The listener is the target's only remaining root.
+const lifetime = await loadCorrexxt({ module });
+const retained = lifetime.runRexx(`
+  .local["TARGET_UNINITS"] = 0
+  return .js~callback(.target~new, "go")
+  ::requires "/JS.CLS"
+  ::class target
+  ::method go
+    return 1
+  ::method uninit
+    .local["TARGET_UNINITS"] += 1
+`);
+const collected = () => lifetime.runRexx(`
+  call gc "force"
+  call gc "force"
+  return .local["TARGET_UNINITS"]
+`);
+assert.equal(collected(), "0", "a bound listener roots its target");
+retained.release();
+assert.equal(collected(), "1", "release drops the listener's target");
+retained.destroy();
+lifetime.destroy();
+
 // Exercise the missing-feature path even on a JSPI-capable test runner.
 const suspending = WebAssembly.Suspending;
 try {
