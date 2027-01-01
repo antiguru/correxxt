@@ -281,3 +281,54 @@ assert.equal(run("return .js~object('counter')~get('total')"), "9");
 bridge.destroy();
 assert.throws(() => first.get("total"), /released/);
 assert.throws(() => bridge.expose("test", {}, {}), /closed/);
+
+// A host API keeps an actual function and can call it after runRexx returns.
+const events = await loadCorrexxt({ module });
+let notify;
+const button = {
+  on(fn) { notify = fn; },
+  off(fn) { assert.equal(fn, notify); },
+  immediate(fn) { fn(); },
+};
+events.expose("button", button, { call: ["on", "off", "immediate"] });
+const subscribe = count => events.runRexx(`
+  use arg count
+  listener = .js~callback(.handler~new, "clicked", count)
+  .js~object("button")~call("on", listener)
+  return listener
+  ::requires "JS.CLS"
+  ::class handler
+  ::method init
+    expose clicks
+    clicks = 0
+  ::method clicked
+    expose clicks
+    clicks += 1
+    return clicks arg()
+`, count);
+let received;
+events.register("recordClick", value => { received = value; });
+const quiet = events.runRexx(`
+  listener = .js~callback(.observer~new, "receive")
+  .js~object("button")~call("on", listener)
+  return listener
+  ::requires "JS.CLS"
+  ::class observer
+  ::method receive
+    call recordClick arg(1)
+`);
+assert.equal(notify("payload"), undefined);
+assert.equal(received, "payload");
+quiet.release();
+const sub = subscribe(null);
+assert.equal(notify("hello", 1), "1 2");
+assert.equal(notify(), "2 0");
+const source = events.runRexx("return .js~object('button')\n::requires 'JS.CLS'");
+assert.throws(() => source.call("immediate", sub), RexxError);
+source.call("off", sub);
+sub.release();
+assert.throws(() => notify(), /released/);
+subscribe(0);
+assert.equal(notify({ type: "click" }), "1 0");
+events.destroy();
+assert.throws(() => notify(), /released/);

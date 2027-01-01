@@ -244,7 +244,13 @@ export async function loadCorrexxt({
     }
   }
   invoke(0);
-  const objects = objectTable(decode);
+  let deliver;
+  const objects = objectTable(decode, (id, args) => {
+    deliver ??= invoke(1, 0, 'return .JS\n::requires "JS.CLS"');
+    return deliver.send("DISPATCH", id, ...args);
+  });
+  register("jsBind", objects.bind);
+  register("jsUnbind", objects.unbind);
   register("jsReference", objects.reference);
   register("jsInvoke", objects.invoke);
   return {
