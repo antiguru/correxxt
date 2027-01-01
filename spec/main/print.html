@@ -119633,7 +119633,7 @@ live object. The API does not define such a use, and ooRexx may reach the
 object that took the collected one's place (<a href="native/../deviations.html#deviation-95">Deviation
 95</a>).</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-10">D10</a>, <a href="native/../deviations.html#deviation-19">D19</a>, <a href="native/../deviations.html#deviation-23">D23</a>, <a href="native/../deviations.html#deviation-24">D24</a>, <a href="native/../deviations.html#deviation-166">D166</a>, <a href="native/../deviations.html#deviation-176">D176</a>, <a href="native/../deviations.html#deviation-177">D177</a>, <a href="native/../deviations.html#deviation-235">D235</a>, <a href="native/../deviations.html#deviation-298">D298</a></p>
+<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-10">D10</a>, <a href="native/../deviations.html#deviation-19">D19</a>, <a href="native/../deviations.html#deviation-23">D23</a>, <a href="native/../deviations.html#deviation-24">D24</a>, <a href="native/../deviations.html#deviation-166">D166</a>, <a href="native/../deviations.html#deviation-176">D176</a>, <a href="native/../deviations.html#deviation-177">D177</a>, <a href="native/../deviations.html#deviation-235">D235</a>, <a href="native/../deviations.html#deviation-298">D298</a>, <a href="native/../deviations.html#deviation-331">D331</a></p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="native/index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -119832,6 +119832,19 @@ call sysfiledelete 'n3zqidle.rex'
 <pre><code class="language-output">rc 0 waited 0
 main ends
 </code></pre>
+<div class="rule" id="r-native.threads.fork"><a href="native/threads.html#r-native.threads.fork">[native.threads.fork]</a></div>
+<p>On Unix, continuation of the interpreter after a fork is supported only for
+a <a href="native/../rexxutil/sysfork.html">SysFork</a> that the interpreter itself makes, subject
+to <a href="native/../rexxutil/sysfork.html#r-util.sysfork.deviation.42">Deviation 42</a>. To use the instance API after
+a host's own <code>fork</code>, the child must make its own fresh instance with
+<code>RexxCreateInterpreter</code>. The behavior of an inherited live instance and its
+contexts in the child is unspecified. The parent's instance continues to
+run. The tests run a host that forks both outside and inside a native
+callback, and a program that uses its own SysFork.</p>
+<div class="rule" id="r-native.threads.fork.deviation.331"><a href="native/threads.html#r-native.threads.fork.deviation.331">[native.threads.fork.deviation.331]</a> <a class="deviation-link" href="native/../deviations.html#deviation-331">Deviation 331</a></div>
+<p>In a probe of an inherited idle instance on the thread that forked, ooRexx
+runs a routine and correxxt refuses it. This does not specify the behavior
+of inherited instances.</p>
 <div class="rule" id="r-native.threads.end.root"><a href="native/threads.html#r-native.threads.end.root">[native.threads.end.root]</a></div>
 <p>A call that the thread which created the instance makes through the
 instance's own thread context, such as a <code>CallRoutine</code> that runs Rexx code,
@@ -165421,7 +165434,7 @@ thread (<a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42">rule</a>). o
 the other activities are gone, and an object whose lock one of them held gets no
 <code>UNINIT</code> (<a href="rexxutil/sysfork.html#r-util.sysfork.child.deviation.42">rule</a>). In ooRexx a child with
 other activities never ends. Ruled by the owner on 2026-12-30.</p>
-<p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.child.deviation.42"><code>util.sysfork.child.deviation.42</code></a>, <a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42"><code>util.sysfork.deviation.42</code></a>.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.child.deviation.42"><code>util.sysfork.child.deviation.42</code></a>, <a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42"><code>util.sysfork.deviation.42</code></a>. Cited in <a href="native/threads.html">Threads and halting</a>.</p>
 <h2 id="deviation-43"><a class="header" href="#deviation-43">43. Named RexxUtil semaphores are refused</a></h2>
 <p>SysCreateEventSem and SysCreateMutexSem with a name, and SysOpenEventSem and
 SysOpenMutexSem with a name other than the null string, are refused; unnamed
@@ -167826,6 +167839,12 @@ as for a method of the class library
 (<a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.330">rule</a>). ooRexx's object has no
 <code>PROGRAM</code> then, as in <a href="deviations.html#deviation-296">Deviation 296</a>. Ruled by the owner on 2026-12-31.</p>
 <p class="deviation-uses">Stated in <a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.330"><code>cond.information.object.unpositioned.deviation.330</code></a>, <a href="native/calls.html#r-native.calls.condition-object.place.deviation.330"><code>native.calls.condition-object.place.deviation.330</code></a>.</p>
+<h2 id="deviation-331"><a class="header" href="#deviation-331">331. An embedding instance inherited by a host-forked child</a></h2>
+<p>ooRexx runs a routine on an inherited idle instance in a host-forked child;
+correxxt refuses it (#2524)
+(<a href="native/threads.html#r-native.threads.fork.deviation.331">rule</a>). The behavior of inherited
+instances is unspecified; the child makes its own instance.</p>
+<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.fork.deviation.331"><code>native.threads.fork.deviation.331</code></a>.</p>
 
                     </main>
 

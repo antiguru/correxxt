@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-19">D19</a>, <a href="../deviations.html#deviation-23">D23</a>, <a href="../deviations.html#deviation-24">D24</a>, <a href="../deviations.html#deviation-166">D166</a>, <a href="../deviations.html#deviation-176">D176</a>, <a href="../deviations.html#deviation-177">D177</a>, <a href="../deviations.html#deviation-235">D235</a>, <a href="../deviations.html#deviation-298">D298</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-19">D19</a>, <a href="../deviations.html#deviation-23">D23</a>, <a href="../deviations.html#deviation-24">D24</a>, <a href="../deviations.html#deviation-166">D166</a>, <a href="../deviations.html#deviation-176">D176</a>, <a href="../deviations.html#deviation-177">D177</a>, <a href="../deviations.html#deviation-235">D235</a>, <a href="../deviations.html#deviation-298">D298</a>, <a href="../deviations.html#deviation-331">D331</a></p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -373,6 +373,19 @@ call sysfiledelete 'n3zqidle.rex'
 <pre><code class="language-output">rc 0 waited 0
 main ends
 </code></pre>
+<div class="rule" id="r-native.threads.fork"><a href="#r-native.threads.fork">[native.threads.fork]</a></div>
+<p>On Unix, continuation of the interpreter after a fork is supported only for
+a <a href="../rexxutil/sysfork.html">SysFork</a> that the interpreter itself makes, subject
+to <a href="../rexxutil/sysfork.html#r-util.sysfork.deviation.42">Deviation 42</a>. To use the instance API after
+a host's own <code>fork</code>, the child must make its own fresh instance with
+<code>RexxCreateInterpreter</code>. The behavior of an inherited live instance and its
+contexts in the child is unspecified. The parent's instance continues to
+run. The tests run a host that forks both outside and inside a native
+callback, and a program that uses its own SysFork.</p>
+<div class="rule" id="r-native.threads.fork.deviation.331"><a href="#r-native.threads.fork.deviation.331">[native.threads.fork.deviation.331]</a> <a class="deviation-link" href="../deviations.html#deviation-331">Deviation 331</a></div>
+<p>In a probe of an inherited idle instance on the thread that forked, ooRexx
+runs a routine and correxxt refuses it. This does not specify the behavior
+of inherited instances.</p>
 <div class="rule" id="r-native.threads.end.root"><a href="#r-native.threads.end.root">[native.threads.end.root]</a></div>
 <p>A call that the thread which created the instance makes through the
 instance's own thread context, such as a <code>CallRoutine</code> that runs Rexx code,

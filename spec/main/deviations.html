@@ -638,7 +638,7 @@ thread (<a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42">rule</a>). o
 the other activities are gone, and an object whose lock one of them held gets no
 <code>UNINIT</code> (<a href="rexxutil/sysfork.html#r-util.sysfork.child.deviation.42">rule</a>). In ooRexx a child with
 other activities never ends. Ruled by the owner on 2026-12-30.</p>
-<p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.child.deviation.42"><code>util.sysfork.child.deviation.42</code></a>, <a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42"><code>util.sysfork.deviation.42</code></a>.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/sysfork.html#r-util.sysfork.child.deviation.42"><code>util.sysfork.child.deviation.42</code></a>, <a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42"><code>util.sysfork.deviation.42</code></a>. Cited in <a href="native/threads.html">Threads and halting</a>.</p>
 <h2 id="deviation-43"><a class="header" href="#deviation-43">43. Named RexxUtil semaphores are refused</a></h2>
 <p>SysCreateEventSem and SysCreateMutexSem with a name, and SysOpenEventSem and
 SysOpenMutexSem with a name other than the null string, are refused; unnamed
@@ -3043,6 +3043,12 @@ as for a method of the class library
 (<a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.330">rule</a>). ooRexx's object has no
 <code>PROGRAM</code> then, as in <a href="#deviation-296">Deviation 296</a>. Ruled by the owner on 2026-12-31.</p>
 <p class="deviation-uses">Stated in <a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.330"><code>cond.information.object.unpositioned.deviation.330</code></a>, <a href="native/calls.html#r-native.calls.condition-object.place.deviation.330"><code>native.calls.condition-object.place.deviation.330</code></a>.</p>
+<h2 id="deviation-331"><a class="header" href="#deviation-331">331. An embedding instance inherited by a host-forked child</a></h2>
+<p>ooRexx runs a routine on an inherited idle instance in a host-forked child;
+correxxt refuses it (#2524)
+(<a href="native/threads.html#r-native.threads.fork.deviation.331">rule</a>). The behavior of inherited
+instances is unspecified; the child makes its own instance.</p>
+<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.fork.deviation.331"><code>native.threads.fork.deviation.331</code></a>.</p>
 
                     </main>
 

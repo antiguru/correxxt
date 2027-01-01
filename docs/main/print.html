@@ -3691,7 +3691,13 @@ that stack, but sort comparators, conversions such as <code>makeString</code>, o
 do: on 8 MiB, a sort called again from its own compare method raises 11.1 after about 850 levels.
 Other threads can halt or trace the run. <code>RexxCreateInterpreter</code> makes an instance; several may
 exist in one process, each isolated. <code>AttachThread</code> joins a foreign thread to an instance (see
-Attached threads), and <code>AddCommandEnvironment</code> registers a command handler for it.</li>
+Attached threads), and <code>AddCommandEnvironment</code> registers a command handler for it.
+On Unix, continuation of the interpreter after a fork is supported only through the
+interpreter's own SysFork, subject to its restrictions. After a host fork, the child makes
+its own instance; inherited live instance and context behavior is unspecified. As a
+defensive implementation measure, explicit embedding contexts are bound to the creating
+process and inherited entry is refused. CLI SysFork native contexts are not bound to
+the parent's generation.</li>
 <li>An embedding instance's root owns a native base frame, not a Rexx program or activation.
 The context and its local references remain valid between the host's callbacks; a guest
 routine/program runs above that frame and owns its own outermost stream table. The root has
