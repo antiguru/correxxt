@@ -2466,8 +2466,8 @@ fn an_idle_embedding_instance_has_no_pool_worker() {
     );
 }
 
-/// An embedding root has no stream table of its own. A guest routine's
-/// external call shares the routine's stream table, but consecutive calls
+/// An embedding root has no stream table of its own. A host-called routine or
+/// program shares its table with nested external calls, but consecutive calls
 /// from the host begin with fresh read positions.
 #[test]
 fn host_routines_share_streams_with_their_callees_but_not_other_host_calls() {
@@ -2475,7 +2475,11 @@ fn host_routines_share_streams_with_their_callees_but_not_other_host_calls() {
     assert_eq!(
         ours,
         (
-            "first second\nfirst second\nattached first second\nattached first second\n".to_owned(),
+            "routine first second\nprogram first second\n\
+             routine first second\nprogram first second\n\
+             attached routine first second\nattached program first second\n\
+             attached routine first second\nattached program first second\n"
+                .to_owned(),
             String::new(),
             0
         )
