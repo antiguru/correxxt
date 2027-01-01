@@ -689,7 +689,7 @@ All under `src/`, each in a directory named for the crate without its
 | `correxxt-parse` | source retention, scanner, clause splitter, grammar; produces the AST |
 | `correxxt-classes` | the class and method-dictionary model, and the native class table |
 | `correxxt-lib` | correxxt's own Rexx-written class library (`rexx/`), embedded at build time as one program |
-| `correxxt-macros` | optional `#[routine]` adapters for Rust functions registered with a session |
+| `correxxt-macros` | optional Rust attributes for session routines, method adapters and package tables |
 | `correxxt-inventory` | tables derived mechanically from the ooRexx tree (builtins, error messages) |
 | `correxxt` | the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the `rexx`, `rexxc` and `rexx-ir` binaries |
 | `correxxt-api` | the C ABI boundary: context interface tables, value conversion, library loading |

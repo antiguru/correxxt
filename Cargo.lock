@@ -379,6 +379,7 @@ name = "correxxt-doctests"
 version = "0.1.0"
 dependencies = [
  "correxxt",
+ "correxxt-api",
  "correxxt-macros",
 ]
 

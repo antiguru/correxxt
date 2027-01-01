@@ -164,6 +164,9 @@ pub trait Routine {
     fn call(arguments: Arguments<'_>) -> Answer;
 }
 
+/// An adapter stored in a package's routine table.
+pub type Call = fn(Arguments<'_>) -> Answer;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Register typed Rust routines with a correxxt session"
+description = "Adapt typed Rust routines and methods for correxxt sessions and package tables"
 
 [lib]
 proc-macro = true

@@ -30,3 +30,6 @@ pub fn update<T: State>(
     *state = Some(value.encode()?);
     Ok(answer)
 }
+
+/// An adapter stored in a package's method table.
+pub type Call = fn(&mut Option<Vec<u8>>, Arguments<'_>) -> Answer;

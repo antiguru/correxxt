@@ -113,6 +113,55 @@ The traits `FromRexx` and `IntoRexx` and the error type live in
 `correxxt::session::routine`. For a handwritten adapter, use `Session::register_routine`.
 Use `Session::register` for a callback that takes a slice of scalar arguments.
 
+### Group Rust routines and methods
+
+A host can keep a table of routines and install them together in a session.
+Use `correxxt-api` and `correxxt-macros` for the table. Only the host needs
+the `correxxt` crate.
+
+```rust
+use correxxt::session::{Session, Value};
+use correxxt_macros as rexx;
+
+#[rexx::routine(native)]
+fn rxbytesdemo(value: Vec<u8>) -> Vec<u8> {
+    value
+}
+
+#[rexx::package(routines(rxbytesdemo))]
+struct Demo;
+
+fn install(rx: &mut Session) {
+    for &(name, call) in Demo::ROUTINES {
+        rx.register_routine(name.to_bytes(), call);
+    }
+}
+
+fn main() -> Result<(), correxxt::session::Error> {
+    let mut rx = Session::new()?;
+    install(&mut rx);
+    let answer = rx.run(b"return rxbytesdemo('00ff'x)", &[])?;
+    assert!(matches!(answer, Some(Value::Bytes(s)) if s == [0, 255]));
+    Ok(())
+}
+```
+
+`#[rexx::method(init)]` adapts a function that constructs a Rust value.
+`#[rexx::method]` passes a mutable reference to that value as the first
+parameter. List these functions in `methods(...)` alongside `routines(...)`
+to populate `Demo::METHODS`. Each method adapter takes a separate state
+slot and an argument cursor. The caller supplies the slot for that receiver.
+
+The [counter example](../src/macros/tests/method.rs) stores four bytes in
+a Rexx instance variable. The Rust type implements `correxxt_api::method::State`
+to decode and encode them. Decode checks the input because other methods
+can replace the bytes. A failed call leaves the old state intact and a copy
+of the receiver can change independently. Use this approach for values
+that can be reconstructed on each call.
+
+These tables are Rust values. Loading them with `::requires ... library`
+still needs a native package export.
+
 ## JavaScript
 
 The [JavaScript package](../js/README.md) lets Node or a browser call a Rexx routine
