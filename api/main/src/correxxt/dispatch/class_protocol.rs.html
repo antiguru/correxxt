@@ -434,21 +434,21 @@
 <a href=#434 id=434 data-nosnippet>434</a>    parent: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
 <a href=#435 id=435 data-nosnippet>435</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
 <a href=#436 id=436 data-nosnippet>436</a>    <span class="kw">let </span>parent = executable_parent(interp, <span class="kw-2">&amp;</span>parsed, parent)<span class="question-mark">?</span>;
-<a href=#437 id=437 data-nosnippet>437</a>    method_in_package(interp, name, parsed, parent)
-<a href=#438 id=438 data-nosnippet>438</a>}
-<a href=#439 id=439 data-nosnippet>439</a>
-<a href=#440 id=440 data-nosnippet>440</a><span class="doccomment">/// The `Method` a parsed program becomes, its package's parent `parent`
-<a href=#441 id=441 data-nosnippet>441</a>/// and none where it is `None`.
-<a href=#442 id=442 data-nosnippet>442</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>method_in_package(
-<a href=#443 id=443 data-nosnippet>443</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#444 id=444 data-nosnippet>444</a>    name: <span class="kw-2">&amp;</span>[u8],
-<a href=#445 id=445 data-nosnippet>445</a>    parsed: correxxt_parse::Program,
-<a href=#446 id=446 data-nosnippet>446</a>    parent: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
-<a href=#447 id=447 data-nosnippet>447</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#448 id=448 data-nosnippet>448</a>    <span class="comment">// The method generation installs them as routine generation does; see
-<a href=#449 id=449 data-nosnippet>449</a>    // [`compile_routine_source`].
-<a href=#450 id=450 data-nosnippet>450</a>    </span><span class="kw">if </span>!parsed.directives.is_empty() {
-<a href=#451 id=451 data-nosnippet>451</a>        <span class="kw">let </span>parsed = <span class="kw">crate</span>::loaded::ReadAs::executable(name, <span class="bool-val">false</span>).of(parsed);
+<a href=#437 id=437 data-nosnippet>437</a>    <span class="kw">let </span>parsed = <span class="kw">crate</span>::loaded::ReadAs::executable(name, <span class="bool-val">false</span>).of(parsed);
+<a href=#438 id=438 data-nosnippet>438</a>    method_in_package(interp, name, parsed, parent)
+<a href=#439 id=439 data-nosnippet>439</a>}
+<a href=#440 id=440 data-nosnippet>440</a>
+<a href=#441 id=441 data-nosnippet>441</a><span class="doccomment">/// The `Method` a parsed program becomes, its package's parent `parent`
+<a href=#442 id=442 data-nosnippet>442</a>/// and none where it is `None`.
+<a href=#443 id=443 data-nosnippet>443</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>method_in_package(
+<a href=#444 id=444 data-nosnippet>444</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#445 id=445 data-nosnippet>445</a>    name: <span class="kw-2">&amp;</span>[u8],
+<a href=#446 id=446 data-nosnippet>446</a>    parsed: <span class="kw">crate</span>::loaded::LoadedProgram,
+<a href=#447 id=447 data-nosnippet>447</a>    parent: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
+<a href=#448 id=448 data-nosnippet>448</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#449 id=449 data-nosnippet>449</a>    <span class="comment">// The method generation installs them as routine generation does; see
+<a href=#450 id=450 data-nosnippet>450</a>    // [`compile_routine_source`].
+<a href=#451 id=451 data-nosnippet>451</a>    </span><span class="kw">if </span>parsed.directives.len() &gt; <span class="number">1 </span>{
 <a href=#452 id=452 data-nosnippet>452</a>        <span class="kw">return </span>interp.install_executable(parsed, <span class="bool-val">false</span>, parent, <span class="bool-val">false</span>, |interp, id| {
 <a href=#453 id=453 data-nosnippet>453</a>            interp.compiled_method_names.insert(id, name.into());
 <a href=#454 id=454 data-nosnippet>454</a>        });
@@ -495,18 +495,18 @@
 <a href=#495 id=495 data-nosnippet>495</a>    // parent is the caller's: `.Routine~new('T', .array~of('::class
 <a href=#496 id=496 data-nosnippet>496</a>    // a1'))~package~classes~hasIndex('A1')` is `1`.
 <a href=#497 id=497 data-nosnippet>497</a>    </span><span class="kw">let </span>parent = executable_parent(interp, <span class="kw-2">&amp;</span>parsed, parent)<span class="question-mark">?</span>;
-<a href=#498 id=498 data-nosnippet>498</a>    routine_in_package(interp, name, parsed, parent)
-<a href=#499 id=499 data-nosnippet>499</a>}
-<a href=#500 id=500 data-nosnippet>500</a>
-<a href=#501 id=501 data-nosnippet>501</a><span class="doccomment">/// [`method_in_package`] answering a `Routine`.
-<a href=#502 id=502 data-nosnippet>502</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>routine_in_package(
-<a href=#503 id=503 data-nosnippet>503</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#504 id=504 data-nosnippet>504</a>    name: <span class="kw-2">&amp;</span>[u8],
-<a href=#505 id=505 data-nosnippet>505</a>    parsed: correxxt_parse::Program,
-<a href=#506 id=506 data-nosnippet>506</a>    parent: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
-<a href=#507 id=507 data-nosnippet>507</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#508 id=508 data-nosnippet>508</a>    <span class="kw">if </span>!parsed.directives.is_empty() {
-<a href=#509 id=509 data-nosnippet>509</a>        <span class="kw">let </span>parsed = <span class="kw">crate</span>::loaded::ReadAs::executable(name, <span class="bool-val">true</span>).of(parsed);
+<a href=#498 id=498 data-nosnippet>498</a>    <span class="kw">let </span>parsed = <span class="kw">crate</span>::loaded::ReadAs::executable(name, <span class="bool-val">true</span>).of(parsed);
+<a href=#499 id=499 data-nosnippet>499</a>    routine_in_package(interp, name, parsed, parent)
+<a href=#500 id=500 data-nosnippet>500</a>}
+<a href=#501 id=501 data-nosnippet>501</a>
+<a href=#502 id=502 data-nosnippet>502</a><span class="doccomment">/// [`method_in_package`] answering a `Routine`.
+<a href=#503 id=503 data-nosnippet>503</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>routine_in_package(
+<a href=#504 id=504 data-nosnippet>504</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#505 id=505 data-nosnippet>505</a>    name: <span class="kw-2">&amp;</span>[u8],
+<a href=#506 id=506 data-nosnippet>506</a>    parsed: <span class="kw">crate</span>::loaded::LoadedProgram,
+<a href=#507 id=507 data-nosnippet>507</a>    parent: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
+<a href=#508 id=508 data-nosnippet>508</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#509 id=509 data-nosnippet>509</a>    <span class="kw">if </span>parsed.directives.len() &gt; <span class="number">1 </span>{
 <a href=#510 id=510 data-nosnippet>510</a>        <span class="kw">return </span>interp.install_executable(parsed, <span class="bool-val">true</span>, parent, <span class="bool-val">false</span>, |interp, id| {
 <a href=#511 id=511 data-nosnippet>511</a>            interp.compiled_method_names.insert(id, name.into());
 <a href=#512 id=512 data-nosnippet>512</a>        });
