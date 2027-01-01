@@ -217,7 +217,7 @@ impl Interp {
         let args = Arguments::new(arguments.len(), &mut read);
         let value = match function {
             Registered::Routine(adapter) => {
-                adapter(args).map_err(|error| routine::condition(error, name))?
+                adapter(args).map_err(|error| routine::into_failure(error, name))?
             }
             #[cfg(target_family = "wasm")]
             Registered::Async(id) => {
