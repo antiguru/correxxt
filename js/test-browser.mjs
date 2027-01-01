@@ -3,7 +3,10 @@
 import { loadCorrexxt } from "./index.js";
 
 const button = document.createElement("button");
-const session = await loadCorrexxt({ async: true });
+const failures = [];
+const session = await loadCorrexxt({
+  async: true, eventFields: ["type", "key"], onEventError: error => failures.push(error),
+});
 const labels = [];
 session.expose("button", button, {
   call: ["addEventListener", "removeEventListener"],
@@ -95,6 +98,55 @@ await session.runRexx(`
   listener~release
   ::requires "JS.CLS"
 `, queuedListener);
+
+// Snapshot both keyboard events during dispatch. The first wrapper is
+// usable after a wait and expires when the denied read fails that handler.
+const keyGate = Promise.withResolvers();
+const keyEntered = Promise.withResolvers();
+const keyDone = Promise.withResolvers();
+const keys = [];
+session.register("keyWait", () => {
+  keyEntered.resolve();
+  return keyGate.promise;
+});
+session.register("keyRead", (type, key) => {
+  keys.push([type, key]);
+  if (keys.length === 2) setTimeout(keyDone.resolve, 0);
+});
+const keyboard = await session.runRexx(`
+  listener = .js~eventCallback(.keys~new, "pressed", .true)
+  .js~button~addEventListener("keydown", listener)
+  return listener
+  ::requires "JS.CLS"
+  ::class keys
+  ::method pressed
+    use strict arg event
+    if event~key == "A" then do
+      .local~saved = event
+      call keyWait
+    end
+    call keyRead event~type, event~key
+    if event~key == "A" then return event~get("target")
+`);
+button.dispatchEvent(new KeyboardEvent("keydown", { key: "A" }));
+await keyEntered.promise;
+button.dispatchEvent(new KeyboardEvent("keydown", { key: "B" }));
+keyGate.resolve();
+await keyDone.promise;
+if (keys.join() !== "keydown,A,keydown,B") throw new Error("lost key");
+if (failures.length !== 1 || failures[0].major !== 40) throw new Error("target accessible");
+const expired = await session.runRexx(`
+  signal on syntax
+  return .local~saved~key
+  syntax: return rc
+`);
+if (expired !== "40") throw new Error("event survived a failed handler");
+await session.runRexx(`
+  use arg listener
+  .js~button~removeEventListener("keydown", listener)
+  listener~release
+  ::requires "JS.CLS"
+`, keyboard);
 
 // Both calls must reach the host before the first can return.
 const waiting = new Map();

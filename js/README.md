@@ -183,6 +183,37 @@ Cancelling a pending Promise in a handler leaves the queue intact. Releasing a l
 drops its waiting events, lets an active handler finish and makes later submissions throw.
 Destroying an idle session drops all waiting events.
 
+### Read selected event fields
+
+Pass `eventFields: ["type", "key"]` to `loadCorrexxt` to allow those exact names
+for the session. The default is an empty list. In an async session, register a
+queued keyboard listener with a true third argument.
+
+```rexx
+listener = .js~eventCallback(.handler~new, "pressed", .true)
+.js~button~addEventListener("keydown", listener)
+return listener
+
+::requires "/JS.CLS"
+::class handler
+::method pressed
+  use strict arg event
+  say event~type event~key
+```
+
+Omit the third argument for direct delivery. Both forms read only the listed fields
+of the first argument during JavaScript dispatch. Strings, numbers, bigints and
+booleans are copied. Null and missing values become `.nil`. A non-scalar field
+throws `TypeError` at submission, even if its object is separately exposed.
+The read-only snapshot gives no access to the event, its target or the page.
+Handle effects such as `preventDefault()` and `stopPropagation()` synchronously
+in JavaScript while the browser is dispatching the event.
+
+The wrapper stays valid across waits until the handler returns or fails, including
+after cancellation. A saved wrapper can no longer read fields then. Copy a field
+value in Rexx to keep it. Releasing a listener discards waiting snapshots and
+leaves an active handler's snapshot valid until that handler finishes.
+
 ## Await a host operation
 
 Use `async: true` when creating the session to let the browser or Node process events

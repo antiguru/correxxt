@@ -56,7 +56,7 @@ function blockingSleep() {
 /** Instantiate an independent interpreter. The compiled module can be shared. */
 export async function loadCorrexxt({
   async: asynchronous = false, module, files, env, stdin = "", stdout = text => console.log(text),
-  stderr = text => console.error(text), onEventError = error => stderr(String(error)),
+  stderr = text => console.error(text), onEventError = error => stderr(String(error)), eventFields,
 } = {}) {
   module ??= await loadModule(new URL("./correxxt_session.wasm", import.meta.url));
   let input = bytes(stdin);
@@ -179,6 +179,8 @@ export async function loadCorrexxt({
     const result = await dispatch(id, args);
     if (refs.has(result)) result.destroy();
   }, onEventError) : null;
+  const objects = objectTable(decode, dispatch, events, eventFields);
+
   function argument(value) {
     if (value === undefined) return [0];
     if (value === null) return [1];
@@ -246,6 +248,7 @@ export async function loadCorrexxt({
   }
 
   function finish() {
+    objects.endEvent();
     busy = false;
     reply = null;
     while (deferred.length) wasm.correxxt_invoke(6, deferred.pop());
@@ -343,7 +346,7 @@ export async function loadCorrexxt({
   let deliver;
   function dispatch(id, args) {
     if (occupied()) throw new Error("recursive entry into a Rexx session");
-    if (deliver) return deliver.send("DISPATCH", id, ...args);
+    if (deliver) return deliver.send("DISPATCH", id, ...objects.argumentsFor(args));
     const load = enter(1, 0, 'return .JS\n::requires "/JS.CLS"');
     if (asynchronous) {
       // Keep the session reserved across the gap between the first
@@ -352,7 +355,7 @@ export async function loadCorrexxt({
       return load.then(cls => {
         loading = false;
         deliver = cls;
-        return deliver.send("DISPATCH", id, ...args);
+        return deliver.send("DISPATCH", id, ...objects.argumentsFor(args));
       }, error => {
         loading = false;
         events.resume();
@@ -360,9 +363,8 @@ export async function loadCorrexxt({
       });
     }
     deliver = load;
-    return deliver.send("DISPATCH", id, ...args);
+    return deliver.send("DISPATCH", id, ...objects.argumentsFor(args));
   }
-  const objects = objectTable(decode, dispatch, events);
   register("jsBind", objects.bind);
   register("jsUnbind", objects.unbind);
   register("jsReference", objects.reference);
