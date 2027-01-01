@@ -1341,8 +1341,8 @@ fn a_call_context_used_by_another_activity_answers_its_settings_alone() {
 /// instances A and B, which run the same steps, so the string each lends sits in the same slot at
 /// the same generation. B's own kept handle still names its string in a later call; A's names
 /// nothing in B, where without the interpreter's handle key it would name B's string.
-// A 32-bit target's handles carry no instance key (native-api.md, Handles
-// and lifetimes), so instance isolation of kept handles is a 64-bit property.
+// Keep this original keyed-handle fixture on 64-bit targets. The classic_api
+// kept_alike fixture covers live handle isolation on both pointer widths.
 #[cfg(target_pointer_width = "64")]
 #[test]
 fn a_handle_kept_in_one_instance_names_nothing_in_another() {

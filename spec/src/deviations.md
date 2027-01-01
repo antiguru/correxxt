@@ -826,9 +826,12 @@ Each interpreter instance has its own `.environment`. ooRexx shares one
 Each instance also has its own objects. A reference that native code got from
 one instance names no object in another: passed as an argument there it is
 omitted, a message sent to it answers `NULLOBJECT`, and any other call given
-it answers as for `NULLOBJECT`. On 32-bit targets, a kept handle to a heap
-object currently carries no instance key, so it can name a different object
-in another instance ([#2544](https://github.com/antiguru/correxxt/issues/2544)).
+it answers as for `NULLOBJECT`.
+For a numbered handle on a 32-bit target, this guarantee applies while the
+issuing instance holds the handle's number. Once the issuer gives back the number (for example,
+on collection of the object or termination of the interpreter), another instance
+may acquire that number. Using such a stale handle is outside the native API
+contract; it can name a different object.
 A reference that carries its value, an integer, a string of at most 7 bytes
 or `.nil` (Deviation 95), is that same value in every instance.
 ooRexx keeps the objects of every instance in a process in one space, so an
@@ -928,9 +931,11 @@ for as long as the object exists, as on ooRexx. A reference to an integer,
 a string of at most 7 bytes or `.nil` that the reference itself carries
 always names it. A reference whose object has since been collected ends
 the program with exit code 120 and a message that the handle names no live
-object. The API does not define such a use; ooRexx may reach the object that
-replaced it. An address that is no reference at all may read as such a carried
-value rather than be refused; ooRexx does not define that use either
+object, except that a returned number on a 32-bit target may have been
+reused and then names its new object (Deviation 85). The API does not define
+such a use; ooRexx may reach the object that replaced it. An address that is
+no reference at all may read as such a carried value rather than be refused;
+ooRexx does not define that use either
 ([rule](r:native.calls.deviation.95)).
 
 ## 96. Version and library banners

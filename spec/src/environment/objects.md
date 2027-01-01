@@ -1178,9 +1178,12 @@ own `.environment`, as it has its own `.local`: an entry one instance puts in
 its `.environment` is not in another's. Each instance also has its own
 objects. A reference to an object of one instance names nothing in another: a
 message sent to it there answers `NULLOBJECT` and raises nothing, and passed
-there as an argument to a program it is omitted. On 32-bit targets, a kept
-handle to a heap object currently carries no instance key, so it can name a
-different object in another instance ([#2544](https://github.com/antiguru/correxxt/issues/2544)).
+there as an argument to a program it is omitted.
+For a numbered handle on a 32-bit target, this guarantee applies while the
+issuing instance holds the handle's number. Once the issuer gives back the number (for example,
+on collection of the object or termination of the interpreter), another
+instance can acquire that number. Using such a stale
+handle is outside the native API contract; it can name a different object.
 A reference that carries its value, an integer, a string of at most 7 bytes
 or `.nil`, is that value in every instance. ooRexx shares one `.environment`
 and one space of objects between every instance in a process (Deviation 85).

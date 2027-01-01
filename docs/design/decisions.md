@@ -85,7 +85,9 @@ project owner's ruling first.
   instance, and native code may keep its handle across calls because ooSQLite does (it caches
   `lastErrCode` and its NULL text that way); decoding it needs no table, so it decodes the same
   anywhere. The [native handle rules](native-api.md#d5-native-handles) describe how the
-  implementation distinguishes heap references and where 32-bit handles fall short.
+  implementation distinguishes heap references. For a numbered handle on a 32-bit target,
+  the isolation guarantee applies while its number is held; a stale numbered handle can name
+  a later object after its number is reused.
 * **Comparing a `DateTime`, `TimeSpan` or `File` with an object of another class** (2026-11-15,
   #74, Deviation 126). `compareTo` and the ordering operators raise `SYNTAX 88.914`, since any
   order between the two would be arbitrary. The equality operators answer not equal, as ooRexx

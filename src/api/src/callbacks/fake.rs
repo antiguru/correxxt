@@ -162,7 +162,7 @@ impl Host for FakeHost {
             nil: ObjRef::NIL,
             true_object: ObjRef::inline_byte(b'1'),
             false_object: ObjRef::inline_byte(b'0'),
-            null_string: self.text(b""),
+            null_string: ObjRef::inline_text(b"").expect("the null string is inline"),
         }
     }
 

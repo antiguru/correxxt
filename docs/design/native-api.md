@@ -26,12 +26,15 @@ A handle that encodes a value directly carries that value across instances
 ([Deviation 85](../../spec/src/deviations.md#85-environment-per-interpreter)).
 The [handle representation](#handles-and-lifetimes) depends on the target's pointer width.
 
-**32-bit limitation.** A 32-bit handle carries no interpreter key. Two interpreters can
-assign the same handle to different objects, so a retained handle from one can resolve
-to an object in the other. [Issue #2544](https://github.com/antiguru/correxxt/issues/2544)
-tracks the fix for this gap in the isolation required by Deviation 85.
-The [test for retained handles](../../src/correxxt/tests/instance_identity.rs) checks
-cross-instance isolation on 64-bit targets only.
+**32-bit stale handles.** For a numbered handle on a 32-bit target, the isolation guarantees
+apply while the issuing interpreter holds the handle's number. The process reserves each such number to one
+interpreter at a time. A retained handle whose number is still held therefore cannot name
+an object in another interpreter, as checked by
+[`kept_alike.cpp`](../../src/correxxt/tests/classic_api/kept_alike.cpp) on both pointer widths.
+After the issuer returns the number, for example on collection or interpreter termination,
+another interpreter may acquire it. A stale handle can then name a different object.
+Using such a stale numbered handle is outside the
+native API contract.
 
 ## The headers
 
@@ -120,23 +123,31 @@ statics of `unsafe extern "C" fn` slots.
 * A handle is derived from the object reference, so the same object has the same handle in every
   table of one interpreter. On a 64-bit target the handle's address is the reference's bits,
   mixed with the interpreter's key for a heap object (below). On
-  a 32-bit target a reference that fits in 31 bits is carried in the address, and every other is
-  given a number by the interpreter's handle space. A number is held while any table of the
+  a 32-bit target a carried value whose reference fits in 31 bits is carried in the address, and
+  every heap object, with every other value, is given a number from one numbering that every
+  interpreter of the process shares (`handles::NUMBERING`, keyed by the handle space and the
+  reference). A number is held while any table of the
   interpreter holds the reference, released handles included, or the interpreter keeps the
-  handle for later callbacks, and is given back when the last holder lets it go. Numbers are
-  handed out in turn, wrapping at 2^31 and skipping held ones, so a number given back names
-  nothing else until about two billion others have been handed out since: a handle kept past its
-  activation misses rather than naming another object, short of that. The space grows with the
+  handle for later callbacks, and is given back when the last holder lets it go; an interpreter
+  that ends gives back every number it still holds. Each interpreter hands its numbers out in a
+  turn of its own, which starts where its handle key puts it (below), wraps at 2^31 and skips
+  the numbers any interpreter holds. The issuer does not reuse a returned number until its
+  turn reaches that number again. Another interpreter can acquire it once its own turn reaches
+  it, even before the issuer wraps. The space grows with the
   handles in use, not with the handles ever made. Two handles to one object agree while either
   resolves; one that no longer resolves may differ from a fresh handle to the object. A kept
-  handle resolves on a 32-bit target as on a 64-bit one: one carried in the address by decoding
-  it (the lent check included), and a numbered one because registering a lent object whose
-  handle is a number holds that number in the interpreter's borrowed handles until a collection
-  finds the object gone. A value carried in a handle never dies, so a kept handle to one whose
+  handle resolves on a 32-bit target as on a 64-bit one: a carried value by decoding it, and a
+  heap object's number because registering a lent object holds its number in the
+  interpreter's borrowed handles until a collection finds the object gone. A value carried in a
+  handle never dies, so a kept handle to one whose
   bits a 32-bit address cannot carry (an integer that is negative or 2^29 or more, a string of 4
-  to 7 bytes, or of 3 whose third byte is not ASCII) is not held.
-  Its number is given back when the call ends. The [32-bit limitation](#d5-native-handles)
-  also applies to handles kept across instances.
+  to 7 bytes, or of 3 whose third byte is not ASCII) is not held: its number is given back with
+  its call, and the kept handle misses unless the number is reused. While the issuing
+  interpreter holds a heap object's number, a handle to it names nothing in another, even if
+  their heaps are laid out alike (`kept_handles_of_instances_laid_out_alike_name_nothing_in_each_other`,
+  which runs on both 32- and 64-bit targets). The price is paid on 32-bit targets only: each heap
+  object handed to native code takes the process's lock and an entry in the numbering, and each
+  lent one an entry in the interpreter's borrowed handles too, until a collection finds it gone.
 * `RequestGlobalReference` holds an object in a separate table until `ReleaseGlobalReference`.
   Each request adds a hold and each release drops one, so an object requested twice stays held
   until it has been released twice.
@@ -155,7 +166,9 @@ statics of `unsafe extern "C" fn` slots.
   0. A replay needs exactly its recording's key, of the recorded ordinal or else of 0; if a
   running simulated interpreter holds that key (the recording itself, or another replay of the
   same trace), the replay is refused before it starts (`rexx` status 2) rather than given
-  another, so a replay that runs hands out its recording's handles. A child `rexx` takes a key of
+  another, so a replay that runs hands out its recording's handles. On a 32-bit target the key
+  picks where the interpreter's turn of numbers starts, so a replay hands out its recording's
+  handles where no other interpreter of the process holds those numbers. A child `rexx` takes a key of
   its own. A handle that carries its value is not keyed,
   and is the same value in every instance. Because carried values decode without a table, an
   address that is no handle can read as one (Deviation 95): an address that is 2 mod 4 reads as

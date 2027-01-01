@@ -1569,14 +1569,11 @@ fn a_handle_names_its_object_after_a_call_only_once_the_object_was_lent() {
     use correxxt_core::ObjRef;
     let mut interp = Interp::new();
     let object = interp.text(b"a string long enough to live on the heap");
-    // The handle a call would mint for it, in this interpreter's space: on a
-    // 32-bit target a fresh heap's early slots are carried in the address.
-    let handle = std::ptr::without_provenance_mut(
-        interp
-            .handle_space
-            .peek(object)
-            .expect("the address carries the reference"),
-    );
+    // Reserve the address a call would mint, without lending the object to
+    // native code. On 32-bit targets every heap object needs a number.
+    #[cfg(not(target_pointer_width = "64"))]
+    assert_eq!(interp.handle_space.peek(object), None);
+    let handle = std::ptr::without_provenance_mut(interp.handle_space.hold(object));
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     assert_eq!(
         Host::resolve(&mut *interp, handle),
@@ -1584,6 +1581,8 @@ fn a_handle_names_its_object_after_a_call_only_once_the_object_was_lent() {
         "a never-lent object resolved"
     );
     assert_eq!(Host::register_local(&mut *interp, object), handle);
+    // Only the interpreter's real holds remain after this test reservation.
+    interp.handle_space.unhold(object);
     interp.pop_native_frame();
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     assert_eq!(Host::resolve(&mut *interp, handle), Some(object));
