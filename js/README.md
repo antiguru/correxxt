@@ -191,17 +191,24 @@ synchronous. Handle destruction during a pending operation invalidates the proxy
 immediately and defers its interpreter release until that operation returns. Registered functions and exposed methods may return Promises or thenables. A rejection
 raises SYNTAX 40.1. Returning a Promise to a synchronous session also fails the call.
 
-A pending host operation suspends the entire instance. Use a second session for independent
-work. The busy session rejects further calls and disposal. `session.cancelPending()` returns
-true if it ended a pending host read with a failed routine. A late reply is ignored.
-Cancel the underlying operation in the host if needed. This does not interrupt CPU-bound
-Rexx code. Async sleeps yield to the event loop. Event listeners return Promises in this
-mode, so arrange for the host to observe failures.
+A Promise suspends the Rexx activity that called the host. Other activities in the
+same session can run, sleep and make their own calls. Each answer goes back to
+its caller, even when the Promises settle in a different order. The scheduler
+gives the event loop a turn during long runs and waits for the next completion
+or Rexx timer when no activity is ready.
+
+The session still accepts one JavaScript entry at a time. Wait for that call to
+finish before starting another or destroying the session. `session.cancelPending()`
+fails all outstanding Promise calls with SYNTAX 40.1 and returns true if it
+cancelled any. Late answers are ignored. Cancel the underlying operations in
+the host if needed. Cancellation does not interrupt CPU-bound Rexx code. Event
+listeners return Promises in this mode, so arrange for the host to observe failures.
 
 For a browser check, set `CHROME` to the Chrome executable and run
 `JS_PACKAGE=target/npm node tutorial/test-page.mjs` from the repository root.
 The check clicks a button twice, waits for a Promise in the Rexx listener and
-verifies that removing the listener stops further calls.
+verifies that removing the listener stops further calls. It also checks two
+Rexx activities waiting for Promises that settle in reverse order.
 
 The bridge package is installed at `/JS.CLS`; use the absolute path after changing the
 working directory. A host can explicitly supply that path in the `files` option to

@@ -1,0 +1,61 @@
+// The callback device replies immediately with a ticket. Only the scheduler
+// can request a blocking read, and there is at most one such read at a time.
+export function completions(failed) {
+  let next = 1;
+  const pending = new Set();
+  const ready = new Map();
+  let wake;
+
+  function settle(ticket, result) {
+    if (!pending.delete(ticket)) return; // Cancelled or abandoned.
+    ready.set(ticket, result);
+    wake?.();
+  }
+
+  function start(promise) {
+    if (next > 0xffffffff) throw new RangeError("too many asynchronous calls");
+    const ticket = next++;
+    pending.add(ticket);
+    promise.then(result => settle(ticket, result));
+    const bytes = Uint8Array.of(4, 0, 0, 0, 0);
+    new DataView(bytes.buffer).setUint32(1, ticket, true);
+    return bytes;
+  }
+
+  function take() {
+    if (!ready.size) return Uint8Array.of(0);
+    const [ticket, result] = ready.entries().next().value;
+    ready.delete(ticket);
+    const bytes = new Uint8Array(4 + result.length);
+    new DataView(bytes.buffer).setUint32(0, ticket, true);
+    bytes.set(result, 4);
+    return bytes;
+  }
+
+  function wait(ms) {
+    if (ready.size) return take();
+    if (!pending.size) return failed;
+    return new Promise(resolve => {
+      let timer;
+      wake = () => {
+        clearTimeout(timer);
+        wake = undefined;
+        resolve(take());
+      };
+      if (ms !== 0xffffffff) timer = setTimeout(wake, ms);
+    });
+  }
+
+  function discard(ticket) {
+    pending.delete(ticket);
+    ready.delete(ticket);
+  }
+
+  function cancelPending() {
+    if (!pending.size) return false;
+    for (const ticket of pending) settle(ticket, failed);
+    return true;
+  }
+
+  return { start, wait, discard, cancelPending };
+}

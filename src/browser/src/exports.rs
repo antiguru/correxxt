@@ -62,7 +62,7 @@ impl State {
         let input = std::mem::take(&mut self.input);
         let invalid = || Error::Failed("invalid session request".into());
         if op == 0 && self.session.is_none() {
-            self.session = Some(Session::new()?);
+            self.session = Some(Session::with_async_host(&crate::callback::Browser)?);
             return Ok(None);
         }
         let rx = self.session.as_mut().ok_or_else(invalid)?;
@@ -97,10 +97,7 @@ impl State {
                 Ok(None)
             }
             8 => {
-                rx.register(
-                    &input,
-                    Box::new(move |args| crate::callback::call(handle, args)),
-                );
+                rx.register_async(&input, handle);
                 Ok(None)
             }
             _ => Err(invalid()),

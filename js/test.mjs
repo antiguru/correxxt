@@ -474,6 +474,89 @@ if (suspending && WebAssembly.promising) {
     "signal on syntax; call failAsync; return 'missed'; syntax: return rc"), "40");
   assert.equal(await session.runRexx("return 'recovered'"), "recovered");
 
+  // Only another activity in this session can release the caller. Its
+  // SysSleep deadline must also wake the scheduler before the Promise.
+  let release;
+  session.register("waitHere", () => new Promise(resolve => {
+    const timer = setTimeout(() => resolve("stalled"), 10000);
+    release = () => { clearTimeout(timer); resolve("released"); };
+  }));
+  session.register("releaseIt", () => release());
+  assert.equal(await session.runRexx(`
+    job = .worker~new~start("work")
+    value = waitHere()
+    return value job~result
+    ::class worker
+    ::method work
+      call SysSleep 0.01
+      call releaseIt
+      return "done"
+  `), "released done");
+
+  // The worker stays runnable. Its timer can fire only if the scheduler
+  // gives the event loop a turn before the worker returns.
+  let fired = false;
+  session.register("startTimer", () => {
+    setTimeout(() => { fired = true; release(); }, 0);
+  });
+  session.register("timerFired", () => fired ? 1 : 0);
+  assert.equal(await session.runRexx(`
+    job = .worker~new~start("work")
+    value = waitHere()
+    return value job~result
+    ::class worker
+    ::method work
+      call startTimer
+      do i = 1 to 1000000
+        if i // 100 = 0 then if timerFired() then return "tick"
+      end
+      return "starved"
+  `), "released tick");
+
+  // Both workers must enter before either can complete. Resume the second
+  // first and catch its rejection in that worker's own activation.
+  const pair = `
+    a = .worker~new~start("work", "a")
+    b = .worker~new~start("work", "b")
+    return a~result b~result
+    ::class worker
+    ::method work
+      use arg key
+      signal on syntax
+      return key || rendezvous(key)
+      syntax: return key || rc
+  `;
+  const waits = new Map();
+  session.register("rendezvous", key => new Promise((resolve, reject) => {
+    waits.set(key, { resolve, reject });
+    if (waits.size === 2) {
+      waits.get("b").reject(new Error("failed b"));
+      waits.get("a").resolve("ok");
+    }
+  }));
+  const watchdog = setTimeout(() => session.cancelPending(), 10000);
+  try {
+    assert.equal(await session.runRexx(pair), "aok b40");
+  } finally {
+    clearTimeout(watchdog);
+  }
+  waits.clear();
+  let notify;
+  const arrived = new Promise(resolve => { notify = resolve; });
+  session.register("rendezvous", key => new Promise(resolve => {
+    waits.set(key, resolve);
+    if (waits.size === 2) notify();
+  }));
+  const both = session.runRexx(pair);
+  const deadline = setTimeout(notify, 10000);
+  await arrived;
+  clearTimeout(deadline);
+  assert.equal(waits.size, 2);
+  assert.equal(session.cancelPending(), true);
+  assert.equal(session.cancelPending(), false);
+  assert.equal(await both, "a40 b40");
+  for (const resolve of waits.values()) resolve("late");
+
   let complete;
   session.register("pending", () => new Promise(resolve => { complete = resolve; }));
   const dropped = await session.runRexx("return .array~of('drop')");

@@ -53,4 +53,27 @@ await session.runRexx(`
 button.click();
 await new Promise(resolve => setTimeout(resolve, 0));
 if (labels.join() !== "1,2") throw new Error("listener still active");
+// Both calls must reach the host before the first can return.
+const waiting = new Map();
+session.register("together", key => new Promise(resolve => {
+  waiting.set(key, resolve);
+  if (waiting.size === 2) {
+    waiting.get("second")("two");
+    waiting.get("first")("one");
+  }
+}));
+const watchdog = setTimeout(() => session.cancelPending(), 10000);
+try {
+  const result = await session.runRexx(`
+    job = .worker~new~start("work")
+    first = together("first")
+    return first job~result
+    ::class worker
+    ::method work
+      return together("second")
+  `);
+  if (result !== "one two") throw new Error("wrong activity received a Promise result");
+} finally {
+  clearTimeout(watchdog);
+}
 await session.destroy();

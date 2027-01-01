@@ -40,7 +40,7 @@ pub(crate) const BOUNDARY: u32 = 32;
 /// `SIM`.
 pub(crate) const ATTACH: u32 = 64;
 
-const SLICE_LENGTH: Duration = Duration::from_millis(24);
+pub(crate) const SLICE_LENGTH: Duration = Duration::from_millis(24);
 
 /// What other threads post to an interpreter's inbox.
 #[cfg(not(all(loom, test)))]
