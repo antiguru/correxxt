@@ -217,7 +217,7 @@ suite</a> the <code>bsf4oorexx</code> job.</p>
 <tr><td><code>upstream-tier</code></td><td>the complement, <code>--ignore-default-filter -E 'not default()'</code>, with the submodule and the oracle build</td></tr>
 <tr><td><code>upstream-interface</code></td><td>the <a href="generated-files.html">generated tables</a> and <code>include/</code> against the pinned sources</td></tr>
 <tr><td><code>doctest</code></td><td>the doc tests, and the Rust and C API documentation</td></tr>
-<tr><td><code>clippy</code></td><td>clippy on every target, and the build with <code>--cfg sendable_refs</code>, which fails where <a href="design/architecture.html#concurrency">the copy that interpreters start from</a> holds an <code>Rc</code></td></tr>
+<tr><td><code>clippy</code></td><td>clippy on every target, and the build with <code>--cfg sendable_refs</code>, which fails where <a href="design/architecture.html#concurrency">the copy that interpreters start from</a> holds an <code>Rc</code>; also checks that <code>fuzz/Cargo.lock</code> is current</td></tr>
 <tr><td><code>msrv-standalone</code></td><td>every target's build, the <code>standalone</code> profile's unit tests (<code>--lib</code>) and the doc tests, on the toolchain that <code>rust-version</code> declares</td></tr>
 <tr><td><code>i686-check</code></td><td><code>cargo check</code> of every target for 32-bit x86</td></tr>
 <tr><td><code>i686</code></td><td>the <code>standalone</code> profile with Rust's i686 Linux toolchain as the host: on a pull request the unit tests and the native API and integration binaries its filter names, on <code>main</code> and by hand the whole profile; the ordinary suite retains the shipped non-JIT layout; a separate feature-on library test checks the 32-bit JIT fallback</td></tr>
