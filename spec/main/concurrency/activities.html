@@ -993,7 +993,7 @@ rule</a>). So do <a href="../rexxutil/syswait.html#r-util.syswait.waiting">SysWa
 <a href="../rexxutil/sysgetkey.html#r-util.sysgetkey.terminal">SysGetKey waiting for a key</a> and <a href="../rexxutil/sysfilecopy.html#r-util.sysfilecopy.waiting">SysFileCopy from or to a
 named pipe</a>, and SAY, CHAROUT, LINEOUT and the methods of
 <code>.OUTPUT</code> and <code>.ERROR</code> that wait for room in the program's own standard output
-or standard error once they have waited 10 to 20 ms (<a href="../instructions/say.html#r-instr.say.halt">the SAY
+or standard error once they have waited for a short time (<a href="../instructions/say.html#r-instr.say.halt">the SAY
 rule</a>, <a href="../builtins/charout.html#r-bif.charout.std.halt">the CHAROUT rule</a>), and so do a
 trace line and an error report. A test shows this,
 since the wait needs a writer or a reader outside the program.</p>

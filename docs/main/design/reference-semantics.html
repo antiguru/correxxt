@@ -1,0 +1,300 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Executable semantic references - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html" class="active"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="executable-semantic-references"><a class="header" href="#executable-semantic-references">Executable semantic references</a></h1>
+<p>The prose spec specifies the public contract. A small executable Rexx
+reference can state the <em>value</em> part of that contract in terms of simpler
+operations. This serves as a second implementation, not a replacement
+for the independent examples or for testing against the pinned oracle.</p>
+<p>This is the test-only part of <a href="https://github.com/antiguru/correxxt/issues/1657">#1657</a>
+and the experimental dispatch spike <a href="https://github.com/antiguru/correxxt/pull/2268">#2268</a>.
+It adds no runtime registry, environment variable, feature flag, extra
+activation at native send sites or change to the shipping library.</p>
+<h2 id="boundary-promises"><a class="header" href="#boundary-promises">Boundary promises</a></h2>
+<p>Each reference has an explicit domain. The harness constructs values in
+that domain, calls the actual public operation and the corresponding
+ordinary Rexx routine separately, and compares <strong>both</strong> to a third
+expectation derived without those calls. There is no substitution and no
+second execution of an effectful operation. Failure, truncated/missing
+output, timeout and extra output fail the test.</p>
+<div class="table-wrapper"><table><thead><tr><th>Target</th><th>Value domain</th><th>Spec and primitive dependencies</th></tr></thead><tbody>
+<tr><td>REVERSE / String~reverse</td><td>Exact strings (arbitrary bytes), including an exact small integer's string form; valid zero-argument method / one-argument BIF</td><td><a href="../../../spec/main/builtins/reverse.html">REVERSE</a>, <code>bif.reverse.result</code>, <code>bif.reverse.bytes</code>, <code>bif.reverse.string-form</code>. Uses LENGTH, SUBSTR, concatenation, integer iteration; no REVERSE.</td></tr>
+<tr><td>WORDS / String~words</td><td>Same receiver/argument domain; count independent of caller's DIGITS</td><td><a href="../../../spec/main/builtins/words.html">WORDS</a> and <code>bif.index.words.split</code>. Uses LENGTH, SUBSTR, strict byte equality, logical operations, integer counting under fixed precision; no WORD/WORDS.</td></tr>
+<tr><td>Array~isEmpty</td><td>Exact one-dimensional Array, including zero slots, holes and occupied NIL; no arguments, no concurrent mutation</td><td><a href="../../../spec/main/classes/array.html">Array</a>, <code>class.array.items</code>, <code>class.array.hasindex</code>. Uses SIZE and HASINDEX, not ITEMS, FIRST, or the cached count read by native ISEMPTY.</td></tr>
+</tbody></table>
+</div>
+<p>The bodies are in <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/tests/reference_semantics/bodies.rex">bodies.rex</a>;
+the test drivers and independent expected rows are next to them. D2C and
+C2X are fixture construction and result encoding dependencies, not
+reference primitives. Independently computed hex and word counts cover
+all 256 byte values in three contexts, empty strings, multibyte encodings,
+separator runs, an integer and a word count beyond caller DIGITS. Literal
+occupancy counts cover sparse writes, stored NIL, overwrites, remove,
+copy then independent mutation, append and empty, including a larger
+array beyond the cached-count debug check's size bound.</p>
+<p>These are equations for <em>values</em>, not models of the entire invocation.
+They do not prescribe receiver/result identity, arbitrary string coercion,
+missing/extra argument errors, subclass overrides/enhancements, numeric
+context beyond the stated examples, trace/condition delivery, security,
+GC, HALT, timing or resource behavior. For example, a subclass overriding
+LENGTH can make the reference diverge; a future substituter would need
+a proven way of binding the intended primitive. The reference must not
+be described as complete for cases outside its stated domain. The prose
+spec and existing conformance suite remain authoritative there.</p>
+<h2 id="adding-another-reference"><a class="header" href="#adding-another-reference">Adding another reference</a></h2>
+<ul>
+<li>Link the precise spec rule; write the equation in ordinary Rexx. Identify
+which operations it assumes, including conversion and dispatch premises.
+Avoid the target itself, aliases of the target, or transitive cycles in
+the reference dependency graph. No generic native escape hatch.</li>
+<li>Enumerate the covered domain and the deliberately excluded observable
+behavior. Prefer a deterministic, read-only operation first; for a
+stateful one, construct equivalent separate initial states and compare
+outputs and state transitions without executing effects twice.</li>
+<li>Add an independent expected value/transition. Native/reference equality
+alone is not sufficient when they share a primitive. A reference for
+ISEMPTY expressed via ITEMS is a useful composition but shares the item
+cache; the slot-scan reference and occupancy expectations avoid that
+dependency. Independently test primitives used by the reference.</li>
+<li>Run the normal test target, and mutate the reference or its dependencies
+to show the expected rows detect a plausible wrong result. Do not
+regenerate expected rows from either engine.</li>
+<li>Keep the source readable; its execution cost is not the goal. Profile
+and prove observable equivalence separately before adding native
+substitution for a Rexx body. No performance or full-equivalence claim
+follows from this harness.</li>
+</ul>
+<p>Run the small corpus within the existing semantic-boundaries test binary
+(no separate CI job):</p>
+<pre><code class="language-sh">systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 \
+  cargo test --locked -p correxxt --test semantic_boundaries reference_semantics
+</code></pre>
+<p>It needs neither an upstream checkout nor a special interpreter build.
+This is useful independent of whether native substitutions ever ship.
+It is not a prerequisite for the first release.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../design/expressions.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../design/native-api.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../design/expressions.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../design/native-api.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

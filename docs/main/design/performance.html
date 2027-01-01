@@ -1,0 +1,367 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Performance - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html" class="active"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="performance"><a class="header" href="#performance">Performance</a></h1>
+<h2 id="measuring-a-change-of-our-own"><a class="header" href="#measuring-a-change-of-our-own">Measuring a change of our own</a></h2>
+<p>Compare two builds of correxxt by <strong>retired instructions</strong>, not wall clock. Instruction counts
+reproduce to several significant figures; wall clock on a busy host moves several percent and has
+inverted the sign of a 2% change.</p>
+<ol>
+<li>Build both arms from committed trees into separate target directories, and compare the binaries'
+<code>sha256sum</code>. A clean <code>git status</code> says nothing about what is in <code>target/</code>.</li>
+<li>Run <code>bench/programs/callgrind.sh base=A head=B</code> (whole-process instruction counts per
+program, with and without libc; <code>-B PCT</code> fails a delta over PCT), or
+<code>perf stat -e instructions:u</code> with one event per run, so nothing is multiplexed.</li>
+<li>Read a program the change cannot reach as a control. If it moves, the measurement is noise.</li>
+<li>Check stdout is identical between arms; a number from a run that did different work compares
+nothing.</li>
+<li>Before building an optimisation, ablate to its ceiling: make the thing free, unsoundly if need
+be, and measure. If the ceiling is small, stop.</li>
+<li>Profile on the event you are bound by. The interpreter is instruction-bound, so sample with
+<code>perf record -e instructions:u</code>; cycle sampling ranks the wrong things. Use <code>cycles:pp</code> before
+blaming one instruction, and expand inlined frames before calling a profile flat.</li>
+<li>To price a struct's size, pad it with a <code>[u8; N]</code> field and measure the slope.</li>
+</ol>
+<p>A regression check is <code>callgrind.sh</code> against a pinned binary of the last accepted state; the
+budget is a small whole-process percentage per program, so cumulative drift is visible.</p>
+<h2 id="measuring-against-oorexx"><a class="header" href="#measuring-against-oorexx">Measuring against ooRexx</a></h2>
+<ul>
+<li>Compare in <strong>cycles or wall clock</strong>, never instructions: the two interpreters do different work
+per instruction (ooRexx allocates an integer object per operation; correxxt keeps small integers
+in the handle), so an instruction ratio is not a ratio of anything.</li>
+<li>ooRexx must be an <strong>-O3 build</strong> (CMake <code>Release</code>, as <code>scripts/setup-third-party.sh</code> makes) of the
+version correxxt tracks. An <code>-O0</code> build makes correxxt look 3x faster; <code>RelWithDebInfo</code> (<code>-O2 -g</code>) is close enough to look plausible and is still not comparable. Check <code>parse version</code> and the
+build flags before trusting a ratio.</li>
+<li>Interleave the two interpreters run by run, from a fresh empty directory, with the same memory
+cap on both. <code>bench/programs/wallclock.sh -x PROGRAMS</code> adds an <code>oracle</code> arm;
+<code>rexx-bench-suite</code> counts cycles and instructions on the same runs as the wall times.</li>
+<li>Report a figure with its date, both builds' identities and the ooRexx optimisation level, in
+the pull request or issue it supports: a figure is true of the two builds it was taken on.</li>
+<li>Where correxxt is slower, look first at what correxxt itself executes, with an instruction
+profile of correxxt alone (step 6 above), and then at stalls; the comparison between the two
+stays in cycles or wall clock.</li>
+</ul>
+<h2 id="the-bench-suite"><a class="header" href="#the-bench-suite">The bench suite</a></h2>
+<p><code>bench/programs/</code> holds one program per dimension: <code>dispatch</code>, <code>dispatchclass</code>, <code>sendloop</code>,
+<code>exprtree</code> (short methods that send one another in turn),
+<code>varlookup</code>, <code>compound</code>, <code>strings</code>, <code>arith</code>, <code>bigdigits</code> (<code>NUMERIC DIGITS 1000</code>), <code>textnum</code>,
+<code>decloop</code>, <code>decrender</code>, <code>parse</code>, <code>alloc</code>, <code>alloc4c</code>, <code>churn</code>, <code>heapshape</code> (full-GC pause), <code>nop</code>
+and <code>assign</code> (per-clause cost), <code>fibcall</code>,
+<code>fibfunc</code>, <code>intcall</code>, <code>extcall</code> (a native extension call), <code>dirread</code>, <code>hashnew</code>, <code>hashgrow</code>,
+<code>hashlookup</code>, <code>hashchurn</code>, <code>hashiter</code>, <code>hashdup</code>, <code>hashcopy</code> (the hash store) and <code>stemchurn</code> (stem
+tails), <code>pkglocal</code>,
+<code>interpret</code>, <code>define</code>, <code>listops</code> (<code>List</code> operations at the ends and after a handle), <code>startup</code>, and <code>pingpong/</code> (message, semaphore and guard handoffs between
+activities). <code>bench/rexxcps/rexxcps.rex</code> is REXXCPS with fixed loop counts, so both sides do
+identical work. Each program's output is deterministic, and the README says what each covers.</p>
+<p><code>src/bench</code> has the tools: <code>rexx-bench-suite</code> (interleaved correxxt against ooRexx
+with counters), <code>rexx-arms</code> (two builds of correxxt, instruction counts), <code>rexx-time</code> (cold
+start) and <code>rexx-bench-band</code> (run-to-run spread of one comparison).</p>
+<h2 id="measured-ceilings"><a class="header" href="#measured-ceilings">Measured ceilings</a></h2>
+<p>What an optimisation could win at best, measured before building it (step 5 above). Instruction
+counts at <code>9a290e1</code>, release builds, whole process; startup is 19M and is left in.</p>
+<p><strong>Specialising PARSE templates</strong> (2026-11-19). Skipping the template walk entirely, while keeping
+the source read, the piece strings and the stores, saved 8.3% on <code>parse</code> and 1.3% on <code>rexxcps</code>:
+<code>PARSE</code> costs its strings, allocations and collections, not its interpretation. Blanking every
+target (no pieces built) saved 45% and 9.4%, which is not a reachable bound.</p>
+<p><strong>Entering and leaving a method</strong> (2026-12-31). A send of <code>use arg a, b</code> and <code>return a + b</code> from a
+loop retired about 3,800 instructions at <code>73a74f5</code>, 2,200 of them around the body. Resolving the
+send took 270, building the activation 940, switching the driver to the callee's body and back 560,
+and ending the activation and delivering the answer 450. Two methods sent in turn cost more: the
+name and the plan were kept for the last send only, so every send allocated its name and hashed for
+its plan. In <code>exprtree</code>, 82% of the sends did. Keeping the name on the body's plan,
+finding the plan by index and reusing ended calls' argument lists brought the 940 to 670, or from
+1,230 to 670 for two methods in turn. That saved 5% on the first shape, 12% on the second and 7% on
+<code>exprtree</code>. The rest is spread over some forty field writes with nothing that stands out, so the
+switch between bodies is the next place to look.</p>
+<h2 id="tried-and-rejected"><a class="header" href="#tried-and-rejected">Tried and rejected</a></h2>
+<ul>
+<li><strong>A bytecode VM replacing the execution core</strong>: ooRexx is a tree walker of the same family, and
+the VM spike's speedups were measured on a design that could not run <code>CALL</code>, <code>INTERPRET</code> or <code>DROP</code>.</li>
+<li><strong>Cutting op dispatch or fusing ops</strong>: removing a third of all executed ops is worth under 2%.</li>
+<li><strong>Stripping per-clause bookkeeping</strong>: bounded at 19% on <code>varlookup</code> and about 5% elsewhere, and it
+breaks <code>rexxcps</code>.</li>
+<li><strong>Clearing only the registers the previous clause wrote</strong> (a per-clause bound on the register
+clear at clause opening): -0.1% instructions on a 20k-line word count. The clear is already a
+four-wide SSE store loop over about four registers per clause, so its cost is per-clause setup,
+not width.</li>
+<li><strong>Folding a clause's opening (line, indent, register top) into <code>Op::Clause</code></strong>: <code>Op</code> is held at
+16 bytes, and the line and indent need 8 bytes where 4 are spare, so the table lookup stays.</li>
+<li><strong>Passing the clause's trace-all flag in from the clause opening's read of the setting</strong> instead
+of reading it again on entry: <code>emptyloop</code> +0.9%, <code>rexxcps</code> +0.3%. Holding the value live across
+the opening costs more than the second read.</li>
+<li><strong>A cached frame and exposure for variable reads</strong>: a read is about 19 instructions already, so
+the ceiling is about 0.3% on a word count, and every site that takes the activation mutably
+would have to invalidate the copy.</li>
+<li><strong>Cheaper temp rooting</strong>: removing it outright is a 1.4% ceiling.</li>
+<li><strong>Pointer-based heap addressing</strong> and a <strong>columnar heap layout</strong>: heap representation is low
+single digits of ordinary programs.</li>
+<li><strong>A chunked slot table</strong> so slots never move: +370M instructions on <code>rexxcps</code> to save 6 MB of
+copying, and the generation check stays because slots are still recycled.</li>
+<li><strong><code>smallvec</code> for decimal digits</strong> and <strong><code>compact_bytes</code> for short strings</strong>: a safe hand-rolled
+inline enum gives more inline capacity at the same width.</li>
+<li><strong>A side arena or out-of-line storage for long strings</strong>: helps 7 of 12 million string creations
+on <code>rexxcps</code>.</li>
+<li><strong>Pooling <code>PARSE</code> buffers</strong>: every probe about 3% slower.</li>
+<li><strong>Reusing the byte buffers of swept long strings</strong> (wordfreq frees 0.64M strings of 70 to 130
+bytes): the drop is a real <code>free()</code>, and three ways of keeping the buffer cost more than they
+saved.
+<ul>
+<li>A pool the sweep fills and string construction draws from: wordfreq -1.1% only when
+concatenation draws from it too, but churn +2.3% and heapshape +1.0%. That cost is the sweep
+loop's code generation, not its work: carrying the pool through the loop with the loop body
+unchanged already costs heapshape +1.0%.</li>
+<li>A thread-local pool filled by a <code>Drop</code> impl on <code>Bytes</code>, which leaves the sweep alone: slower
+everywhere (strproc +1.0%, heapshape +1.0%).</li>
+<li>Refilling an empty <code>take_result_buffer</code> from the pool: churn +2.7%, since a small reused
+buffer then grows to the 10 KB <code>copies</code> result.</li>
+</ul>
+</li>
+<li><strong>A separate untraced <code>PARSE</code> walk</strong> (source, triggers and targets with every trace gate
+dropped): <code>parse.rex</code> +4.4% instructions. What a <code>PARSE</code> costs past its logic is the template
+loop's preheader, where the compiler hoists and spills addresses into the interpreter; moving
+the per-trigger or traced per-target work out of line moves that cost rather than removing it.</li>
+<li><strong>Inlining <code>try_text</code>'s heap-string case</strong> into its callers: <code>strings</code> -0.3%, <code>parse</code> +0.65%,
+<code>rexxcps</code> +1.2%.</li>
+<li><strong>Atomic quickening slots</strong>: a cost per pass on <code>arith</code> for a <code>Sync</code> property <code>Chunk</code> does not
+have anyway.</li>
+<li><strong>Boxing a rarely populated <code>Activation</code> field</strong>: it was hot, and boxing cost 2%; a better hasher
+for it won 8.8%.</li>
+<li><strong><code>#[inline(never)]</code> on the byte-string constructors</strong> to undo a layout shift: an out-of-line call
+on every string construction for a movement that was not attributable.</li>
+<li><strong>A C allocator (mimalloc, jemalloc)</strong>: not pursued; it links C into a pure-Rust build.</li>
+<li><strong>A shared keyword <code>SymbolTable</code> behind a second <code>HashMap</code></strong> (look up the chunk's own map, then
+the base's): hashing twice cost <code>startup</code> +0.8% instructions. The shared table is a copied
+linear-probing index instead, one hash per lookup. Likewise a <code>BySymbol</code> table split into two
+runs with a cold fallback cost <code>compound</code> +1.2%; one run with an offset costs +0.3%.</li>
+<li><strong>Upper-casing a class name on the stack in <code>ClassRegistry::lookup</code></strong>: it removed the <code>String</code>
+allocation and still cost 2.6% more instructions on <code>dirread</code>; the hot callers keep their
+resolved classes against the ancestry stamp instead.</li>
+<li><strong>Memoising <code>ClassRegistry::is_a</code></strong>: once the hash collections classify a class once per
+ancestry stamp, <code>is_a</code> is at most 0.4% of any bench program (<code>pingmsg</code>).</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../design/testing.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../design/expressions.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../design/testing.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../design/expressions.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

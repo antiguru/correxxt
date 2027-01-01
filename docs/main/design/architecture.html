@@ -1,0 +1,775 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Architecture - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html" class="active"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="architecture"><a class="header" href="#architecture">Architecture</a></h1>
+<p>correxxt runs ooRexx programs. It keeps ooRexx's object model and replaces the execution model:
+a register IR run by a stackless driver, activities as continuations under a per-interpreter
+scheduler, and value representations a program cannot observe.</p>
+<h2 id="crates"><a class="header" href="#crates">Crates</a></h2>
+<p>All under <code>src/</code>, each in a directory named for the crate without its
+<code>correxxt-</code> prefix (<code>correxxt</code> itself is in <code>src/correxxt/</code>).</p>
+<div class="table-wrapper"><table><thead><tr><th>crate</th><th>role</th></tr></thead><tbody>
+<tr><td><code>correxxt-forks</code></td><td>locks, once-made values and threads that a fork of the host leaves usable</td></tr>
+<tr><td><code>correxxt-num</code></td><td>decimal arithmetic under <code>NUMERIC DIGITS</code>, <code>FUZZ</code> and <code>FORM</code></td></tr>
+<tr><td><code>correxxt-core</code></td><td>object handles, the arena heap and collector, behaviours, register frame arenas</td></tr>
+<tr><td><code>correxxt-held</code></td><td>the derive of <code>HeldBytes</code>, the bytes a heap object holds outside its slot, from a rule on each field</td></tr>
+<tr><td><code>correxxt-parse</code></td><td>source retention, scanner, clause splitter, grammar; produces the AST</td></tr>
+<tr><td><code>correxxt-classes</code></td><td>the class and method-dictionary model, and the native class table</td></tr>
+<tr><td><code>correxxt-lib</code></td><td>correxxt's own Rexx-written class library (<code>rexx/</code>), embedded at build time as one program</td></tr>
+<tr><td><code>correxxt-inventory</code></td><td>tables derived mechanically from the ooRexx tree (builtins, error messages)</td></tr>
+<tr><td><code>correxxt</code></td><td>the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the <code>rexx</code>, <code>rexxc</code> and <code>rexx-ir</code> binaries</td></tr>
+<tr><td><code>correxxt-api</code></td><td>the C ABI boundary: context interface tables, value conversion, library loading</td></tr>
+<tr><td><code>correxxt-rxapi</code></td><td>the API service: queues, registries, macrospace; the <code>rxapi</code>, <code>rxqueue</code> and <code>rxsubcom</code> binaries</td></tr>
+<tr><td><code>correxxt-capi</code></td><td><code>librexx.so.4</code> (<code>librexx.4.dylib</code> on macOS): the C entry points, and owner of the API's client state</td></tr>
+<tr><td><code>correxxt-capi-rxapi</code></td><td><code>librexxapi.so.4</code> (<code>librexxapi.4.dylib</code> on macOS): the classic API names, forwarding to <code>librexx</code></td></tr>
+<tr><td><code>correxxt-browser</code></td><td>the <code>rexx</code> command as a WebAssembly module, for a page that runs programs (<a href="#webassembly">WebAssembly</a>)</td></tr>
+<tr><td><code>correxxt-oracle</code></td><td>runs a program under an interpreter and captures stdout, stderr and exit status separately</td></tr>
+<tr><td><code>correxxt-extract</code></td><td>lifts ooTest test methods into standalone programs</td></tr>
+<tr><td><code>correxxt-bench</code></td><td>the benchmark harness and suite tools</td></tr>
+<tr><td><code>correxxt-spec</code></td><td>parser and checker for the language specification under <code>spec/</code></td></tr>
+</tbody></table>
+</div>
+<h2 id="parsing"><a class="header" href="#parsing">Parsing</a></h2>
+<p>A hand-written scanner turns retained source bytes into tokens, a clause splitter cuts them at
+<code>;</code>, line ends and continuations, and a hand-written parser builds the AST, with a stack of open
+blocks for the instructions and operator precedence for the expressions. Neither recurses, so the
+nesting of a program costs no native stack.
+Keyword-ness is decided by position, never by the scanner, because Rexx has no reserved words.
+Blanks are significant (<code>f(x)</code> is a call, <code>f (x)</code> is abuttal), so the scanner reports them. The AST
+is plain owned Rust data, not heap objects: nothing in the language or the C API exposes code
+below Method, Routine and Package, and source is exposed only as text. Each code body keeps its
+expressions in one arena of nodes in post-order, so the nodes of a subtree are a contiguous range
+and every pass over an expression is a loop over that range (<code>docs/design/expressions.md</code>). The
+parser has its own nesting limit, past which it raises 11.1.</p>
+<h2 id="the-ir-and-executor"><a class="header" href="#the-ir-and-executor">The IR and executor</a></h2>
+<p>There is one engine. A code body compiles lazily, on first entry, into a <code>Chunk</code>: an immutable
+stream of 16-byte <code>Op</code>s over a register file. Chunks are cached keyed by body and by the trace
+setting they were compiled under; a change of trace setting recompiles. Every instruction compiles
+unless it passes an index width of the compiled form, which raises <code>SYNTAX 5</code>: a width of the body
+(its ops, instructions, constants, or arithmetic or send sites) when the body is entered, a
+width of one clause (the registers live at once, the arguments of one call, the entries of one
+<code>PARSE</code> template) when that clause runs (<code>expressions.md</code>, "Where Error 5 is raised"). The one
+loud refusal left is a compiler defect: an op naming a register outside its chunk, or a body
+shape the parser never builds and the image decoder refuses.</p>
+<ul>
+<li><strong>Variables.</strong> A per-body plan maps each upcased name to a slot, built by one walk of the body
+and cached on the interpreter. Retained parses can share immutable plan shapes and validated
+code, not interpreter-local objects or memo state (see
+<a href="expressions.html#reusing-immutable-compiler-artifacts">Reusing immutable compiler artifacts</a>).
+Names a body acquires at run time (<code>INTERPRET</code>, <code>DROP (v)</code>,
+exposed names) are resolved after the plan.</li>
+<li><strong>Registers</strong> live in a frame carved from the activity's frame arena (<code>src/core/src/frame.rs</code>),
+read with frame-local bounds checks under that module's invariants.</li>
+<li><strong>Clauses.</strong> The driver runs clause by clause; a clause op opens each clause, and the clause
+boundary is where line numbers are set, queued <code>CALL ON</code> traps are delivered, the slice countdown
+is checked and requests are applied. Consecutive clauses that can neither find nor cause such
+work, simple assignments, small-integer arithmetic and conditions on small integers, share one
+check (<code>src/correxxt/src/ir/drive/plain.rs</code>).</li>
+<li><strong>Trace is explicit ops.</strong> Trace echoes and intermediate values are ops in the stream, so an
+untraced chunk carries none of them and <code>TRACE I</code> output survives promotion.</li>
+<li><strong>Quickening.</strong> A side table of hints lets arithmetic and call sites remember a fast path. A hint
+never removes a precondition check; the fast path re-validates and falls through.</li>
+<li><strong>Calls are stackless.</strong> A Rexx-to-Rexx call or send pushes the callee's frame and continues in
+the same driver loop; <code>RETURN</code> delivers into the caller's register. A depth cap raises Error 11.</li>
+<li><strong>INTERPRET</strong> compiles its fragment to a chunk of its own, resolved against the enclosing frame,
+and runs it as a level of the driver loop on the activation of its clause, so nested ones take no
+native stack; they count against the depth cap. Only a line typed at an interactive trace stop
+runs on a driver of its own.</li>
+<li><strong>PARSE templates compile to a walk.</strong> Every <code>PARSE</code>, <code>ARG</code> and <code>PULL</code> opens with
+<code>ParseBegin</code>, which carries what the compiler knows about how to take it: the template
+engine whole (<code>PARSE VAR</code> into words alone, none a message term), or the walk over a
+value, a simple variable, a stem or compound, the arguments, or a line read or built by
+the interpreter. The walk
+goes up to the first operand the stream computes; each such operand's ops are followed by
+a <code>ParseRun</code> that walks on to the next. Literals and simple variables are read where the
+walk reaches them. Between two ops the parse string and cursor live in the clause's
+registers. The walk traces the lines the engine would, and the operands' ops carry the
+echoes a clause that may trace owes; only literal pieces the plan prepared go back to the
+engine where a line will be traced, and their operands are all read in place. A parse
+string that is not its own string value is asked for it where the walk takes it up, at
+<code>ParseBegin</code> or at a comma of <code>PARSE ARG</code>, which can run <code>makeString</code>; one rendered from a
+number is kept in a buffer, as is a line and a string the clause's fold changed. A walk
+filed for a <code>ParseRun</code> makes a line a string of its own, and files the others as the
+value they came from, which each op renders or folds again. The walk also stops at each
+message-term target and files the piece it holds; the target's parts are ops of the clause,
+a <code>Send</code> of the form <code>Target</code> sends its setter, and a <code>ParseRun</code> goes on from the target after
+it, so a call in a target and a setter written in Rexx run in the driver loop like any other.
+<code>AssignTarget</code> sends the setter instead, on the Rust stack, where results are traced or the term
+has a <code>:scope</code>. <code>USE ARG</code> holds the argument (or
+computes its default) and assigns a message-term target with the same ops.</li>
+</ul>
+<h2 id="values-and-the-object-model"><a class="header" href="#values-and-the-object-model">Values and the object model</a></h2>
+<p>A handle (<code>ObjRef</code>) is 64 bits with a 2-bit tag: a heap slot with a 30-bit generation, a small
+integer, <code>.nil</code>, or a string of up to 7 bytes held inline. The heap is a vector of slots; a freed
+slot's generation moves on, so a stale handle misses instead of naming a new object. A byte beside
+each slot says whether its object can reach others and whether it owns memory of its own, so that a
+collection marks and sweeps most strings without reading them; the slot of a string swept this way
+keeps its generation until it is used again, and <code>Heap::peek</code> is the lookup that a handle nothing
+kept alive goes through. Collection is
+mark-and-sweep, triggered at allocation by slot count and by bytes allocated; every allocation is a
+potential collection point, and values in flight are held in rooted registers or temps. A Rust local
+or a Rust collection is not a root: an object held only there is swept by the next allocation, so a
+freshly allocated object is rooted before anything else allocates. Tracing is one exhaustive match
+over the <code>Body</code> enum.</p>
+<p><strong>Representation is never observable.</strong> Every value behaves as an object of its class: identity,
+<code>objectName</code>, object variables, methods, <code>copy</code>, collection. Inline strings, small integers and any
+fast path that assumes a plain kind are optimisations, and each must be able to become a full
+object the moment a program asks something only an object can answer. A difference only the
+representation explains is a defect unless a Deviation licenses it. The licensed rule: plain
+String values (numbers, <code>.true</code> and <code>.false</code> included) are value-based. Whether two equal ones are
+one object is unspecified, they carry no per-object state (<code>objectName=</code> refuses), and the
+<code>identityHash</code> of a held value is stable. Subclass and enhanced strings are full objects.</p>
+<ul>
+<li><strong>Numbers.</strong> A string is bytes, never UTF-8 text; every index and length is a byte offset. A
+number's rendering is fixed when it is created, under the <code>DIGITS</code> and <code>FORM</code> then in force. Text
+values cache their parse; the cache is exact and rounding belongs to each operation.</li>
+<li><strong>Stems</strong> are objects with a default and a tail map; a dropped tail is a tombstone, not an absent
+key. <code>stem. = x</code> and <code>DROP stem.</code> replace the object; a tail assignment mutates it. Iteration
+order over a stem's tails is unspecified (a Deviation).</li>
+<li><strong>Dispatch</strong> follows ooRexx's documented search order, including <code>UNKNOWN</code> and NOMETHOD, the
+<code>PRIVATE</code>, <code>PACKAGE</code> and <code>PROTECTED</code> checks, and the restricted check on <code>run</code>, <code>setMethod</code> and
+<code>unsetMethod</code>. Strings answer messages through the required-string protocol where the language
+asks for a string.</li>
+<li><strong>Instances</strong> dispatch against the behaviour their class held at construction. <code>~define</code>,
+<code>~defineMethods</code> and <code>~delete</code> give the class a new behaviour, so existing instances keep the
+old one; <code>~inherit</code> and <code>~uninherit</code> change the behaviour in place, so existing instances see it.</li>
+<li><strong>Class lifetime.</strong> Built-in classes are immortal. Every other class, and every package, method,
+routine and compiled program, is an ordinary heap object and is collected when unreachable. Rows
+keyed by a program id are pruned when the program is freed, and an id is never reused.</li>
+<li><strong>UNINIT</strong> runs when a collection finds the object unreachable, when an activity ends, and at
+termination for every live object that defines it. The order over several instances at
+termination is not reproducible on ooRexx and nothing may depend on it.</li>
+<li><strong>Startup</strong> has no saved image: the embedded library program is parsed and run at every start.</li>
+</ul>
+<h2 id="collections"><a class="header" href="#collections">Collections</a></h2>
+<p>One contents protocol (iterate index and item pairs, look up, put, remove, count) serves the
+collection classes; ordered collections are backed by an array store, mapped ones by a hash store.
+Each store holds handles in both positions and is traced. <code>makeArray</code> stays per class: hash
+collections answer indexes, <code>Array</code> and <code>List</code> answer items, <code>Stem</code> its tails. A base-class object
+hashes internally; any other object, including a String subclass, is sent <code>HASHCODE</code>. The hash
+store is compact, as CPython's dict is: one native table per store, a heap object the
+collection's pool binds, with a dense entry array in insertion order, each entry's cached hash,
+and a sparse open-addressed slot index into them. A removal leaves a hole that iteration skips,
+and a rebuild re-slots the live entries from their cached hashes in their order into a fresh
+table, so it sends nothing. The live entries of one hash form a chain from the oldest, so a
+<code>Relation</code> or <code>Bag</code> reaches the oldest duplicate first. Iteration walks the entries, which gives
+insertion order (Deviation 33). Argument arity per entry point is taken from the ooRexx method
+table, not guessed.</p>
+<h2 id="concurrency"><a class="header" href="#concurrency">Concurrency</a></h2>
+<ul>
+<li>
+<p><strong>Isolation.</strong> An interpreter owns its heap, collector, classes, <code>.environment</code>, <code>.local</code>,
+scheduler and guard table, and shares nothing with another interpreter. <code>.environment</code> is per
+interpreter (a Deviation; ooRexx's is per process).</p>
+</li>
+<li>
+<p><strong>Starting.</strong> Each interpreter starts on a new thread, which takes what the thread that starts it
+has: its rights, its priority, the signals it blocks. The first two interpreters of a process
+install the library, and later ones start from a copy that the second leaves
+(<code>src/correxxt/src/template.rs</code>). Unbounded interpreters with canonical empty command arguments
+keep a separate, lazily made copy after the complete .local graph has been built. It may contain
+only pristine local standard streams, which own no descriptor and route through the new
+interpreter's own buffers. Other argument shapes and bounded heaps preserve the original
+pre-.local copy and mint order; no host argument bytes are retained. A copy changes threads, so
+it shares no <code>Rc</code> with any interpreter, which a build with <code>--cfg sendable_refs</code> checks.
+Interpreters read each copy one after another under its lock. One whose hash seed is named, or
+that is simulated, neither starts from a copy nor leaves one.</p>
+</li>
+<li>
+<p><strong>Activities are continuations</strong>: a chain of activations with register frames, in an arena of
+their own. Switching between them is a pointer swap.</p>
+</li>
+<li>
+<p><strong>The baton.</strong> Exactly one thread touches an interpreter's state at a time: the baton holder. The
+baton is released only at a driver exit, around native calls and blocking operations, where the
+releasing thread holds no interpreter value. The off-baton operation posts a typed completion to
+the interpreter's inbox, and the activity finishes it when it next runs.</p>
+<p>A C callback from off the baton requests it, or is delegated to the holder.</p>
+<p>A thread that waits for the baton in the middle of a run keeps a <code>&amp;mut Interp</code> in each Rust frame
+of that run, and threads may take turns with it in any order: <code>Interp</code> holds a <code>PhantomPinned</code>, so
+its <code>&amp;mut</code> claims no exclusive access, and a wait takes <code>&amp;mut Interp</code>, so no other borrow into the
+interpreter outlives one (<code>src/correxxt/src/island.rs</code>).</p>
+</li>
+<li>
+<p><strong>Pinning.</strong> An activity with Rust frames between the scheduler and its driver (a native re-entry,
+a sort comparator, a trap handler) is pinned: only its own stack can go on with it.</p>
+<p>Its wait runs a nested scheduler loop there. Where another activity is ready, that loop has a pool
+thread begin a strand of the baton for the others (<code>Interp::start_strand</code>) and waits for its turn,
+so that no frames of theirs come to lie above its own; it goes on as soon as a loop picks its
+activity.</p>
+<p>A thread that hands its turn on, and a pool thread whose strand has ended, watch for what comes
+next for some microseconds before they block (<code>sync::Watch</code>), as two activities that wait for each
+other come back sooner than the system wakes a thread.</p>
+<p>Each such wait costs a thread for as long as it lasts, up to <code>Pool::strand_bound</code>. Beyond them, or
+where the pool gives no thread, the loop runs the others on its own stack, and an activity set
+aside below it waits until its wait has ended. An exception is a host's thread running
+main under <code>RexxStart</code>: other activities must run on a worker to preserve native caller
+affinity. The wait asks for a worker beyond the optional limit; if no worker can be
+obtained it raises <code>SYNTAX 48.1</code>, leaving the activity ready for retry. After main has
+returned, inability to finish the activity is reported with program return code 120.</p>
+<p>A wait that inverts that nesting is refused loudly until an external native library has loaded or
+an outside host runs the program; after that it goes on, as <strong>Waits nothing can end</strong> says
+(Deviation 14).</p>
+</li>
+<li>
+<p><strong>External calls give up the baton.</strong> Outside the simulation mode, a call into an external
+library, or a classic handler, that runs on its activity's thread runs with the baton vacated. So
+does every wait for an answer of the API service where another activity is alive
+(<code>Interp::api_request</code>), except the move of the session queue's lines to the service as a command
+starts, which stays on the baton so that no other activity sees the queue half moved.</p>
+<p>Where another activity is alive as the call starts, or once a callback of it starts one
+(<code>Interp::watch_vacancies_awaiting_others</code>), and the call is not made in a trace delivery that
+holds a guard (<code>Interp::delivery_keeps_the_kernel</code>), the timer thread hands the vacancy to a pool
+thread once the call has blocked for a slice (<code>island::serve_late</code>), which runs the scheduler
+until the call returns.</p>
+<p>A vacancy the timer finds busy, as where a callback has taken it back, keeps its watch for the
+thread that frees it to file again, so it is watched again a slice after it is free; one for which
+the pool gives no thread is watched again a slice later; and a timer entry keeps one watch per
+vacancy still on the stack.</p>
+<p>A call that returns within the slice costs no thread. A call made by a callback gets a thread of
+its own too, so callback recursion whose calls block takes a thread a level, up to
+<code>Pool::strand_bound</code> callbacks under way. Beyond it, or where the pool gives none, the thread that
+lent the baton for the callback, which waits for it anyway, serves the call
+(<code>Baton::lend_serving</code>, <code>Interp::start_vacancy_server</code>), and what it runs lies above the activity
+it stopped.</p>
+<p>A callback, of a call or of an attached thread, stops no activity but one that delivers a trace line
+(<code>Interp::enter_recall</code>): one that comes in the middle of a run ends the running activity's slice,
+and one that comes to a loop whose activity waits from Rust frames below it is left to a strand of
+its own (<code>Activities::leaves_callbacks</code>), so that the activity can go on and give up what the
+callback waits for.</p>
+<p>So that such a strand is left for each callback that waits, one that comes while half as many as
+<code>Pool::strand_bound</code> are under way is held back until one of them returns, unless one of them
+waits for it, or for a second if none returns (<code>Interp::holds_back</code>).</p>
+<p>One that comes while another callback runs Rexx clauses is held until that one waits, returns or
+ends its slice (<code>scheduler::Progress</code>). At a slice's end it needs a strand of its own: served above
+the callback that yielded, it could wait for a guard lock that one holds.</p>
+<p>A vacancy handed to a server begins a strand of the baton (<code>baton.rs</code>), and the scheduler's state
+on the Rust stack below it, the loops' owners and set aside activities, vacancies, lends and
+recalls, waits as a strand set aside with it (<code>scheduler::Strand</code>). The server runs a loop that no
+activity owns (<code>Interp::serve_vacancy</code>), since the activity that made the call can end before the
+server does.</p>
+<p>Once the call has returned and a loop nested on the server picks its activity, that loop hands the
+calling thread a turn (<code>Interp::take_turn</code>), even inside a nested construct, and the two threads
+take turns at their loops' picks.</p>
+<p>The server's own loop hands the baton on for good: it ends the strand once it picks an activity
+whose frames lie on another, or once none is ready and another strand's loop can wait for the
+next.</p>
+<p>Before the slice, or without another activity, the first thread that calls back from elsewhere
+meanwhile starts one, and a call nobody calls back from starts none, so a program with one
+activity pays nothing.</p>
+<p>A thread that calls back and finds the pool gives it none runs its callback in the vacancy itself,
+as a callback takes a free baton (<code>Interp::serve_own_recall</code>), and frees the vacancy once the
+callback returns, so a blocked call that waits for that callback does not wait for itself. A
+callback of the blocked call that arrives meanwhile waits for that callback as for a kernel lock,
+except that where the callback has vacated the baton again for a call of its own, it runs in that
+vacancy instead (<code>Baton::take_vacancy</code>, <code>island::serve_above</code>).</p>
+<p>A thread whose own callback is not the next to serve, as one held for a guard lock another
+activity owns, frees the vacancy and waits until a thread can be had to run that activity, or the
+call returns.</p>
+<p>A guarded method that asks for its lock, or uses an object variable, while another activity holds
+the lock waits as a blocked call does: its thread gives the baton back and sleeps until the lock
+is granted (<code>Interp::reserve_call_guard</code>), except where the holder can run only after the call has
+ended, whose wait is pinned.</p>
+<p>System exit handlers and the libraries built into the interpreter run on the baton.</p>
+</li>
+<li>
+<p><strong>Attached activities.</strong> A callback through an attached thread's context recalls the baton. The
+holder lends it at its running activity's next clause boundary, during that activity's wait, or
+during its call into an external library, and the callback's Rexx code runs on the attached
+thread's stack, beside the other activities as a call's callback does. Where the pool gives no
+strand and the interrupted activity is inside a nested construct, that activity makes no
+progress until the callback's member finishes (Deviation 14).</p>
+<p>A send whose method needs at its entry a guard lock that a stopped activity holds gives the baton
+back and is sent again in the place in the lock's queue that its wait took when it began.</p>
+<p>A wait of a running callback that only a stopped activity can end is refused where that is
+provable, and otherwise goes on, with a line on stderr once it has waited five seconds and nothing
+else can end it.</p>
+</li>
+<li>
+<p><strong>Waits nothing can end.</strong> Where nothing is ready, asleep or in flight, the scheduler refuses the
+wait (Deviation 20), while no external native library has loaded and no outside host runs the
+program.</p>
+<p>Once either holds, the switch stays off for the rest of the run, and the scheduler waits for a
+post instead, since a thread such code started may attach later and end the wait.</p>
+<p>An inverted wait, which waits above an activity set aside for want of a thread or interrupted by a
+recall, follows the same switch (Deviation 14): where it goes on, the stall watch writes its line
+on stderr once it has waited five seconds and nothing else can run, naming the activity it keeps
+from running, and a HALT still ends it.</p>
+<p>A trace line's delivery runs on an activity of its own, which holds what the activity that wrote
+the line holds and runs before any other; one that holds a guard and spins inside a nested
+construct with another activity ready follows the switch too: refused after a bound of slices
+while it is on, and otherwise going on with one line on stderr.</p>
+<p>A wait on a message the waiting activity itself runs, and any wait in the simulation mode, are
+refused whatever was loaded.</p>
+</li>
+<li>
+<p><strong>Scheduling</strong> is round-robin: a ready queue in arrival order, timed sleepers in a deadline heap,
+FIFO guard waiters. A timer thread sets the slice bit every 24 ms; the switch happens at the next
+clause boundary.</p>
+<p>HALT, trace toggles and raises from elsewhere set request bits that the target applies at its next
+clause boundary; nobody touches another activity's frames.</p>
+</li>
+<li>
+<p><strong>Signals.</strong> SIGINT and SIGTERM handlers are installed where the action is the default or ignored,
+as ooRexx does, and SIGHUP's only where it is the default; none replaces a handler that is set. A
+handler sets an atomic and writes a byte to a self-pipe; the timer thread turns that into HALT in
+every live interpreter. The command installs them for good. A host has its own actions back once
+its last <code>RexxStart</code> or instance has ended, and so has a child it forks, since the timer thread
+doesn't live there. A signal that no program takes as a HALT is left to them.</p>
+</li>
+<li>
+<p><strong>Forks.</strong> A host may fork while other threads of it run programs, and run programs in the child
+as well. What a thread of the process serves (the timer, the connection to the service, the
+socket reactor, the pools for lookups and TLS) each process makes for itself
+(<code>src/correxxt/src/forks.rs</code>), as it does the locks on its standard streams, which a thread holds
+while it waits for input.</p>
+<p>What the child has from its parent is kept in a <code>static</code> of a type of <code>correxxt-forks</code>. The
+thread that forks holds every <code>correxxt_forks::Mutex</code> until the fork is over, in the order in
+which every thread takes them (<code>correxxt_forks::Order</code>, which debug builds check). A
+<code>correxxt_forks::OnceLock</code> is filled under such a lock, since one of <code>std</code>'s could stay half
+filled in the child. <code>clippy.toml</code> refuses <code>std</code>'s types in a <code>static</code>.</p>
+<p>A thread that a host may fork from waits on a condition variable (<code>correxxt_forks::answer</code>) and
+not in a channel of <code>std</code>'s, whose waits a child on macOS can't repeat. The interpreter's threads
+start through <code>correxxt_forks::thread</code>, so that no fork comes into a thread's start or end, where
+<code>std</code> takes a lock of its own. For the C library's locks on its streams, they are flushed under
+<code>correxxt_forks::thread::apart</code>.</p>
+<p>A thread that runs no Rexx starts through <code>crate::threads</code>, with the halting signals blocked in
+its creator meanwhile. A thread begins with its creator's mask, so one that blocked them itself
+could take the signal that <code>SysKill</code> sends just then, and the halt would come a clause late.</p>
+</li>
+<li>
+<p><strong>Rexx semantics.</strong> Guard locks per object and scope, FIFO, with deadlock detection raising
+98.905; <code>GUARD WHEN</code> re-evaluates on a set or drop of a variable it names; <code>REPLY</code> splits the
+continuation into a new activity, moving its frames; <code>.context~thread</code> numbers reuse freed ones
+oldest first; program end waits for every activity but an idle attached one, then collects and
+runs uninits.</p>
+</li>
+<li>
+<p><strong>Per-activation state.</strong> Settings, the elapsed clock, the <code>RANDOM</code> seed and <code>SETLOCAL</code> follow
+ooRexx's activation rules: internal calls copy the caller's settings in, <code>INTERPRET</code> shares them,
+methods, routines and started activities start fresh.</p>
+</li>
+</ul>
+<h3 id="simulation-mode"><a class="header" href="#simulation-mode">Simulation mode</a></h3>
+<p><code>REXX_SWITCH_MODE=sim:SEED[,policy][,knobs]</code> makes a run deterministic under one seed. One clock
+seam serves every clock read; virtual time starts at a seeded epoch, advances per clause and jumps
+to the next deadline when every activity waits. Each kind of decision (schedule, order, clock,
+collection, children, the hash seed) draws from its own stream, so a knob does not re-roll the
+schedule. By default native calls, commands and stdin reads run on the baton. A command whose
+call is owed a halt when it starts ends at once with RC <code>-4</code>, as a parked command's wait does,
+and its child's process group is killed. The opt-in
+<code>pool=K</code> runs native calls that leave their driver on real pool workers. The interpreter
+serves each worker's own recalls and waits for its answer at launch. A separate seed stream
+then delays delivery to the calling activity by 1 to K clause boundaries. When all activities
+are waiting, the earliest pending delivery runs immediately. Use this mode with native
+fixtures that can finish at launch without progress from another Rexx activity. Policies: <code>pre:d</code> (d
+preemptions among the first k contended steps), <code>uniform:p</code>, and <code>pct:d</code>; each keeps a fairness
+floor. Knobs include <code>gc=q</code>, <code>halt@K</code>, <code>fail=wait:K</code> and <code>hash=SEED</code>, which a <code>REXX_HASH_SEED</code>
+override records so that a trace replays under the same hash seed, and <code>ordinal=N</code>, the ordinal
+of the handle key a recording held when another simulated interpreter of its seed held ordinal
+0's (see <code>native-api.md</code>), so that a replay makes the same key and hands native code the handles
+its recording did; a replay whose key a running simulated interpreter holds is refused. The scheduler checks its own
+invariants at every switch. Record decisions with <code>sim:SEED,trace=FILE</code> and replay them with
+<code>sim:replay=FILE</code>. The <a href="testing.html#shrinking-a-failing-simulation-trace">trace shrinker</a> removes
+decisions while preserving a reproducible failure.
+Anything that cannot be simulated (named semaphores, rxapi) is refused in sim. ooRexx differences
+under a seed are reported, never gating.</p>
+<h2 id="streams-and-platform"><a class="header" href="#streams-and-platform">Streams and platform</a></h2>
+<ul>
+<li>Output is buffered in the interpreter and written at exit or before a blocking stdin read;
+nothing writes to descriptors 1 and 2 directly. <code>.STDOUT</code> and <code>.STDERR</code> write into those buffers.</li>
+<li>The interpreter mutates no process-global state. It holds a shadow environment and a shadow
+current directory, initialised from the process unless the caller supplies them. Every relative
+path, <code>VALUE(..., 'ENVIRONMENT')</code>, <code>DIRECTORY()</code> and every child process uses the shadows.</li>
+<li>A stream's state lives in its object. Files are write-through, reads have a 4 KiB read-ahead,
+and the stream builtins are message sends through a per-activation stream table keyed by
+qualified name. <code>.File</code> qualification is lexical and works for paths that do not exist.</li>
+<li><code>SAY</code>, trace output, error reports and input reads route through the <code>.local</code> monitors as
+ooRexx's do, with a direct write only while the default route is untouched.</li>
+<li>Commands run through <code>std::process::Command</code> with the shadows; stdout and stderr are drained and
+appended where ooRexx's own writes would fall. <code>cd</code>, <code>set</code>, <code>unset</code> and <code>export</code> are handled in
+the interpreter. The security manager is checked per executable for commands, streams,
+environment lookups, protected methods, calls and requires.</li>
+<li>OS access goes through <code>std</code>, then <code>rustix</code>, then a safe crate; raw <code>libc</code> only in granted
+modules.</li>
+</ul>
+<h2 id="hosts"><a class="header" href="#hosts">Hosts</a></h2>
+<p>correxxt builds for Linux, macOS and Windows; Linux is the reference host, and the specification
+states its behaviour. The BSDs are not supported: <code>host.rs</code> refuses to compile for any target but
+Linux and Apple's systems. On Windows <code>lib.rs</code> builds <code>host_windows.rs</code> in its place, and for
+<a href="#webassembly">WebAssembly</a> <code>host_wasm.rs</code>.</p>
+<ul>
+<li>Code that differs by host sits behind one function per concern, with an implementation per host
+chosen by <code>cfg</code>, so a new host adds implementations and no caller changes. The interpreter's are
+in <code>correxxt/src/host.rs</code> (Windows's in <code>correxxt/src/host_windows.rs</code>): watching a child's end,
+<code>SIGPIPE</code> on sends, the mode of an accepted socket, which descriptors <code>select</code> looks at, whether a
+<code>FIONREAD</code> count is trusted, close-on-exec descriptors and the start of child processes, <code>mode_t</code>
+and <code>access</code> widths, and dropping supplementary groups. The raw calls some hosts need there sit in
+the granted module <code>correxxt/src/host/sys.rs</code>. The C API's library names, which build scripts and
+the libraries read alike, are in <code>src/names/src/lib.rs</code>, and the build scripts' linker and loader
+differences in <code>scripts/api-flags.sh</code>. Smaller differences stay at their one site as paired <code>cfg</code>
+items: the thread stack query in <code>src/api/src/ffi.rs</code>, peer credentials in the API service's
+transport, the descriptor listing in <code>src/rxapi/src/descriptors.rs</code>, <code>SysQueryProcess</code>'s usage
+figures.</li>
+<li>Where Linux has a mechanism and another Unix has none, the other host takes the fallback the
+code already had: socket waits without <code>epoll</code> poll on a pool thread, and the timer without
+<code>timerfd</code> uses the poll's timeout.</li>
+<li>Where a host cannot create a descriptor close-on-exec in one call, the process's own
+descriptors are made and child processes started one at a time, so no child inherits one half
+made. The turns are in <code>src/rxapi/src/inheritance.rs</code>, the lowest crate the API client and the
+interpreter share, so both take the same ones. No lock is held during a turn, since a macOS
+process forks one thread at a time and a turn can wait for another thread's fork. So a host's
+fork waits for a descriptor that is being made, but not for a child's start, whose pipes a forked
+child can inherit half made.</li>
+<li>Tests that read <code>/proc</code>, set another process's limits or use GNU <code>env</code> are compiled on Linux
+only, each with the reason beside its <code>cfg</code>.</li>
+<li>macOS is checked nightly on <code>main</code> (<code>.github/workflows/macos-nightly.yml</code>), unless the last
+successful nightly tested the same commit. Its <code>build</code> job builds, links and lints every target,
+runs the <code>host</code> module's unit tests, which reach the raw calls only Apple's arms make, and checks
+that the command line shares its state with a linked extension. Its <code>standalone</code> job runs the
+<code>standalone</code> profile, and with <code>sudo</code> the tests that need root; it fetches the ooTest and
+documentation checkouts itself and needs nothing of <code>third_party/</code>. A pull request runs the
+<code>build</code> job when it is labelled <code>macos</code>, and every job when it changes the workflow; neither is
+part of the required checks. So a compile error in code only macOS builds can reach <code>main</code> from a
+pull request without the label, and the next nightly shows it.</li>
+</ul>
+<h3 id="webassembly"><a class="header" href="#webassembly">WebAssembly</a></h3>
+<p><code>src/browser</code> builds the interpreter for <code>wasm32-wasip1</code>, so that a page can run Rexx programs in the
+browser. The target has the standard library's files, clock and streams, and no threads, processes,
+signals, sockets or shared libraries. A program that uses none of them behaves as on Linux, within
+the limits of the <a href="#32-bit-targets">32-bit targets</a>. It is no release target, and the C API's
+libraries are not built for it. What differs is the following:</p>
+<ul>
+<li>The pool has no threads, so its jobs run on the baton. No thread runs the timer either: the
+clause countdown and the idle waits read the clock and act on what is due (<code>timer.rs</code>), so an
+activity still gives way after its slice. A wait inside a nested construct, such as a sort's
+comparator, that only an activity below it on the stack can end stops the program, as wherever the
+pool gives no thread.</li>
+<li>The queues, the macrospace and the registries are in the process
+(<code>src/rxapi/src/transport/in_process.rs</code>), and end with it.</li>
+<li>A command returns 30, the code of one that the system does not find. A library that a directive
+names raises 98.903, since <code>src/api/src/no_libraries.rs</code> stands in for the loader. The RexxUtil
+functions that call Unix directly, such as <code>SysFileTree</code> and <code>SysGetKey</code>, raise 43.1.</li>
+<li>LINES and CHARS of the standard input wait for a character or the end of the input, where they
+answer 0 at once on Linux while none is there. A loop over the input thus asks a page's reader for
+the next line, and stops at the end of the input.</li>
+<li><code>STREAM</code> and the RexxUtil functions answer the error numbers of WASI, which differ from Linux's.</li>
+<li><code>correxxt-browser</code> links the stack that the interpreter runs on, 1 MiB instead of 192 MiB. A
+JavaScript engine keeps the module's calls on a stack of its own, of about the same size, which some
+recursions fill three times as fast. Error 11 therefore comes once a quarter of the module's stack
+is used, before the engine ends the program.</li>
+</ul>
+<p>The <code>wasm</code> job of <code>test.yml</code> lints and builds the module and runs <code>scripts/check-wasm-module.mjs</code>
+on it, in Node.</p>
+<h3 id="the-ir-view"><a class="header" href="#the-ir-view">The IR view</a></h3>
+<p>The <code>ir-view</code> feature of the <code>correxxt</code> crate lets a viewer show the <a href="#the-ir-and-executor">IR</a> and
+step through it (<code>src/correxxt/src/ir/view.rs</code>). Only the browser's module has the feature, since
+stepping puts a test in front of each op. In Node, three small loops took the same time with and
+without it, within the noise from run to run. The playground is the viewer (<a href="tutorial.html#the-ir">Tutorial and
+playground</a>).</p>
+<p><strong>The listing.</strong> The module writes the IR of a file as JSON when its first word is <code>rexx-ir</code> in place
+of <code>rexx</code>. The object has <code>bodies</code>, or <code>error</code> where the program does not parse. A body has a <code>key</code>,
+the place in the source where its first clause starts, a <code>name</code>, and <code>ops</code>. An op has its <code>text</code>, as
+the <code>rexx-ir</code> command prints it, <code>names</code>, the variable or constant that a load or a store is of, and
+<code>to</code>, the ops it can go to besides the next. One that starts a
+clause also has the clause's <code>line</code> and <code>source</code>, the <code>end</code> of its ops, and <code>with</code>: the clauses that
+make one construct with it, such as a <code>DO</code> and its <code>END</code>.</p>
+<p><strong>Stepping.</strong> <code>REXX_STEP</code> names a file that takes a line of JSON for each stop and gives a line for
+each command. The first command comes before the program starts. It is a word, and after it every
+breakpoint there is: <code>L12</code> for the clauses on line 12, or <code>0:4</code> for op 4 of the body with key 0.</p>
+<div class="table-wrapper"><table><thead><tr><th>Word</th><th>Runs to</th></tr></thead><tbody>
+<tr><td><code>op</code></td><td>the next op</td></tr>
+<tr><td><code>clause</code></td><td>the next clause</td></tr>
+<tr><td><code>over</code></td><td>the next clause that is not in a deeper activation</td></tr>
+<tr><td><code>go</code></td><td>the next breakpoint</td></tr>
+</tbody></table>
+</div>
+<p>A stop comes in front of an op. It has the body's <code>key</code> and the op's place as <code>at</code>, the <code>depth</code> of
+the activation, its <code>registers</code> and <code>variables</code>, and the <code>body</code> where it is not that of the last stop.
+A value shows as the text it has without a message sent to it, so that a look runs no Rexx code. A
+program that is stepped runs no <a href="#the-ir-and-executor">plain clauses</a> together, and otherwise runs as
+it does alone. Code of another package runs without a stop, and a string that <code>INTERPRET</code> runs has the
+key <code>interpret</code>.</p>
+<h3 id="32-bit-targets"><a class="header" href="#32-bit-targets">32-bit targets</a></h3>
+<p>correxxt also builds and runs on 32-bit x86 Linux. The language is the 64-bit host's
+(<code>r[conv.whole.digits]</code>): whole numbers have eighteen digits wherever they are read, and
+<code>.RexxInfo~maxArraySize</code> answers the same limit. What a 32-bit target cannot hold is refused or
+held at its bound, as follows:</p>
+<ul>
+<li>A whole number used as a length, position or count is held at <code>isize::MAX</code>
+(<code>builtin::extent</code>), which no string reaches. A position or a "to the end" count that large
+behaves as on a 64-bit host; a result that large asks the allocator for what it may grant.</li>
+<li>An array size within the limit that the target cannot address is error 5, as an allocator's
+refusal is. An index that large is past every array's end, and an array grown to it is
+refused the same way; an index past the limit is 93.959, as on a 64-bit host.</li>
+<li><code>NUMERIC DIGITS</code> and <code>FUZZ</code> keep their eighteen-digit settings, which <code>.context~digits</code> and
+<code>~fuzz</code> answer whole. The <code>::OPTIONS</code> forms, which the parser holds as <code>usize</code>, refuse a value
+past <code>usize::MAX</code> with their 26 errors.</li>
+<li>The C API's <code>wholenumber_t</code>, <code>stringsize_t</code>, <code>size_t</code>, <code>ssize_t</code>, <code>intptr_t</code> and <code>uintptr_t</code>
+are the target's widths: an argument outside one is 88.907 naming that range, and a reader
+such as <code>ObjectToWholeNumber</code> refuses a value its type cannot hold.</li>
+<li>An <code>ObjRef</code> is 64 bits, wider than a native handle: the handle encoding, a per-interpreter
+numbering of the references an address cannot carry, is in <code>native-api.md</code>, Handles and
+lifetimes.</li>
+<li>A <code>REXX_HEAP_LIMIT</code> past <code>usize::MAX</code> is refused as a value the host cannot address
+(<code>r[env.invocation.heap-limit]</code>), so the largest limit is just under 4 GiB.</li>
+<li>The interpreter thread's stack is 192 MiB and a pool thread's 64 MiB, as on a 64-bit target, so
+the address space holds only a limited number of them.</li>
+<li>A map of names hashes as on a 64-bit target (<code>src/core/src/name_hash.rs</code>), so
+<code>Class~methods</code> and the other orders that follow a name map's come out the same.</li>
+<li><code>PARSE VERSION</code> names the width, <code>32-bit</code>, as <code>.RexxInfo~architecture</code> does.</li>
+</ul>
+<p>The <code>i686</code> CI job runs the <code>standalone</code> profile on a 32-bit build (<code>docs/ci.md</code>,
+The test suite). A test that pins a 64-bit layout, range or resource bound is compiled for 64-bit targets
+only, with the reason beside its <code>cfg</code>.</p>
+<h2 id="standing-decisions"><a class="header" href="#standing-decisions">Standing decisions</a></h2>
+<div class="table-wrapper"><table><thead><tr><th></th><th>decision</th><th>reason</th></tr></thead><tbody>
+<tr><td>D1</td><td>arena of slots with tagged, generation-checked handles; one traced <code>Body</code> enum</td><td>memory safety without hand-written mark methods; full-GC pause measured within 1.5x of ooRexx</td></tr>
+<tr><td>D2</td><td>no saved image; bootstrap from the embedded library program at start</td><td>an image is an optimisation and startup is fast enough without one</td></tr>
+<tr><td>D3</td><td>isolated interpreters, a per-interpreter baton, no process-wide lock; cross-activity requests by flag or channel only</td><td>no invariant may rest on one activity running at a time</td></tr>
+<tr><td>D4</td><td>the decimal arithmetic is correxxt's own, not a decimal crate</td><td>ANSI rounding and rendering differ from IEEE decimal in tested details</td></tr>
+<tr><td>D5</td><td>the C API is source-compatible with ooRexx's frozen headers; <code>RexxObjectPtr</code> is a handle: an object's reference, keyed by its interpreter, held in the activation's reference table while the call runs</td><td>extensions recompile unchanged; a kept handle names its object while it lives, as an ooRexx pointer does, and a handle to a collected object or another interpreter's misses instead of aliasing</td></tr>
+<tr><td>D6</td><td>platform calls through <code>std</code>, then <code>rustix</code>, then raw <code>libc</code> only with a reason</td><td>safety by construction</td></tr>
+<tr><td>D7</td><td>a Rust API daemon with its own protocol; no wire compatibility with ooRexx's <code>rxapi</code></td><td>no C++ at run time, and no shared daemon with ooRexx</td></tr>
+<tr><td>D8</td><td>conformance ladder: differential corpus (L0), extracted assertions (L1), the ooTest framework boots (L2), the suite passes (L3)</td><td>the suite needs a nearly complete interpreter to run at all</td></tr>
+<tr><td>D9</td><td>performance regressions judged by instruction counts against a pinned binary</td><td>instruction counts are deterministic; wall clock is not on this host</td></tr>
+<tr><td>D10</td><td>hand-written parser over a hand-written scanner: a stack of open blocks for the clauses, operator precedence for expressions</td><td>measured faster, smaller and dependency-free against <code>chumsky</code></td></tr>
+<tr><td>D11</td><td>RexxUtil routines are internal packages of the interpreter, not a loaded library</td><td>ooRexx resolves them as internal packages, after <code>::ROUTINE</code>s and before files</td></tr>
+<tr><td>D12</td><td>the security manager has one check mechanism with hooks at each interception site</td><td>one mechanism, call sites added as subsystems land</td></tr>
+<tr><td>D13</td><td>the AST is plain owned Rust data</td><td>nothing exposes code below Method, Routine and Package</td></tr>
+<tr><td>D14</td><td>strings are byte strings; character semantics, if added, arrive as operations</td><td><code>'FFFE'x</code> is a legal value, so a UTF-8 type cannot hold Rexx strings</td></tr>
+<tr><td>D15</td><td>a value's identity is its bytes or its number, and a number's rendering is fixed under the <code>NUMERIC DIGITS</code> and <code>FORM</code> in force when it is created</td><td>ooRexx makes the difference observable: <code>x = 1e10 + 0</code> renders <code>1E+10</code> under <code>DIGITS 9</code> and still does under <code>DIGITS 20</code></td></tr>
+<tr><td>D-U1</td><td><code>unsafe</code> only in granted modules, listed in <code>src/core/tests/unsafe_sites.rs</code>; <code>libloading</code> for <code>dlopen</code></td><td>the workspace denies <code>unsafe</code>; each grant is one module behind a safe interface</td></tr>
+<tr><td>D-U2</td><td>the interpreter island is <code>Send</code> only inside <code>island.rs</code>'s baton wrapper</td><td>moving a driver between threads; <code>Rc</code> and <code>Cell</code> are touched by the baton holder only</td></tr>
+<tr><td>D-U3</td><td>signal handlers in <code>signal.rs</code> only set an atomic and write to a self-pipe</td><td>async-signal safety</td></tr>
+<tr><td>D-U4</td><td>one frame arena per activity</td><td>frames stay LIFO within an activity while activities interleave</td></tr>
+<tr><td>D-U5</td><td>the <code>jit</code> feature's generated code and its helpers are the <code>unsafe</code> of <code>correxxt/src/jit.rs</code> only; generated code touches the <code>jit::layout::Native</code> block, the register frame and the slot window, at offsets taken from those types</td><td>Cranelift-compiled loops behind one module, with the invariant stated and checked there</td></tr>
+<tr><td>D-U6</td><td><code>src/api/src/scan.rs</code> makes the one <code>sscanf(text, "0x%p", &amp;pointer)</code> call that reads a <code>POINTERSTRING</code> argument</td><td>the host C library decides which spellings of a pointer read, as it does for ooRexx on that host</td></tr>
+<tr><td>D-U7</td><td><code>src/api/src/crypt.rs</code> hashes for <code>SysCrypt</code>: on Linux it loads the system's crypt library and calls its <code>crypt_r</code>, on macOS it calls <code>crypt</code> behind a lock</td><td>the system's library decides which settings make a hash, as it does for ooRexx on that system</td></tr>
+</tbody></table>
+</div>
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../releasing.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../design/decisions.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../releasing.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../design/decisions.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,591 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Developing correxxt - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon.svg">
+        <link rel="shortcut icon" href="favicon.png">
+        <link rel="stylesheet" href="css/variables.css">
+        <link rel="stylesheet" href="css/general.css">
+        <link rel="stylesheet" href="css/chrome.css">
+        <link rel="stylesheet" href="css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="highlight.css">
+        <link rel="stylesheet" href="tomorrow-night.css">
+        <link rel="stylesheet" href="ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="developing.html" class="active"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="developing-correxxt"><a class="header" href="#developing-correxxt">Developing correxxt</a></h1>
+<p>This page takes you from a fresh clone to a change that is ready for review. The table below names
+the section or page that answers each question. The language specification is in <code>spec/</code>, and the
+design notes are in <code>docs/design/</code>. <a href="design/decisions.html"><code>docs/design/decisions.md</code></a> holds the
+standing decisions and the reasons for them; read it before you propose to change one. Whatever you
+work on, read the <a href="#clean-room-rule">clean-room rule</a> before you write any code.</p>
+<div class="table-wrapper"><table><thead><tr><th>You want to</th><th>Read</th></tr></thead><tbody>
+<tr><td>build correxxt and run its tests</td><td><a href="#setup">Setup</a></td></tr>
+<tr><td>run correxxt beside ooRexx</td><td><a href="#running-oorexx-and-correxxt">Running ooRexx and correxxt</a></td></tr>
+<tr><td>run one test, or find what else to run for your change</td><td><a href="#checks">Checks</a></td></tr>
+<tr><td>know which behaviour is right</td><td><a href="#what-correct-means">What correct means</a></td></tr>
+<tr><td>know what you may read, copy and name</td><td><a href="#clean-room-rule">Clean-room rule</a></td></tr>
+<tr><td>write code in the project's style</td><td><a href="#code-conventions">Code conventions</a></td></tr>
+<tr><td>find out what a CI job does and when it runs</td><td><a href="ci.html">CI</a></td></tr>
+<tr><td>change an error message, a built-in class, a C header or a derived table</td><td><a href="generated-files.html">Generated files</a></td></tr>
+<tr><td>move to a newer ooRexx, ooTest or oodocs</td><td><a href="updating-oorexx.html">Updating the ooRexx pin</a></td></tr>
+<tr><td>make a release</td><td><a href="releasing.html">Releasing</a></td></tr>
+<tr><td>learn how the tests and gates work</td><td><a href="design/testing.html">Testing</a></td></tr>
+</tbody></table>
+</div>
+<h2 id="setup"><a class="header" href="#setup">Setup</a></h2>
+<p>correxxt builds from the files in this repository alone, and its tests need more. Some also read
+ooRexx's test suite and its language reference, two checkouts that a script fetches. Others run
+ooRexx or read its source, so they need ooRexx itself. Start with the regular tests, and add
+ooRexx when you compare the two interpreters.</p>
+<h3 id="run-the-regular-tests"><a class="header" href="#run-the-regular-tests">Run the regular tests</a></h3>
+<p>The regular tests are those of the <code>standalone</code> profile. They run under
+<a href="https://nexte.st">nextest</a>, which you install as a prebuilt binary or with
+<code>cargo install cargo-nextest --locked</code>. They also need <code>git</code>, <code>cc</code>, <code>c++</code> and <code>g++</code> on <code>PATH</code>, and
+they call <code>cc</code> by name even when a Cargo build uses <code>CC</code>. A few need more of the machine, which
+<a href="#what-some-tests-need">What some tests need</a> lists.</p>
+<ol>
+<li>
+<p>Fetch the pinned ooTest and language reference into <code>ootest/</code> and <code>oodocs/rexxref/</code>. This neither
+builds ooRexx nor initializes the submodule.</p>
+<pre><code class="language-sh">scripts/setup-third-party.sh --standalone
+</code></pre>
+</li>
+<li>
+<p>Check the checkouts, their revisions and the tools. With <code>-- COMMAND</code> at the end, the script
+runs the command only when its checks pass.</p>
+<pre><code class="language-sh">python3 scripts/test_preflight.py --standalone
+</code></pre>
+</li>
+<li>
+<p>Run the tests under the <a href="#memory-cap">memory cap</a>. On macOS, put
+<code>scripts/rss-cap.sh 8388608</code> in place of the <code>systemd-run</code> prefix.</p>
+<pre><code class="language-sh">systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile standalone
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
+</code></pre>
+</li>
+</ol>
+<h3 id="add-oorexx"><a class="header" href="#add-oorexx">Add ooRexx</a></h3>
+<p>The pinned ooRexx serves as the <em>oracle</em>: the tests compare correxxt's behaviour with it. Only the
+<a href="design/testing.html#test-tiers">upstream tier</a> of the tests and the comparisons need it. Building it
+takes CMake, and the comparison of the C headers takes <code>clang</code> and <code>clang++</code>. Two commands set it up
+and check it:</p>
+<pre><code class="language-sh">scripts/setup-third-party.sh
+python3 scripts/test_preflight.py
+</code></pre>
+<p>The setup script checks out the <code>third_party/ooRexx</code> submodule, builds it as <code>third_party/oracle</code>
+(CMake <code>Release</code>) and links <code>build</code> to that. It also checks out ooTest and the documentation at a
+fixed revision, from ooRexx's GitHub mirrors. When the pins have moved, run setup again: it moves
+these two checkouts to the new revisions. It leaves a linked one alone, and stops at one with local
+changes. The preflight checks the tools, the checkouts and the oracle libraries in <code>build/lib/</code>.
+After that, the <code>ci</code> profile runs <a href="#run-all-tests">every test</a>.</p>
+<h2 id="running-oorexx-and-correxxt"><a class="header" href="#running-oorexx-and-correxxt">Running ooRexx and correxxt</a></h2>
+<p>The <code>rexx</code> command loads its companion interpreter library at run time, so build them together from
+the repository root:</p>
+<pre><code class="language-sh">cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
+</code></pre>
+<p>Keep the executable and the libraries in the same directory, or in the sibling <code>bin/</code> and <code>lib/</code>
+directories of a Unix installation.</p>
+<h3 id="memory-cap"><a class="header" href="#memory-cap">Memory cap</a></h3>
+<p>Run both interpreters, and the tests, only under a memory cap; a runaway program takes the machine
+with it. On Linux, <code>systemd-run</code> sets the cap. On macOS, <code>scripts/rss-cap.sh</code> stands in for it:</p>
+<pre><code class="language-sh">systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 COMMAND
+scripts/rss-cap.sh 8388608 COMMAND
+</code></pre>
+<p><code>ulimit -v</code> also works on Linux, but it caps address space, not memory used. correxxt reserves a
+192 MiB interpreter stack before running anything, and 64 MiB for each thread of its pool.
+Under the same <code>ulimit -v</code> it therefore has that much less to allocate than ooRexx. correxxt's own
+bound, <code>REXX_HEAP_LIMIT</code>, does not replace the cap either: it bounds what a program's objects hold,
+not the process.</p>
+<p>macOS needs the script because it has no <code>systemd-run</code> and refuses a <code>ulimit -v</code> below what a
+process has already reserved. Twice a second, the script sums the resident sets of the command and
+every process below it. It kills them all once the sum passes the bound, and exits 137. It is a
+watchdog, not a limit: a process that allocates faster than it polls can pass the bound by up to
+half a second's allocation. The <code>standalone</code> profile stays within 8 GiB under it with
+<code>--test-threads 4</code>.</p>
+<h3 id="compare-the-two"><a class="header" href="#compare-the-two">Compare the two</a></h3>
+<p>A comparison runs the same program on both interpreters and compares what each prints. ooRexx is
+<code>LD_LIBRARY_PATH=third_party/oracle/lib third_party/oracle/bin/rexx</code>, and correxxt is
+<code>target/release/rexx</code> after a build with <code>--release</code>. The two runs must share nothing that either
+can change:</p>
+<ul>
+<li>Start in a fresh empty directory and use absolute paths. The current directory is on the external
+routine search path, and a stray <code>.rex</code> there runs instead of a name you mistyped.</li>
+<li>Give each ooRexx run its own <code>XDG_RUNTIME_DIR</code>, so its <code>rxapi</code> daemon is private, and each
+correxxt run its own <code>REXX_API_DIR</code>.</li>
+<li>Capture stdout, stderr and the exit status separately, never <code>2&gt;&amp;1</code>.</li>
+</ul>
+<p>One matching run does not show agreement for a program with more than one activity, because ooRexx
+can give it different results from run to run. correxxt's simulation mode makes a schedule
+reproducible from its seed. Its gate compares against the set of outcomes recorded from ooRexx, as
+<a href="design/testing.html#simulation">Simulation</a> describes. Four more traps concern the program itself:</p>
+<ul>
+<li>Do not run a program in <code>corpus/oracle-crashes.txt</code> on ooRexx.</li>
+<li>Never <code>.Package~new</code> a file in the repository: it runs that file's prolog. The one exception is
+the procedure for the <a href="generated-files.html#recorded-source-lines">recorded source lines</a>.</li>
+<li>Do not set <code>NUMERIC DIGITS</code> above 1000, and check that a controlled <code>DO</code> ends at the precision it
+sets: a step that rounds away at that <code>DIGITS</code> loops forever.</li>
+<li>A symbol <code>x</code> or <code>b</code> right before a quoted string makes a hex or binary literal: <code>say '['x']'</code> is
+error 15.3. Use other names.</li>
+</ul>
+<h2 id="checks"><a class="header" href="#checks">Checks</a></h2>
+<p>Every pull request passes the four commands below, and some changes need more. Run them all from the
+repository root, under the <a href="#memory-cap">memory cap</a>. CI runs more checks than these, and it
+compiles most of its tests from the <a href="#the-nightly-build">nightly build</a>. <a href="ci.html">CI</a> says what runs
+and when.</p>
+<h3 id="for-every-pull-request"><a class="header" href="#for-every-pull-request">For every pull request</a></h3>
+<pre><code class="language-sh">cargo fmt --all -- --check --config error_on_line_overflow=true
+cargo clippy --workspace --all-targets -- -D warnings
+cargo nextest run --workspace --profile standalone
+cargo test --workspace --doc
+</code></pre>
+<p>The last command runs the doc tests, which nextest does not run. CI sets
+<code>RUSTFLAGS="-D warnings"</code> and <code>RUSTDOCFLAGS="-D warnings"</code>, so a warning fails a job there. Set both
+to see a job's build as CI does.</p>
+<h3 id="run-one-test-or-a-few"><a class="header" href="#run-one-test-or-a-few">Run one test or a few</a></h3>
+<p>The first command runs one test file, and the second the tests whose name holds <code>NAME</code>:</p>
+<pre><code class="language-sh">cargo nextest run -p correxxt --test NAME
+cargo nextest run -p correxxt -E 'test(NAME)'
+</code></pre>
+<p><code>cargo nextest list</code> shows what a filter matches. <code>cargo test NAME</code> exits 0 when nothing matches, so
+check the count of tests that ran.</p>
+<h3 id="run-all-tests"><a class="header" href="#run-all-tests">Run all tests</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Command</th><th>Runs</th><th>Needs</th></tr></thead><tbody>
+<tr><td><code>cargo nextest run --workspace --profile standalone</code></td><td>the regular tier: every test that needs nothing of <code>third_party/</code></td><td><a href="#run-the-regular-tests">the regular setup</a></td></tr>
+<tr><td><code>cargo nextest run --workspace --profile ci</code></td><td>every test</td><td><a href="#add-oorexx">ooRexx</a></td></tr>
+<tr><td><code>cargo test --workspace --no-fail-fast</code></td><td>every test, one binary after another, and the doc tests</td><td><a href="#add-oorexx">ooRexx</a></td></tr>
+</tbody></table>
+</div>
+<p>The project supports the last command beside nextest. It has no filter, so without the submodule it
+also runs the upstream tier, which fails there.</p>
+<h3 id="gate-mode"><a class="header" href="#gate-mode">Gate mode</a></h3>
+<p>In gate mode, a difference from ooRexx fails the tests that compare with it. It needs
+<a href="#add-oorexx">ooRexx</a>. Run it in a debug build, because a release build compiles out <code>debug_assert</code>,
+which carries some of the interpreter's invariants. Run it with <code>cargo test</code>, not nextest, because
+the group runner's quiet-machine and row bounds hold within one process. The label <code>gate</code> makes CI
+run it on a pull request.</p>
+<pre><code class="language-sh">REXX_CORPUS_GATE=1 cargo test --workspace --no-fail-fast
+</code></pre>
+<h3 id="what-else-to-run-for-your-change"><a class="header" href="#what-else-to-run-for-your-change">What else to run for your change</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>You changed</th><th>Also do this</th></tr></thead><tbody>
+<tr><td><code>spec/</code></td><td><a href="#the-specifications-examples">run the specification's examples on ooRexx</a></td></tr>
+<tr><td>an experimental feature or ooSockets</td><td><a href="#the-nightly-build">test the nightly build</a></td></tr>
+<tr><td>code that depends on the pointer width</td><td><a href="#32-bit-x86">test on 32-bit x86</a></td></tr>
+<tr><td>code that names an operating system or a <code>cfg</code> for one</td><td><a href="#webassembly">build the WebAssembly module</a></td></tr>
+<tr><td>code under a macOS <code>cfg</code></td><td>add the label <code>macos</code> to the pull request (<a href="ci.html#macos">CI</a>)</td></tr>
+<tr><td><code>baton.rs</code>, <code>island.rs</code>, <code>sync.rs</code> or <code>timer.rs</code> in <code>src/correxxt/src/</code></td><td><a href="#threads">run the thread models</a></td></tr>
+<tr><td>a program in <code>corpus/lang/</code></td><td><a href="generated-files.html#recorded-source-lines">record its source lines again</a></td></tr>
+<tr><td>a definition in <code>correxxt-api</code>, an error code, or a class's methods</td><td><a href="generated-files.html">update the generated files</a></td></tr>
+<tr><td>a dependency</td><td>run <code>cargo deny check licenses</code> and <code>cargo deny --features correxxt/jit check licenses</code> (<a href="ci.html#licences">CI</a>)</td></tr>
+<tr><td>a published crate's manifest or files</td><td><a href="releasing.html#crates">check its package</a></td></tr>
+</tbody></table>
+</div>
+<h3 id="the-specifications-examples"><a class="header" href="#the-specifications-examples">The specification's examples</a></h3>
+<p>Each example in the specification is a program with its expected output, and a test runs them all.
+With <code>REXX_SPEC_ORACLE=1</code> it runs them on <a href="#add-oorexx">ooRexx</a> too:</p>
+<pre><code class="language-sh">REXX_SPEC_ORACLE=1 cargo test -p correxxt --test spec
+</code></pre>
+<p><code>REXX_SPEC_ONLY=native/</code> runs only the examples of the pages under that path of <code>spec/src</code>, and a
+path with the <code>.md</code> suffix (<code>REXX_SPEC_ONLY=rexxutil/syseventsem.md</code>) those of one page. The other
+checks still cover every page. <code>REXX_SPEC_REXX=PATH</code> runs the examples with the <code>rexx</code> at that path,
+such as an unpacked release archive's, in place of the test's own interpreter. The native chapter's
+examples load fixture libraries, which <code>scripts/build-spec-fixture.sh</code> compiles from <code>spec/fixture/</code>
+against <code>include/</code>, so no example is skipped.</p>
+<h3 id="the-nightly-build"><a class="header" href="#the-nightly-build">The nightly build</a></h3>
+<p>The Cargo feature <code>nightly</code> builds correxxt's nightly channel. That build accepts
+<code>::OPTIONS EXPERIMENTAL</code>, so it runs the experimental features and the examples of
+<code>spec/src/experimental/</code>. It also ships the ooSockets package. It does not need a nightly Rust
+toolchain. The feature is named <code>correxxt/nightly</code> when you build the whole workspace:</p>
+<pre><code class="language-sh">cargo nextest run -p correxxt --features nightly
+cargo nextest run --workspace --profile standalone --features correxxt/nightly
+</code></pre>
+<p>Without the feature you get the stable build, which refuses the option and skips those examples. The
+ooSockets tests then pass without running, and the specification's ooSockets examples are not run.
+Tests branch on <code>correxxt::NIGHTLY</code> at run time, so they pass on both builds.</p>
+<h3 id="32-bit-x86"><a class="header" href="#32-bit-x86">32-bit x86</a></h3>
+<p>You can run the regular tests 32-bit on x86-64 Linux. Install the 32-bit C and C++ libraries and
+zlib (<code>gcc-multilib</code>, <code>g++-multilib</code>, <code>zlib1g:i386</code>) first. The wrappers in <code>ci/m32</code> then make what
+the build and the tests compile 32-bit:</p>
+<pre><code class="language-sh">rustup toolchain install stable-i686-unknown-linux-gnu --force-non-host
+RUSTUP_TOOLCHAIN=stable-i686-unknown-linux-gnu PATH=$PWD/ci/m32:$PATH cargo nextest run --workspace --profile standalone
+</code></pre>
+<p>To check only the 32-bit <code>cfg</code> arms, a 64-bit toolchain is enough:</p>
+<pre><code class="language-sh">cargo clippy --workspace --all-targets --target i686-unknown-linux-gnu -- -D warnings
+</code></pre>
+<h3 id="webassembly"><a class="header" href="#webassembly">WebAssembly</a></h3>
+<p>The interpreter also builds as a <a href="design/architecture.html#webassembly">WebAssembly module</a>. It has no
+Unix and no Windows underneath, so a <code>cfg(unix)</code> item without its counterpart breaks that build. Add
+the target once, then lint, build and check the module:</p>
+<pre><code class="language-sh">rustup target add wasm32-wasip1
+cargo clippy -p correxxt-browser --target wasm32-wasip1 -- -D warnings
+cargo build --profile wasm -p correxxt-browser --target wasm32-wasip1
+node scripts/check-wasm-module.mjs target/wasm32-wasip1/wasm/correxxt-browser.wasm
+</code></pre>
+<h3 id="threads"><a class="header" href="#threads">Threads</a></h3>
+<p>Three tools check how correxxt uses threads. The <code>loom</code> models
+in <code>src/correxxt/tests/loom.rs</code> cover the baton, the inbox and the timer. They compile <code>baton.rs</code>,
+<code>sync.rs</code> and <code>timer.rs</code> on their own, with stand-ins in the test for what else of the crate those
+files name. A new reference from those files to another module therefore breaks that build. When you
+change the baton's protocol, add a model of the change there.</p>
+<pre><code class="language-sh">RUSTFLAGS="--cfg loom" cargo test --release -p correxxt --test loom
+</code></pre>
+<p>Miri runs the baton's unit tests, and the model of two threads that take turns with the interpreter.
+The first command checks them under Stacked Borrows, and the second under Tree Borrows. Both need
+the nightly toolchain with the <code>miri</code> and <code>rust-src</code> components.</p>
+<pre><code class="language-sh">cargo +nightly miri test -p correxxt --lib -- baton::tests island::tests
+MIRIFLAGS=-Zmiri-tree-borrows cargo +nightly miri test -p correxxt --lib -- baton::tests island::tests
+</code></pre>
+<p>ThreadSanitizer runs take <code>TSAN_OPTIONS=suppressions=ci/tsan.supp</code>. That hides the dynamic linker's
+<code>dl_close</code> race, which two interpreters in one process show.</p>
+<h3 id="mutation-runs-and-fuzzing"><a class="header" href="#mutation-runs-and-fuzzing">Mutation runs and fuzzing</a></h3>
+<p>Mutation runs build with <code>--profile mutation</code>, so a mutant never overwrites the release binary. Fuzz
+targets live in <code>fuzz/</code>, and <code>scripts/fuzz.sh</code> runs them on a nightly toolchain;
+<a href="design/testing.html#fuzzing">Fuzzing</a> says how.</p>
+<h3 id="what-some-tests-need"><a class="header" href="#what-some-tests-need">What some tests need</a></h3>
+<p>These tests fail where the machine lacks what they need; they do not skip.</p>
+<div class="table-wrapper"><table><thead><tr><th>Tests</th><th>Need</th></tr></thead><tbody>
+<tr><td>some Linux tests</td><td><code>/usr/bin/time</code> and a user other than root</td></tr>
+<tr><td>ooSockets datagram tests, in the <a href="#the-nightly-build">nightly build</a> only</td><td><code>localhost</code> resolving to both <code>::1</code> and <code>127.0.0.1</code>. On Linux also <code>127.0.0.2</code> as a local address, and IPv4 multicast on the loopback interface <code>lo</code>, as on a stock Linux system</td></tr>
+<tr><td><code>tests/udp_send_timeout.rs</code> (Linux), in the nightly build only</td><td><code>unshare</code>, <code>ip</code>, and a system that lets an unprivileged user make a network namespace</td></tr>
+<tr><td><code>tests/refused_position.rs</code> (Linux)</td><td>the target directory on a file system that refuses a position at 16 TiB, such as ext4, not XFS, btrfs or tmpfs</td></tr>
+<tr><td>tests that bind a socket (macOS)</td><td>a short path to the checkout and the target directory</td></tr>
+</tbody></table>
+</div>
+<p>Ubuntu refuses the network namespace while <code>kernel.apparmor_restrict_unprivileged_userns</code> is 1.
+<code>scripts/allow-network-namespaces.sh</code> sets it to 0, as the CI jobs that run the test do.</p>
+<p>macOS limits a socket path to 104 bytes, and tests bind sockets under the target directory. In a
+deep worktree, set <code>CARGO_TARGET_DIR</code> to a shorter path. That does not move the API service: the
+<code>REXX_API_DIR</code> that <code>.cargo/config.toml</code> sets lies under the checkout's own <code>target</code>. In a checkout
+too deep for that path there is no API service, and <code>tests_reach_only_private_services</code> in
+<code>tests/rxapi.rs</code> fails naming the path. Move the checkout to a shorter path then.</p>
+<h3 id="rules-for-new-tests"><a class="header" href="#rules-for-new-tests">Rules for new tests</a></h3>
+<p>A new test must run somewhere, and it must fail where it cannot run. These rules keep a missing
+tree, a host's limits or a pointer width from hiding a failure:</p>
+<ul>
+<li>A test that needs <code>third_party/</code> fails loudly when the tree is absent and does not skip itself.
+Add it to the <code>default-filter</code> of the <code>standalone</code> profile in <code>.config/nextest.toml</code>, and give its
+tier, the path it needs and the reason in the comments above the profile.</li>
+<li>A test that compares with ooRexx only in gate mode stays in the <code>standalone</code> profile. When
+<code>REXX_CORPUS_GATE</code> is unset it prints <code>*** SKIPPED</code> and returns, as those of <code>input_oracle.rs</code>,
+<code>oracle_deadline.rs</code> and <code>parse_version_oracle.rs</code> do.</li>
+<li>A test that cannot run on a CI host fails naming the reason, as <code>tests/udp_send_timeout.rs</code> does,
+or is marked ignored with the reason. A test that skips where its host lacks something adds no
+coverage there.</li>
+<li>An ignored test runs only where somebody asks for it, so its reason says who does, or why nothing
+has to. <code>src/core/tests/ignored_tests.rs</code> lists how the reasons start and fails for any other. A
+new kind takes a line there.</li>
+<li>A test that needs root goes into a module named <code>needs_root</code> of the package <code>correxxt</code>, is marked
+ignored and asserts that it has root. CI runs those modules with <code>sudo</code>
+(<a href="ci.html#tests-that-need-root">CI</a>).</li>
+<li>A size pin (<code>assert!(size_of::&lt;T&gt;() == N)</code>) holds for 64-bit targets only, under
+<code>#[cfg(target_pointer_width = "64")]</code>.</li>
+<li>A test whose outcome depends on how many bytes objects take, such as one that crosses
+<code>REXX_HEAP_LIMIT</code>, must hold at both pointer widths. Grow the heap step by step until it crosses,
+rather than sizing one request to cross.</li>
+<li>A table of inputs and expected outputs is a datadriven file, not cases written out in Rust: a new
+case is a few lines of data, and a rewrite switch re-records the expectations.</li>
+</ul>
+<h2 id="what-correct-means"><a class="header" href="#what-correct-means">What correct means</a></h2>
+<p>The specification is normative; ooRexx is evidence. A program's stdout, stderr and exit status match
+ooRexx's byte for byte, with two exceptions. A Deviation in <code>spec/src/deviations.md</code> may say
+otherwise, or the specification may leave the difference unspecified. For an error, only the code
+and the subcode are specified, not the message text or the items of <code>ADDITIONAL</code>.
+<a href="design/testing.html#what-correct-means">Testing</a> describes how the tests apply this.</p>
+<h2 id="clean-room-rule"><a class="header" href="#clean-room-rule">Clean-room rule</a></h2>
+<p><code>third_party/</code> holds ooRexx's source, its build and the program corpus. <code>ootest/</code> holds ooRexx's
+tests, and <code>oodocs/</code> its documentation. These trees are read-only and under their own licences:
+never modify them.</p>
+<p><strong>Clean room:</strong> the API service, <code>rxqueue</code>, <code>rxsubcom</code>, <code>librexxapi</code> and the extension libraries are
+written from behaviour descriptions, public headers (<code>api/</code>), <code>oodocs</code>, ooTest and running ooRexx,
+never from reading ooRexx's <code>rexxapi/</code>, <code>utilities/</code> or <code>extensions/</code> sources, and ooRexx is never
+traced or disassembled.</p>
+<p>To our knowledge, nothing in correxxt is copied or translated from ooRexx's source or documentation
+text, apart from the REXXCPS benchmark in <code>bench/rexxcps/</code>. New code is written from the
+specification in <code>spec/</code>, which says what a program sees.</p>
+<h3 id="error-message-texts"><a class="header" href="#error-message-texts">Error message texts</a></h3>
+<p>Error message texts are correxxt's own data, written to the rules in
+<code>src/inventory/messages/STYLE.md</code>. A text is written fresh unless it is ANSI's text for the code,
+one of the canonical phrases with only names filled in, or the plain statement anyone given only the
+meaning of the code would write nearly word for word: a subject, then <code>must</code>, <code>must not</code>, <code>is</code> or
+<code>expected</code>, then an object, with no adverb, no parenthetical remark, no second clause and no turn of
+phrase peculiar to ooRexx.</p>
+<h3 id="no-text-under-oorexxs-licence"><a class="header" href="#no-text-under-oorexxs-licence">No text under ooRexx's licence</a></h3>
+<p>No other text under ooRexx's licence enters the repository, recorded runs included
+(<code>scripts/check-licence-text.sh</code> lists the files that may name it): a recorded oracle run keeps the
+code of an error line, not the text after it.</p>
+<h3 id="the-one-time-comparison-of-texts"><a class="header" href="#the-one-time-comparison-of-texts">The one-time comparison of texts</a></h3>
+<p>No tool in the repository compares texts with ooRexx's. The check was run once, by hand, with a
+throwaway script, and the method is recorded here for whoever repeats it.</p>
+<p>The script read ooRexx's message catalogue (each text, explanation and user action, with the inserts
+as <code>&amp;k</code>) and the comments of the pinned <code>api/</code> headers, normalised whitespace, case, quote glyphs
+and comment markers so that hard-wrapped prose rejoins, and searched every tracked file outside
+<code>third_party/</code>, <code>ootest/</code> and <code>oodocs/</code>, fixtures and recorded runs included. A catalogue text was
+found by each literal piece of 12 or more characters and by its whole template with the inserts as
+wildcards; a header comment was found by sentence. Catalogue texts identical to our own were
+skipped, and every hit outside the message files was read by hand, because short pieces match
+generic phrases.</p>
+<p>The limit: a text with no literal piece of 12 characters cannot be found, and neither can a text
+that was reworded, or quoted in fragments shorter than that. The scan did not read oodocs prose, so
+sentences quoted from the documentation were found by reading. To repeat it, write the script again
+against the catalogue of the pinned revision.</p>
+<h2 id="code-conventions"><a class="header" href="#code-conventions">Code conventions</a></h2>
+<h3 id="unsafe-code"><a class="header" href="#unsafe-code">Unsafe code</a></h3>
+<p>The workspace denies <code>unsafe</code> code (<code>unsafe_code = "deny"</code>) outside the modules that
+<code>src/core/tests/unsafe_sites.rs</code> lists. A new site needs the owner's approval, and it must clear
+this bar:</p>
+<ul>
+<li>The unsafety sits in one module behind a safe interface.</li>
+<li>Its invariant is stated there and checkable from that module alone.</li>
+<li>A safe alternative was measured.</li>
+<li>A test fails if the invariant breaks.</li>
+</ul>
+<h3 id="numeric-conversions"><a class="header" href="#numeric-conversions">Numeric conversions</a></h3>
+<p>The workspace also denies <code>as</code> (<code>as_conversions = "deny"</code>), because a numeric conversion must say
+what it keeps. Use <code>From</code> or <code>TryFrom</code> where <code>std</code> has them, and otherwise a trait of
+<code>correxxt-cast</code>:</p>
+<div class="table-wrapper"><table><thead><tr><th>Trait</th><th>Result</th></tr></thead><tbody>
+<tr><td><code>CastFrom</code></td><td>the exact value</td></tr>
+<tr><td><code>CastLossy</code></td><td>a float</td></tr>
+<tr><td><code>CastTruncate</code></td><td>the low bits</td></tr>
+<tr><td><code>TryCastFrom</code></td><td>an integer from a float, rounded toward zero, or <code>None</code> out of range</td></tr>
+</tbody></table>
+</div>
+<p>That crate writes its conversions with <code>as</code>. Elsewhere <code>as</code> turns only a function into an address or
+a raw pointer, which nothing else does, under a local
+<code>#[expect(clippy::as_conversions, reason = ...)]</code>. A <code>CastFrom</code> pair involving <code>usize</code> or <code>isize</code>
+exists only on the pointer widths where it is exact. Code that needs <code>u64</code> to <code>usize</code> therefore does
+not build for a 32-bit target until it says what a value that does not fit does.</p>
+<h3 id="statics-and-threads"><a class="header" href="#statics-and-threads">Statics and threads</a></h3>
+<p>A host may fork while its other threads run programs, and the child has only the thread that forked.
+So a lock or a once-made value in a <code>static</code> is of a type of <code>correxxt-forks</code>, which a fork leaves
+usable. <code>clippy.toml</code> refuses <code>Mutex::new</code>, <code>RwLock::new</code>, <code>OnceLock::new</code>, <code>LazyLock::new</code> and
+<code>Once::new</code> of <code>std</code>'s, the ways to make one in a <code>static</code>. A <code>static</code> condition variable is <code>std</code>'s
+<code>Condvar</code>: in repeated forks on Linux and on macOS, while threads waited on one, no thread that the
+child started missed a wake-up. Everywhere else use <code>std</code>'s types, made with <code>from</code> or <code>default</code>.
+Start a thread of the interpreter's with <code>correxxt_forks::thread</code>, and one that runs no Rexx with
+<code>crate::threads</code>, which blocks the halting signals in it from its start. Clippy checks neither.</p>
+<h3 id="macros-comments-and-representation"><a class="header" href="#macros-comments-and-representation">Macros, comments and representation</a></h3>
+<ul>
+<li>Macros are only for small mechanical code; prefer an <code>#[inline(always)]</code> function.</li>
+<li>Comments state the contract and the properties the code does not show: no history, no task or
+phase references, no counts of a set in prose. A property that matters is asserted in a test.</li>
+<li>Representation is never observable: a fast path or side table that a program can tell apart from a
+full object is a defect.</li>
+</ul>
+<h2 id="releases"><a class="header" href="#releases">Releases</a></h2>
+<p>release-plz keeps a release pull request open. Its required checks start only once someone closes
+and reopens it, or runs <code>test.yml</code> on its branch by hand. <a href="releasing.html">Releasing</a> has the steps.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="implementation-limits.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="ci.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="implementation-limits.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="ci.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr.min.js"></script>
+        <script src="mark.min.js"></script>
+        <script src="searcher.js"></script>
+
+        <script src="clipboard.min.js"></script>
+        <script src="highlight.js"></script>
+        <script src="book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

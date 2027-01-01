@@ -1007,8 +1007,9 @@ does with a wait that nothing can end.</p>
 sort, a method that <a href="../classes/object.html#r-class.object.run"><code>run</code></a> runs, a package's prologue or
 the installation of a <code>::REQUIRES</code>, the other activities go on (<a href="activities.html#r-conc.activities.waiting">the
 waits</a>), on a thread that the interpreter gives them.
-At most 256 such waits get a thread at a time, 4 on a 32-bit platform and fewer
-where the process may use little address space. At a wait beyond these, or where
+The number of such waits that get a thread at a time is limited; the limit is
+not specified, and is lower on a 32-bit platform and where the process may use
+little address space. At a wait beyond these, or where
 the system gives no further thread, the other activities run above the wait, and
 those suspended beneath it go on only once it has ended. This fallback does
 not run another activity on a host's thread while main runs there under
@@ -1043,7 +1044,7 @@ always goes on: one for a line of a queue that the API service holds, a named
 queue or the session queue once a command has started, as another process may
 add the line; one for a command's end, as another process may do what the
 command waits for; and one for sockets without a timeout, as another process may
-make them ready. Once it has waited five seconds and nothing else is left to
+make them ready. Once it has waited several seconds and nothing else is left to
 run, a line on stderr says so and names the activity that the wait keeps from
 running. Apart from that line the program runs as it would without it, and a
 HALT the host asks for ends the wait where <a href="halt.html#r-conc.halt.signal">the host's

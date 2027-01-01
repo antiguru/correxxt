@@ -1,0 +1,449 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Experimental features and nightly-only packages - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html" class="active"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="experimental-language-features-and-nightly-only-packages"><a class="header" href="#experimental-language-features-and-nightly-only-packages">Experimental language features and nightly-only packages</a></h1>
+<p>A package opts into an experimental language feature with <code>::OPTIONS EXPERIMENTAL name</code>. Only a
+nightly build of correxxt accepts the option; the stable build, which is what releases and the
+<code>.deb</code> ship, refuses it. The model is Rust's <code>#![feature]</code> on the nightly channel and Python's
+<code>from __future__</code>: a feature can be shipped in pieces and changed between versions, and a program
+that does not opt in is never affected by it.</p>
+<p>The nightly channel also carries packages that only a nightly build ships, with their native
+libraries (<a href="#nightly-only-packages">Nightly-only packages</a>). The rules below for the channel, the
+one gate and the tests hold for them as for the features.</p>
+<p>The first user is UTF-8 support. Its design has no oracle to be compared against, and its shape is
+expected to change as it is used, which a stable language cannot allow. The first feature is the
+codepoint literal <code>"1F3B7"U</code> (below), which proves the mechanism end to end. The character
+semantics (counting units on the BIFs, a per-package counting mode, how methods such as <code>s~length</code>
+take part) get their own design.</p>
+<h2 id="goals"><a class="header" href="#goals">Goals</a></h2>
+<ul>
+<li>A program without <code>::OPTIONS EXPERIMENTAL</code> means the same on both builds, and on both means
+what it means today.</li>
+<li>A program that uses an experimental feature fails at read time on the stable build exactly as
+it does on ooRexx, with 25.924 (checked against the oracle: <code>::options feature unicode</code> is
+25.924 and the body does not run). It never runs with a different meaning anywhere.</li>
+<li>CI builds no binary it does not build today.</li>
+</ul>
+<h2 id="non-goals"><a class="header" href="#non-goals">Non-goals</a></h2>
+<ul>
+<li>JIT. It is not a language feature: a program cannot observe it, since compiled code must answer
+byte for byte what interpreted code answers. It stays its own Cargo feature, and <code>nightly</code> does
+not turn it on.</li>
+<li>Stability promises for experimental features. A feature may change or be removed between any
+two versions.</li>
+<li>A way to enable experimental features on a stable build, by environment variable, command-line
+flag, the C API or the Rust API. Rust's <code>RUSTC_BOOTSTRAP</code> has no counterpart.</li>
+</ul>
+<h2 id="anti-goals"><a class="header" href="#anti-goals">Anti-goals</a></h2>
+<ul>
+<li>An experimental feature that changes the meaning of a package that did not opt in, through a
+package it requires, a routine it calls or code it <code>INTERPRET</code>s from a string it did not write.</li>
+<li>The stable and nightly builds drifting apart in code that CI only tests on one of them.</li>
+</ul>
+<h2 id="approaches-considered"><a class="header" href="#approaches-considered">Approaches considered</a></h2>
+<p><strong>How the stable build refuses.</strong> A runtime flag on one binary was rejected: a stable build that
+can be switched to nightly does not refuse anything. A Cargo feature, <code>nightly</code>, was chosen. The
+default build is stable.</p>
+<p><strong>What CI builds.</strong> CI builds one configuration per run. Two options:</p>
+<ul>
+<li><em>A, chosen.</em> CI's build is nightly. Every pull request exercises the experimental features; the
+stable refusal is tested at the parser, which takes the channel as a parameter, and the shipped
+configuration is run end to end by the CI jobs that already build the default (Testing, below).
+The gap this leaves is small because of the next rule.</li>
+<li><em>B.</em> CI's build is stable and nightly is built only by a scheduled workflow. Rejected: a change
+could break an experimental feature without any pull request noticing.</li>
+</ul>
+<p><strong>Only the gate differs between the builds.</strong> The code of every experimental feature is compiled
+into both builds. The one <code>cfg(feature = "nightly")</code> site decides the channel; every other site
+asks the parser's feature set, which holds what the package enabled. Rust's standard library is
+built the same way: unstable features are compiled into stable, and only the gate refuses them.
+A <code>cfg</code> anywhere else would put code on the stable build that CI never compiles.</p>
+<h2 id="the-channel"><a class="header" href="#the-channel">The channel</a></h2>
+<p><code>correxxt-parse</code> has a <code>nightly</code> feature, and <code>correxxt</code>'s <code>nightly</code> feature turns it on. No
+crate in the workspace enables either feature for another, in normal or dev dependencies: with
+Cargo's feature unification, one such edge would make a plain <code>cargo build --release</code> nightly.
+Only a command line enables it, and only CI's test build passes it.</p>
+<p>The parser reads the channel from one constant derived from the feature. The function that checks
+<code>EXPERIMENTAL</code> takes the channel as an argument, so a unit test can check the stable refusal on
+the nightly build. That argument stays internal to <code>correxxt-parse</code>: it is not part of the Rust
+API or the C API.</p>
+<p><code>rexx -v</code> and the banner name the channel on a nightly build. <code>PARSE VERSION</code> and <code>.RexxInfo</code> do
+not change, so they stay comparable with the oracle on the build CI tests (my call; a program has
+no other use for the channel, since a feature it uses either parses or does not).</p>
+<h2 id="the-directive"><a class="header" href="#the-directive">The directive</a></h2>
+<pre><code class="language-rexx">say "1F3B7"U
+::options experimental unicode_literals
+</code></pre>
+<ul>
+<li><code>EXPERIMENTAL</code> is one more <code>::OPTIONS</code> option, taking one name, a symbol, in any case. A package
+enables several features with several options; naming one twice is not an error. This follows
+the existing rule that an option is a keyword followed by its value.</li>
+<li>The features a package enables apply to the whole package, whatever the position of the
+directive in the text: the code before the directives is read with them. The lexer and parser
+therefore know the package's feature set before they give meaning to any construct a feature
+changes. Whether that is a pre-scan of the directives or keeping the raw token adjacency and
+resolving it later is left to the builder.</li>
+<li>Code a package <code>INTERPRET</code>s is read with that package's features. A package does not pass its
+features to a package it requires, to its callers, or to code built from a string by
+<code>.Routine~new</code> or <code>.Method~new</code>, which is read with only the features its own source enables.</li>
+<li>There is no instruction form. A counting unit that could change at run time is the hazard the
+Unicode research rules out, and NUMERIC's dynamic scoping is the counter-example: precision that
+changes is benign, a meaning that changes is not.</li>
+</ul>
+<h3 id="errors"><a class="header" href="#errors">Errors</a></h3>
+<p>Each is raised when the program is read, so a program file with one writes nothing.</p>
+<p>Every fault is <code>SYNTAX 25.924</code>, the code ooRexx raises for an unknown <code>::OPTIONS</code> keyword, with
+the offending word as its insert (ruled 2026-11-28, open to revision). correxxt has no error
+codes of its own: <code>errors.tsv</code> is generated from the pinned ooRexx, and a mechanism for codes
+that ooRexx does not have waits until a feature needs one.</p>
+<ul>
+<li>On the stable build, <code>EXPERIMENTAL</code> itself is the unknown keyword, whatever follows it, so the
+stable build raises exactly the error it raises for any other unknown <code>::OPTIONS</code> keyword:
+code 25.924, the same insert, return code and traceback. The message does not mention the
+nightly build; <code>rexx -v</code> does.</li>
+<li>On the nightly build, a name that is not a feature is the insert. So is <code>EXPERIMENTAL</code> when no
+name follows it, and a value that is not a symbol.</li>
+<li>A stabilised name (below) is accepted on both builds.</li>
+</ul>
+<h2 id="lifecycle-of-a-feature"><a class="header" href="#lifecycle-of-a-feature">Lifecycle of a feature</a></h2>
+<ul>
+<li>
+<p>Each feature has a name, a page in the spec and an issue that tracks it. Its rules are written
+like every other rule in the spec, under a chapter for experimental features, and each page says
+the feature is experimental and names it.</p>
+</li>
+<li>
+<p>One standing Deviation covers the whole chapter: on the nightly build, <code>::OPTIONS EXPERIMENTAL</code> with a feature's name is accepted where ooRexx raises 25.924, and the package
+means what the feature's page says. The spec's oracle comparison skips the chapter's examples,
+which run on the nightly build only. If ooRexx adopts an equivalent feature, correxxt follows
+ooRexx's form of it and the feature leaves the Deviation (ruled 2026-11-28).</p>
+</li>
+<li>
+<p>A feature is stabilised by a decision in <code>decisions.md</code>. Its rules move to their normal place in
+the spec, and the nightly build stops being required for it. What else changes depends on the
+feature (my call):</p>
+<ul>
+<li>A feature that only gives meaning to text that is an error today, or adds names, becomes the
+default. Its name stays accepted as a no-op, so a program that opted in runs on the stable
+build unchanged.</li>
+<li>A feature that changes what valid text means, as <code>UNICODE_LITERALS</code> does with <code>"41"U</code>, keeps
+its opt-in after stabilisation. Its name keeps working on the stable build and still governs
+the package. Making it the default would change programs that never opted in, which the first
+goal rules out. This is the role editions play in Rust.</li>
+</ul>
+<p>So the per-package feature set is a permanent part of the language, not scaffolding that is
+removed once the first features are stable.</p>
+</li>
+<li>
+<p>A feature is removed by deleting it; its name becomes an unknown name.</p>
+</li>
+</ul>
+<h2 id="the-first-feature-unicode_literals"><a class="header" href="#the-first-feature-unicode_literals">The first feature: <code>UNICODE_LITERALS</code></a></h2>
+<p>Today a string immediately followed by the symbol <code>U</code> is two terms joined by abuttal: on the
+oracle, <code>say "41"U</code> prints <code>41U</code>, and with <code>U=7</code> it prints <code>417</code>. In a package that enables
+<code>UNICODE_LITERALS</code>, the same text is a literal string written as codepoints, the third kind beside
+<code>X</code> and <code>B</code> literals:</p>
+<ul>
+<li>The <code>U</code> is recognised where an <code>X</code> or a <code>B</code> would be, in either case, and under the same rule
+for what may follow it.</li>
+<li>The content is codepoints separated by blanks (spaces or tabs): each group of one to six
+hexadecimal digits is one codepoint, so <code>"41 1F3B7"U</code> is two. The value is the UTF-8 encoding
+of each codepoint in turn, and <code>""U</code> is the null string. Strings stay byte strings (D14): the
+literal is a way to write bytes, not a new kind of value. The <code>X</code> literal's pairing rule does not
+apply, since a group is a number, not a run of bytes.</li>
+<li>The faults are the <code>X</code> literal's where they mean the same thing: a blank at the start or end is
+15.1, a character that is not a hexadecimal digit or blank is 15.3. A group of more than six
+digits, a codepoint above <code>10FFFF</code>, or one in the surrogate range <code>D800</code>–<code>DFFF</code> is error 15 with
+no subcode ("Invalid hexadecimal or binary string"), which ooRexx defines, so no new code is
+needed. Each is raised when the program is read.</li>
+<li>Named codepoints, <code>"(SAXOPHONE)"U</code> in TUTOR's notation, need a Unicode name table and are not
+part of this feature.</li>
+</ul>
+<h2 id="testing"><a class="header" href="#testing">Testing</a></h2>
+<ul>
+<li>The test suite passes on both builds. A test of an experimental feature reads the channel
+constant at run time and expects the feature's behaviour on nightly and the stable refusal on
+stable; tests carry no <code>cfg(feature = "nightly")</code>, which keeps the one-<code>cfg</code>-site rule. So the
+commands in <code>docs/developing.md</code> stay as they are and run the stable build, and a developer
+adds <code>--features nightly</code> to run the features themselves (my call).</li>
+<li>In <code>test.yml</code>, the job that builds the nextest archive passes <code>--features nightly</code>. The
+shards, the spec-against-oracle job and the stress runs reuse that archive, so they run nightly
+too. Every other job (doctests, clippy, <code>jit</code>, <code>pinning</code>, MSRV, the
+BSF4ooRexx release build, and the other workflows) keeps the default build, so the stable build
+is still compiled and tested on every pull request (my call). These jobs also build nightly,
+where a nightly-only package would otherwise lose a run or a check: the ooTest suite gate in <code>gate.yml</code>,
+the macOS standalone tests in <code>macos-nightly.yml</code>, the i686 check, the i686 test run, and
+<code>jit-eager</code> (below).</li>
+<li>The stable refusal is a unit test of the parser with the stable channel passed explicitly. A
+test of that kind fails without the gate only if it asserts the refusal's error, not just that
+parsing fails.</li>
+<li>The BSF4ooRexx job's release build is a default build that runs on every pull request. One
+step there runs a program using <code>EXPERIMENTAL</code> and checks for the stable refusal, so the
+shipped configuration's gate is checked end to end without a new build (my call; it replaces a
+scheduled workflow, which would check only once a night).</li>
+<li>Cases go in datadriven tables, as other parser cases do.</li>
+</ul>
+<h2 id="nightly-only-packages"><a class="header" href="#nightly-only-packages">Nightly-only packages</a></h2>
+<p>A package correxxt ships may be nightly-only: a nightly build ships it and its native library, and
+the stable build ships neither. The first is ooSockets, <code>oosockets.cls</code> and the library
+<code>oosockets</code>, which ooRexx is moving to its incubator (<code>decisions.md</code>, 2026-12-20).</p>
+<ul>
+<li><strong>Only the gate differs.</strong> The package's source and its natives are compiled into both builds.
+The shipped-package table (<code>src/correxxt/src/packages.rs</code>) and the table of the libraries run
+in Rust (<code>src/correxxt/src/extensions.rs</code>) mark the entry nightly-only, and their lookups read
+the channel from <code>correxxt_parse::NIGHTLY</code>; no other <code>cfg</code> decides it. Each lookup takes the
+channel as an internal parameter, so a unit test checks the stable answer on a nightly build.
+Every load of the package (<code>::REQUIRES</code>, <code>Package~new</code>, <code>loadPackage</code>, the C API) goes through
+the first lookup, and every load of the library (<code>::REQUIRES ... LIBRARY</code>, <code>EXTERNAL</code>,
+<code>RxFuncAdd</code>, <code>loadLibrary</code>, <code>loadExternalRoutine</code>, the C API) through the second.</li>
+<li><strong>On the stable build the package is absent, not refused.</strong> A <code>::REQUIRES</code> of it searches as
+for any file: a file of that name on the search path is loaded, and where there is none the
+error is 43.901, as for any missing file. The library is looked for as any shared library, and
+a native bound from it is 98.903 where there is none. No message mentions the nightly build.</li>
+<li><strong>Requiring the package is the opt-in.</strong> Unlike a feature, the package needs no <code>::OPTIONS EXPERIMENTAL</code>, and a program that does not require it means the same on both builds.</li>
+<li><strong>Tests.</strong> A test that runs the package reads the channel constant and passes on the stable
+build without running, as a feature's tests do. The package's chapter of the spec runs its
+examples on a nightly build only and, like the experimental chapter's, does not compare them
+with the oracle, which does not have the package. The pinned ooTest suite has no groups for it. A unit test and a step of the BSF4ooRexx job,
+which runs the stable release build, check the stable build's answer.</li>
+<li><strong>CI.</strong> The archive of <code>test.yml</code> is nightly, so the package's tests run on every pull request.
+The macOS standalone tests build nightly, since no other job runs the package's tests on macOS,
+so macOS runs the nightly build only: the stable path differs in the gate alone, and Linux and
+Windows cover the stable build. The i686 check
+and the i686 test run build nightly, so the package's tests compile and run on 32-bit, where
+size, descriptor and length conversions break, and <code>jit-eager</code> builds nightly, so the chapter's
+examples run with every loop compiled. The other default-build jobs skip the package's tests;
+MSRV and <code>pinning</code> therefore run them on no build.</li>
+<li><strong>Stabilising.</strong> A nightly-only package ships on the stable build once a decision in
+<code>decisions.md</code> removes its mark.</li>
+</ul>
+<h2 id="left-to-the-builder"><a class="header" href="#left-to-the-builder">Left to the builder</a></h2>
+<ul>
+<li>How the package's feature set reaches the lexer before the body is given meaning.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../design/rxapi.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../design/tutorial.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../design/rxapi.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../design/tutorial.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

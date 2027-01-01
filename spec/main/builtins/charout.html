@@ -405,7 +405,8 @@ signal ends a write to the standard error in the same way, where ooRexx goes on
 waiting (<a href="../deviations.html#deviation-10">Deviation 10</a>): CHAROUT and LINEOUT to <code>STDERR</code>, the methods of
 <code>.ERROR</code>, and the trace lines and error reports that the interpreter writes
 there. A CHAROUT, LINEOUT, method of <code>.OUTPUT</code> or <code>.ERROR</code>, trace line or error
-report that still waits a slice of 10 to 20 ms after its write began lets the
+report that still waits a short time after its write began, how long is not
+specified, lets the
 other activities run while it waits, as in ooRexx (<a href="../deviations.html#deviation-16">Deviation 16</a>), and a <code>halt</code>
 of the activity's message, or one that native code asks for, then ends it as a
 signal does, where ooRexx goes on waiting (<a href="../deviations.html#deviation-10">Deviation 10</a>); a later write of the

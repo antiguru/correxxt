@@ -276,9 +276,8 @@ the interpreter's own library, once a collection of unreachable objects has
 found more than the bound still in use; a clause whose own condition a
 <code>SIGNAL ON</code> trap takes raises only that. The bound is the interpreter's, not a thread's:
 the condition is raised on whichever thread first ends such a clause. By then
-the run may hold more than the bound: by up to a step, and what the clause
-that crossed it allocated, where a step is a sixteenth of the bound or 64
-KiB, whichever is more. The condition is raised again when a later collection
+the run may hold more than the bound: by up to a step, whose size is not
+specified, and what the clause that crossed it allocated. The condition is raised again when a later collection
 finds the memory in use grown by more than a step past what the run could
 hold when it was last raised, or, after a collection has found it within the
 bound, past the bound again. Without a bound, a request the host refuses

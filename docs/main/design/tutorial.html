@@ -1,0 +1,346 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Tutorial and playground - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html" class="active"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="tutorial-and-playground"><a class="header" href="#tutorial-and-playground">Tutorial and playground</a></h1>
+<p>Two pages run Rexx programs in the browser, on correxxt itself. The <em>tutorial</em> teaches Rexx to
+someone who has programmed before. The <em>playground</em> runs any program, and a link can bring one. A
+reader needs no installation and no account, and nothing they type leaves the browser.</p>
+<p>The tutorial is built like the <a href="https://github.com/TimelyDataflow/differential-dataflow/pull/1198">one of differential
+dataflow</a>: lessons are Markdown
+files, and the interpreter is a WebAssembly module. The site has the two pages as <code>tutorial/</code> and
+<code>playground/</code>, beside the specification.</p>
+<h2 id="what-a-reader-sees"><a class="header" href="#what-a-reader-sees">What a reader sees</a></h2>
+<p>Both pages have the same workbench, an editor with a console and the buttons of a run
+(<code>tutorial/page/workbench.js</code>):</p>
+<ul>
+<li><strong>Run</strong> (Ctrl+Enter) starts the program, and its output appears as the program writes it. The
+button is <strong>Stop</strong> while the program runs, so a program that never ends does no harm.</li>
+<li><strong>Input</strong> is typed into the console, where a field appears when the program asks with <code>PULL</code>. An
+<em>End input</em> button stands for the end of the input.</li>
+<li><strong>An error</strong> keeps the interpreter's own report. The editor marks the line that the report names.</li>
+<li><strong>Start over</strong> brings back the program that the page opened with.</li>
+</ul>
+<h3 id="the-tutorial"><a class="header" href="#the-tutorial">The tutorial</a></h3>
+<p>A lesson has its text on the left and the workbench on the right. On a narrow screen they stand one
+below the other. A list of the lessons opens from the header and marks those that are done.</p>
+<ul>
+<li><strong>Check</strong> is there where the lesson has a task. It says that the task is done, or shows the first
+line that differs, with the input that led to it.</li>
+<li><strong>Hint</strong> and <strong>Show an answer</strong> stay closed until the reader opens them.</li>
+<li><strong>Open in the playground</strong> takes the program along.</li>
+</ul>
+<p>The page keeps the reader's programs and finished lessons in the browser's local storage.</p>
+<h3 id="the-playground"><a class="header" href="#the-playground">The playground</a></h3>
+<p>The playground has the workbench alone. Its address holds the program: <code>#program=</code>, and then the
+program in percent encoding, as in <code>playground/#program=say%20%22hi%22</code>. The address follows what
+the reader types, so a reload or a bookmark brings the program back, and <strong>Copy link</strong> copies it.</p>
+<p>A program that a link brings waits for <em>Run</em>, under a line that says where it came from. A link
+therefore starts nothing by itself. The part of an address after <code>#</code> is not sent to the server, so
+only those who have the link see the program.</p>
+<h4 id="the-ir"><a class="header" href="#the-ir">The IR</a></h4>
+<p><strong>IR</strong> opens a pane with the ops that each clause compiles to, listed again as the program changes.
+Pointing at an op, or the arrow keys, mark three things:</p>
+<ul>
+<li>the ops of its clause, and the clause in the editor;</li>
+<li>the clauses that make one construct with it, a <code>SELECT</code> with its branches for example;</li>
+<li>its branches, as arrows to the ops it can go to and from those that come to it.</li>
+</ul>
+<p>The cursor in the editor marks the clause it is on. A press on a line's or an op's number sets a
+breakpoint. <strong>Step op</strong>, <strong>Step clause</strong>, <strong>Step over</strong> and <strong>Continue</strong> start the program, or run it
+on from where it is stopped. At a stop the pane shows the registers and the variables, with those that
+the last step changed in another colour. The <a href="architecture.html#the-ir-view">architecture</a> has what the
+page and the interpreter say to each other. An older browser cannot suspend the module, so it has the
+listing and no stepping.</p>
+<h2 id="lessons"><a class="header" href="#lessons">Lessons</a></h2>
+<p>Each lesson has one idea, a program that shows it, and mostly a task that changes the program. The
+last column names the page of the specification that a lesson links to.</p>
+<div class="table-wrapper"><table><thead><tr><th>Part</th><th>Lesson</th><th>Idea</th><th>Specification</th></tr></thead><tbody>
+<tr><td>First programs</td><td>Say something</td><td><code>SAY</code>, clauses, comments</td><td><code>instructions/say.md</code></td></tr>
+<tr><td></td><td>Names and values</td><td>assignment, joining strings</td><td><code>expressions/concatenation.md</code></td></tr>
+<tr><td></td><td>Numbers</td><td>arithmetic, <code>//</code> and <code>%</code>, <code>NUMERIC DIGITS</code></td><td><code>expressions/arithmetic.md</code></td></tr>
+<tr><td></td><td>Ask a question</td><td><code>PARSE PULL</code>, <code>PULL</code></td><td><code>instructions/pull.md</code></td></tr>
+<tr><td></td><td>When it goes wrong</td><td>reading an error report</td><td><code>conditions/errors.md</code></td></tr>
+<tr><td>Choices and loops</td><td>Choose</td><td><code>IF</code>, <code>THEN DO</code>, comparison</td><td><code>instructions/if.md</code></td></tr>
+<tr><td></td><td>Choose among many</td><td><code>SELECT</code></td><td><code>instructions/select.md</code></td></tr>
+<tr><td></td><td>Count</td><td><code>DO</code> with a control variable</td><td><code>instructions/do.md</code></td></tr>
+<tr><td></td><td>Repeat until done</td><td><code>DO WHILE</code>, <code>UNTIL</code>, <code>LEAVE</code>, <code>ITERATE</code></td><td><code>instructions/loop.md</code></td></tr>
+<tr><td>Text</td><td>Cut and search</td><td><code>SUBSTR</code>, <code>POS</code>, <code>LEFT</code>, <code>CHANGESTR</code></td><td><code>builtins/index.md</code></td></tr>
+<tr><td></td><td>Words</td><td><code>WORD</code>, <code>WORDS</code>, <code>SUBWORD</code></td><td><code>builtins/index.md</code></td></tr>
+<tr><td></td><td>Take a line apart</td><td><code>PARSE VAR</code> into words</td><td><code>instructions/parse.md</code></td></tr>
+<tr><td></td><td>Parse by pattern</td><td>literal and position patterns</td><td><code>parsing/patterns.md</code></td></tr>
+<tr><td>Your own parts</td><td>Functions</td><td>labels, <code>ARG</code>, <code>RETURN</code>, <code>PROCEDURE</code></td><td><code>instructions/procedure.md</code></td></tr>
+<tr><td></td><td>Routines</td><td><code>::ROUTINE</code>, <code>USE ARG</code></td><td><code>directives/routine.md</code></td></tr>
+<tr><td></td><td>Stems</td><td>compound variables</td><td><code>expressions/variables.md</code></td></tr>
+<tr><td></td><td>Count things</td><td>a stem as a table</td><td><code>expressions/variables.md</code></td></tr>
+<tr><td>Objects</td><td>Send a message</td><td><code>~</code>, methods of strings</td><td><code>expressions/messages.md</code></td></tr>
+<tr><td></td><td>Arrays</td><td><code>.array~of</code>, <code>DO OVER</code></td><td><code>classes/array.md</code></td></tr>
+<tr><td></td><td>Tables</td><td><code>.stringTable</code>, <code>[]</code></td><td><code>classes/stringtable.md</code></td></tr>
+<tr><td></td><td>Your own class</td><td><code>::CLASS</code>, <code>::METHOD</code>, <code>EXPOSE</code></td><td><code>directives/class.md</code></td></tr>
+<tr><td></td><td>Build on a class</td><td><code>SUBCLASS</code>, <code>self~method:super</code></td><td><code>directives/class.md</code></td></tr>
+<tr><td>Running programs</td><td>Handle an error</td><td><code>SIGNAL ON SYNTAX</code>, <code>CONDITION</code></td><td><code>conditions/traps.md</code></td></tr>
+<tr><td></td><td>Files</td><td><code>LINEOUT</code>, <code>LINEIN</code>, <code>LINES</code></td><td><code>builtins/linein.md</code></td></tr>
+<tr><td></td><td>Watch it run</td><td><code>TRACE</code></td><td><code>instructions/trace.md</code></td></tr>
+<tr><td></td><td>Two things at once</td><td><code>START</code>, <code>RESULT</code></td><td><code>concurrency/index.md</code></td></tr>
+<tr><td></td><td>Where next</td><td>what the page left out</td><td><code>introduction.md</code></td></tr>
+</tbody></table>
+</div>
+<h2 id="checking-a-task"><a class="header" href="#checking-a-task">Checking a task</a></h2>
+<p>The page runs the reader's program and the lesson's answer on the same input and compares what the
+two write. A lesson gives more than one input where a fixed text could pass otherwise, and each
+input gets a run of its own. The comparison ignores blanks at the end of a line and empty lines at
+the end of the output. A run that takes more than ten seconds fails the check.</p>
+<h2 id="the-interpreter-in-the-pages"><a class="header" href="#the-interpreter-in-the-pages">The interpreter in the pages</a></h2>
+<p><code>src/browser</code> is the <code>rexx</code> command <a href="architecture.html#webassembly">built for WebAssembly</a>, and
+<code>tutorial/page/wasi.js</code> answers its system calls over files in memory. The module is 4.9 MB, of which
+a browser downloads 1.8 MB compressed. It holds the class library, so the first program starts once
+it is there.</p>
+<p>Each run starts in a web worker of its own, which leaves nothing behind for the next. <em>Stop</em> ends
+the worker. A program that waits for input suspends the module through <a href="https://web-platform-dx.github.io/web-features-explorer/features/wasm-jspi">JavaScript Promise
+Integration</a>, which
+Chrome, Edge, Firefox and Safari have had since September 2026. On an older browser the page asks
+for the whole input before the run.</p>
+<p>Three limits keep a program from harming the page. A run ends once it has written 2 MB,
+<code>REXX_HEAP_LIMIT</code> bounds the objects of a program at 256 MiB, and recursion raises error 11 before
+it reaches the browser's own stack limit. The page draws output in batches, so a program that writes
+without end leaves <em>Stop</em> usable.</p>
+<h2 id="what-a-browser-cannot-do"><a class="header" href="#what-a-browser-cannot-do">What a browser cannot do</a></h2>
+<p>A browser has no processes, sockets or shared libraries, so commands, <code>rxsock</code>, <code>rxunixsys</code> and
+native extensions are missing, and so are the RexxUtil functions that call Unix directly, such as
+<code>SysFileTree</code>. A command answers the return code of one that is not found, a library that a
+directive names raises error 98, and a missing routine raises error 43. The console adds a line that
+names the reason. Files work, the methods of <code>.File</code> included, and last until the run ends. The last
+lesson says what an installed correxxt adds.</p>
+<h2 id="building-testing-and-publishing"><a class="header" href="#building-testing-and-publishing">Building, testing and publishing</a></h2>
+<p><code>tutorial/build.sh</code> builds the module and the highlighter of the specification's examples into
+<code>tutorial/page/</code>, which is then the whole site. It writes the notices of the module's third-party
+code beside them, as a release's archive has them. <code>node tutorial/test.mjs</code> runs every lesson as the
+page does: each program must do what its lesson says, each answer must pass its own check, and the
+program that the lesson starts with must not. It also fails for a link to a page that the
+specification lacks. A second test drives the page in Chrome, where it types input, stops an endless
+loop, checks a task, follows a link to the playground and steps through a program's IR. Both run in the <code>wasm</code> job of <code>test.yml</code>.</p>
+<p><code>deploy-spec.yml</code> publishes the page beside the other documents: <code>tutorial/main/</code> from <code>main</code>,
+<code>tutorial/&lt;tag&gt;/</code> for each tag, and <code>tutorial/</code> leading to the newest tag. Each of these directories
+has both pages, which share the module and the scripts, and <code>playground/</code> leads to the newest tag's
+playground with the program of the link. The site's first page links to both. The branch that holds the site keeps every module it has had, so a push to <code>main</code>
+publishes a new one only where <code>tutorial/</code> or <code>src/browser</code> has changed. A change to the interpreter
+alone reaches the page with the next of those, or when the workflow is started by hand.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../design/experimental.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../design/experimental.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

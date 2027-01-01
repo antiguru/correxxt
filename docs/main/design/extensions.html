@@ -1,0 +1,499 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Extension libraries - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html" class="active"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="extension-libraries"><a class="header" href="#extension-libraries">Extension libraries</a></h1>
+<p><code>rxmath</code>, <code>rxregexp</code>, <code>rxunixsys</code>, <code>rxsock</code>, <code>hostemu</code> and <code>oosockets</code> are built into the
+interpreter as Rust internal packages: naming them binds to Rust before any <code>dlopen</code>, and no <code>.so</code>
+is involved. The Rexx packages that ship with them (<code>rxregexp.cls</code>, <code>socket.cls</code>,
+<code>streamsocket.cls</code>, <code>mime.cls</code>, <code>smtp.cls</code>, <code>oosockets.cls</code>) are written for correxxt and compiled
+into the interpreter (<code>src/correxxt/src/packages.rs</code>). A <code>::REQUIRES</code> finds one only after every
+search route has missed, so a file of that name on the search path is loaded in its place, but where
+one of these packages requires another, it finds that one before any file. <code>logicalwrapper.cls</code>,
+<code>json.cls</code>, <code>yaml.cls</code>, <code>csvStream.cls</code>, <code>dateparser.cls</code>, <code>checksum.cls</code> and <code>rxftp.cls</code> are
+written for correxxt in the same way and belong to no library. The Rust routines such a package calls are in one
+internal library, <code>correxxt_packages</code>, whose name no library of a program has. <code>oosockets</code> and
+<code>oosockets.cls</code> are nightly-only: the stable build has neither, though their code is compiled into
+it (<code>experimental.md</code>, Nightly-only packages). <code>orxncurses</code> stays a C extension, built unmodified
+from <code>third_party/ooRexx</code> against <code>include/</code> by <code>scripts/build-extensions.sh</code> and loaded through the
+native API. Only the upstream tier of the tests builds it, and ooRexx's <code>hostemu</code> with it, which the
+tests load under another name to check the classic API with it.</p>
+<p>OS calls go through <code>rustix</code> or safe crates (<code>nix</code>, <code>dns-lookup</code>, <code>if-addrs</code>). The granted <code>unsafe</code>
+is <code>api/src/crypt.rs</code> (<code>SysCrypt</code>'s call of the system), <code>correxxt/src/builtin/rxsock_sys.rs</code> (raw
+socket options on a borrowed descriptor), <code>set_disposition</code> and <code>send</code> in <code>correxxt/src/signal.rs</code>
+for <code>SysSignal</code> and <code>SysKill</code>, and <code>correxxt/src/host/sys.rs</code> for <code>SysSetuid</code>'s <code>setgroups</code> and
+<code>SockSelect</code>'s descriptor table on macOS.</p>
+<h2 id="shared-conventions"><a class="header" href="#shared-conventions">Shared conventions</a></h2>
+<ul>
+<li>A package library loads whole, by <code>::requires 'name' LIBRARY</code>, <code>Package~loadLibrary</code> or
+<code>RxFuncAdd</code>. The name is case-sensitive. Once loaded, every routine is callable from every
+package and <code>RxFuncQuery</code> answers 0 for each. <code>RxFuncAdd</code>'s procedure argument is ignored, so
+aliases do not work; <code>RxFuncDrop</code> of a library routine answers 1 and the routine stays.</li>
+<li>Typed arguments convert in order before the routine runs; the first failure raises 88.901
+(missing), 88.922 (too many), 88.907 (32-bit integer), 88.905 (positive whole number) or 88.921
+(double).</li>
+<li>A routine that rejects its converted input raises 40.1 with the name as called,
+uppercased, as its insert. This document calls that a routine failure.</li>
+<li>Where ooRexx crashes, correxxt raises a Rexx error instead (a Deviation): 98.901 for a
+RegularExpression with no compiled pattern or after <code>uninit</code>, 40.1 for an unknown group in
+<code>SysGetgrnam</code>/<code>SysGetgrgid</code>, a non-numeric <code>SockSelect</code> stem entry, or a <code>SockGetHostId</code> with no
+qualifying interface.</li>
+<li>Tracebacks through the rewritten <code>.cls</code> packages show their own line numbers (a Deviation).</li>
+<li><code>SysGeterrno</code> and <code>SockSock_Errno</code> report the errno of their own library's last call on this
+thread, or 0; the interpreter's own I/O does not change it.</li>
+</ul>
+<h2 id="rxmath"><a class="header" href="#rxmath">rxmath</a></h2>
+<p><code>RxCalcPi</code>, <code>RxCalcSqrt</code>, <code>RxCalcExp</code>, <code>RxCalcLog</code>, <code>RxCalcLog10</code>, <code>RxCalcSinH</code>, <code>RxCalcCosH</code>,
+<code>RxCalcTanH</code>, <code>RxCalcPower</code>, the trigonometric <code>RxCalcSin</code>, <code>Cos</code>, <code>Tan</code>, <code>Cotan</code> and their arcs,
+plus <code>MathLoadFuncs</code> (prints a banner only when given an argument) and <code>MathDropFuncs</code>.</p>
+<ul>
+<li><strong>Inputs</strong> are doubles: a Rexx number, converted from all its digits whatever <code>NUMERIC DIGITS</code>
+is, or exactly <code>nan</code>, <code>+infinity</code>, <code>-infinity</code> (lower case). Overflow becomes infinity.</li>
+<li><strong>Precision</strong> is a positive whole number capped at 16; omitted, the caller's <code>DIGITS</code>, capped.</li>
+<li><strong>Units</strong> (trig only): first letter <code>D</code>, <code>R</code> or <code>G</code> (grades), default degrees; anything else is
+88.916, checked after the typed arguments.</li>
+<li><strong>Rendering.</strong> <code>nan</code>, <code>+infinity</code>, <code>-infinity</code>; otherwise format with <code>%.*g</code> at precision + 2,
+then round that decimal text half-up to the precision and show it as Rexx would under that
+<code>DIGITS</code> in scientific form, whatever the caller's form. Rounding is on the text, twice:
+<code>RxCalcPower(10,9)</code> is <code>1.00000000E+9</code>, <code>RxCalcPower(1.05,1,2)</code> is <code>1.1</code>.</li>
+<li><strong>Values</strong> are glibc <code>libm</code>'s for the named operation.</li>
+<li><strong>Degrees and grades</strong> are reduced before the library call so multiples of a right angle are
+exact: <code>a = fmod(|angle|, 360)</code> picks the nearest multiple of 90 degrees and a reduced angle in
+[-45, 45] (with sine and cosine swapped or negated to match), and the radian conversion <code>r * pi / 180</code> is done in x87 extended precision before rounding to
+double. <code>RxCalcSin(30,16)</code> is <code>0.5</code> only because of that. Arc results convert back the same way.
+Cotangent is <code>1/tan</code>, giving signed infinities at multiples of 180.</li>
+</ul>
+<h2 id="rxregexp"><a class="header" href="#rxregexp">rxregexp</a></h2>
+<p>The library holds native methods used only by <code>rxregexp.cls</code>, whose public class is
+<code>RegularExpression</code>: <code>new([pattern [, MINIMAL|MAXIMAL]])</code>, <code>parse</code>, <code>match</code>, <code>pos</code>, <code>position</code>,
+<code>uninit</code>.</p>
+<ul>
+<li><strong>Patterns</strong> are bytes, ending at the first NUL. Alternation <code>|</code> binds loosest; a term is a
+sequence of factors; a factor is an atom with at most one of <code>*</code>, <code>+</code> or <code>{n}</code> (n at least 2,
+read the way <code>atoi</code> reads it). Atoms: <code>?</code> any byte, <code>\b</code> the byte literally, <code>(...)</code> a group, a
+<code>[...]</code> set, or any other byte as itself. There are no anchors and no case folding.</li>
+<li><strong>Sets</strong> may be negated with a leading <code>^</code>, and hold escaped bytes, <code>:NAME:</code> classes (ASCII C
+locale), ranges and literal bytes. A range <code>b0-b1</code> holds the bytes, as values 0 to 255, from
+the lower end to the upper, both included, so <code>[c-a]</code> is <code>{a,b,c}</code>; after a class name the
+range starts at its closing colon, which is left out unless the other end is below it.</li>
+<li><strong>Parsing stops quietly</strong> at the first byte that cannot continue a complete expression: <code>a)</code>
+compiles as <code>a</code>, and a second quantifier ends the pattern (<code>a**</code> is <code>a*</code>).</li>
+<li><strong>Compile errors</strong> are codes 1 to 7 (unexpected symbol, missing <code>)</code>, bad set, unexpected end, bad
+count, bad class name, groups nested more than 1000 deep). <code>new</code> raises 38 for a bad pattern and 93 for a bad match type; <code>parse</code>
+returns the code. After an error the object matches everything at position 0.</li>
+<li><strong>Repetition counts</strong> whose automaton would pass 2,000,000 states are error 5 (a Deviation).</li>
+<li><strong>Meaning.</strong> Alternation and repetition have their standard meaning, and every pattern compiles
+and matches in bounded time and memory. ooRexx uses memory until it is killed on a count too
+large to build, where correxxt answers error 5 (Deviation 87).</li>
+<li><strong>match</strong> in MAXIMAL mode needs the whole subject (a NUL in the subject also ends it); in MINIMAL
+mode any prefix, <code>position</code> being the shortest. On failure <code>position</code> is the longest prefix any
+partial match consumed.</li>
+<li><strong>pos</strong> finds the leftmost start of the shortest match; MAXIMAL mode then extends from that start
+as far as a whole match reaches. So <code>b+</code> on <code>abbbc</code> is start 2 with end 4 (MAXIMAL) or 2
+(MINIMAL).</li>
+<li><code>position</code> answers the string <code>!POS</code> until the first <code>parse</code>, <code>match</code> or <code>pos</code>.</li>
+</ul>
+<h2 id="rxunixsys"><a class="header" href="#rxunixsys">rxunixsys</a></h2>
+<p>Not loaded by default. Thin wrappers over POSIX calls: process and identity (<code>SysGetpid</code>,
+<code>SysSetsid</code>, <code>SysKill</code>, <code>SysSignal</code>, <code>SysUmask</code>, the uid and gid getters and setters), files
+(<code>SysSymlink</code>, <code>SysChown</code>, <code>SysChmod</code>, <code>SysStat</code>, <code>SysGetdirlist</code>, <code>SysAccess</code>, <code>SysMkdirUnix</code>, ...),
+users and groups (<code>SysGetpwnam</code>, <code>SysGetgrgid</code>, ...), services, <code>SysUname</code>, extended attributes,
+and <code>SysGeterrno</code>/<code>SysGeterrnomsg</code>.</p>
+<ul>
+<li>A routine returns the OS call's result as is (−1 on failure) and never raises because the call
+failed; the cause is read with <code>SysGeterrno</code>.</li>
+<li>Option arguments select by first letter, caselessly; an unknown letter or an empty argument is a
+routine failure. A missing user, file or service answers <code>""</code>.</li>
+<li><code>SysChmod</code> takes exactly a 9-character <code>rwx</code> string with <code>s</code>/<code>S</code>/<code>t</code>/<code>T</code>; <code>SysStat</code>'s <code>P</code> option
+answers an <code>ls -l</code> style string; times are local <code>YYYY-MM-DD HH:MM:SS</code>.</li>
+<li><code>SysGettid</code> answers the <code>pthread_self()</code> value, not the kernel thread id.</li>
+<li><code>SysGeterrnomsg</code> answers <code>Ok</code> for 0 and the platform's <code>strerror</code> text otherwise, read at run time.</li>
+<li><code>SysSignal</code> with SIGCHLD ignored makes a command's return code −10.</li>
+<li><code>SysWordexp</code> reads quoted word lists and expands simple environment variables inside double
+quotes. Other expansions, including command substitution, raise 40.1 (Deviation 90).</li>
+<li><code>SysCrypt</code> calls the system's <code>crypt_r</code>, whose library (<code>libcrypt.so.2</code>, then <code>libcrypt.so.1</code>) is
+loaded with <code>rxunixsys</code>: a release binary does not need it to start. The other activities run
+while it hashes. Without the library <code>rxunixsys</code> loads without <code>SysCrypt</code>, as an ooRexx built
+without one has it. macOS has no <code>crypt_r</code>, so the call there is <code>crypt</code>, one at a
+time; it makes the DES hashes alone, so formats such as SHA-512 do not work there. A comparison
+needs an ooRexx built with <code>crypt.h</code> and the crypt library there.</li>
+</ul>
+<h2 id="rxsock"><a class="header" href="#rxsock">rxsock</a></h2>
+<p>IPv4 only; a socket is its descriptor number.</p>
+<ul>
+<li>Routines set <code>errno</code> (a symbolic name for socket errors, otherwise decimal) and <code>h_errno</code> (0)
+in the caller's variable pool, so a method that exposes <code>errno</code> sees it.</li>
+<li>Stem arguments name a stem in the caller; a tail after the dot becomes a prefix on every element
+name (<code>'c.x'</code> uses <code>C.XFAMILY</code>). An unnameable stem makes the routine return 0 and do nothing.</li>
+<li>Address stems hold <code>FAMILY</code>, <code>PORT</code> (mod 65536) and <code>ADDR</code> (classic <code>inet_aton</code> text, so
+<code>127.1</code> works; <code>INADDR_ANY</code>); an unset element zeroes the whole address.</li>
+<li>Host lookups go through the system's resolver (<code>getaddrinfo</code>, <code>getnameinfo</code>), so every source
+the host's name service configuration names is consulted; addresses come in the resolver's
+order and lookups report no aliases, both of which the specification leaves open.</li>
+<li>Socket options map the <code>SO_*</code> names to their Linux numbers; timeouts are in milliseconds;
+<code>SO_LINGER</code> is <code>onoff seconds</code>.</li>
+<li>Blocking calls block only the calling activity. A blocking socket's accept and receives give up
+after <code>SO_RCVTIMEO</code> (−1, errno 11), connect after <code>SO_SNDTIMEO</code> (−1, errno 115). On Unix a
+blocking send waits for room until all its bytes are sent, a try fails or <code>SO_SNDTIMEO</code> passes,
+and answers the count sent where any was, leaving an error the socket holds for the next call.
+On Windows a blocking send answers its first try unless that try would block; then it waits for
+room or <code>SO_SNDTIMEO</code> and answers one more try, which can send only part of its bytes. A
+halting signal ends a blocked send, which answers the count sent where any was (errno 0), and
+raises HALT after it. A close from another activity ends the waits on the socket without
+looking at its number again (Deviation 204): an accept, select or connect answers as for a
+closed socket, a send the count it sent where it sent any and as for a closed socket where
+not, and a receive end-of-stream.</li>
+<li><code>SockSelect</code> rewrites each participating stem to its ready sockets in order.</li>
+<li><code>SockGetHostId</code> examines every interface, the last included (Deviation 217).</li>
+<li>The interpreter's own descriptors sit at 1000 and above (<code>correxxt_rxapi::reserved</code>); rxsock and
+rxunixsys answer errno 9 for them, as for a closed descriptor.</li>
+</ul>
+<h2 id="oosockets"><a class="header" href="#oosockets">oosockets</a></h2>
+<p>The natives of <code>oosockets.cls</code>, under <code>src/correxxt/src/builtin/oosockets/</code>. The package binds
+every documented method it implements natively straight to a library method (<code>::METHOD ... EXTERNAL "LIBRARY oosockets ..."</code>), so no private helper is a class or method a program can
+see; <code>Network</code>'s are class methods and unguarded.</p>
+<ul>
+<li><strong>Modules.</strong> <code>address</code> reads hosts, addresses and ports and shows addresses (IPv4 in the
+numbers-and-dots forms <code>inet_aton</code> takes, IPv6 with a numeric zone or an interface's name,
+IPv4-mapped shown as IPv4). <code>error</code> builds the 48.3 and 48.4 conditions and their five
+<code>ADDITIONAL</code> items from a <code>NetError</code>. <code>wait</code> reads timeout arguments and parks a native method.
+<code>lookup</code> is the lookup engine. <code>network</code> holds <code>Network</code>'s methods. <code>transport</code>, <code>stream</code>,
+<code>connect</code> and <code>server</code> are the stream sockets'.</li>
+<li><strong>Wait model.</strong> A native method that has to wait calls <code>wait::park</code> with the descriptors to
+poll, a deadline, an <code>EndMark</code>, the one object to keep rooted (an <code>Array</code> for several), and a
+continuation, which is handed that object back; what else it holds holds no object. The
+activity parks unpinned through
+rxsock's helper (the reactor, or a pool thread on Windows) as rxsock's own waits do, the call
+answers <code>Entered</code>, and the continuation runs when the wait ends, with the <code>Ended</code> reasons:
+<code>halted</code>, <code>marked</code> (something ended the mark: an answered lookup, a close) and <code>timed_out</code>.
+A continuation may park again. A halt, by signal or by <code>Message~halt</code>, ends the wait at once;
+the continuation answers and the HALT is raised at the call's clause.</li>
+<li><strong>Lookups.</strong> Each question (its kind, its subject and the test delay) has one entry in a
+process-wide table: a question asked while its lookup is under way, or within a second of the
+answer, gets that lookup. At most 64 are under way; the 65th is refused with 48.3 and
+<code>EAI_AGAIN</code>. Under way lookups queue for a pool of at most 16 resolver threads. A thread is
+started whenever the free ones are fewer than the queued lookups, so a lookup waits behind
+another's resolver call only once all 16 are busy; a thread ends when the queue is empty. A job
+starts once its test delay (<code>OOSOCKETS_TEST_LOOKUP_DELAY</code>, milliseconds, read from the
+interpreter's environment) has passed. Each resolver thread reserves a stack and an allocator
+arena of address space, so bounding the threads keeps lookups working under an address-space
+limit. A resolver call that panics answers its lookup with <code>EAI_FAIL</code>. A caller that gives up
+leaves its lookup to finish. <code>Network~lookupTimeout</code> is the interpreter's.</li>
+<li><strong>Errors.</strong> <code>error::raise(layer, &amp;NetError, Subject)</code> is the one way a 48.3 or 48.4 is raised:
+the subject renders the parenthesised hosts and port, the layer picks the code, and the TLS
+layer reports a socket failure's place as <code>TLS</code>. Words for errno and <code>EAI_*</code> codes are the
+package's own; a code without words of its own is <code>system failure</code> or <code>name lookup failed</code>
+with the system's text after a colon, and the system's text is also the fourth item.</li>
+<li><code>interfaces</code> and <code>localAddresses</code> list interfaces through <code>getifaddrs</code>; on Windows they raise
+48.3.</li>
+<li><strong>Stream sockets.</strong> <code>transport</code> is the seam a connection's bytes go through: <code>Transport</code> has
+one variant per kind of byte stream (<code>Plain</code> over the socket now), and every read, write,
+count of bytes that have arrived, shutdown, address and close of a <code>TCPSocket</code> goes through
+it, with the poll interest it needs for reading and for writing, so that a TLS session can
+replace a plain transport in place. <code>stream</code> keeps a <code>TCPSocket</code>'s state as the object's
+native state (<code>Rc&lt;RefCell&lt;Connection&gt;&gt;</code>, so that a copy of the object is the same socket):
+the transport (<code>None</code> once closed), the bytes read ahead, what <code>bufferOutput</code> keeps, the
+timeouts, the description, and a <code>Gate</code> for reads and one for writes. A gate lets one call
+at a time through; a call that finds it busy queues an <code>EndMark</code> and parks on it, and the call
+leaving ends the first mark whose waiter is still there. Each waiting call is a <code>Pending</code>
+(the job, the deadline, the bytes being sent) held across its parks and run again from the
+socket's state when it resumes. A read that has to wait first sends what was kept, holding the
+write gate while it does. <code>close</code> closes the descriptor through <code>rxsock::end_waits_on</code>, so
+every wait on it ends at once, and ends every gate's queue. <code>connect</code> makes the connections
+(several attempts at once, each a non-blocking socket polled in one wait together with the
+lookups' marks), and <code>server</code> the listening sockets. An <code>accept</code> keeps the server and the
+class of the socket it makes in an <code>Array</code> across its wait, since the class is found while
+the method's package is the running one.</li>
+</ul>
+<h2 id="rexx-packages"><a class="header" href="#rexx-packages">Rexx packages</a></h2>
+<ul>
+<li><strong><code>socket.cls</code></strong>: <code>Socket</code>, <code>InetAddress</code>, <code>HostInfo</code> over rxsock. Argument checks raise 93.914
+with the allowed values listed in a fixed order. <code>accept</code>, <code>recv</code>, <code>recvFrom</code> and <code>select</code> are
+unguarded, so a <code>send</code> or <code>close</code> from another activity runs while one waits; a <code>close</code> ends a
+waiting receive as the end of the stream. <code>select</code> leaves in each Array its own instances that
+are ready, in their order. <code>ioctl</code> answers FIONREAD's count, and 0 for any other command. A
+failed lookup leaves <code>HostInfo~address</code> null and the name as given.</li>
+<li><strong><code>streamsocket.cls</code></strong>: <code>StreamSocket</code>, an <code>InputOutputStream</code> over a socket, made from a host
+and port or from a connected <code>Socket</code>; made from a <code>Socket</code> with no peer, <code>new</code> raises 97.1, as
+<code>.nil</code> does for <code>address</code>. A read or write on a stream not yet open opens it first;
+where that fails, <code>lineOut</code> answers 1, <code>charOut</code> the string's length and a read the null string,
+and nothing raises NOTREADY. A read opens before it checks its arguments. A write sends all of
+its string, a send after another; one that fails makes the stream NOTREADY with the socket's
+errno and raises NOTREADY (<code>say</code> raises nothing), one that succeeds makes it READY. A line ends
+at LF, a CR before it dropped; at the end of the connection what is left is the last line, then
+<code>lineIn</code> answers the null string and <code>charIn</code> what has come, and both raise NOTREADY. The
+condition's <code>ADDITIONAL</code> is an Array holding <code>Socket</code>. <code>close</code> answers <code>READY:</code> where it
+succeeds, also for a stream never opened (the book says a null string there; ooRexx answers
+<code>READY:</code>).</li>
+<li><strong><code>logicalwrapper.cls</code></strong>: <code>LogicalWrapper</code>, whose instances hold the string <code>1</code> or <code>0</code> and
+forward every message without a method of their own to it. <code>activate</code> makes the two instances
+of each class, so a subclass has its own. <code>json.cls</code> and <code>yaml.cls</code> have their logical
+values as subclasses of it.</li>
+<li><strong><code>json.cls</code></strong>: <code>JSON</code> over the <code>json-event-parser</code> crate, which was chosen because it keeps a
+number as the text writes it (<code>serde_json</code> turns <code>1E5</code> into <code>1e+5</code>), has no dependencies and no
+recursion. The native <code>JsonEvents</code> (<code>src/correxxt/src/builtin/json.rs</code>) answers the parts of a
+text as an Array of strings and <code>json.cls</code> builds the objects from it, so the classes of the
+objects stay in Rexx. The crate reads UTF-8 while a Rexx string is bytes, so each byte goes in
+as the character of its number, and an escape sequence of no single byte is kept from the crate
+by a second backslash. Writing and the XML form are Rexx.</li>
+<li><strong><code>yaml.cls</code></strong>: <code>YAML</code> over the <code>yaml-rust2</code> crate, which was chosen because it reads all of the
+YAML test suite as the suite expects and gives access to its scanner. The native <code>YamlEvents</code>
+(<code>src/correxxt/src/builtin/yaml.rs</code>) runs the crate's parser over a text and answers its events
+as an Array of strings, and <code>yaml.cls</code> builds the objects. The parser resolves aliases and tags
+and passes over directives, while <code>yaml.cls</code> answers their names as the text has them, so the
+native takes those from the scanner's tokens. A byte that is no UTF-8 goes in as a private
+character. The crate knows only the last of several <code>%TAG</code> directives and counts the bytes of a
+block scalar as characters, so the native checks the handles and works out the positions itself.
+Writing and the XML form are Rexx.</li>
+<li><strong><code>csvStream.cls</code></strong>: <code>csvStream</code>, all in Rexx. It reads the header through the stream itself, or
+through a second one where the stream is open only for writing, and remembers where it ends.
+<code>close</code> writes the file again when the header changed, as ooRexx's does.</li>
+<li><strong><code>hostemu</code></strong>: the environment <code>HostEmu</code>, which a load of the library adds to the instance
+(<code>src/correxxt/src/builtin/hostemu.rs</code>). To <code>.CommandHandler</code> it is a <code>SUBCOM</code> handler, as
+ooRexx's is a classic one. Each file has one handle with a read buffer, so that a write after a
+read goes to the place of the next line. The open files belong to the instance.</li>
+<li><strong><code>dateparser.cls</code></strong>: <code>DateParser</code>, <code>DateFormatter</code> and <code>DateFormats</code>, all in Rexx. One method
+walks a template and sends a message for each of its parts, and a private class for each
+direction answers these messages, so both directions read a template in the same way.</li>
+<li><strong><code>checksum.cls</code></strong>: <code>Checksum</code> over the native <code>ChecksumCrc32</code>, which is the <code>crc32fast</code> crate
+(<code>src/correxxt/src/builtin/checksum.rs</code>). The native takes and answers a checksum as text, so an
+instance holds a string and <code>append</code> can compute the new value aside and keep the old one after
+an error. ooRexx needs a library <code>rxchecksum</code> for this, which correxxt does not have.</li>
+<li><strong><code>rxftp.cls</code></strong>: <code>rxftp</code> over the functions of <code>rxsock</code>, all in Rexx. Every method runs in the
+activity of its caller, so a transfer ends before the reply to it is read. In active mode it waits
+for the server to connect and for a line on the control connection at once, because a server that
+can't connect says so there.</li>
+<li><strong><code>mime.cls</code></strong>: <code>mimepart</code> and <code>mimemultipart</code> render MIME headers and bodies byte for byte; a
+content line <code>.</code> is stored as <code>..</code>; the multipart boundary is derived from the date and time.</li>
+<li><strong><code>smtp.cls</code></strong>: <code>smtpmsg</code> and <code>smtp</code>. <code>localhost</code> is the local host's name as
+<code>SockGetHostName</code> answers it, and has no setter (Deviation 219; ooRexx's is the <code>HostInfo</code> of
+<code>127.0.0.1</code>). <code>connect</code> answers -1 without sending anything where the stream cannot be opened,
+sends <code>EHLO</code> with that name, logs in with <code>AUTH LOGIN</code> when offered, and <code>send</code> runs
+<code>MAIL FROM</code>, <code>RCPT TO</code>, <code>DATA</code> and the message, each step checking the reply's first digit.
+<code>response</code> is the text of the last reply after its code (Deviation 220).</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../design/native-api.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../design/rxapi.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../design/native-api.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../design/rxapi.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

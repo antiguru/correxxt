@@ -1,0 +1,485 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>The native API - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="../user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="../implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="../developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="../ci.html"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="../generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="../updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="../releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="../design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="../design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="../design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="../design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="../design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="../design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="../design/native-api.html" class="active"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="../design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="../design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="../design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="../design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="the-native-api"><a class="header" href="#the-native-api">The native API</a></h1>
+<p>correxxt implements ooRexx's C API through the headers in <code>include/</code> of this repository, which
+declare the names of ooRexx's frozen public headers: an extension or embedder written for ooRexx
+recompiles without source changes. Extensions link nothing from the interpreter, since everything crosses through function
+tables handed in at call time, so an ooRexx-built extension <code>.so</code> also loads unchanged.</p>
+<h2 id="the-headers"><a class="header" href="#the-headers">The headers</a></h2>
+<p><code>include/</code> holds the header set an extension or embedder compiles against (<code>spec/src/native/header.md</code>
+states what it declares). Each file is hand-written text around sections between <code>BEGIN GENERATED</code>
+and <code>END GENERATED</code> lines, which <code>src/api/src/header.rs</code> renders from the <code>#[repr(C)]</code>
+definitions of <code>src/api/src/layout.rs</code>, the constants and the exports, so a change to a Rust
+definition changes the header. The headers of the platform sit under <code>include/platform/&lt;platform&gt;/</code>,
+<code>unix</code> and <code>windows</code>. The <code>headers_are_current</code> test of <code>correxxt-api</code> checks every file, and
+<code>REXX_HEADERS_REFRESH=1</code> writes the generated sections. The ABI dump (<code>tests/abi_dump.rs</code>) compiles
+a program against the headers and measures each offset and size against the Rust layout. The tests
+that compile this repository's own native code build against <code>include/</code>, not against ooRexx's
+headers.</p>
+<h2 id="where-it-lives"><a class="header" href="#where-it-lives">Where it lives</a></h2>
+<ul>
+<li><code>src/api/src/ffi.rs</code>: the inbound boundary. The context interface tables and the conversion of
+a caller's pointer into a validated handle.</li>
+<li><code>src/api/src/load.rs</code>: the outbound boundary. Opening a library (<code>libloading</code>), finding symbols,
+calling through them.</li>
+<li><code>src/capi/src/exports.rs</code>, <code>src/capi/src/rexxapi_exports.rs</code>, <code>src/capi-rxapi/src/exports.rs</code>: the
+exported <code>extern "C"</code> names, each a shim over safe code in <code>correxxt</code>.</li>
+</ul>
+<p>These modules, with the others listed in <code>src/core/tests/unsafe_sites.rs</code>, are the only ones
+allowed <code>unsafe</code>. Everything past them operates on handles in safe Rust.</p>
+<h2 id="contexts"><a class="header" href="#contexts">Contexts</a></h2>
+<p>The public structs (<code>RexxInstance</code>, <code>RexxThreadContext</code>, <code>RexxMethodContext</code>, <code>RexxCallContext</code>,
+the exit context) are each the first field of a private <code>#[repr(C)]</code> struct whose second field
+points back to the owner, as in ooRexx; a cast recovers the owner. The interface tables are
+statics of <code>unsafe extern "C" fn</code> slots.</p>
+<ul>
+<li>Each activity has its own thread context and native-handle stack; each native activation has its
+own method or call context.</li>
+<li>An interpreter has one <code>RexxInstance</code>, which every activity's thread context links: the main
+program's, one that <code>REPLY</code> or <code>start</code> makes, and an attached thread's. It sits in a block with
+its owner record and is never freed, so an extension may keep the pointer past <code>Terminate</code>. Its
+members act on the interpreter from any thread: <code>Halt</code> and <code>SetTrace</code> post a request for the whole
+interpreter through its inbox, and <code>GetApplicationData</code> reads the shared block.</li>
+<li>The thread context of the activity that loaded a library outlives that activity, because
+libraries keep it.</li>
+<li>An interpreter keeps some memory for the rest of the process, because an extension may call
+through its instance or a thread context after it has ended. Every interpreter keeps its
+<code>RexxInstance</code> and the owner beside it. Once the main activity has made a native call or run a
+package hook, the interpreter also keeps that activity's thread context and what the context
+holds: its copy of the thread interface table, the requester (a handle on the baton and on the
+inbox) and anything left in the inbox when the interpreter ended. Nothing is posted to the inbox
+after the end. Each thread context <code>AttachThread</code> builds is kept too, because an extension may
+still call through it after its thread detached or the interpreter ended. A detached context goes
+on the instance's free list for the next <code>AttachThread</code>, so an instance keeps no more of them
+than the most threads it had attached at once. Classic <code>RexxStart</code> makes an interpreter for each
+run, so a process that calls it again and again keeps an instance for each run, and a thread
+context with what it holds for each run whose program loads a native library and calls into it.
+That memory grows without bound in such a process.</li>
+<li>A callback from a thread other than the one running that activity's native call raises
+<code>Error_Execution_invalid_thread</code>.</li>
+<li>A callback made while the interpreter's baton is held elsewhere takes the baton, or is run on
+its behalf by a pinned holder (see <code>architecture.md</code>, Concurrency).</li>
+</ul>
+<h2 id="handles-and-lifetimes"><a class="header" href="#handles-and-lifetimes">Handles and lifetimes</a></h2>
+<ul>
+<li><code>RexxObjectPtr</code> is an opaque handle registered in the calling native activation's local
+reference table, not an address. The table is released when the activation ends.</li>
+<li>A local handle that outlives its activation names its object from any later callback on the
+same interpreter for as long as the object lives, as an ooRexx pointer does: extensions such
+as ooSQLite cache handles in their own structures and keep the object alive through an
+object variable. Registering a heap object as a local marks it lent (<code>Object::lent</code>, never
+cleared); a handle no table holds resolves by decoding its bits to the heap reference and
+answering the object if it is live and lent on this interpreter's heap. The flag costs no
+memory (<code>Object</code> is 88 bytes with and without it). Registering costs one slot lookup and write
+for each heap object, usually one just allocated: on a call-heavy benchmark (20,000 calls each
+handing out 9 heap objects) cachegrind measured 0.5% more instructions and 0.1% more L1 data
+misses than before handles outlived their call, where a side table of every lent handle cost
+2.8% and 84%. Heap slots carry a generation that moves on when a slot is reused, so a handle to a
+freed object is a lookup miss (Deviation 95) and never names the slot's next occupant. A handle that
+carries its value (a small integer, a string of at most 7 bytes, <code>.nil</code>) resolves by decoding
+its bits, which must be exactly those the value encodes to. The handle alone does not keep its
+object alive. The interpreter-owned directories returned by <code>GetLocalEnvironment</code> and
+<code>GetGlobalEnvironment</code> are recorded the same way and live as long as the interpreter.</li>
+<li><code>True()</code> and <code>False()</code> are the handles of <code>.true</code> and <code>.false</code>. A result the API converts from
+<code>logical_t</code>, and the answer of a built-in method that the specification says answers true or
+false, is one of those two handles, so an extension may compare it to them by handle. A built-in
+that answers <code>1</code> or <code>0</code> as numbers (<code>RegularExpression~match</code>, say) and Rexx code that does
+<code>return 1</code> answer numbers, as on ooRexx.</li>
+<li>A handle is derived from the object reference, so the same object has the same handle in every
+table of one interpreter. On a 64-bit target the handle's address is the reference's bits,
+mixed with the interpreter's key for a heap object (below). On
+a 32-bit target a reference that fits in 31 bits is carried in the address, and every other is
+given a number by the interpreter's handle space. A number is held while any table of the
+interpreter holds the reference, released handles included, or the interpreter keeps the
+handle for later callbacks, and is given back when the last holder lets it go. Numbers are
+handed out in turn, wrapping at 2^31 and skipping held ones, so a number given back names
+nothing else until about two billion others have been handed out since: a handle kept past its
+activation misses rather than naming another object, short of that. The space grows with the
+handles in use, not with the handles ever made. Two handles to one object agree while either
+resolves; one that no longer resolves may differ from a fresh handle to the object. A kept
+handle resolves on a 32-bit target as on a 64-bit one: one carried in the address by decoding
+it (the lent check included), and a numbered one because registering a lent object whose
+handle is a number holds that number in the interpreter's borrowed handles until a collection
+finds the object gone. A value carried in a handle never dies, so a kept handle to one whose
+bits a 32-bit address cannot carry (an integer that is negative or 2^29 or more, a string of 4
+to 7 bytes, or of 3 whose third byte is not ASCII) is not held: its number is given back with its call, and the kept handle misses. A 32-bit handle carries no key, so there two interpreters' heaps laid
+out alike make the same handles, and a handle kept from one can name a lent object of the
+other: instance isolation of kept handles is a 64-bit property, and its tests run there only.</li>
+<li><code>RequestGlobalReference</code> holds an object in a separate table until <code>ReleaseGlobalReference</code>.
+Each request adds a hold and each release drops one, so an object requested twice stays held
+until it has been released twice.</li>
+<li>Memory lent to a native call (a <code>CSTRING</code> argument, <code>BufferData</code>, <code>MutableBufferData</code>) stays
+valid until that call completes. A buffer that grows during the call gets new storage, and the
+old stays alive until the call returns.</li>
+<li>Objects never cross interpreter instances through the API; such a call is refused. A heap
+object's handle is its reference's bits mixed with its interpreter's key
+(<code>handles::instance_key</code>, splitmix64 of a per-process random base and a counter, tag bits
+clear), so instances whose heaps are laid out alike still make different handles for their
+objects: another instance's handle decodes here to a random slot and a random 30-bit
+generation, which name a lent object only where the slot is in the heap and the generation is
+its own, a chance below one in 2^30 for each lookup. Under the simulation mode the key comes from the run's seed and
+an ordinal, and each simulated interpreter reserves its key while it runs (<code>sim::LiveKey</code>): no
+two simulated interpreters running in one process at once hold the same key. A run takes the
+least ordinal whose key is free and records it in the trace header (<code>ordinal=N</code>) when it is not
+0. A replay needs exactly its recording's key, of the recorded ordinal or else of 0; if a
+running simulated interpreter holds that key (the recording itself, or another replay of the
+same trace), the replay is refused before it starts (<code>rexx</code> status 2) rather than given
+another, so a replay that runs hands out its recording's handles. A child <code>rexx</code> takes a key of
+its own. A handle that carries its value is not keyed,
+and is the same value in every instance. Because carried values decode without a table, an
+address that is no handle can read as one (Deviation 95): an address that is 2 mod 4 reads as
+an integer, and one in 16 of 16-byte-aligned addresses (low byte <code>0x20</code>) as a 7-byte string.
+That is the price of keeping ooSQLite's cached small integers and short strings working. Each instance
+has its own <code>.environment</code> and <code>.local</code>.</li>
+</ul>
+<h2 id="calling-a-native-method-or-routine"><a class="header" href="#calling-a-native-method-or-routine">Calling a native method or routine</a></h2>
+<p>The <code>RexxMethodN</code> and <code>RexxRoutineN</code> macros generate a stub that correxxt calls twice: first with
+no arguments, and the stub returns its signature (return type, then parameter types); then with an
+argument array converted from Rexx values per that signature, the result written into element 0.
+The signature call touches no argument. An absent required argument raises 88.901; one that does
+not convert raises the conversion's 88.9xx error. A signature with a type code the table does not
+know raises 93.968 (40.918 for a routine).</p>
+<p>Raising and throwing differ, as in ooRexx:</p>
+<ul>
+<li><code>RaiseException*</code> and <code>RaiseCondition</code> record the condition and return to the extension, which
+runs on; the condition is raised when the native call returns, and the call's result is still
+delivered. <code>ThrowObject</code> records its condition and returns in the same way; the condition is
+thrown when the call returns.</li>
+<li><code>ThrowException*</code>, <code>ThrowCondition</code> and <code>Throw</code> unwind out of the extension's frames (running
+its destructors), as <code>LoadLibrary</code> and <code>RegisterLibrary</code> do when a package hook they run
+throws. These slots, <code>ThrowObject</code> and the call into an extension are <code>extern "C-unwind"</code>, and
+the call boundary catches only that unwind. An extension linked with a static <code>libgcc</code>, or one
+that swallows the unwind in <code>catch (...)</code>, aborts where ooRexx's would continue (a Deviation).</li>
+<li>Every other slot is <code>extern "C"</code>, so a Rust panic there aborts.</li>
+</ul>
+<h2 id="loading-libraries"><a class="header" href="#loading-libraries">Loading libraries</a></h2>
+<ul>
+<li>A library name becomes the host's file name for it (<code>lib&lt;name&gt;.so</code>, <code>lib&lt;name&gt;.dylib</code> on macOS,
+<code>&lt;name&gt;.dll</code> on Windows), tried in this order (<code>dlopen_by_name</code> in <code>src/api/src/load.rs</code>): in
+each directory <code>LD_LIBRARY_PATH</code> named when the interpreter started, as the bare name the loader
+resolves, in the interpreter's current directory, and on Unix under <code>/usr/lib</code>. So a copy in the
+current directory loads where the loader finds none.</li>
+<li>The package entry is the exported <code>RexxGetPackage</code>. A <code>requiredVersion</code> above the interpreter's
+raises 98.982. Routines and methods are registered from its tables; its <code>loader</code> hook runs after
+registration, and <code>unloader</code> hooks run at termination in the order of
+<code>place_at_end</code>, which is ooRexx's with up to 16 libraries.</li>
+<li>A library is loaded for the process: the instances live at one time share one load of each
+file, its <code>loader</code> runs at the first, and the last instance to be terminated runs each
+library's <code>unloader</code> and closes it. A library whose <code>loader</code> another thread still runs when
+that walk reaches it is left to the instance it loads for, and that termination neither
+unloads nor closes it. An instance created after that
+runs the <code>loader</code> again (<code>r[native.loading.shared]</code>, <code>r[native.loading.unload]</code>,
+<code>r[native.loading.again]</code>).</li>
+<li><code>libraries.rs</code> keeps that round process-wide. A load of a library whose <code>loader</code> another thread
+is running waits for it, with the interpreter's baton vacated as for an external call, so that
+loader may call into the waiting instance. A load of another library does not wait. An instance
+is created only once the last round's unloaders have returned, and the last instance counts as
+live until then, so an instance an unloader creates shares its libraries. Libraries an unloader
+loads are walked in the same termination. A thread never waits for a hook running on itself or
+on a thread that created its instance (<code>RexxCreateInterpreter</code> hands the new instance's thread
+that lineage), so a hook that creates an instance or loads a library does not wait for itself.
+Each wait is recorded with the thread's lineage, and a wait that would close a cycle of such
+waits is not made: the load finds the library loaded, or the instance joins the round being
+unloaded, as ooRexx, which makes neither wait, behaves.</li>
+<li>A <code>loader</code> or <code>unloader</code> runs with its instance's baton vacated, as an external call does
+(<code>r[native.loading.reentrant]</code>). A thread the hook waits for may then call into that instance,
+and so may a loader that another of the hook's loads waits for, so a wait between instances
+never runs through a baton a hook holds. A load through the instance whose <code>loader</code> another
+thread runs waits for it as a load through another instance does. The loader's guard is
+released before the baton is taken back, because such a load may hold a lend above the
+vacancy.</li>
+<li>A closed library is never unmapped: an attached thread, or a thread the library started, may still
+be returning into its code when the last instance ends (<code>r[native.loading.static]</code>). A later load
+by name finds the copy already mapped. A thread inside a native call is counted in its library
+until the call returns.</li>
+<li>A <code>::REQUIRES ... LIBRARY</code> naming a missing library is 98.903 before the first clause; an
+<code>EXTERNAL</code> naming a missing entry is 90.998 for a method and 90.999 for a routine;
+<code>Package~loadLibrary</code> answers 1 or 0; a missing library through <code>.Object~package~loadLibrary</code>
+is 98.984.</li>
+<li><code>rxmath</code>, <code>rxregexp</code>, <code>rxunixsys</code> and <code>rxsock</code> are answered by Rust internal packages before any
+<code>dlopen</code> (see <code>extensions.md</code>).</li>
+<li>The classic registration API (<code>RexxRegisterFunctionDll</code> and friends) goes through the API
+service (see <code>rxapi.md</code>); classic handlers are resolved through it and kept once found.</li>
+</ul>
+<h2 id="embedding"><a class="header" href="#embedding">Embedding</a></h2>
+<ul>
+<li><code>librexx.so.4</code> exports the interpreter's entry points (<code>RexxCreateInterpreter</code>, <code>RexxStart</code>,
+<code>RexxTranslateProgram</code>, <code>RexxVariablePool</code>, <code>RexxSetHalt</code>, <code>RexxSetTrace</code> and the rest of
+<code>rexx.h</code>'s) and also the classic API's names. It owns all API client state.</li>
+<li><code>librexxapi.so.4</code> exports the classic queue, registration, macrospace and memory names and
+forwards each to <code>librexx.so.4</code>, which it names as <code>NEEDED</code> and finds through a <code>$ORIGIN</code> rpath.</li>
+<li>On macOS the two are <code>librexx.4.dylib</code> and <code>librexxapi.4.dylib</code>, with install names under
+<code>@rpath</code>; <code>librexxapi</code> records <code>@loader_path/librexx.4.dylib</code> as a load command and opens it by
+that path. <code>src/names/src/lib.rs</code> holds the names of each host.</li>
+<li>On Windows, <code>rexxapi.dll</code> forwards to <code>rexx.dll</code> in its own directory.</li>
+<li>The <code>rexx</code> executable loads its companion interpreter library and calls a private,
+versioned CLI entry. A native extension's C API calls then share the CLI's process-local
+registrations and interpreter state. The launcher looks beside itself and, on Unix,
+also supports the installed <code>bin/</code> and <code>lib/</code> layout. The launcher verifies the build identity
+before loading a companion. Cargo's unversioned library name works for running the CLI.
+On macOS, create the versioned aliases before using extensions linked against the development
+libraries (<code>README.md</code>). In-process Rust test hosts still export their own
+C entry points for tests that invoke the interpreter directly.</li>
+<li><code>RexxStart</code> runs a program with the classic system exits on the calling thread
+(<code>run_program_here</code>). Its main activity stays there: it runs as a pinned one, so its waits have a
+pool thread run the other activities, and none of them holds the host's thread with a call that
+blocks. The program has the host's stack, less a quarter's reserve, where a program of the <code>rexx</code>
+command has a thread with <code>INTERPRETER_STACK_BYTES</code>. Rexx calls and <code>INTERPRET</code> take no part of
+that stack, but sort comparators, conversions such as <code>makeString</code>, operator methods and callbacks
+do: on 8 MiB, a sort called again from its own compare method raises 11.1 after about 850 levels.
+Other threads can halt or trace the run. <code>RexxCreateInterpreter</code> makes an instance; several may
+exist in one process, each isolated. <code>AttachThread</code> joins a foreign thread to an instance (see
+Attached threads), and <code>AddCommandEnvironment</code> registers a command handler for it.</li>
+<li>A program run through <code>RexxStart</code> or <code>RexxCreateInterpreter</code> is marked as run by an outside host,
+which turns off the refusal of waits nothing can end (see <code>architecture.md</code>, Concurrency). The
+<code>rexx</code> executable and the in-process test harnesses do not set the mark.</li>
+<li><code>hostemu</code> and <code>orxncurses</code> are built unmodified against these two libraries by
+<code>scripts/build-extensions.sh</code> and run without ooRexx's libraries on the search path. The name
+<code>hostemu</code> is that of correxxt's own library, so the tests load the built one under another name.</li>
+</ul>
+<h2 id="attached-threads"><a class="header" href="#attached-threads">Attached threads</a></h2>
+<p><code>AttachThread</code> answers a thread that runs a native call of the interpreter with that call's context,
+and a thread already attached with its context again, counted. Any other thread gets an attached
+activity of its own. Its context is built without the baton and put on the instance's pending list,
+and the interpreter files the activity, a scheduler slot with a base native frame for local
+references, at the first callback through the context. So an attach answers even while the only
+activity runs a native call that waits for the attaching thread.</p>
+<p>Each callback through an attached context opens an entry on the attached thread's stack for the
+length of the member, and the Rexx code it reaches runs there as the running activity, with its own
+<code>.context~thread</code> number. The last <code>DetachThread</code> from the attaching thread ends the activity: its
+references, strings and buffers are released, its number is freed, and its context goes on the
+instance's free list, which the next <code>AttachThread</code> takes from before it builds one. A detach made
+inside a callback through the context ends the activity once that callback returns. <code>DetachThread</code>,
+<code>HaltThread</code> and <code>SetThreadTrace</code> through the context from another thread return at once and do
+nothing (Deviation 177).</p>
+<p>An idle attached activity does not hold the program's end, and one running a message does. After
+<code>Terminate</code>, a callback through an attached context is refused with the member's failure value
+(Deviation 176), as is one after the thread detached (Deviation 19). How a callback shares the
+interpreter with the other activities is in <code>architecture.md</code>, Concurrency.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../design/reference-semantics.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../design/extensions.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../design/reference-semantics.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../design/extensions.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>

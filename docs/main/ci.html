@@ -1,0 +1,349 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>CI - The correxxt documentation</title>
+
+
+        <!-- Custom HTML head -->
+        <!-- On the site, the specification's version picker, which every version of this book shares. -->
+        <script defer src="../../spec/main/assets/version-picker.js"></script>
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon.svg">
+        <link rel="shortcut icon" href="favicon.png">
+        <link rel="stylesheet" href="css/variables.css">
+        <link rel="stylesheet" href="css/general.css">
+        <link rel="stylesheet" href="css/chrome.css">
+        <link rel="stylesheet" href="css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="highlight.css">
+        <link rel="stylesheet" href="tomorrow-night.css">
+        <link rel="stylesheet" href="ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded affix "><a href="user-guide.html">Using correxxt</a></li><li class="chapter-item expanded affix "><a href="implementation-limits.html">Implementation limits</a></li><li class="chapter-item expanded affix "><li class="part-title">Working on correxxt</li><li class="chapter-item expanded "><a href="developing.html"><strong aria-hidden="true">1.</strong> Developing correxxt</a></li><li class="chapter-item expanded "><a href="ci.html" class="active"><strong aria-hidden="true">2.</strong> CI</a></li><li class="chapter-item expanded "><a href="generated-files.html"><strong aria-hidden="true">3.</strong> Generated files</a></li><li class="chapter-item expanded "><a href="updating-oorexx.html"><strong aria-hidden="true">4.</strong> Updating the ooRexx pin</a></li><li class="chapter-item expanded "><a href="releasing.html"><strong aria-hidden="true">5.</strong> Releasing</a></li><li class="chapter-item expanded affix "><li class="part-title">Design</li><li class="chapter-item expanded "><a href="design/architecture.html"><strong aria-hidden="true">6.</strong> Architecture</a></li><li class="chapter-item expanded "><a href="design/decisions.html"><strong aria-hidden="true">7.</strong> Decisions</a></li><li class="chapter-item expanded "><a href="design/testing.html"><strong aria-hidden="true">8.</strong> Testing</a></li><li class="chapter-item expanded "><a href="design/performance.html"><strong aria-hidden="true">9.</strong> Performance</a></li><li class="chapter-item expanded "><a href="design/expressions.html"><strong aria-hidden="true">10.</strong> Expressions as a term graph</a></li><li class="chapter-item expanded "><a href="design/reference-semantics.html"><strong aria-hidden="true">11.</strong> Executable semantic references</a></li><li class="chapter-item expanded "><a href="design/native-api.html"><strong aria-hidden="true">12.</strong> The native API</a></li><li class="chapter-item expanded "><a href="design/extensions.html"><strong aria-hidden="true">13.</strong> Extension libraries</a></li><li class="chapter-item expanded "><a href="design/rxapi.html"><strong aria-hidden="true">14.</strong> The API service</a></li><li class="chapter-item expanded "><a href="design/experimental.html"><strong aria-hidden="true">15.</strong> Experimental features and nightly-only packages</a></li><li class="chapter-item expanded "><a href="design/tutorial.html"><strong aria-hidden="true">16.</strong> Tutorial and playground</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="ci"><a class="header" href="#ci">CI</a></h1>
+<p>CI runs the <a href="developing.html#checks">checks</a> a contributor runs, and the ones that take too long or
+need another platform. This page names the workflows in <code>.github/workflows/</code> and what starts each.
+Every job builds with <code>RUSTFLAGS=-D warnings</code> and <code>RUSTDOCFLAGS=-D warnings</code>, set at the top of each
+workflow. A warning therefore fails the job on every toolchain it uses, the declared MSRV's
+included.</p>
+<div class="table-wrapper"><table><thead><tr><th>Workflow</th><th>Runs on a pull request</th><th>Also runs</th></tr></thead><tbody>
+<tr><td><code>test.yml</code></td><td>always</td><td>on every push to <code>main</code>, by hand</td></tr>
+<tr><td><code>licenses.yml</code></td><td>always</td><td>on every push to <code>main</code>, by hand</td></tr>
+<tr><td><code>gate.yml</code></td><td>with the label <code>gate</code>, or when it changes the pinned ooRexx or <code>scripts/setup-third-party.sh</code></td><td>nightly, on such a push to <code>main</code>, by hand</td></tr>
+<tr><td><code>compare-engines.yml</code></td><td>when it changes this workflow, its script or its lists</td><td>nightly, by hand</td></tr>
+<tr><td><code>macos-nightly.yml</code></td><td>with the label <code>macos</code>, or when it changes this workflow</td><td>nightly, by hand</td></tr>
+<tr><td><code>loom.yml</code></td><td>when it changes a source of the models, the models or this workflow</td><td>nightly, by hand</td></tr>
+<tr><td><code>windows-check.yml</code></td><td>when it changes the sources, the headers, the manifests, the toolchain, the pinned ooRexx or the Windows checks</td><td>by hand</td></tr>
+<tr><td><code>coverage.yml</code></td><td>never</td><td>weekly, by hand</td></tr>
+<tr><td><code>parser-nightly.yml</code></td><td>when it changes the parser, its programs or this workflow</td><td>nightly, by hand</td></tr>
+<tr><td><code>oosqlite-nightly.yml</code></td><td>when it changes this workflow, its script or its lists</td><td>nightly, by hand</td></tr>
+<tr><td><code>fuzz-nightly.yml</code></td><td>when it changes the fuzz targets, their script or this workflow</td><td>nightly, by hand</td></tr>
+<tr><td><code>release.yml</code></td><td>as a dry run, when it changes what shapes a release</td><td>see <a href="releasing.html#how-the-release-workflow-starts">Releasing</a></td></tr>
+<tr><td><code>release-plz.yml</code></td><td>never</td><td>on every push to <code>main</code></td></tr>
+<tr><td><code>deploy-spec.yml</code></td><td>never</td><td>on every push to <code>main</code> and every <code>v*</code> tag, by hand</td></tr>
+</tbody></table>
+</div>
+<p>The nightly runs are on <code>main</code>. The gate, macOS and loom workflows skip a night when their last
+successful nightly tested the same commit.</p>
+<p>A push to a pull request cancels the older runs of <code>test.yml</code>, <code>licenses.yml</code> and
+<code>windows-check.yml</code> for that pull request. Runs on <code>main</code> and runs started by hand never cancel each
+other in these workflows. A cancelled run leaves the required check <code>cargo test</code> cancelled on its
+own commit, which does not satisfy the branch protection. A stack's pull requests each keep their
+own runs.</p>
+<h2 id="the-test-suite"><a class="header" href="#the-test-suite">The test suite</a></h2>
+<p><code>test.yml</code> compiles one archive of the tests, from the <a href="developing.html#the-nightly-build">nightly
+build</a>, and splits it by <a href="design/testing.html#test-tiers">tier</a>. The
+table lists the main jobs. <a href="design/testing.html#test-tiers">Test tiers</a> describes the <code>jit</code>,
+<code>jit-eager</code>, <code>spec-oracle</code> and <code>pinning</code> jobs, and <a href="design/testing.html#the-bsf4oorexx-suite">The BSF4ooRexx
+suite</a> the <code>bsf4oorexx</code> job.</p>
+<div class="table-wrapper"><table><thead><tr><th>Job</th><th>Runs</th></tr></thead><tbody>
+<tr><td><code>build</code></td><td>compiles the test archive, checks the filter of the <code>standalone</code> profile, and compiles <code>rexx.h</code> and <code>oorexxapi.h</code> with clang as C and as C++ under <code>-Wall -Wextra -Werror -Wextern-c-compat</code></td></tr>
+<tr><td><code>shard</code>, six of them</td><td>the <code>standalone</code> profile over that archive</td></tr>
+<tr><td><code>upstream-tier</code></td><td>the complement, <code>--ignore-default-filter -E 'not default()'</code>, with the submodule and the oracle build</td></tr>
+<tr><td><code>upstream-interface</code></td><td>the <a href="generated-files.html">generated tables</a> and <code>include/</code> against the pinned sources</td></tr>
+<tr><td><code>doctest</code></td><td>the doc tests, and the Rust and C API documentation</td></tr>
+<tr><td><code>clippy</code></td><td>clippy on every target, and the build with <code>--cfg sendable_refs</code>, which fails where <a href="design/architecture.html#concurrency">the copy that interpreters start from</a> holds an <code>Rc</code></td></tr>
+<tr><td><code>msrv-standalone</code></td><td>every target's build, the <code>standalone</code> profile's unit tests (<code>--lib</code>) and the doc tests, on the toolchain that <code>rust-version</code> declares</td></tr>
+<tr><td><code>i686-check</code></td><td><code>cargo check</code> of every target for 32-bit x86</td></tr>
+<tr><td><code>i686</code></td><td>the <code>standalone</code> profile with Rust's i686 Linux toolchain as the host: on a pull request the unit tests and the native API and integration binaries its filter names, on <code>main</code> and by hand the whole profile; the ordinary suite retains the shipped non-JIT layout; a separate feature-on library test checks the 32-bit JIT fallback</td></tr>
+<tr><td><code>wasm</code></td><td>the specification's highlighter and <a href="developing.html#webassembly">the interpreter's module</a>, built for WebAssembly, linted and tried in Node, and <a href="design/tutorial.html">the tutorial</a> that uses both</td></tr>
+<tr><td><code>packaging</code></td><td><code>cargo publish --workspace --dry-run</code> and the <a href="releasing.html#crates">licence files of each package</a></td></tr>
+</tbody></table>
+</div>
+<h3 id="jobs-without-the-submodule"><a class="header" href="#jobs-without-the-submodule">Jobs without the submodule</a></h3>
+<p>A regular build and the regular tests must not read <code>third_party/</code>, and CI proves it by leaving the
+tree out. <code>build</code>, <code>shard</code>, <code>doctest</code>, <code>clippy</code> and <code>jit</code> run on a checkout with no submodule, no
+<code>third_party/</code> directory and no <code>build</code> link, and each asserts that before it starts.
+<code>msrv-standalone</code> and <code>i686</code> have no submodule either. A build script or a test that reads the tree
+therefore fails there.</p>
+<p>A cargo cache saved by a job that had the submodule could hide such a read. <code>build</code>, <code>doctest</code>,
+<code>clippy</code>, <code>jit</code> and <code>msrv-standalone</code> therefore keep caches that no job with the submodule saved,
+and <code>shard</code> keeps none. The tests that do read the tree are held out by the <code>default-filter</code> of the
+<code>standalone</code> profile in <code>.config/nextest.toml</code>. The <code>build</code> job checks every name in that filter
+against the test archive (<code>scripts/check_standalone_filter.rex</code>), so a renamed test cannot leave the
+filter unnoticed.</p>
+<p>The six Linux shards are planned by estimated test cost, not by count. The archive build uses
+the actual selected non-ignored standalone list and the compact historical costs in
+<code>ci/nextest-shard-costs.txt</code>; unknown tests receive the same small positive default. It checks
+each exact mask with nextest itself, then verifies that their effective lists are disjoint and
+cover the selected list. The root-only test step is unchanged.</p>
+<p>The Test Suite's APT setup action caches downloaded <code>.deb</code> files, not installed
+packages or indexes. Its key includes the distribution, runner image, architecture,
+package request and week; compatible earlier caches can seed a new one. The
+installer still updates APT's indexes normally and only reuses archives whose
+identity and SHA-256 match those indexes. A cache miss, unavailable cache, or
+obsolete package falls back to APT downloading that package.</p>
+<p>On Linux, a nextest setup script compiles the attached-thread extension once for the tests that
+use it. Each test still copies the extension to its own fixture directory. Plain <code>cargo test</code>
+compiles it as before; the setup uses the same compiler on <code>PATH</code>, including the i686 wrappers.</p>
+<p>On pull requests, <code>scripts/test-i686.sh</code> selects the Cargo test targets from the same package
+and binary names as its nextest execution filter. A future test in the named API packages is
+included automatically; a new tested example or benchmark in those packages asks for an explicit
+selection decision. Main and manual runs still build and run the full standalone selection.</p>
+<h3 id="tests-that-need-root"><a class="header" href="#tests-that-need-root">Tests that need root</a></h3>
+<p>Some tests give a file or a program to one user and run a program as another, which only root can
+do. They are in modules named <code>needs_root</code> of the package <code>correxxt</code> and marked ignored, so a run
+that does not ask for them reports them as skipped. Each one fails where it runs without root. The
+first <code>shard</code> job on Linux and the <code>standalone</code> job on macOS ask for those modules and run their
+test binaries with <code>sudo</code>, and the step fails where it finds no such test. A root test anywhere else
+fails <code>src/core/tests/ignored_tests.rs</code>, which knows every <a href="developing.html#rules-for-new-tests">reason to ignore a
+test</a>. To run the root tests on a machine that you can throw
+away, name <code>sudo</code> as the runner of your target, here for Linux on x86-64:</p>
+<pre><code class="language-sh">CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER='sudo env TMPDIR=/var/tmp' \
+    cargo nextest run --workspace --run-ignored only -E 'package(correxxt) &amp; test(/(^|::)needs_root::/)'
+</code></pre>
+<h2 id="the-gate"><a class="header" href="#the-gate">The gate</a></h2>
+<p><code>gate.yml</code> runs the workspace in <a href="developing.html#gate-mode">gate mode</a>, with <code>cargo test</code> in a debug
+build. A push cancels the run of the same branch, so collect fixes and push them together. A green
+<code>decide</code> job does not mean that the gate ran, because the job <code>workspace in gate mode</code> may have been
+skipped. The same workflow runs
+<a href="design/testing.html#the-ootest-suite-gate">the ooTest suite gate</a>. On a pull request that one runs
+only for a change to <code>gate.yml</code> or to what pins the ooRexx and ooTest trees, whatever the label.</p>
+<h2 id="macos"><a class="header" href="#macos">macOS</a></h2>
+<p><code>macos-nightly.yml</code> builds, lints and tests on macOS. A pull request takes no macOS runner unless
+it carries the label <code>macos</code>, changes that workflow, or changes what the release workflow builds
+from. The label runs the build and clippy, as for a change to code under a macOS <code>cfg</code>. A failure
+there shows on the pull request and does not block its merge. To run the tests on a branch too,
+start the workflow on it from the Actions tab.</p>
+<h2 id="loom-and-miri"><a class="header" href="#loom-and-miri">Loom and Miri</a></h2>
+<p><code>loom.yml</code> runs <a href="developing.html#threads">the thread models</a>. Its <code>loom</code> job runs those of the baton,
+the inbox and the timer. Its <code>miri</code> job runs the ones under Miri, with both borrow models.</p>
+<h2 id="licences"><a class="header" href="#licences">Licences</a></h2>
+<p><code>licenses.yml</code> keeps ooRexx's licence and source names out of the repository, and checks the
+licences of the dependencies. It has three jobs:</p>
+<ul>
+<li><code>scripts/check-licence-text.sh</code> fails when a tracked file names the ooRexx licence, apart from the
+files that the script lists.</li>
+<li><code>scripts/check-oorexx-citations.sh</code> fails when a tracked file cites an ooRexx source file by name.
+The script lists what it searches and the files it allows.</li>
+<li><code>cargo deny check licenses</code>, with and without the <code>correxxt/jit</code> feature, fails when a
+dependency's licence is not one that <code>deny.toml</code> allows. The job also writes the third-party
+notices of each release platform, which fails when a dependency's package holds no licence text.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="developing.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="generated-files.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="developing.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="generated-files.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr.min.js"></script>
+        <script src="mark.min.js"></script>
+        <script src="searcher.js"></script>
+
+        <script src="clipboard.min.js"></script>
+        <script src="highlight.js"></script>
+        <script src="book.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+    </div>
+    </body>
+</html>
