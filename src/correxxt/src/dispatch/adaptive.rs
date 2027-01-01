@@ -280,9 +280,18 @@ impl Interp {
         let behaviour = self.receiver_behaviour(receiver).ok()?;
         let (resolution, target) = self.lookup_memoized(behaviour, name, memo)?;
         // The outer guard excluded a security manager, so clearing this
-        // send cannot run a callback or alter the dispatch decision.
-        let seam::Clearance::Cleared(_) =
-            seam::clear(self, receiver, name, args, resolution.method).ok()?
+        // send cannot run a callback or alter the dispatch decision. Use the
+        // common send chokepoint; a checked send would change this scope to
+        // OfReceiver, and an answered send would decline the invocation.
+        let Ok((_, SuperScope::Known(None))) = self
+            .clear_send(
+                receiver,
+                name,
+                args,
+                resolution.method,
+                SuperScope::Known(None),
+            )
+            .ok()?
         else {
             return None;
         };
@@ -427,6 +436,61 @@ exit
         );
         assert_eq!(result.stdout, b"0 1\n17\n", "{result:?}");
         assert!(BRANCHES.with(Cell::get)[1].0 > 600);
+    }
+
+    /// A running activation keeps its previous manager. Enter a fresh
+    /// routine after installation, so removing the speculative security
+    /// guard would run the real METHOD checkpoint twice.
+    #[test]
+    fn a_hot_nested_protected_send_asks_an_installed_manager_once() {
+        let before = COMPOSED.with(Cell::get);
+        let result = crate::execute(
+            "/protected.rex",
+            br#"
+o = .probe~new
+do 1000
+  if o~wrap(1) \== 2 then exit 1
+end
+mgr = .audit~new
+.context~package~setSecurityManager(mgr)
+call managed o, mgr
+exit
+::routine managed
+  use arg o, mgr
+  say o~wrap(1) mgr~count
+  mgr~replacing = .true
+  say o~wrap(1) mgr~count
+::class probe
+::method wrap
+  use strict arg x
+  return self~inner(x)
+::method inner protected
+  use strict arg x
+  return x + 1
+::class audit
+::attribute count get
+::attribute replacing
+::method init
+  expose count replacing
+  count = 0
+  replacing = .false
+::method method
+  expose count replacing
+  use arg info
+  count += 1
+  if \replacing then return 0
+  info~result = 77
+  return 1
+::method unknown
+  return 0
+"#
+            .to_vec(),
+            false,
+            crate::Invocation::none(),
+        );
+        assert_eq!(result.exit_code, 0, "{result:?}");
+        assert_eq!(result.stdout, b"2 1\n77 2\n");
+        assert!(COMPOSED.with(Cell::get) - before > 700);
     }
 
     #[test]
