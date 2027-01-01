@@ -65,6 +65,18 @@ use syn::{Error, ItemFn, LitByteStr, Safety, parse_macro_input};
 /// fn borrowed(value: &str) {}
 /// # fn main() {}
 /// ```
+///
+/// An explicit ABI is not a Rust routine signature, even where its adapter
+/// could otherwise be generated.
+/// ```compile_fail
+/// #[correxxt_macros::routine]
+/// extern "C" fn plain() {}
+/// # fn main() -> Result<(), correxxt::session::Error> {
+/// # let mut rx = correxxt::session::Session::new()?;
+/// # plain::register(&mut rx);
+/// # Ok(())
+/// # }
+/// ```
 #[proc_macro_attribute]
 pub fn routine(attr: TokenStream, item: TokenStream) -> TokenStream {
     let native = !attr.is_empty();

@@ -9,7 +9,7 @@ use correxxt_core::ObjRef;
 
 use super::{Scalar, Session};
 use crate::Interp;
-use crate::error::Raised;
+use crate::error::{Failure, Raised};
 use crate::exits::Registered;
 
 pub use correxxt_api::routine::{Answer, Arguments, FromRexx, IntoRexx, RoutineError};
@@ -29,7 +29,7 @@ pub(crate) fn read(
     }
 }
 
-pub(crate) fn condition(error: RoutineError, name: &[u8]) -> Raised {
+pub(crate) fn into_failure(error: RoutineError, name: &[u8]) -> Failure {
     match error {
         RoutineError::Missing(position) => Raised::missing_native_argument(position),
         RoutineError::ExpectedString(position) => {
@@ -38,6 +38,7 @@ pub(crate) fn condition(error: RoutineError, name: &[u8]) -> Raised {
         RoutineError::TooMany(limit) => Raised::too_many_external_arguments(limit),
         RoutineError::Failed => Raised::routine_failed(name),
     }
+    .into()
 }
 
 pub(crate) type Adapter = dyn Fn(Arguments<'_>) -> Answer + Send + Sync;
