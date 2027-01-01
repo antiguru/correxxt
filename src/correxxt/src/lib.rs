@@ -3032,16 +3032,9 @@ impl Interp {
     /// other caller -- the unit tests throughout this crate, which is nearly
     /// all of them -- gets the value below.
     fn new() -> Box<Interp> {
-        let mut env: Vec<(Vec<u8>, Vec<u8>)> = {
-            std::env::vars_os()
-                .map(|(name, value)| {
-                    (
-                        name.as_encoded_bytes().to_vec(),
-                        value.as_encoded_bytes().to_vec(),
-                    )
-                })
-                .collect()
-        };
+        let mut env: Vec<_> = std::env::vars_os()
+            .map(|(name, value)| (name.into_encoded_bytes(), value.into_encoded_bytes()))
+            .collect();
         with_session_variable(&mut env);
         let hash_seed = hash_seed_of(&env, None);
         let hash_seed_named = names_hash_seed(&env);
