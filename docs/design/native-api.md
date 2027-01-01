@@ -1,9 +1,17 @@
 # The native API
 
-correxxt implements ooRexx's C API through the headers in `include/` of this repository, which
-declare the names of ooRexx's frozen public headers: an extension or embedder written for ooRexx
-recompiles without source changes. Extensions link nothing from the interpreter, since everything crosses through function
-tables handed in at call time, so an ooRexx-built extension `.so` also loads unchanged.
+A [C host](../embedding.md#the-sdk-example) links the interpreter libraries so it can
+start a Rexx program. An extension makes the opposite call across the same boundary.
+The interpreter hands it a table of functions when it calls a routine or method, so the
+extension can call back without linking the interpreter. This lets an extension built
+against ooRexx's public headers load unchanged.
+
+The [headers](../../include) declare the names in the frozen ooRexx interface.
+A host can recompile against them without source changes.
+The [C and C++ reference](https://antiguru.github.io/correxxt/capi/) describes the calls
+available to the host and the extension.
+The implementation has to keep the [layout of each interface](../compatibility.md#native-extensions)
+and the [lifetime of each handle](#handles-and-lifetimes) consistent across that boundary.
 
 ## The headers
 

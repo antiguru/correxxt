@@ -3,7 +3,8 @@
 //! The pages link as files of the repository, so that GitHub shows them. In
 //! the book, a link to another of its pages stays, one to a page of the
 //! specification leads to the specification published beside the book, and one
-//! to any other file leads to the file on GitHub.
+//! to any other file leads to the file on GitHub. Links to the API references,
+//! tutorial and playground select the same version as the book.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -127,20 +128,26 @@ pub fn render_doc(
     repository: &Path,
     version: &str,
 ) -> String {
+    let up = "../".repeat(here.components().count() + 1);
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     for link in doc_links(text) {
+        let (path, anchor) = split_anchor(&link.target);
         let Some(file) = link.file(here) else {
+            if let Some(target) = published(path, &up, version) {
+                out.push_str(text.get(copied..link.at.start).unwrap_or(""));
+                out.push_str(&target);
+                // Leave the fragment, including a playground program, verbatim.
+                copied = link.at.start + path.len();
+            }
             continue;
         };
         if (file.strip_prefix("docs")).is_ok_and(|page| pages.contains(page)) {
             continue;
         }
-        let (_, anchor) = split_anchor(&link.target);
         let page =
             (file.strip_prefix("spec/src").ok()).filter(|p| p.extension() == Some("md".as_ref()));
         let (mut target, anchor) = if let Some(page) = page {
-            let up = "../".repeat(here.components().count() + 1);
             let anchor = anchor.map(|a| match entry(page, a) {
                 Some(n) => deviation_anchor(n),
                 None => a.to_string(),
@@ -173,6 +180,25 @@ pub fn render_doc(
     }
     out.push_str(text.get(copied..).unwrap_or(""));
     out
+}
+
+/// The site's redirects and the files that travel with each tutorial (deploy-spec.yml).
+fn published(path: &str, up: &str, version: &str) -> Option<String> {
+    let section = path.strip_prefix("https://antiguru.github.io/correxxt/")?;
+    // Only the tutorial's index has a redirect. Link to main's files on GitHub.
+    if let Some(file) = section.strip_prefix("tutorial/main/")
+        && matches!(
+            file,
+            "correxxt.wasm" | "wasi.js" | "THIRD-PARTY-NOTICES.txt"
+        )
+    {
+        return Some(format!("{up}tutorial/{version}/{file}"));
+    }
+    match section {
+        "api/" | "capi/" | "tutorial/" => Some(format!("{up}{section}{version}/")),
+        "playground/" => Some(format!("{up}tutorial/{version}/playground.html")),
+        _ => None,
+    }
 }
 
 /// The Deviation whose entry `anchor` names on `page`: GitHub makes the anchor

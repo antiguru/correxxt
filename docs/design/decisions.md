@@ -226,7 +226,7 @@ page records why they are the way they are.
 
 ## Releases and stability
 
-Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promise to users.
+Ruled by the owner on 2026-12-03 (#1164). [Compatibility between releases](../compatibility.md) states the promise to users.
 
 * **The C API keeps ooRexx's promise and no other.** An extension built against an earlier
   release's headers runs on a later one; a bump of the pinned ooRexx may raise the interface

@@ -1,5 +1,12 @@
 # Performance
 
+Choose the measurement according to the question. To check whether a change makes
+correxxt do less work, count [instructions in two builds](#measuring-a-change-of-our-own)
+on the same input. To find out which interpreter finishes a job sooner, compare
+[elapsed time or cycles](#measuring-against-oorexx) on the same machine.
+In both cases, [check the results](../migration.md#compare-the-two-runs) before drawing a
+conclusion from the measurements.
+
 ## Measuring a change of our own
 
 Compare two builds of correxxt by **retired instructions**, not wall clock. Instruction counts

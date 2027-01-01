@@ -1,16 +1,32 @@
 # Testing
 
+A [comparison with ooRexx](../migration.md) can reveal a difference.
+The [specification](../../spec/src/introduction.md#authority) decides which result to expect.
+Choose a check that can distinguish the two results and run it against the original code.
+For setup and commands, see [Developing correxxt](../developing.md#checks).
+
+| Question | Check |
+| --- | --- |
+| Does one input expose the difference every time? | Add a program to the [differential corpus](#the-differential-corpus). |
+| Does the rule itself need a new example? | Run the [specification's examples](../developing.md#the-specifications-examples) on both interpreters. |
+| Can simpler operations compute the same value independently? | Compare the result with an [executable reference](reference-semantics.md) and an independent expectation. |
+| Does the failure depend on the order of activities? | Use [simulation](#simulation) and [shrink the failing trace](#shrinking-a-failing-simulation-trace). |
+| How much of ooRexx's suite agrees? | Read the [ooTest results](#the-ootest-suite-gate) and the exclusions in the [conformance summary](https://antiguru.github.io/correxxt/conformance/). |
+
 ## What correct means
 
-The language specification under `spec/` is normative. ooRexx is the differential instrument: a
-program's stdout, stderr and exit status on correxxt must match ooRexx's byte for byte, compared
-as separate streams. Every intended difference in what the specification fixes is a numbered
-Deviation in `spec/src/deviations.md`; such a difference with no Deviation is a defect on one side,
-settled in the specification before it is settled in code. A new Deviation needs the project
-owner's ruling. Each active Deviation has a check that catches drift: a spec rule ending
-`.deviation.N`, a model test or gate table it licenses, or a witness in `licensed_divergences.rs`,
-recorded in `corpus/deviations.tsv`. One that no test here can show is marked `untestable` in that
-table, and its entry says why (`every_active_deviation_is_checked` in `tests/spec.rs`).
+For specified behaviour, compare stdout, stderr and exit status separately against the pinned
+ooRexx. The goal is a byte-for-byte match except where a numbered
+[Deviation](../../spec/src/deviations.md) says otherwise. Settle a disagreement about the rule
+in the specification before changing the implementation. A new Deviation requires the project
+owner's ruling.
+
+Each active Deviation needs a check that detects a change in behaviour.
+The [inventory](../../corpus/deviations.tsv) records the check, which can be a rule ending in
+`.deviation.N`, a model test, a gate table or a witness in `licensed_divergences.rs`.
+If no test here can demonstrate the difference, mark the entry `untestable` and explain why.
+`every_active_deviation_is_checked` in [the specification tests](../../src/correxxt/tests/spec.rs)
+checks the inventory.
 
 A comparison checks only what the specification fixes. For an error that is the code and the
 subcode (`r[conv.error.name]`): the wording of a message (`r[conv.error.text]`) and the items of

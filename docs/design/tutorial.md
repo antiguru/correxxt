@@ -36,7 +36,7 @@ The page keeps the reader's programs and finished lessons in the browser's local
 ### The playground
 
 The playground has the workbench alone. Its address holds the program: `#program=`, and then the
-program in percent encoding, as in `playground/#program=say%20%22hi%22`. The address follows what
+program in percent encoding, as in [this greeting](https://antiguru.github.io/correxxt/playground/#program=name%20%3D%20%27Ada%27%0Asay%20%27Hello%2C%27%20name). The address follows what
 the reader types, so a reload or a bookmark brings the program back, and **Copy link** copies it.
 
 A program that a link brings waits for *Run*, under a line that says where it came from. A link

@@ -80,6 +80,11 @@ no other use for the channel, since a feature it uses either parses or does not)
 
 ## The directive
 
+This example needs a [nightly build](../developing.md#the-nightly-build).
+The directive enables Unicode literals throughout the file, including the line above it.
+The program prints the saxophone character, U+1F3B7.
+The stable build used by the playground rejects the directive.
+
 ```rexx
 say "1F3B7"U
 ::options experimental unicode_literals

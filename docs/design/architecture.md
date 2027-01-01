@@ -1,60 +1,54 @@
 # Architecture
 
-correxxt runs ooRexx programs. It keeps ooRexx's object model and replaces the execution model:
-a register IR run by a stackless driver, activities as continuations under a per-interpreter
-scheduler, and value representations a program cannot observe.
+Consider the [greeting routine](https://antiguru.github.io/correxxt/playground/#program=say%20greeting%28%27Ada%27%29%0A%0A%3A%3Aroutine%20greeting%20public%0A%20%20use%20arg%20name%0A%20%20return%20%27Hello%2C%27%20name)
+in the playground. Open **IR** to see the instructions for the caller and the routine.
+The parser turns each body into a syntax tree, and the compiler translates it into an
+intermediate representation (IR) that names the registers holding the values.
+The [IR view](#the-ir-view) shows which instructions belong to each Rexx clause.
 
-## Crates
+When the caller evaluates `greeting('Ada')`, the driver saves where the result belongs and
+starts a frame for the routine. `RETURN` puts the greeting in a register in the caller's
+frame. The driver resumes the caller, which [writes the result](#streams-and-platform)
+with `SAY`. Keeping these frames in the [activity](#concurrency) lets the same driver
+run a chain of Rexx calls without adding a Rust stack frame for each call.
 
-All under `src/`, each in a directory named for the crate without its
-`correxxt-` prefix (`correxxt` itself is in `src/correxxt/`).
-
-| crate | role |
-|---|---|
-| `correxxt-forks` | locks, once-made values and threads that a fork of the host leaves usable |
-| `correxxt-num` | decimal arithmetic under `NUMERIC DIGITS`, `FUZZ` and `FORM` |
-| `correxxt-core` | object handles, the arena heap and collector, behaviours, register frame arenas |
-| `correxxt-held` | the derive of `HeldBytes`, the bytes a heap object holds outside its slot, from a rule on each field |
-| `correxxt-parse` | source retention, scanner, clause splitter, grammar; produces the AST |
-| `correxxt-classes` | the class and method-dictionary model, and the native class table |
-| `correxxt-lib` | correxxt's own Rexx-written class library (`rexx/`), embedded at build time as one program |
-| `correxxt-inventory` | tables derived mechanically from the ooRexx tree (builtins, error messages) |
-| `correxxt` | the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the `rexx`, `rexxc` and `rexx-ir` binaries |
-| `correxxt-api` | the C ABI boundary: context interface tables, value conversion, library loading |
-| `correxxt-rxapi` | the API service: queues, registries, macrospace; the `rxapi`, `rxqueue` and `rxsubcom` binaries |
-| `correxxt-capi` | `librexx.so.4` (`librexx.4.dylib` on macOS): the C entry points, and owner of the API's client state |
-| `correxxt-capi-rxapi` | `librexxapi.so.4` (`librexxapi.4.dylib` on macOS): the classic API names, forwarding to `librexx` |
-| `correxxt-browser` | the `rexx` command as a WebAssembly module, for a page that runs programs ([WebAssembly](#webassembly)) |
-| `correxxt-oracle` | runs a program under an interpreter and captures stdout, stderr and exit status separately |
-| `correxxt-extract` | lifts ooTest test methods into standalone programs |
-| `correxxt-bench` | the benchmark harness and suite tools |
-| `correxxt-spec` | parser and checker for the language specification under `spec/` |
+The [object model](#values-and-the-object-model) constrains what the compiler can do with
+those registers. For example, it can store a small integer directly in a handle, but a
+program can still send that value a message. The interpreter has to preserve the behaviour
+the program can observe, including any side effects of a method call. The
+[crate list](#crates) locates the code responsible for each step.
 
 ## Parsing
 
-A hand-written scanner turns retained source bytes into tokens, a clause splitter cuts them at
-`;`, line ends and continuations, and a hand-written parser builds the AST, with a stack of open
-blocks for the instructions and operator precedence for the expressions. Neither recurses, so the
-nesting of a program costs no native stack.
-Keyword-ness is decided by position, never by the scanner, because Rexx has no reserved words.
-Blanks are significant (`f(x)` is a call, `f (x)` is abuttal), so the scanner reports them. The AST
-is plain owned Rust data, not heap objects: nothing in the language or the C API exposes code
-below Method, Routine and Package, and source is exposed only as text. Each code body keeps its
-expressions in one arena of nodes in post-order, so the nodes of a subtree are a contiguous range
-and every pass over an expression is a loop over that range (`docs/design/expressions.md`). The
-parser has its own nesting limit, past which it raises 11.1.
+The scanner reads source bytes and reports tokens, including blanks. A blank can change
+the parse of an expression, as in `f(x)` and `f (x)`. The first calls a function and the
+second concatenates values with a blank. The parser also decides from the position of a
+word whether it acts as a keyword, since Rexx has no reserved words.
+
+The clause splitter finds clause boundaries at semicolons and line ends, accounting for
+continuations. The parser builds an abstract syntax tree (AST) with a stack of open blocks
+for instructions and operator precedence for expressions. These passes work iteratively,
+so nesting does not consume a native stack frame per level. The parser enforces its own
+[nesting limit](../../spec/src/expressions/index.md#nesting) and raises `11.1` beyond it.
+
+The AST consists of ordinary Rust data. Neither the language nor the C API exposes code
+below Method, Routine and Package, and programs see source only as text.
+Each body stores its [expressions](expressions.md) in a single arena in post-order.
+The nodes of a subtree occupy a contiguous range, so a pass can walk the range in a loop.
 
 ## The IR and executor
 
-There is one engine. A code body compiles lazily, on first entry, into a `Chunk`: an immutable
-stream of 16-byte `Op`s over a register file. Chunks are cached keyed by body and by the trace
-setting they were compiled under; a change of trace setting recompiles. Every instruction compiles
-unless it passes an index width of the compiled form, which raises `SYNTAX 5`: a width of the body
-(its ops, instructions, constants, or arithmetic or send sites) when the body is entered, a
-width of one clause (the registers live at once, the arguments of one call, the entries of one
-`PARSE` template) when that clause runs (`expressions.md`, "Where Error 5 is raised"). The one
-loud refusal left is a compiler defect: an op naming a register outside its chunk, or a body
-shape the parser never builds and the image decoder refuses.
+The first time the interpreter enters a body, it compiles the body into a `Chunk`.
+Each chunk holds an immutable stream of 16-byte operations (`Op`s) over a register file.
+The interpreter caches chunks by body and trace setting.
+A change to the trace setting causes the interpreter to recompile the body.
+
+The compiled form uses fixed-width indices. If the body's operations, instructions,
+constants, arithmetic sites or send sites exceed those widths, the interpreter raises
+`SYNTAX 5` on entry. If a clause needs too many live registers, arguments to one call or
+entries in one `PARSE` template, the interpreter [raises the error when the clause runs](expressions.md#where-error-5-is-raised).
+An operation that names a register outside its chunk indicates a compiler defect, as does
+a body shape that the parser never produces and the image decoder rejects.
 
 * **Variables.** A per-body plan maps each upcased name to a slot, built by one walk of the body
   and cached on the interpreter. Retained parses can share immutable plan shapes and validated
@@ -380,7 +374,7 @@ preemptions among the first k contended steps), `uniform:p`, and `pct:d`; each k
 floor. Knobs include `gc=q`, `halt@K`, `fail=wait:K` and `hash=SEED`, which a `REXX_HASH_SEED`
 override records so that a trace replays under the same hash seed, and `ordinal=N`, the ordinal
 of the handle key a recording held when another simulated interpreter of its seed held ordinal
-0's (see `native-api.md`), so that a replay makes the same key and hands native code the handles
+0's (see [The native API](native-api.md)), so that a replay makes the same key and hands native code the handles
 its recording did; a replay whose key a running simulated interpreter holds is refused. The scheduler checks its own
 invariants at every switch. Record decisions with `sim:SEED,trace=FILE` and replay them with
 `sim:replay=FILE`. The [trace shrinker](testing.md#shrinking-a-failing-simulation-trace) removes
@@ -532,8 +526,7 @@ held at its bound, as follows:
   are the target's widths: an argument outside one is 88.907 naming that range, and a reader
   such as `ObjectToWholeNumber` refuses a value its type cannot hold.
 * An `ObjRef` is 64 bits, wider than a native handle: the handle encoding, a per-interpreter
-  numbering of the references an address cannot carry, is in `native-api.md`, Handles and
-  lifetimes.
+  numbering of the references an address cannot carry, is in [Handles and lifetimes](native-api.md#handles-and-lifetimes).
 * A `REXX_HEAP_LIMIT` past `usize::MAX` is refused as a value the host cannot address
   (`r[env.invocation.heap-limit]`), so the largest limit is just under 4 GiB.
 * The interpreter thread's stack is 192 MiB and a pool thread's 64 MiB, as on a 64-bit target, so
@@ -542,9 +535,34 @@ held at its bound, as follows:
   `Class~methods` and the other orders that follow a name map's come out the same.
 * `PARSE VERSION` names the width, `32-bit`, as `.RexxInfo~architecture` does.
 
-The `i686` CI job runs the `standalone` profile on a 32-bit build (`docs/ci.md`,
-The test suite). A test that pins a 64-bit layout, range or resource bound is compiled for 64-bit targets
+The `i686` CI job runs the `standalone` profile on a 32-bit build ([CI](../ci.md#the-test-suite)). A test that pins a 64-bit layout, range or resource bound is compiled for 64-bit targets
 only, with the reason beside its `cfg`.
+
+## Crates
+
+All under `src/`, each in a directory named for the crate without its
+`correxxt-` prefix (`correxxt` itself is in `src/correxxt/`).
+
+| crate | role |
+|---|---|
+| `correxxt-forks` | locks, once-made values and threads that a fork of the host leaves usable |
+| `correxxt-num` | decimal arithmetic under `NUMERIC DIGITS`, `FUZZ` and `FORM` |
+| `correxxt-core` | object handles, the arena heap and collector, behaviours, register frame arenas |
+| `correxxt-held` | the derive of `HeldBytes`, the bytes a heap object holds outside its slot, from a rule on each field |
+| `correxxt-parse` | source retention, scanner, clause splitter, grammar; produces the AST |
+| `correxxt-classes` | the class and method-dictionary model, and the native class table |
+| `correxxt-lib` | correxxt's own Rexx-written class library (`rexx/`), embedded at build time as one program |
+| `correxxt-inventory` | tables derived mechanically from the ooRexx tree (builtins, error messages) |
+| `correxxt` | the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the `rexx`, `rexxc` and `rexx-ir` binaries |
+| `correxxt-api` | the C ABI boundary: context interface tables, value conversion, library loading |
+| `correxxt-rxapi` | the API service: queues, registries, macrospace; the `rxapi`, `rxqueue` and `rxsubcom` binaries |
+| `correxxt-capi` | `librexx.so.4` (`librexx.4.dylib` on macOS): the C entry points, and owner of the API's client state |
+| `correxxt-capi-rxapi` | `librexxapi.so.4` (`librexxapi.4.dylib` on macOS): the classic API names, forwarding to `librexx` |
+| `correxxt-browser` | the `rexx` command as a WebAssembly module, for a page that runs programs ([WebAssembly](#webassembly)) |
+| `correxxt-oracle` | runs a program under an interpreter and captures stdout, stderr and exit status separately |
+| `correxxt-extract` | lifts ooTest test methods into standalone programs |
+| `correxxt-bench` | the benchmark harness and suite tools |
+| `correxxt-spec` | parser and checker for the language specification under `spec/` |
 
 ## Standing decisions
 

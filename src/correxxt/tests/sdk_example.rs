@@ -18,7 +18,7 @@ fn block<'a>(text: &'a str, heading: &str, language: &str) -> &'a str {
 
 #[test]
 fn the_user_guide_shows_the_sdk_example_as_it_is_built() {
-    let guide = std::fs::read_to_string(docs().join("user-guide.md")).expect("the user guide");
+    let guide = std::fs::read_to_string(docs().join("embedding.md")).expect("the embedding guide");
     let host_c = std::fs::read_to_string(docs().join("sdk/host.c")).expect("host.c");
     let code: String = host_c
         .lines()

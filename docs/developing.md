@@ -1,24 +1,42 @@
 # Developing correxxt
 
-This page takes you from a fresh clone to a change that is ready for review. The table below names
-the section or page that answers each question. The language specification is in `spec/`, and the
-design notes are in `docs/design/`. [`docs/design/decisions.md`](design/decisions.md) holds the
-standing decisions and the reasons for them; read it before you propose to change one. Whatever you
-work on, read the [clean-room rule](#clean-room-rule) before you write any code.
+Start with a program that shows the behaviour you want to change.
+The [language specification](../spec/src/introduction.md) defines what the program should do.
+A run on the pinned ooRexx gives you [evidence about that rule](#what-correct-means).
+Read the [clean-room rule](#clean-room-rule) before investigating and the
+[design decisions](design/decisions.md) before proposing a change to one of them.
 
-| You want to | Read |
-|---|---|
-| build correxxt and run its tests | [Setup](#setup) |
-| run correxxt beside ooRexx | [Running ooRexx and correxxt](#running-oorexx-and-correxxt) |
-| run one test, or find what else to run for your change | [Checks](#checks) |
-| know which behaviour is right | [What correct means](#what-correct-means) |
-| know what you may read, copy and name | [Clean-room rule](#clean-room-rule) |
-| write code in the project's style | [Code conventions](#code-conventions) |
-| find out what a CI job does and when it runs | [CI](ci.md) |
-| change an error message, a built-in class, a C header or a derived table | [Generated files](generated-files.md) |
-| move to a newer ooRexx, ooTest or oodocs | [Updating the ooRexx pin](updating-oorexx.md) |
-| make a release | [Releasing](releasing.md) |
-| learn how the tests and gates work | [Testing](design/testing.md) |
+## Trace a difference to a test
+
+Suppose the [two-file greeting](running.md#a-program-in-two-files) calls the wrong routine.
+Put a copy of `greet.rex` beside `main.rex` and another in the working directory.
+Give each copy a different greeting so the output identifies the file that ran.
+The [search rule](../spec/src/environment/search.md#the-places) says the file beside the
+caller wins over one in the working directory. The
+[package tests](../src/correxxt/tests/package_requires.rs) exercise that choice by putting
+a different file in each directory and checking which answer both interpreters give.
+
+After [setting up ooRexx](#add-oorexx), run the test under the [memory cap](#memory-cap).
+The command below selects the test by name. Check that the runner reports one test.
+If the case you found needs a new test, run it before and after the fix and verify that it
+fails for the reason you expected on the old code.
+
+```sh
+cargo nextest run -p correxxt --test package_requires --profile ci \
+  -E 'test(the_earliest_route_wins_when_every_one_of_them_holds_a_copy)'
+```
+
+## Choose the checks
+
+| Task | Start here |
+| --- | --- |
+| Make a first change without an ooRexx build | [Regular tests](#run-the-regular-tests) and [code conventions](#code-conventions) |
+| Reproduce a report | [Compare the two interpreters](#compare-the-two) and [choose a test](design/testing.md) |
+| Locate the implementation | [Follow a program through the interpreter](design/architecture.md) or [look up a crate](design/architecture.md#crates) |
+| Check an optimisation | [Measure the change](design/performance.md) |
+| Edit this book | [Build and check the documentation](#check-the-documentation) |
+| Prepare a pull request | [Required checks](#for-every-pull-request), [additional checks](#what-else-to-run-for-your-change) and [CI jobs](ci.md) |
+| Maintain the distribution | [Generated files](generated-files.md), [upstream revisions](updating-oorexx.md) and [releases](releasing.md) |
 
 ## Setup
 
@@ -347,6 +365,35 @@ tree, a host's limits or a pointer width from hiding a failure:
   rather than sizing one request to cross.
 * A table of inputs and expected outputs is a datadriven file, not cases written out in Rust: a new
   case is a few lines of data, and a rewrite switch re-records the expectations.
+
+## Check the documentation
+
+The site publishes this guide and the specification as two mdBook books.
+Add each new page to `docs/SUMMARY.md` once and use relative links to
+repository files. The preprocessor sends links to the specification to the matching version
+of that book and other repository links to GitHub. For the API references, tutorial and
+playground, use the site's unversioned URLs in Markdown so they work on GitHub.
+For the tutorial's interpreter, WASI helper and notices, use URLs under `tutorial/main/`.
+The published guide turns them into relative links to the same version as the guide.
+
+Install mdBook 0.4.40 and run these commands from the repository root under the
+[memory cap](#memory-cap).
+
+```sh
+cargo test --locked -p correxxt-spec --test docs
+cargo test --locked -p correxxt --test sdk_example
+cargo build --locked -p correxxt-spec --bin mdbook-rexx-spec --bin mdbook-repo-docs
+export PATH="$PWD/target/debug:$PATH"
+mdbook build spec -d "$PWD/target/site/spec/main"
+mdbook build docs -d "$PWD/target/site/docs/main"
+```
+
+Open `target/site/docs/main/index.html` and follow the links you changed.
+The first test checks the chapter list, files and headings.
+The second checks the [native host example](embedding.md#the-sdk-example) against the
+files the release workflow builds. For a runnable Rexx example, use **Copy link** in the
+[playground](https://antiguru.github.io/correxxt/playground/) and check that the link opens
+the program you show.
 
 ## What correct means
 

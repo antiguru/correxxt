@@ -1,11 +1,16 @@
 # The API service
 
-External data queues, the macrospace, and the function, subcommand and exit registries live in a
-per-user service process, `rxapi`, written in Rust (`src/rxapi`). It does not speak
-ooRexx's protocol, and an correxxt client never talks to ooRexx's daemon or the reverse.
+Two programs that share a named queue can run in separate processes.
+A per-user service called [`rxapi`](../../src/rxapi) holds their queues, the macrospace
+and the function, subcommand and exit registries.
+The service uses its own protocol, so ooRexx and correxxt clients each contact their own daemon.
+For a program that cannot see another program's queue, check the
+[service directory](../runtime.md#shared-queues-and-registrations) first.
 
-Return codes below are the `rexxapidefs.h` values. Names of queues, macros, registrations and
-libraries compare caselessly (ASCII folding) and keep the spelling first supplied.
+The service compares queue, macro, registration and library names without regard to ASCII
+case. It keeps the spelling supplied first. For example, a second spelling of a queue's name
+refers to the existing queue. The return codes below come from
+[`rexxapidefs.h`](../../include/rexxapidefs.h).
 
 ## Queues
 
