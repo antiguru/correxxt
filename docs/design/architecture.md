@@ -1,60 +1,83 @@
 # Architecture
 
-correxxt runs ooRexx programs. It keeps ooRexx's object model and replaces the execution model:
-a register IR run by a stackless driver, activities as continuations under a per-interpreter
-scheduler, and value representations a program cannot observe.
+Consider the [greeting routine](https://antiguru.github.io/correxxt/playground/#program=say%20greeting%28%27Ada%27%29%0A%0A%3A%3Aroutine%20greeting%20public%0A%20%20use%20arg%20name%0A%20%20return%20%27Hello%2C%27%20name)
+in the playground. Open **IR** to see the instructions for the caller and the routine.
+The parser turns each body into a syntax tree, and the compiler translates it into an
+intermediate representation (IR) that names the registers holding the values.
+The [IR view](#the-ir-view) shows which instructions belong to each Rexx clause.
 
-## Crates
+When the caller evaluates `greeting('Ada')`, the driver saves where the result belongs and
+starts a frame for the routine. `RETURN` puts the greeting in a register in the caller's
+frame. The driver resumes the caller, which [writes the result](#streams-and-platform)
+with `SAY`. Keeping these frames in the [activity](#concurrency) lets the same driver
+run a chain of Rexx calls without adding a Rust stack frame for each call.
 
-All under `src/`, each in a directory named for the crate without its
-`correxxt-` prefix (`correxxt` itself is in `src/correxxt/`).
+The [object model](#values-and-the-object-model) constrains what the compiler can do with
+those registers. For example, it can store a small integer directly in a handle, but a
+program can still send that value a message. The interpreter has to preserve the behaviour
+the program can observe, including any side effects of a method call. The
+[crate list](#crates) locates the code responsible for each step.
 
-| crate | role |
-|---|---|
-| `correxxt-forks` | locks, once-made values and threads that a fork of the host leaves usable |
-| `correxxt-num` | decimal arithmetic under `NUMERIC DIGITS`, `FUZZ` and `FORM` |
-| `correxxt-core` | object handles, the arena heap and collector, behaviours, register frame arenas |
-| `correxxt-held` | the derive of `HeldBytes`, the bytes a heap object holds outside its slot, from a rule on each field |
-| `correxxt-parse` | source retention, scanner, clause splitter, grammar; produces the AST |
-| `correxxt-classes` | the class and method-dictionary model, and the native class table |
-| `correxxt-lib` | correxxt's own Rexx-written class library (`rexx/`), embedded at build time as one program |
-| `correxxt-inventory` | tables derived mechanically from the ooRexx tree (builtins, error messages) |
-| `correxxt` | the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the `rexx`, `rexxc` and `rexx-ir` binaries |
-| `correxxt-api` | the C ABI boundary: context interface tables, value conversion, library loading |
-| `correxxt-rxapi` | the API service: queues, registries, macrospace; the `rxapi`, `rxqueue` and `rxsubcom` binaries |
-| `correxxt-capi` | `librexx.so.4` (`librexx.4.dylib` on macOS): the C entry points, and owner of the API's client state |
-| `correxxt-capi-rxapi` | `librexxapi.so.4` (`librexxapi.4.dylib` on macOS): the classic API names, forwarding to `librexx` |
-| `correxxt-browser` | the `rexx` command as a WebAssembly module, for a page that runs programs ([WebAssembly](#webassembly)) |
-| `correxxt-oracle` | runs a program under an interpreter and captures stdout, stderr and exit status separately |
-| `correxxt-extract` | lifts ooTest test methods into standalone programs |
-| `correxxt-bench` | the benchmark harness and suite tools |
-| `correxxt-spec` | parser and checker for the language specification under `spec/` |
+## Standing decisions
+
+These decisions govern changes to correxxt. The [language specification](../../spec/src/introduction.md#authority)
+defines what a Rexx program can observe. The numbered decisions below also constrain how
+correxxt implements that behaviour and how contributors check a change. If a change requires
+reversing a decision, [ask the project owner for a ruling](decisions.md) before proceeding.
+
+* **Execution** — [D10 Scanner and parser](#d10-scanner-and-parser), [D13 Syntax trees](#d13-syntax-trees),
+  [D-U4 Register frames](#d-u4-register-frames) and [D-U5 Generated code](#d-u5-generated-code).
+* **Values** — [D1 Heap references](#d1-heap-references), [D14 Byte strings](#d14-byte-strings),
+  [D4 Decimal arithmetic](#d4-decimal-arithmetic) and [D15 Value semantics](#d15-value-semantics).
+* **Interpreter state** — [D2 Startup](#d2-startup), [D3 Interpreter isolation](#d3-interpreter-isolation),
+  [D-U2 Thread transfers](#d-u2-thread-transfers) and [D-U3 Interrupts](#d-u3-interrupts).
+* **Host interfaces** — [D6 Platform calls](#d6-platform-calls), [D12 Security checks](#d12-security-checks),
+  [D11 RexxUtil](extensions.md#d11-rexxutil), [D5 Native handles](native-api.md#d5-native-handles)
+  and [D7 Shared services](rxapi.md#d7-shared-services).
+* **Unsafe code** — [D-U1 Approval and review](../developing.md#d-u1-unsafe-code),
+  [D-U6 Pointer strings](decisions.md#d-u6-pointer-strings) and [D-U7 SysCrypt](decisions.md#d-u7-syscrypt).
+* **Verification** — [D8 Conformance](testing.md#d8-conformance) and
+  [D9 Performance regressions](performance.md#d9-performance-regressions).
 
 ## Parsing
 
-A hand-written scanner turns retained source bytes into tokens, a clause splitter cuts them at
-`;`, line ends and continuations, and a hand-written parser builds the AST, with a stack of open
-blocks for the instructions and operator precedence for the expressions. Neither recurses, so the
-nesting of a program costs no native stack.
-Keyword-ness is decided by position, never by the scanner, because Rexx has no reserved words.
-Blanks are significant (`f(x)` is a call, `f (x)` is abuttal), so the scanner reports them. The AST
-is plain owned Rust data, not heap objects: nothing in the language or the C API exposes code
-below Method, Routine and Package, and source is exposed only as text. Each code body keeps its
-expressions in one arena of nodes in post-order, so the nodes of a subtree are a contiguous range
-and every pass over an expression is a loop over that range (`docs/design/expressions.md`). The
-parser has its own nesting limit, past which it raises 11.1.
+### D10. Scanner and parser
+
+The hand-written scanner must preserve blanks wherever they can affect the parse.
+For example, `f(x)` calls a function, while `f (x)` joins two values with a blank.
+Rexx has no reserved words, so the parser must decide from a word's position whether
+it acts as a keyword. The clause splitter must account for continuations when it looks
+for clause boundaries at semicolons and line ends.
+
+The hand-written parser must handle nesting without consuming a native stack frame per
+level. It keeps a stack of open instruction blocks and uses
+[operator precedence](../../spec/src/expressions/index.md#precedence) for expressions.
+A long chain of additions at one level must not count as deeper nesting.
+The parser raises error `11.1` when the program exceeds the
+[nesting limit](../../spec/src/expressions/index.md#nesting).
+
+### D13. Syntax trees
+
+The parser must build the abstract syntax tree (AST) from owned Rust data outside the
+Rexx heap. Programs can inspect source text, methods, routines and packages, but the
+language and the native API give them no handles to individual syntax nodes.
+The collector therefore need not trace the syntax tree. Each body stores its
+[expressions](expressions.md) in a single arena in post-order, so a pass can walk the
+contiguous range of a subtree in a loop.
 
 ## The IR and executor
 
-There is one engine. A code body compiles lazily, on first entry, into a `Chunk`: an immutable
-stream of 16-byte `Op`s over a register file. Chunks are cached keyed by body and by the trace
-setting they were compiled under; a change of trace setting recompiles. Every instruction compiles
-unless it passes an index width of the compiled form, which raises `SYNTAX 5`: a width of the body
-(its ops, instructions, constants, or arithmetic or send sites) when the body is entered, a
-width of one clause (the registers live at once, the arguments of one call, the entries of one
-`PARSE` template) when that clause runs (`expressions.md`, "Where Error 5 is raised"). The one
-loud refusal left is a compiler defect: an op naming a register outside its chunk, or a body
-shape the parser never builds and the image decoder refuses.
+The first time the interpreter enters a body, it compiles the body into a `Chunk`.
+Each chunk holds an immutable stream of 16-byte operations (`Op`s) over a register file.
+The interpreter caches chunks by body and trace setting.
+A change to the trace setting causes the interpreter to recompile the body.
+
+The compiled form uses fixed-width indices. If the body's operations, instructions,
+constants, arithmetic sites or send sites exceed those widths, the interpreter raises
+`SYNTAX 5` on entry. If a clause needs too many live registers, arguments to one call or
+entries in one `PARSE` template, the interpreter [raises the error when the clause runs](expressions.md#where-error-5-is-raised).
+An operation that names a register outside its chunk indicates a compiler defect, as does
+a body shape that the parser never produces and the image decoder rejects.
 
 * **Variables.** A per-body plan maps each upcased name to a slot, built by one walk of the body
   and cached on the interpreter. Retained parses can share immutable plan shapes and validated
@@ -102,33 +125,91 @@ shape the parser never builds and the image decoder refuses.
   has a `:scope`. `USE ARG` holds the argument (or
   computes its default) and assigns a message-term target with the same ops.
 
+### D-U4. Register frames
+
+Each activity must own its [frame arena](../../src/core/src/frame.rs) while it runs or
+waits. A call pushes a frame and a return releases it in reverse order within that
+activity. Another activity can run between the two, so a single stack shared by both
+would let one activity pop the other's frame. The scheduler may reuse an arena after
+the activity has finished and released its frames.
+
+### D-U5. Generated code
+
+The optional JIT must confine its unsafe interface to [`jit.rs`](../../src/correxxt/src/jit.rs).
+Generated code may access the `layout::Native` block, the current register frame and the
+window of variable slots directly. It must use offsets derived from the Rust types and
+stay within the bounds of the frame and window. Access to the rest of the interpreter
+goes through the host helpers.
+
+A helper can run Rexx code that changes the frame or the slot window. The helper must
+make the interpreter's state current before that call and refresh the block and window
+before generated code resumes. A helper may omit this work only for state it can prove
+remains current. The safety argument in `jit.rs` must account for each such exception.
+
 ## Values and the object model
 
-A handle (`ObjRef`) is 64 bits with a 2-bit tag: a heap slot with a 30-bit generation, a small
-integer, `.nil`, or a string of up to 7 bytes held inline. The heap is a vector of slots; a freed
-slot's generation moves on, so a stale handle misses instead of naming a new object. A byte beside
-each slot says whether its object can reach others and whether it owns memory of its own, so that a
-collection marks and sweeps most strings without reading them; the slot of a string swept this way
-keeps its generation until it is used again, and `Heap::peek` is the lookup that a handle nothing
-kept alive goes through. Collection is
-mark-and-sweep, triggered at allocation by slot count and by bytes allocated; every allocation is a
-potential collection point, and values in flight are held in rooted registers or temps. A Rust local
-or a Rust collection is not a root: an object held only there is swept by the next allocation, so a
-freshly allocated object is rooted before anything else allocates. Tracing is one exhaustive match
-over the `Body` enum.
+### D1. Heap references
 
-**Representation is never observable.** Every value behaves as an object of its class: identity,
-`objectName`, object variables, methods, `copy`, collection. Inline strings, small integers and any
-fast path that assumes a plain kind are optimisations, and each must be able to become a full
-object the moment a program asks something only an object can answer. A difference only the
-representation explains is a defect unless a Deviation licenses it. The licensed rule: plain
-String values (numbers, `.true` and `.false` included) are value-based. Whether two equal ones are
-one object is unspecified, they carry no per-object state (`objectName=` refuses), and the
-`identityHash` of a held value is stable. Subclass and enhanced strings are full objects.
+A heap reference must identify both a slot and its generation. Reusing a slot must never
+make an old reference name its new occupant. The 64-bit `ObjRef` uses a two-bit tag to
+distinguish a heap reference with a 30-bit generation from a small integer, `.nil` or a
+string of up to seven bytes. [Native handles](native-api.md#d5-native-handles) encode
+these references for the host.
 
-* **Numbers.** A string is bytes, never UTF-8 text; every index and length is a byte offset. A
-  number's rendering is fixed when it is created, under the `DIGITS` and `FORM` then in force. Text
-  values cache their parse; the cache is exact and rounding belongs to each operation.
+Every allocation can trigger a collection. Code that needs an object across an allocation
+must keep it reachable from a root, such as a register or a temporary in the current frame.
+A Rust local holding an `ObjRef` gives the collector no way to find the object.
+When adding a [`Body` variant](../../src/core/src/body.rs), account for every reference
+it holds in the collector's exhaustive match, including references in nested structures.
+
+The [heap](../../src/core/src/heap.rs) triggers a mark-and-sweep collection by slot count
+and by bytes allocated. A byte beside each slot records whether the object can reach
+others and whether it owns additional storage. This lets the collector skip reading
+most strings. A string swept this way keeps its generation until the slot is reused,
+so `Heap::peek` must also check whether the slot is live.
+
+### D14. Byte strings
+
+A Rexx string must preserve arbitrary bytes. For example, `'FFFE'x` is a valid two-byte
+string even though those bytes do not encode valid UTF-8. String lengths and positions
+count bytes. An operation that interprets a character encoding must do so explicitly
+and leave the byte semantics of other [string operations](../../spec/src/classes/string.md)
+intact.
+
+### D4. Decimal arithmetic
+
+Use [`correxxt-num`](../../src/num) for Rexx decimal arithmetic.
+A cached parse of a string must retain the exact number, since the same string can take
+part in operations at different precisions. Each operation must apply the
+[arithmetic rules](../../spec/src/numbers/arithmetic.md) under the numeric settings in
+force when it runs. Formatting the result must preserve those settings as D15 requires.
+
+### D15. Value semantics
+
+An optimisation must preserve the behaviour of the receiver's class, including method
+dispatch, object variables, copying and identity. Plain strings, including numbers,
+`.true` and `.false`, have [value semantics](../../spec/src/deviations.md#36-strings-and-numbers-are-value-based).
+Equal values need not share an identity, but a held value's `identityHash` must stay
+stable. Plain strings refuse `objectName=`, while enhanced strings and instances of
+String subclasses retain their full object behaviour.
+
+A text value must retain its bytes even after the interpreter parses it as a number.
+A numeric result must retain the spelling determined by `NUMERIC DIGITS` and
+`NUMERIC FORM` when the operation produced it, even if the interpreter delays formatting.
+[Run this example in the playground](https://antiguru.github.io/correxxt/playground/#program=numeric%20digits%209%0Ax%20%3D%201e10%20%2B%200%0Anumeric%20digits%2020%0Asay%20x%0Asay%201e10%20%2B%200).
+The first `SAY` prints `1E+10` and the second prints `10000000000`, although both run
+at the same precision.
+
+```rexx
+numeric digits 9
+x = 1e10 + 0
+numeric digits 20
+say x
+say 1e10 + 0
+```
+
+### Object behaviour
+
 * **Stems** are objects with a default and a tail map; a dropped tail is a tombstone, not an absent
   key. `stem. = x` and `DROP stem.` replace the object; a tail assignment mutates it. Iteration
   order over a stem's tails is unspecified (a Deviation).
@@ -136,16 +217,15 @@ one object is unspecified, they carry no per-object state (`objectName=` refuses
   `PRIVATE`, `PACKAGE` and `PROTECTED` checks, and the restricted check on `run`, `setMethod` and
   `unsetMethod`. Strings answer messages through the required-string protocol where the language
   asks for a string.
-* **Instances** dispatch against the behaviour their class held at construction. `~define`,
-  `~defineMethods` and `~delete` give the class a new behaviour, so existing instances keep the
-  old one; `~inherit` and `~uninherit` change the behaviour in place, so existing instances see it.
+* **Instances** must see [later changes to their class](../../spec/src/deviations.md#110-instances-follow-every-change-to-their-class),
+  including changes through `define`, `defineMethods`, `delete`, `inherit` and `uninherit`.
+  A cached lookup must respect changes to superclasses and mixins too.
 * **Class lifetime.** Built-in classes are immortal. Every other class, and every package, method,
   routine and compiled program, is an ordinary heap object and is collected when unreachable. Rows
   keyed by a program id are pruned when the program is freed, and an id is never reused.
 * **UNINIT** runs when a collection finds the object unreachable, when an activity ends, and at
   termination for every live object that defines it. The order over several instances at
   termination is not reproducible on ooRexx and nothing may depend on it.
-* **Startup** has no saved image: the embedded library program is parsed and run at every start.
 
 ## Collections
 
@@ -165,33 +245,56 @@ table, not guessed.
 
 ## Concurrency
 
-* **Isolation.** An interpreter owns its heap, collector, classes, `.environment`, `.local`,
-  scheduler and guard table, and shares nothing with another interpreter. `.environment` is per
-  interpreter (a Deviation; ooRexx's is per process).
-* **Starting.** Each interpreter starts on a new thread, which takes what the thread that starts it
-  has: its rights, its priority, the signals it blocks. The first two interpreters of a process
-  install the library, and later ones start from a copy that the second leaves
-  (`src/correxxt/src/template.rs`). Unbounded interpreters with canonical empty command arguments
-  keep a separate, lazily made copy after the complete .local graph has been built. It may contain
-  only pristine local standard streams, which own no descriptor and route through the new
-  interpreter's own buffers. Other argument shapes and bounded heaps preserve the original
-  pre-.local copy and mint order; no host argument bytes are retained. A copy changes threads, so
-  it shares no `Rc` with any interpreter, which a build with `--cfg sendable_refs` checks.
-  Interpreters read each copy one after another under its lock. One whose hash seed is named, or
-  that is simulated, neither starts from a copy nor leaves one.
-* **Activities are continuations**: a chain of activations with register frames, in an arena of
-  their own. Switching between them is a pointer swap.
-* **The baton.** Exactly one thread touches an interpreter's state at a time: the baton holder. The
-  baton is released only at a driver exit, around native calls and blocking operations, where the
-  releasing thread holds no interpreter value. The off-baton operation posts a typed completion to
-  the interpreter's inbox, and the activity finishes it when it next runs.
+### D2. Startup
 
-  A C callback from off the baton requests it, or is delegated to the holder.
+A new interpreter must start with the state produced by the embedded Rexx library.
+correxxt runs that library or copies the result from an in-memory
+[template](../../src/correxxt/src/template.rs) in the same process.
+Startup must work without a saved heap image. The [images written by `rexxc`](../running.md#check-or-compile-a-program)
+hold individual programs and serve a different purpose.
 
-  A thread that waits for the baton in the middle of a run keeps a `&mut Interp` in each Rust frame
-  of that run, and threads may take turns with it in any order: `Interp` holds a `PhantomPinned`, so
-  its `&mut` claims no exclusive access, and a wait takes `&mut Interp`, so no other borrow into the
-  interpreter outlives one (`src/correxxt/src/island.rs`).
+A template must never retain a host's arguments or open descriptors. The interpreter can
+copy a complete `.local` directory with pristine standard streams for the canonical empty
+argument list when the heap is unbounded. Other eligible runs copy the state before
+`.local` and build their own directory, preserving allocation order and heap limit checks.
+Simulation, collection stress tests and runs with an explicit hash seed bypass both
+templates.
+
+### D3. Interpreter isolation
+
+Each interpreter owns its heap, collector, classes, [`.environment` and `.local`](../../spec/src/environment/objects.md#the-directories),
+scheduler and guard table. Only the thread holding that interpreter's baton may access
+its mutable state. An activity can relinquish the baton while it waits, allowing another
+activity to change that state. Code that resumes after a wait must account for those changes.
+
+The baton belongs to one interpreter. Independent interpreters must be able to run
+without acquiring a common execution lock. A thread without the baton can signal a
+request through a flag or the interpreter's inbox. To act on the request it must
+acquire the baton or ask its holder to perform the work.
+
+### D-U2. Thread transfers
+
+Keep the `Send` implementation for interpreter state in the
+[`Islanded` wrapper](../../src/correxxt/src/island.rs). Transferring a pointer to another
+thread gives that thread no right to use it until it holds the baton.
+Only the holder may clone or drop an interpreter's `Rc`s or access its `Cell`s.
+A thread waiting to resume must not keep a borrow of a field another activity can change.
+
+A startup template has its own lock because the interpreters that copy it hold different
+batons. Reading or replacing the template requires that lock. Each copy must detach
+its `Rc`s from the source so that two threads cannot update the same reference count.
+The [`sendable_refs` build](../ci.md#the-test-suite) checks the fields that can move
+between threads.
+
+### Scheduling and native calls
+
+* **Activities** keep a chain of activations and their [register frames](#d-u4-register-frames).
+  The scheduler can suspend one chain and resume another. An operation outside the baton
+  can post its completion to the inbox for the activity to finish when it next runs.
+* **Waiting threads** can retain a `&mut Interp` in a suspended Rust frame. `Interp` contains
+  `PhantomPinned`, and a wait borrows the interpreter mutably so that borrows of its fields
+  end before the wait. The [transfer rules](../../src/correxxt/src/island.rs) also cover
+  references into allocations that the Rust borrow checker cannot track across the wait.
 * **Pinning.** An activity with Rust frames between the scheduler and its driver (a native re-entry,
   a sort comparator, a trap handler) is pinned: only its own stack can go on with it.
 
@@ -326,12 +429,25 @@ table, not guessed.
 
   HALT, trace toggles and raises from elsewhere set request bits that the target applies at its next
   clause boundary; nobody touches another activity's frames.
-* **Signals.** SIGINT and SIGTERM handlers are installed where the action is the default or ignored,
-  as ooRexx does, and SIGHUP's only where it is the default; none replaces a handler that is set. A
-  handler sets an atomic and writes a byte to a self-pipe; the timer thread turns that into HALT in
-  every live interpreter. The command installs them for good. A host has its own actions back once
-  its last `RexxStart` or instance has ended, and so has a child it forks, since the timer thread
-  doesn't live there. A signal that no program takes as a HALT is left to them.
+
+### D-U3. Interrupts
+
+Signal handlers must leave Rexx execution to the interpreter.
+On Unix the [handler](../../src/correxxt/src/signal.rs) records pending signals atomically
+and writes a byte to the timer's nonblocking wake socket, preserving `errno`.
+It must neither allocate nor take a lock. The timer thread requests a HALT in each live
+interpreter. On Windows the [console handler](../../src/correxxt/src/signal_windows.rs)
+sets a pending flag and wakes the timer for Ctrl+C or Ctrl+Break.
+
+On Unix correxxt installs handlers for SIGINT and SIGTERM when the action is the default
+or ignore, and for SIGHUP only when the action is the default. It must preserve a handler
+the host has installed. The command keeps its handlers for the life of the process.
+A host gets its own actions back when its last `RexxStart` or instance ends, as does a
+child after a fork because the timer thread does not survive it.
+A signal that no program takes as a HALT goes to the host's actions.
+
+### Forks and activity lifetime
+
 * **Forks.** A host may fork while other threads of it run programs, and run programs in the child
   as well. What a thread of the process serves (the timer, the connection to the service, the
   socket reactor, the pools for lookups and TLS) each process makes for itself
@@ -380,7 +496,7 @@ preemptions among the first k contended steps), `uniform:p`, and `pct:d`; each k
 floor. Knobs include `gc=q`, `halt@K`, `fail=wait:K` and `hash=SEED`, which a `REXX_HASH_SEED`
 override records so that a trace replays under the same hash seed, and `ordinal=N`, the ordinal
 of the handle key a recording held when another simulated interpreter of its seed held ordinal
-0's (see `native-api.md`), so that a replay makes the same key and hands native code the handles
+0's (see [The native API](native-api.md)), so that a replay makes the same key and hands native code the handles
 its recording did; a replay whose key a running simulated interpreter holds is refused. The scheduler checks its own
 invariants at every switch. Record decisions with `sim:SEED,trace=FILE` and replay them with
 `sim:replay=FILE`. The [trace shrinker](testing.md#shrinking-a-failing-simulation-trace) removes
@@ -390,11 +506,29 @@ under a seed are reported, never gating.
 
 ## Streams and platform
 
-* Output is buffered in the interpreter and written at exit or before a blocking stdin read;
-  nothing writes to descriptors 1 and 2 directly. `.STDOUT` and `.STDERR` write into those buffers.
-* The interpreter mutates no process-global state. It holds a shadow environment and a shadow
-  current directory, initialised from the process unless the caller supplies them. Every relative
-  path, `VALUE(..., 'ENVIRONMENT')`, `DIRECTORY()` and every child process uses the shadows.
+### D6. Platform calls
+
+Use `std` for platform operations where it provides the required behaviour. On Unix
+prefer `rustix` where `std` falls short, then another safe interface such as `nix`.
+For example, the process-wide identity changes in `rxunixsys` need the semantics of the
+C library's wrappers. If a host requires a raw call through `libc` or `windows-sys`,
+explain the need and confine it to an [approved module](../developing.md#d-u1-unsafe-code).
+
+### D12. Security checks
+
+Every [security manager checkpoint](../../spec/src/environment/security.md) must use the
+[common check](../../src/correxxt/src/security.rs) before performing the operation.
+The caller supplies the request and its arguments. The common code sends the message to
+the applicable manager, checks the reply and propagates errors. If the manager handles
+the request, the caller must honour the result without performing the operation again.
+
+### Streams and commands
+
+* The interpreter [buffers standard output](../runtime.md#output) to files and pipes by
+  default. It flushes the buffer at exit and before a blocking read from standard input.
+* Each interpreter has a shadow environment and current directory, initially supplied by
+  the caller or inherited from the process. Relative paths, `VALUE(..., 'ENVIRONMENT')`,
+  `DIRECTORY()` and child processes use these shadows.
 * A stream's state lives in its object. Files are write-through, reads have a 4 KiB read-ahead,
   and the stream builtins are message sends through a per-activation stream table keyed by
   qualified name. `.File` qualification is lexical and works for paths that do not exist.
@@ -402,10 +536,7 @@ under a seed are reported, never gating.
   ooRexx's do, with a direct write only while the default route is untouched.
 * Commands run through `std::process::Command` with the shadows; stdout and stderr are drained and
   appended where ooRexx's own writes would fall. `cd`, `set`, `unset` and `export` are handled in
-  the interpreter. The security manager is checked per executable for commands, streams,
-  environment lookups, protected methods, calls and requires.
-* OS access goes through `std`, then `rustix`, then a safe crate; raw `libc` only in granted
-  modules.
+  the interpreter.
 
 ## Hosts
 
@@ -532,8 +663,7 @@ held at its bound, as follows:
   are the target's widths: an argument outside one is 88.907 naming that range, and a reader
   such as `ObjectToWholeNumber` refuses a value its type cannot hold.
 * An `ObjRef` is 64 bits, wider than a native handle: the handle encoding, a per-interpreter
-  numbering of the references an address cannot carry, is in `native-api.md`, Handles and
-  lifetimes.
+  numbering of the references an address cannot carry, is in [Handles and lifetimes](native-api.md#handles-and-lifetimes).
 * A `REXX_HEAP_LIMIT` past `usize::MAX` is refused as a value the host cannot address
   (`r[env.invocation.heap-limit]`), so the largest limit is just under 4 GiB.
 * The interpreter thread's stack is 192 MiB and a pool thread's 64 MiB, as on a 64-bit target, so
@@ -542,33 +672,31 @@ held at its bound, as follows:
   `Class~methods` and the other orders that follow a name map's come out the same.
 * `PARSE VERSION` names the width, `32-bit`, as `.RexxInfo~architecture` does.
 
-The `i686` CI job runs the `standalone` profile on a 32-bit build (`docs/ci.md`,
-The test suite). A test that pins a 64-bit layout, range or resource bound is compiled for 64-bit targets
+The `i686` CI job runs the `standalone` profile on a 32-bit build ([CI](../ci.md#the-test-suite)). A test that pins a 64-bit layout, range or resource bound is compiled for 64-bit targets
 only, with the reason beside its `cfg`.
 
-## Standing decisions
+## Crates
 
-| | decision | reason |
-|---|---|---|
-| D1 | arena of slots with tagged, generation-checked handles; one traced `Body` enum | memory safety without hand-written mark methods; full-GC pause measured within 1.5x of ooRexx |
-| D2 | no saved image; bootstrap from the embedded library program at start | an image is an optimisation and startup is fast enough without one |
-| D3 | isolated interpreters, a per-interpreter baton, no process-wide lock; cross-activity requests by flag or channel only | no invariant may rest on one activity running at a time |
-| D4 | the decimal arithmetic is correxxt's own, not a decimal crate | ANSI rounding and rendering differ from IEEE decimal in tested details |
-| D5 | the C API is source-compatible with ooRexx's frozen headers; `RexxObjectPtr` is a handle: an object's reference, keyed by its interpreter, held in the activation's reference table while the call runs | extensions recompile unchanged; a kept handle names its object while it lives, as an ooRexx pointer does, and a handle to a collected object or another interpreter's misses instead of aliasing |
-| D6 | platform calls through `std`, then `rustix`, then raw `libc` only with a reason | safety by construction |
-| D7 | a Rust API daemon with its own protocol; no wire compatibility with ooRexx's `rxapi` | no C++ at run time, and no shared daemon with ooRexx |
-| D8 | conformance ladder: differential corpus (L0), extracted assertions (L1), the ooTest framework boots (L2), the suite passes (L3) | the suite needs a nearly complete interpreter to run at all |
-| D9 | performance regressions judged by instruction counts against a pinned binary | instruction counts are deterministic; wall clock is not on this host |
-| D10 | hand-written parser over a hand-written scanner: a stack of open blocks for the clauses, operator precedence for expressions | measured faster, smaller and dependency-free against `chumsky` |
-| D11 | RexxUtil routines are internal packages of the interpreter, not a loaded library | ooRexx resolves them as internal packages, after `::ROUTINE`s and before files |
-| D12 | the security manager has one check mechanism with hooks at each interception site | one mechanism, call sites added as subsystems land |
-| D13 | the AST is plain owned Rust data | nothing exposes code below Method, Routine and Package |
-| D14 | strings are byte strings; character semantics, if added, arrive as operations | `'FFFE'x` is a legal value, so a UTF-8 type cannot hold Rexx strings |
-| D15 | a value's identity is its bytes or its number, and a number's rendering is fixed under the `NUMERIC DIGITS` and `FORM` in force when it is created | ooRexx makes the difference observable: `x = 1e10 + 0` renders `1E+10` under `DIGITS 9` and still does under `DIGITS 20` |
-| D-U1 | `unsafe` only in granted modules, listed in `src/core/tests/unsafe_sites.rs`; `libloading` for `dlopen` | the workspace denies `unsafe`; each grant is one module behind a safe interface |
-| D-U2 | the interpreter island is `Send` only inside `island.rs`'s baton wrapper | moving a driver between threads; `Rc` and `Cell` are touched by the baton holder only |
-| D-U3 | signal handlers in `signal.rs` only set an atomic and write to a self-pipe | async-signal safety |
-| D-U4 | one frame arena per activity | frames stay LIFO within an activity while activities interleave |
-| D-U5 | the `jit` feature's generated code and its helpers are the `unsafe` of `correxxt/src/jit.rs` only; generated code touches the `jit::layout::Native` block, the register frame and the slot window, at offsets taken from those types | Cranelift-compiled loops behind one module, with the invariant stated and checked there |
-| D-U6 | `src/api/src/scan.rs` makes the one `sscanf(text, "0x%p", &pointer)` call that reads a `POINTERSTRING` argument | the host C library decides which spellings of a pointer read, as it does for ooRexx on that host |
-| D-U7 | `src/api/src/crypt.rs` hashes for `SysCrypt`: on Linux it loads the system's crypt library and calls its `crypt_r`, on macOS it calls `crypt` behind a lock | the system's library decides which settings make a hash, as it does for ooRexx on that system |
+All under `src/`, each in a directory named for the crate without its
+`correxxt-` prefix (`correxxt` itself is in `src/correxxt/`).
+
+| crate | role |
+|---|---|
+| `correxxt-forks` | locks, once-made values and threads that a fork of the host leaves usable |
+| `correxxt-num` | decimal arithmetic under `NUMERIC DIGITS`, `FUZZ` and `FORM` |
+| `correxxt-core` | object handles, the arena heap and collector, behaviours, register frame arenas |
+| `correxxt-held` | the derive of `HeldBytes`, the bytes a heap object holds outside its slot, from a rule on each field |
+| `correxxt-parse` | source retention, scanner, clause splitter, grammar; produces the AST |
+| `correxxt-classes` | the class and method-dictionary model, and the native class table |
+| `correxxt-lib` | correxxt's own Rexx-written class library (`rexx/`), embedded at build time as one program |
+| `correxxt-inventory` | tables derived mechanically from the ooRexx tree (builtins, error messages) |
+| `correxxt` | the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the `rexx`, `rexxc` and `rexx-ir` binaries |
+| `correxxt-api` | the C ABI boundary: context interface tables, value conversion, library loading |
+| `correxxt-rxapi` | the API service: queues, registries, macrospace; the `rxapi`, `rxqueue` and `rxsubcom` binaries |
+| `correxxt-capi` | `librexx.so.4` (`librexx.4.dylib` on macOS): the C entry points, and owner of the API's client state |
+| `correxxt-capi-rxapi` | `librexxapi.so.4` (`librexxapi.4.dylib` on macOS): the classic API names, forwarding to `librexx` |
+| `correxxt-browser` | the `rexx` command as a WebAssembly module, for a page that runs programs ([WebAssembly](#webassembly)) |
+| `correxxt-oracle` | runs a program under an interpreter and captures stdout, stderr and exit status separately |
+| `correxxt-extract` | lifts ooTest test methods into standalone programs |
+| `correxxt-bench` | the benchmark harness and suite tools |
+| `correxxt-spec` | parser and checker for the language specification under `spec/` |

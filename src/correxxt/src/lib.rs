@@ -6,6 +6,9 @@
 //! are this crate's parts ([below](#the-other-crates)), and a program that
 //! only runs Rexx does not need them.
 //!
+//! To call a routine more than once or send messages to an object the
+//! program returns, keep a [session::Session] on the calling thread.
+//!
 //! # Running a program
 //!
 //! [`run_program`] runs a program's source text on an interpreter of its own
@@ -96,7 +99,7 @@
 //! | `correxxt-names` | the file names of the two libraries on each host |
 //! | `correxxt-upstream` | the tables derived from the pinned ooRexx sources |
 //!
-//! [compatibility]: https://github.com/antiguru/correxxt/blob/main/docs/user-guide.md#what-stays-the-same-between-releases
+//! [compatibility]: https://github.com/antiguru/correxxt/blob/main/docs/compatibility.md
 
 // Under `--cfg loom` only `tests/loom.rs` runs: the unit tests would meet
 // `loom`'s primitives outside a model (`sync.rs`).
@@ -170,6 +173,7 @@ pub mod capi;
 mod classic;
 pub mod embedding;
 mod exits;
+pub mod session;
 
 // What a command line supplies to a top-level program: the one argument string
 // it can carry, how a list of words becomes that string, and where `.input`

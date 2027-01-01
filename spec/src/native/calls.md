@@ -2128,6 +2128,7 @@ object for as long as the object exists. A reference that carries its value,
 an integer, a string of at most 7 bytes or `.nil`, names that value in any
 later call. A reference whose object has been collected since ends the program
 with exit code `120` and a message on the standard error that a handle names no
-live object. The API does not define such a use, and ooRexx may reach the
-object that took the collected one's place (Deviation
-95).
+live object, except that a returned number on a 32-bit target may have been
+reused and then names its new object (Deviation 85). The API does not define
+such a use, and ooRexx may reach the object that took the collected one's
+place (Deviation 95).

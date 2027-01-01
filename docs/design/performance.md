@@ -1,17 +1,32 @@
 # Performance
 
+## D9. Performance regressions
+
+A regression check must compare the same workload on the proposed build and a pinned
+baseline of correxxt. Check that both runs produce the same results before comparing
+[retired instructions](#measuring-a-change-of-our-own). Report the change for each program
+so a gain on one cannot hide a regression on another. The [performance budget](decisions.md#performance)
+guards against large regressions and leaves small changes visible for investigation.
+
+A [comparison with ooRexx](#measuring-against-oorexx) asks how long each interpreter
+takes to finish the same job. Use cycles or elapsed time for that comparison.
+The two interpreters do different amounts of work per instruction, so an instruction
+count ratio cannot answer the timing question. Identify both builds and the workload
+when reporting the result.
+
 ## Measuring a change of our own
 
-Compare two builds of correxxt by **retired instructions**, not wall clock. Instruction counts
-reproduce to several significant figures; wall clock on a busy host moves several percent and has
-inverted the sign of a 2% change.
+Instruction counts tend to vary less than elapsed time on a busy host. Check how much
+the counts vary on an unchanged workload before interpreting a small difference.
+A program the change cannot affect provides a control. If that program moves too,
+investigate the measurement before attributing the change to the patch.
 
 1. Build both arms from committed trees into separate target directories, and compare the binaries'
    `sha256sum`. A clean `git status` says nothing about what is in `target/`.
 2. Run `bench/programs/callgrind.sh base=A head=B` (whole-process instruction counts per
    program, with and without libc; `-B PCT` fails a delta over PCT), or
    `perf stat -e instructions:u` with one event per run, so nothing is multiplexed.
-3. Read a program the change cannot reach as a control. If it moves, the measurement is noise.
+3. Compare the control program across the two builds.
 4. Check stdout is identical between arms; a number from a run that did different work compares
    nothing.
 5. Before building an optimisation, ablate to its ceiling: make the thing free, unsoundly if need

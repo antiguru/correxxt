@@ -7,6 +7,57 @@ use std::rc::Rc;
 
 mod resources;
 
+/// Interpreter construction preserves the host's environment bytes, including
+/// a value that cannot be represented as UTF-8 and a present empty value.
+/// Both fixtures are supplied only to a child test process.
+#[cfg(unix)]
+#[test]
+fn environment_snapshot_preserves_owned_bytes() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt as _;
+    use std::process::{Command, Stdio};
+
+    const NAME: &str = "tests::environment_snapshot_preserves_owned_bytes";
+    const CHILD: &str = "CORREXXT_TEST_RAW_ENV_CHILD";
+    const RAW: &str = "CORREXXT_TEST_RAW_ENV_VALUE";
+    const EMPTY: &str = "CORREXXT_TEST_EMPTY_ENV_VALUE";
+    if std::env::var(CHILD).as_deref() != Ok(NAME) {
+        let output = Command::new(std::env::current_exe().expect("test executable"))
+            .args(["--exact", NAME, "--test-threads=1"])
+            .env(CHILD, NAME)
+            .env(RAW, OsStr::from_bytes(b"\xff"))
+            .env(EMPTY, "")
+            .stdin(Stdio::null())
+            .output()
+            .expect("the case's own process");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success(),
+            "{stdout}{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(stdout.contains("1 passed"), "{stdout}");
+        return;
+    }
+
+    // Check the fixture itself before looking at the interpreter's snapshot.
+    assert_eq!(std::env::var_os(RAW).unwrap().as_encoded_bytes(), b"\xff");
+    assert_eq!(std::env::var_os(EMPTY).unwrap().as_encoded_bytes(), b"");
+    let mut first = Interp::new();
+    assert_eq!(first.env_get(RAW.as_bytes()), Some(&b"\xff"[..]));
+    assert_eq!(first.env_get(EMPTY.as_bytes()), Some(&b""[..]));
+    first.env_set(RAW.as_bytes(), Some(b"changed".to_vec()));
+    first.env_set(EMPTY.as_bytes(), None);
+    assert_eq!(first.env_get(RAW.as_bytes()), Some(&b"changed"[..]));
+    assert_eq!(first.env_get(EMPTY.as_bytes()), None);
+    // Interpreter-local changes must not change the host's environment.
+    assert_eq!(std::env::var_os(RAW).unwrap().as_encoded_bytes(), b"\xff");
+    assert_eq!(std::env::var_os(EMPTY).unwrap().as_encoded_bytes(), b"");
+    let second = Interp::new();
+    assert_eq!(second.env_get(RAW.as_bytes()), Some(&b"\xff"[..]));
+    assert_eq!(second.env_get(EMPTY.as_bytes()), Some(&b""[..]));
+}
+
 /// An empty clause span is what tells a directive this crate synthesised
 /// from one a program wrote, and three walks skip on it --
 /// [`Interp::install_directives`], `class_members` and

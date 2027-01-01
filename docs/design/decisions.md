@@ -1,10 +1,11 @@
 # Decisions
 
-This page lists the standing decisions that shape correxxt, with the reason for each. A change
-that would reverse one needs the project owner's ruling first; raise it on an issue rather than
-working around it. Each entry names the issue or pull request that holds the discussion, where
-there is one. The rules themselves live in the specification and in `docs/developing.md`; this
-page records why they are the way they are.
+These decisions govern the implementation and maintenance of correxxt.
+The [numbered decisions](architecture.md#standing-decisions) state what a change must
+preserve, and the [development guide](../developing.md#checks) explains how to check it.
+The [language specification](../../spec/src/introduction.md#authority) defines the behaviour a
+program can rely on. To reverse a decision, raise the question in an issue and obtain the
+project owner's ruling first.
 
 ## Semantics
 
@@ -74,8 +75,9 @@ page records why they are the way they are.
   code and every return from it would keep ooRexx's order unasked, but costs a write per call,
   and per clause where an RXHLT or RXTRC exit is registered.
 * **Interpreter instances share no objects** (2026-11-20, #731, Deviation 85). Each instance
-  owns its objects and collects them alone, so a reference one instance hands out names nothing
-  in another. Sharing them, as ooRexx does, would need a collector that sees the roots of every
+  owns its objects and collects them alone, so a handle to a live heap object one instance
+  hands out names nothing in another. Sharing them, as ooRexx does, would need a collector that
+  sees the roots of every
   instance at once, or a handle that keeps an object of one instance alive from another, and
   either would tie the instances' lifetimes and collections together. BSF4ooRexx's tests that
   reach one instance's objects from a second are listed as expected failures. One exception
@@ -83,7 +85,9 @@ page records why they are the way they are.
   or `.nil`, names that same value in every instance. Such a value is no object of either
   instance, and native code may keep its handle across calls because ooSQLite does (it caches
   `lastErrCode` and its NULL text that way); decoding it needs no table, so it decodes the same
-  anywhere. A heap object's handle carries its instance's key and names nothing in another.
+  anywhere. The [native handle rules](native-api.md#d5-native-handles) describe how the
+  implementation distinguishes live heap references and why a stale numbered handle can
+  name a later object on 32-bit targets.
 * **Comparing a `DateTime`, `TimeSpan` or `File` with an object of another class** (2026-11-15,
   #74, Deviation 126). `compareTo` and the ordering operators raise `SYNTAX 88.914`, since any
   order between the two would be arbitrary. The equality operators answer not equal, as ooRexx
@@ -219,14 +223,14 @@ page records why they are the way they are.
 * **The speed of a traced program is not a target** (2026-10-19). What counts is what tracing
   support costs a program that does not trace.
 * **Hot loops may be compiled with Cranelift, behind the `jit` feature** (2026-11-20, #842). The
-  `unsafe` this needs is granted to `jit.rs` (D-U5), and the Cranelift crates are a dependency of
+  `unsafe` this needs is granted to [`jit.rs` under D-U5](architecture.md#d-u5-generated-code), and the Cranelift crates are a dependency of
   the feature only, off by default. The feature may need a newer Rust than the workspace's
   `rust-version`, which the default build keeps (2026-11-20). `INTERPRET`ed code is never compiled: each execution would
   compile afresh, and it is not expected to be fast.
 
 ## Releases and stability
 
-Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promise to users.
+Ruled by the owner on 2026-12-03 (#1164). [Compatibility between releases](../compatibility.md) states the promise to users.
 
 * **The C API keeps ooRexx's promise and no other.** An extension built against an earlier
   release's headers runs on a later one; a bump of the pinned ooRexx may raise the interface
@@ -264,14 +268,27 @@ Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promis
   build with older toolchains.
 * `unsafe` and macros beyond small mechanical code need the owner's approval
   (`docs/developing.md`).
-* **A `POINTERSTRING` argument is read by the host's `sscanf`** (2026-12-08, #1183). The one
-  `unsafe` call this needs is granted to `src/api/src/scan.rs` (D-U6), so a pointer string reads
-  as ooRexx reads it on the same host, rather than as one measured C library does.
-* **`SysCrypt` calls the system's `crypt_r`** (2026-12-23, #2107), from the system's crypt library,
-  loaded together with `rxunixsys`, rather than hashing in Rust, so a setting makes a hash where
-  ooRexx makes one on the same system. macOS has `crypt` but no `crypt_r`, so `SysCrypt` calls `crypt`
-  there, behind a lock. Moritz ruled on both, and the `unsafe` this needs is granted to
-  `src/api/src/crypt.rs` (D-U7).
+
+## Native conversions and system libraries
+
+### D-U6. Pointer strings
+
+For a `POINTERSTRING` argument, correxxt must accept the pointer spellings that the
+host C library reads with `sscanf(text, "0x%p", &pointer)`. The host decides what
+`%p` accepts, so a parser based on one platform's results can disagree on another.
+The [approval of 2026-12-08](https://github.com/antiguru/correxxt/issues/1183) covers
+this call in [`scan.rs`](../../src/api/src/scan.rs). The format must request exactly
+one pointer, and both strings must remain NUL-terminated and live until the call returns.
+
+### D-U7. SysCrypt
+
+`SysCrypt` must use the host's implementation so that the host determines which settings
+it accepts. On Linux, correxxt loads the system crypt library with `rxunixsys` and
+calls `crypt_r` with storage private to that call. On macOS, `crypt` returns shared
+storage, so correxxt must hold its lock until it has copied the result. This lock
+serialises calls made by correxxt alone. The
+[approval of 2026-12-23](https://github.com/antiguru/correxxt/issues/2107) covers these
+calls in [`crypt.rs`](../../src/api/src/crypt.rs).
 
 ## Interactive RAISE and FINALLY (#1525)
 

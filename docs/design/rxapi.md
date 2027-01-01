@@ -1,11 +1,18 @@
 # The API service
 
-External data queues, the macrospace, and the function, subcommand and exit registries live in a
-per-user service process, `rxapi`, written in Rust (`src/rxapi`). It does not speak
-ooRexx's protocol, and an correxxt client never talks to ooRexx's daemon or the reverse.
+## D7. Shared services
 
-Return codes below are the `rexxapidefs.h` values. Names of queues, macros, registrations and
-libraries compare caselessly (ASCII folding) and keep the spelling first supplied.
+correxxt must keep shared queues, registrations and the macrospace in its own per-user
+[`rxapi` service](../../src/rxapi). Clients and the service must agree on the version of
+the [wire protocol](#wire-protocol) before exchanging requests. The Rust service uses a
+different protocol from ooRexx's daemon, so a queue producer and its consumer must use
+the same implementation. If a program cannot see another program's queue, check the
+[service directory](../runtime.md#shared-queues-and-registrations) first.
+
+The service compares queue, macro, registration and library names without regard to ASCII
+case. It keeps the spelling supplied first. For example, a second spelling of a queue's name
+refers to the existing queue. The return codes below come from
+[`rexxapidefs.h`](../../include/rexxapidefs.h).
 
 ## Queues
 

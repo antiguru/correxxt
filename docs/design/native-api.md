@@ -1,9 +1,39 @@
 # The native API
 
-correxxt implements ooRexx's C API through the headers in `include/` of this repository, which
-declare the names of ooRexx's frozen public headers: an extension or embedder written for ooRexx
-recompiles without source changes. Extensions link nothing from the interpreter, since everything crosses through function
-tables handed in at call time, so an ooRexx-built extension `.so` also loads unchanged.
+A [C host](../embedding.md#the-sdk-example) links the interpreter libraries so it can
+start a Rexx program. An extension makes the opposite call across the same boundary.
+The interpreter hands it a table of functions when it calls a routine or method, so the
+extension can call back without linking the interpreter. This lets an extension built
+against ooRexx's public headers load unchanged.
+
+The [C and C++ reference](https://antiguru.github.io/correxxt/capi/) describes the calls
+available to the host and the extension. Both use the declarations in [`include/`](../../include).
+The same host source can compile against correxxt or the corresponding ooRexx headers.
+The [compatibility promise](../compatibility.md#native-extensions) also covers extensions
+built against earlier interface versions.
+
+## D5. Native handles
+
+correxxt must preserve the names, signatures and interface layouts of the pinned ooRexx
+public API. A `RexxObjectPtr` is an opaque handle. The interpreter must keep the object
+reachable while a native reference table holds it. Keeping a copy of the handle alone
+does not keep the object alive after the table releases it.
+
+A handle to a live heap object must resolve only to that object in the issuing interpreter.
+Reusing a heap slot must not itself make the handle name a different object
+([Deviation 95](../../spec/src/deviations.md#95-a-native-handle-used-after-its-object-is-collected)).
+A handle that encodes a value directly carries that value across instances
+([Deviation 85](../../spec/src/deviations.md#85-environment-per-interpreter)).
+The [handle representation](#handles-and-lifetimes) depends on the target's pointer width.
+
+**32-bit stale handles.** The process reserves each numbered handle to one interpreter
+while that interpreter holds it. A retained handle to a live heap object therefore
+cannot name an object in another interpreter, as checked by
+[`kept_alike.cpp`](../../src/correxxt/tests/classic_api/kept_alike.cpp) on both pointer widths.
+After the issuer returns the number, for example on collection or interpreter termination,
+another interpreter may acquire it. A stale handle can then name a different object.
+Using such a stale numbered handle is outside the
+native API contract.
 
 ## The headers
 
@@ -100,11 +130,9 @@ statics of `unsafe extern "C" fn` slots.
   handle for later callbacks, and is given back when the last holder lets it go; an interpreter
   that ends gives back every number it still holds. Each interpreter hands its numbers out in a
   turn of its own, which starts where its handle key puts it (below), wraps at 2^31 and skips
-  the numbers any interpreter holds. So a number given back names nothing else in its
-  interpreter until about two billion others have been handed out there since, and names
-  something in another interpreter only once that one's turn, started at another point the key
-  picks at random, reaches it: a handle kept past its activation or its interpreter misses
-  rather than naming another object, short of that. The space grows with the
+  the numbers any interpreter holds. The issuer does not reuse a returned number until its
+  turn reaches that number again. Another interpreter can acquire it once its own turn reaches
+  it, even before the issuer wraps. The space grows with the
   handles in use, not with the handles ever made. Two handles to one object agree while either
   resolves; one that no longer resolves may differ from a fresh handle to the object. A kept
   handle resolves on a 32-bit target as on a 64-bit one: a carried value by decoding it, and a
@@ -113,20 +141,19 @@ statics of `unsafe extern "C" fn` slots.
   handle never dies, so a kept handle to one whose
   bits a 32-bit address cannot carry (an integer that is negative or 2^29 or more, a string of 4
   to 7 bytes, or of 3 whose third byte is not ASCII) is not held: its number is given back with
-  its call, and the kept handle misses. Because no two interpreters hold one number at once, a
-  handle kept from one names nothing in another, whose heaps may be laid out alike, as on a
-  64-bit target (`kept_handles_of_instances_laid_out_alike_name_nothing_in_each_other`, which
-  runs on both). The price is paid on 32-bit targets only: each heap object handed to native
-  code takes the process's lock and an entry in the numbering, and each lent one an entry in the
-  interpreter's borrowed handles too, until a collection finds it gone.
+  its call, and the kept handle misses unless the number is reused. While the issuing
+  interpreter holds a heap object's number, a handle to it names nothing in another, even if
+  their heaps are laid out alike (`kept_handles_of_instances_laid_out_alike_name_nothing_in_each_other`,
+  which runs on both 32- and 64-bit targets). The price is paid on 32-bit targets only: each heap
+  object handed to native code takes the process's lock and an entry in the numbering, and each
+  lent one an entry in the interpreter's borrowed handles too, until a collection finds it gone.
 * `RequestGlobalReference` holds an object in a separate table until `ReleaseGlobalReference`.
   Each request adds a hold and each release drops one, so an object requested twice stays held
   until it has been released twice.
 * Memory lent to a native call (a `CSTRING` argument, `BufferData`, `MutableBufferData`) stays
   valid until that call completes. A buffer that grows during the call gets new storage, and the
   old stays alive until the call returns.
-* Objects never cross interpreter instances through the API; such a call is refused. On a
-  64-bit target a heap object's handle is its reference's bits mixed with its interpreter's key
+* On 64-bit targets the interpreter mixes a heap reference's bits with its own key
   (`handles::instance_key`, splitmix64 of a per-process random base and a counter, tag bits
   clear), so instances whose heaps are laid out alike still make different handles for their
   objects: another instance's handle decodes here to a random slot and a random 30-bit

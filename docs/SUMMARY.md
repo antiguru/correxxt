@@ -2,26 +2,40 @@
 
 [Using correxxt](user-guide.md)
 
-[Implementation limits](implementation-limits.md)
+# Running programs
 
-# Working on correxxt
+* [Install and run](running.md)
+* [Moving from ooRexx](migration.md)
+* [Embedding correxxt](embedding.md)
 
-- [Developing correxxt](developing.md)
-- [CI](ci.md)
-- [Generated files](generated-files.md)
-- [Updating the ooRexx pin](updating-oorexx.md)
-- [Releasing](releasing.md)
+# Reference
 
-# Design
+* [Platforms and packages](platforms.md)
+* [Output, memory and shared queues](runtime.md)
+* [Compatibility between releases](compatibility.md)
+* [Implementation limits](implementation-limits.md)
 
-- [Architecture](design/architecture.md)
-- [Decisions](design/decisions.md)
-- [Testing](design/testing.md)
-- [Performance](design/performance.md)
-- [Expressions as a term graph](design/expressions.md)
-- [Executable semantic references](design/reference-semantics.md)
-- [The native API](design/native-api.md)
-- [Extension libraries](design/extensions.md)
-- [The API service](design/rxapi.md)
-- [Experimental features and nightly-only packages](design/experimental.md)
-- [Tutorial and playground](design/tutorial.md)
+# Contributing
+
+* [Developing correxxt](developing.md)
+* [Testing for compatibility](design/testing.md)
+  * [Executable semantic references](design/reference-semantics.md)
+* [Measuring performance](design/performance.md)
+* [Continuous integration](ci.md)
+
+# Interpreter design
+
+* [Architecture](design/architecture.md)
+  * [Expressions as a term graph](design/expressions.md)
+  * [The native API](design/native-api.md)
+  * [Extension libraries](design/extensions.md)
+  * [The API service](design/rxapi.md)
+  * [Tutorial and playground](design/tutorial.md)
+* [Design decisions](design/decisions.md)
+* [Experiments and nightly packages](design/experimental.md)
+
+# Maintaining correxxt
+
+* [Generated files](generated-files.md)
+* [Updating the ooRexx pin](updating-oorexx.md)
+* [Releasing](releasing.md)

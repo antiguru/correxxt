@@ -80,6 +80,11 @@ no other use for the channel, since a feature it uses either parses or does not)
 
 ## The directive
 
+This example needs a [nightly build](../developing.md#the-nightly-build).
+The directive enables Unicode literals throughout the file, including the line above it.
+The program prints the saxophone character, U+1F3B7.
+The stable build used by the playground rejects the directive.
+
 ```rexx
 say "1F3B7"U
 ::options experimental unicode_literals
@@ -153,7 +158,7 @@ oracle, `say "41"U` prints `41U`, and with `U=7` it prints `417`. In a package t
   for what may follow it.
 * The content is codepoints separated by blanks (spaces or tabs): each group of one to six
   hexadecimal digits is one codepoint, so `"41 1F3B7"U` is two. The value is the UTF-8 encoding
-  of each codepoint in turn, and `""U` is the null string. Strings stay byte strings (D14): the
+  of each codepoint in turn, and `""U` is the null string. Strings stay byte strings ([D14](architecture.md#d14-byte-strings)): the
   literal is a way to write bytes, not a new kind of value. The `X` literal's pairing rule does not
   apply, since a group is a number, not a run of bytes.
 * The faults are the `X` literal's where they mean the same thing: a blank at the start or end is

@@ -14,7 +14,7 @@ corpus of programs run by both interpreters, and the
 [conformance summary](https://antiguru.github.io/correxxt/conformance/) shows
 the result: what passes, what does not yet, and what is left out and why. The
 other platforms are tested less deeply, as the
-[user guide](docs/user-guide.md#known-limits) says, and a program that uses
+[user guide](docs/platforms.md) says, and a program that uses
 what no test covers may still differ from ooRexx.
 
 It keeps ooRexx's dynamic object model and replaces the execution model: a register IR, stackless activities under a scheduler, and value representations a program cannot observe.
@@ -45,7 +45,7 @@ Debian 13 or newer); the 32-bit archive needs a 32-bit userspace or compatible
 32-bit libraries. The release acceptance test on Apple silicon runs on macOS 15;
 older macOS versions are not tested. Intel macOS and 32-bit Windows are not
 release targets.
-See the [user guide](docs/user-guide.md#known-limits) for the extent of testing
+See the [user guide](docs/platforms.md) for the extent of testing
 on each platform.
 
 The archives keep their files together and can coexist with an ooRexx installation.
@@ -83,7 +83,7 @@ instead; it may describe changes not in a release.
 the interpreter process's operating-system permissions. Use OS isolation for
 untrusted code. For separate shared queue and registration services, set
 `REXX_API_DIR` to a private directory per installation; see
-[Output, memory and the shared service](docs/user-guide.md#output-memory-and-the-shared-service).
+[Output, memory and the shared service](docs/runtime.md).
 
 #### Linux and macOS archives
 
@@ -186,7 +186,7 @@ grep -F "  $runtime" SHA256SUMS | sha256sum -c - &&
     sudo apt install "./$runtime" "./$dev"
 ```
 
-See the [Debian SDK quickstart](docs/user-guide.md#debian-sdk) for a native host
+See the [Debian SDK quickstart](docs/embedding.md#debian-sdk) for a native host
 example. You do not need the debug symbols package for the SDK.
 
 After a successful runtime-only or SDK install:
@@ -252,7 +252,7 @@ scripts/split-debian-package.sh target/debian/correxxt_*.deb target/debian
 sudo apt install ./target/debian/correxxt_*.deb
 ```
 
-The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and the ABI-versioned libraries `librexx.so.4` and `librexxapi.so.4` into `/usr/lib`. Debug symbols go into a separate `correxxt-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `src/correxxt/Cargo.toml` lists the build's assets; the split script moves the stripped libraries to their SONAMEs and creates the optional `correxxt-dev_*_amd64.deb` with headers and unversioned linker symlinks. Native C and C++ users install that package as well, at the same Debian package version as the runtime. See the [Debian SDK quickstart](docs/user-guide.md#debian-sdk).
+The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and the ABI-versioned libraries `librexx.so.4` and `librexxapi.so.4` into `/usr/lib`. Debug symbols go into a separate `correxxt-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `src/correxxt/Cargo.toml` lists the build's assets; the split script moves the stripped libraries to their SONAMEs and creates the optional `correxxt-dev_*_amd64.deb` with headers and unversioned linker symlinks. Native C and C++ users install that package as well, at the same Debian package version as the runtime. See the [Debian SDK quickstart](docs/embedding.md#debian-sdk).
 
 ## Run a program
 

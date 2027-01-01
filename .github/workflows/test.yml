@@ -934,6 +934,10 @@ jobs:
           echo "$(basename "$f"): $(wc -c < "$f") bytes, $(gzip -9c "$f" | wc -c) gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The module runs programs
         run: node scripts/check-wasm-module.mjs target/wasm32-wasip1/wasm/correxxt-browser.wasm
+      - name: Call the interpreter from JavaScript
+        run: |
+          js/build.sh
+          node js/test.mjs target/npm
       - name: Build the tutorial's page
         run: |
           tutorial/build.sh
