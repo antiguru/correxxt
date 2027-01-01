@@ -3528,6 +3528,61 @@ impl Interp {
         false
     }
 
+    /// A lone callback through the idle embedding root can be served by
+    /// its claimant. Unlike the low-resource fallback, this never serves a
+    /// different thread's callback before its own: that callback could wait
+    /// for the claimant, which must then remain available to accept a lend.
+    /// Neither an attached activity nor a nested native vacancy qualifies.
+    /// If this host callback starts another activity, the existing vacancy
+    /// watcher takes over when the claim is released.
+    pub(crate) fn try_serve_own_root_recall(&mut self) -> bool {
+        if !self.can_serve_own_root_recall()
+            || !self.activities.held.is_empty()
+            || !self.activities.retrying.is_empty()
+            || self.sim.is_some()
+        {
+            return false;
+        }
+        // Preserve the worker's event order on refusal: it serves the
+        // first eligible recall before filing posts that follow it. Only
+        // a drain consisting of our own root recall can skip that worker.
+        let posted = self.timer.drain();
+        let root_context = |address| {
+            self.activity
+                .thread
+                .as_ref()
+                .is_some_and(|thread| thread.address() == address)
+        };
+        let own = posted.len() == 1
+            && matches!(posted.front(), Some(Posted::Recall(recall))
+                if recall.thread == std::thread::current().id()
+                && matches!(recall.by, Recaller::Context(address) if root_context(address)));
+        if !own {
+            self.timer.requeue(posted);
+            return false;
+        }
+        self.file_posts(posted, DrainAt::Stopped, true);
+        if self.next_held() != Some(0) {
+            return false;
+        }
+        let (recall, waited) = self
+            .activities
+            .held
+            .pop_front()
+            .expect("a lone root recall");
+        let served = self.enter_recall(recall, DrainAt::Stopped);
+        self.activities.strand.own_recalls.push((served, waited));
+        true
+    }
+
+    fn can_serve_own_root_recall(&self) -> bool {
+        self.activities.strand.vacancies.last().is_some_and(|v| {
+            self.activities.root_call == Some((v.activity, v.frame))
+                && self.activities.running == v.activity
+                && !v.returned
+        }) && !self.others_live()
+    }
+
     /// On a vacated call's own thread, which holds by its claim a vacancy
     /// made above a lend from a claim of the call's vacancy
     /// ([`crate::island::serve_above`]): enters `recall`, its callback's, as
@@ -3934,6 +3989,23 @@ impl Interp {
             self.activities.strand.owners.push((stopped, below));
             self.activities.push_lend(stopped, activity);
         }
+        // A host callback that starts code on an idle native base must not
+        // inherit a process signal that arrived between its guest calls.
+        // In particular a lone root recall can be selected before a later
+        // OS signal post. File earlier signals before a guest activation.
+        #[cfg(unix)]
+        if matches!(by, Recaller::Context(address) if address != 0)
+            && asks == Asks::Run
+            && self.halts_given != crate::signal::halts()
+            && self.nothing_below(0)
+            && self
+                .activity
+                .native_handles
+                .last()
+                .is_some_and(|frame| frame.base)
+        {
+            self.serve_idle_signals();
+        }
         // An attached activity runs nothing between its callbacks, so what a
         // callback rooted as a temporary is dropped once it gives the baton
         // back. The references it made are in the base frame's table.
@@ -4088,6 +4160,11 @@ impl Interp {
             .vacancy(activity, frame)
             .is_some_and(|vacancy| vacancy.served && !vacancy.returned);
         (pooled || served).then_some((activity, frame))
+    }
+
+    /// Whether this native call is the embedding instance's root vacancy.
+    pub(crate) fn is_embedding_root_call(&self, frame: u64) -> bool {
+        self.activities.root_call == Some((self.activities.running, frame))
     }
 
     /// Notes that the running activity's native call, in its native frame
@@ -6614,6 +6691,28 @@ impl Interp {
             }
         }
         false
+    }
+
+    /// At an idle host callback boundary, file OS signals before guest code
+    /// starts. Explicit host HALT requests and all other posts keep their
+    /// order; a signal arriving later can still halt the new guest.
+    #[cfg(unix)]
+    #[cold]
+    fn serve_idle_signals(&mut self) {
+        crate::timer::serve_signal();
+        let (signals, posted) = self
+            .timer
+            .drain()
+            .into_iter()
+            .partition::<std::collections::VecDeque<_>, _>(|post| {
+                matches!(post, Posted::Halt(Some(_)))
+            });
+        self.timer.requeue(posted);
+        for signal in signals {
+            if let Posted::Halt(arrived) = signal {
+                self.halt_all_for(arrived);
+            }
+        }
     }
 
     /// Serves a signal's halt posted while this thread ran outside the clause

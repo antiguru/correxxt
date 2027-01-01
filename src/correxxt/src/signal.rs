@@ -587,6 +587,16 @@ pub(crate) struct Arrived {
 }
 
 impl Arrived {
+    /// A process signal another interpreter already took, for scheduler tests.
+    #[cfg(test)]
+    pub(crate) fn already_taken_for_test(count: u32) -> Self {
+        Self {
+            signals: 0,
+            count,
+            taken: AtomicBool::new(true),
+        }
+    }
+
     /// A program is asked to halt for them.
     pub(crate) fn taken(&self) {
         self.taken.store(true, Ordering::Release);

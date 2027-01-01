@@ -1599,6 +1599,177 @@ fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
     }
 }
 
+/// The direct root recall is an optimization, not a low-resource fallback.
+/// A claimant must not synchronously serve another host's earlier recall:
+/// that host may wait for a callback only this claimant can make.
+#[test]
+fn only_a_lone_own_root_recall_can_skip_the_vacancy_server() {
+    use super::{Asks, Posted, Recall, RecallStack, Recaller};
+
+    let mut interp = Interp::new();
+    let root = interp.thread_context().address();
+    interp.push_attached_frame();
+    let frame = interp.native_token();
+    interp.note_root_call(frame);
+    interp.push_vacancy(frame);
+    let foreign = std::thread::spawn(|| std::thread::current().id())
+        .join()
+        .expect("foreign thread id");
+    let here = std::thread::current().id();
+    let recall = |thread| {
+        Posted::Recall(Recall {
+            by: Recaller::Context(root),
+            thread,
+            stack: RecallStack::Unknown,
+            asks: Asks::Data,
+        })
+    };
+    let inbox = interp.timer.inbox();
+    inbox.post(recall(foreign));
+    inbox.post(Posted::TraceAll(true));
+    inbox.post(recall(here));
+    assert!(!interp.try_serve_own_root_recall());
+    assert!(interp.activities.held.is_empty());
+    let mut posted = interp.timer.drain();
+    assert!(matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == foreign));
+    assert!(matches!(posted.pop_front(), Some(Posted::TraceAll(true))));
+    assert!(matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == here));
+    assert!(posted.is_empty());
+    inbox.post(recall(here));
+    assert!(interp.try_serve_own_root_recall());
+    assert!(interp.activities.held.is_empty());
+    interp.leave_own_recall();
+    let attached = interp
+        .pending_attached_context()
+        .expect("pending attachment");
+    interp.timer.inbox().post(Posted::Recall(Recall {
+        by: Recaller::Context(attached),
+        thread: here,
+        stack: RecallStack::Unknown,
+        asks: Asks::Run,
+    }));
+    assert!(!interp.try_serve_own_root_recall());
+    assert!(interp.activities.held.is_empty());
+    let mut posted = interp.timer.drain();
+    assert!(matches!(posted.pop_front(), Some(Posted::Recall(r))
+        if matches!(r.by, Recaller::Context(address) if address == attached)));
+    assert!(posted.is_empty());
+    interp.pop_vacancy(frame);
+    interp.end_root_call(frame);
+    interp.pop_attached_frame();
+}
+
+/// Sets up only the native root, without running guest code or starting a
+/// server. The check can file synthetic posts in a chosen order without a
+/// real thread draining them first.
+fn direct_root_recall_check(check: impl FnOnce(&mut Interp, usize) -> bool) -> bool {
+    let mut interp = Interp::new();
+    let root = interp.thread_context().address();
+    interp.push_attached_frame();
+    let frame = interp.native_token();
+    interp.note_root_call(frame);
+    interp.push_vacancy(frame);
+    let passed = check(&mut interp, root);
+    interp.pop_vacancy(frame);
+    interp.end_root_call(frame);
+    interp.pop_attached_frame();
+    passed
+}
+
+fn root_data_recall(root: usize, thread: std::thread::ThreadId) -> super::Recall {
+    super::Recall {
+        by: super::Recaller::Context(root),
+        thread,
+        stack: super::RecallStack::Unknown,
+        asks: super::Asks::Data,
+    }
+}
+
+/// Even with the claimant's own recall first, serving it directly must not
+/// file a later trace or HALT request early, before the worker serves it.
+#[test]
+fn direct_root_recall_rejects_posts_after_its_own() {
+    use super::Posted;
+    assert!(direct_root_recall_check(|interp, root| {
+        let here = std::thread::current().id();
+        let inbox = interp.timer.inbox();
+        inbox.post(Posted::Recall(root_data_recall(root, here)));
+        inbox.post(Posted::TraceAll(true));
+        inbox.post(Posted::Halt(None));
+        let served = interp.try_serve_own_root_recall();
+        if served {
+            interp.leave_own_recall();
+        }
+        let mut posted = interp.timer.drain();
+        !served
+            && interp.activities.held.is_empty()
+            && matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == here)
+            && matches!(posted.pop_front(), Some(Posted::TraceAll(true)))
+            && matches!(posted.pop_front(), Some(Posted::Halt(None)))
+            && posted.is_empty()
+    }));
+}
+
+/// A live attached activity is enough to require a vacancy server, even
+/// when the only post on the inbox is the root's own callback.
+#[test]
+fn direct_root_recall_rejects_another_live_activity() {
+    use super::Posted;
+    assert!(direct_root_recall_check(|interp, root| {
+        let attached = interp.pending_attached_context().expect("an attachment");
+        interp.file_attached(attached).expect("a live activity");
+        assert!(interp.others_live());
+        let here = std::thread::current().id();
+        interp
+            .timer
+            .inbox()
+            .post(Posted::Recall(root_data_recall(root, here)));
+        let served = interp.try_serve_own_root_recall();
+        if served {
+            interp.leave_own_recall();
+        }
+        let mut posted = interp.timer.drain();
+        let unchanged = matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == here)
+            && posted.is_empty()
+            && interp.activities.held.is_empty();
+        assert!(interp.detach_activity(attached));
+        !served && unchanged
+    }));
+}
+
+/// A callback already held by the scheduler precedes an own recall that
+/// is now the inbox's only post: a claimant must not serve that foreign
+/// callback itself or move its own recall into the hold on refusal.
+#[test]
+fn direct_root_recall_rejects_an_earlier_held_callback() {
+    use super::Posted;
+    assert!(direct_root_recall_check(|interp, root| {
+        let foreign = std::thread::spawn(|| std::thread::current().id())
+            .join()
+            .expect("foreign thread id");
+        let here = std::thread::current().id();
+        interp
+            .activities
+            .held
+            .push_back((root_data_recall(root, foreign), None));
+        interp
+            .timer
+            .inbox()
+            .post(Posted::Recall(root_data_recall(root, here)));
+        let served = interp.try_serve_own_root_recall();
+        if served {
+            interp.leave_own_recall();
+        }
+        let held = std::mem::take(&mut interp.activities.held);
+        let mut posted = interp.timer.drain();
+        !served
+            && held.len() == 1
+            && held[0].0.thread == foreign
+            && matches!(posted.pop_front(), Some(Posted::Recall(r)) if r.thread == here)
+            && posted.is_empty()
+    }));
+}
+
 /// A thread that claimed a vacancy no pool thread serves, and lends the baton
 /// there to a held callback ahead of its own (`Interp::serve_own_recall`),
 /// runs on a stack the interpreter has not measured: a vacancy that callback
@@ -3699,4 +3870,126 @@ fn a_withdrawn_recall_is_taken_from_the_inbox_and_the_held_callbacks() {
         .map(|(recall, _)| recall.thread)
         .collect();
     assert_eq!(left, [other]);
+}
+
+/// A lone host recall can be selected before an OS signal already taken by
+/// another instance is filed. The synthetic embedding root is not guest code:
+/// the signal belongs before entry to the next guest, not to the guest itself.
+// spec: bif.charout.std.halt
+#[cfg(unix)]
+#[test]
+fn idle_host_recall_files_a_signal_before_guest_code() {
+    use super::{Asks, DrainAt, Posted, Recall, RecallStack, Recaller};
+    use crate::{Activation, plan::BodyKey};
+    use std::rc::Rc;
+
+    let mut interp = Interp::new();
+    let program = Rc::new(LoadedProgram::from(
+        parse_program(b"nop".to_vec()).expect("a NOP program"),
+    ));
+    let program_id = interp.programs.insert(Rc::clone(&program));
+    interp.instance_root = Some(program_id);
+    let plan = interp.plan_for(
+        BodyKey {
+            program: program_id,
+            directive: None,
+        },
+        &program.main,
+        &program.symbols,
+        &program.source,
+    );
+    let slots = interp.roots.push_slots(plan.len());
+    let id = interp.next_activation_id();
+    interp.push_activation(Activation::new(id, program, program_id, plan, slots));
+    let thread = interp.thread_context();
+    interp.push_attached_frame();
+    let frame = interp.native_token();
+    interp.note_root_call(frame);
+    let count = crate::signal::halts();
+    interp.halts_given = count.wrapping_sub(1);
+    interp
+        .timer
+        .inbox()
+        .post(Posted::Halt(Some(crate::sync::Arc::new(
+            crate::signal::Arrived::already_taken_for_test(count),
+        ))));
+    interp.timer.inbox().post(Posted::Halt(None));
+    interp.timer.requests().set(crate::timer::HALT);
+    let served = interp.enter_recall(
+        Recall {
+            by: Recaller::Context(thread.address()),
+            thread: std::thread::current().id(),
+            stack: RecallStack::Unknown,
+            asks: Asks::Run,
+        },
+        DrainAt::Stopped,
+    );
+    assert_eq!(
+        interp.halts_given, count,
+        "old signal crossed the guest boundary"
+    );
+    assert!(interp.activity.pending_traps.is_empty());
+    assert!(interp.timer.requests().pending(crate::timer::HALT));
+    let remaining = interp.timer.drain();
+    assert_eq!(remaining.len(), 1);
+    assert!(matches!(remaining.front(), Some(Posted::Halt(None))));
+    interp.leave_recall(served);
+    // A later signal on an actual guest must still be delivered. The same
+    // recall geometry now has a real guest activation above the root.
+    let guest = Rc::new(LoadedProgram::from(
+        parse_program(b"nop".to_vec()).expect("a guest program"),
+    ));
+    let guest_id = interp.programs.insert(Rc::clone(&guest));
+    let plan = interp.plan_for(
+        BodyKey {
+            program: guest_id,
+            directive: None,
+        },
+        &guest.main,
+        &guest.symbols,
+        &guest.source,
+    );
+    let slots = interp.roots.push_slots(plan.len());
+    let guest_activation = interp.next_activation_id();
+    interp.push_activation(Activation::new(
+        guest_activation,
+        guest,
+        guest_id,
+        plan,
+        slots,
+    ));
+    interp.halts_given = count.wrapping_sub(1);
+    interp
+        .timer
+        .inbox()
+        .post(Posted::Halt(Some(crate::sync::Arc::new(
+            crate::signal::Arrived::already_taken_for_test(count),
+        ))));
+    interp.timer.requests().set(crate::timer::HALT);
+    let served = interp.enter_recall(
+        Recall {
+            by: Recaller::Context(thread.address()),
+            thread: std::thread::current().id(),
+            stack: RecallStack::Unknown,
+            asks: Asks::Run,
+        },
+        DrainAt::Stopped,
+    );
+    assert_eq!(interp.halts_given, count.wrapping_sub(1));
+    interp.serve_posted_halt();
+    assert_eq!(interp.halts_given, count);
+    assert!(
+        interp
+            .activity
+            .pending_traps
+            .iter()
+            .any(|pending| { pending.request && pending.activation == guest_activation })
+    );
+    interp.leave_recall(served);
+    let ended = interp.pop_activation().expect("the guest");
+    interp.roots.activity_mut().pop_slots(ended.frame);
+    interp.end_root_call(frame);
+    interp.pop_attached_frame();
+    let ended = interp.pop_activation().expect("the synthetic root");
+    interp.roots.activity_mut().pop_slots(ended.frame);
 }

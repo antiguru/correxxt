@@ -123,6 +123,12 @@ int main(int, char **argv)
         context->HaltThread();
         call(context, halts);
     }
+    else if (strcmp(which, "untouched") == 0)
+    {
+        // No callback or guest activation has run. Even an idle root which
+        // never started a vacancy server must pass the host's signal on.
+        RexxCreateInterpreter(&instance, &context, NULL);
+    }
     else if (strcmp(which, "forks") == 0)
     {
         start("call forks");
