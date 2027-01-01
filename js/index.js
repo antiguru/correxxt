@@ -54,7 +54,7 @@ function blockingSleep() {
 
 /** Instantiate an independent interpreter. The compiled module can be shared. */
 export async function loadCorrexxt({
-  module, files, env, stdin = "", stdout = text => console.log(text),
+  async: asynchronous = false, module, files, env, stdin = "", stdout = text => console.log(text),
   stderr = text => console.error(text),
 } = {}) {
   module ??= await loadModule(new URL("./correxxt_session.wasm", import.meta.url));
@@ -65,14 +65,37 @@ export async function loadCorrexxt({
   const callbacks = new Map();
   let next = 1;
   let reply = null;
+  let cancel;
+  const failed = Uint8Array.of(3);
+
+  function encodeResult(value) {
+    const [kind, , data] = argument(value);
+    if (kind > 2) return failed;
+    const result = new Uint8Array(1 + (data?.length ?? 0));
+    result[0] = kind;
+    if (data) result.set(data, 1);
+    return result;
+  }
+
+  function cancelPending() {
+    if (!cancel) return false;
+    cancel(failed);
+    cancel = undefined;
+    return true;
+  }
+
   const device = {
     read() {
       const chunk = reply;
       reply = null;
-      return chunk;
+      if (!(chunk instanceof Promise)) return chunk;
+      // Cancel this read only. A late completion has no access to the
+      // next request's reply slot.
+      const cancelled = new Promise(resolve => { cancel = resolve; });
+      return Promise.race([chunk, cancelled]).finally(() => { cancel = undefined; });
     },
     write(request) {
-      reply = Uint8Array.of(3);
+      reply = failed;
       try {
         const view = new DataView(request.buffer, request.byteOffset, request.length);
         const callback = callbacks.get(view.getUint32(0, true));
@@ -90,11 +113,14 @@ export async function loadCorrexxt({
             i += size;
           } else return;
         }
-        const [kind, , data] = argument(callback(...args));
-        if (kind > 2) return;
-        reply = new Uint8Array(1 + (data?.length ?? 0));
-        reply[0] = kind;
-        if (data) reply.set(data, 1);
+        const value = callback(...args);
+        if (value instanceof Promise) {
+          // Observe rejections immediately, even for a synchronous caller.
+          const pending = value.then(encodeResult).catch(() => failed);
+          if (asynchronous) reply = pending;
+        } else {
+          reply = encodeResult(value);
+        }
       } catch {
         // An exception must return to Rexx as a failed external routine.
       }
@@ -113,10 +139,14 @@ export async function loadCorrexxt({
     ids.set(name, id);
     callbacks.set(id, callback);
   }
+  const block = asynchronous ? null : blockingSleep();
   const wasi = new Wasi({
     devices: { correxxt: device },
     args: ["correxxt"], env, files: { "/JS.CLS": source, ...files },
-    sleep: blockingSleep(),
+    sleep(ms) {
+      if (!asynchronous) return block?.(ms);
+      return new Promise(resolve => setTimeout(resolve, Math.min(ms, 0x7fffffff)));
+    },
     readInput() {
       const chunk = input;
       input = null;
@@ -124,10 +154,20 @@ export async function loadCorrexxt({
     },
     write(number, chunk) { streams[number](display.decode(chunk)); },
   });
-  const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: wasi.calls() });
+  const imports = wasi.calls();
+  if (asynchronous) {
+    if (typeof WebAssembly.Suspending !== "function" || typeof WebAssembly.promising !== "function") {
+      throw new Error("WebAssembly JS Promise Integration is unavailable");
+    }
+    for (const name of ["fd_read", "poll_oneoff"]) {
+      imports[name] = new WebAssembly.Suspending(imports[name]);
+    }
+  }
+  const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: imports });
   let wasm = instance.exports;
   wasi.memory = wasm.memory;
   wasm._initialize();
+  let resume = asynchronous ? WebAssembly.promising(wasm.correxxt_invoke) : null;
 
   // Validate the whole call before touching the module's argument list. A
   // rejected argument must leave the next call's arguments unchanged.
@@ -160,45 +200,77 @@ export async function loadCorrexxt({
     return new Uint8Array(wasm.memory.buffer, offset, size).slice();
   }
 
-  function invoke(op, id = 0, data = "", args = []) {
+  // Finalization can run while a JS Promise has suspended the Wasm stack.
+  // Drain those releases after copying all result buffers.
+  const deferred = [];
+  const finalizers = new FinalizationRegistry(id => {
+    if (!wasm) return;
+    if (busy) deferred.push(id);
+    else invoke(6, id);
+  });
+
+  function start(data, args) {
     if (!wasm) throw new Error("closed Rexx session");
     if (busy) throw new Error("recursive entry into a Rexx session");
     const values = args.map(argument);
     const payload = bytes(data);
+    for (const [kind, handle, text] of values) {
+      if (text) stage(text);
+      if (!wasm.correxxt_arg(kind, handle)) throw new Error("invalid Rexx argument");
+    }
+    stage(payload);
     busy = true;
-    try {
-      for (const [kind, handle, text] of values) {
-        if (text) stage(text);
-        if (!wasm.correxxt_arg(kind, handle)) throw new Error("invalid Rexx argument");
-      }
-      stage(payload);
-      const kind = wasm.correxxt_invoke(op, id);
-      const detail = wasm.correxxt_detail() >>> 0;
-      const result = kind === 3 || kind === 4 ? proxy(detail, kind === 4) : undefined;
-      for (const number of [1, 2]) {
-        const chunk = buffer(number);
-        if (chunk.length) streams[number](display.decode(chunk));
-      }
-      switch (kind) {
-        case 0: return undefined;
-        case 1: return null;
-        case 2: return decode(buffer(0));
-        case 3: case 4: return result;
-        case 5: throw new RexxError(display.decode(buffer(0)), display.decode(buffer(3)), detail);
-        default: throw new Error("unexpected Rexx result");
-      }
-    } finally {
-      busy = false;
+  }
+
+  function answer(kind) {
+    const detail = wasm.correxxt_detail() >>> 0;
+    const result = kind === 3 || kind === 4 ? proxy(detail, kind === 4) : undefined;
+    for (const number of [1, 2]) {
+      const chunk = buffer(number);
+      if (chunk.length) streams[number](display.decode(chunk));
+    }
+    switch (kind) {
+      case 0: return undefined;
+      case 1: return null;
+      case 2: return decode(buffer(0));
+      case 3: case 4: return result;
+      case 5: throw new RexxError(display.decode(buffer(0)), display.decode(buffer(3)), detail);
+      default: throw new Error("unexpected Rexx result");
     }
   }
 
-  const finalizers = new FinalizationRegistry(id => {
-    if (wasm) invoke(6, id);
-  });
+  function finish() {
+    busy = false;
+    reply = null;
+    while (deferred.length) wasm.correxxt_invoke(6, deferred.pop());
+  }
+
+  function invoke(op, id = 0, data = "", args = []) {
+    start(data, args);
+    try {
+      return answer(wasm.correxxt_invoke(op, id));
+    } finally {
+      finish();
+    }
+  }
+
+  async function invokeAsync(op, id = 0, data = "", args = []) {
+    start(data, args);
+    try {
+      return answer(await resume(op, id));
+    } finally {
+      finish();
+    }
+  }
+
+  // A suspending import needs a promising entry even when this particular
+  // read has an immediate answer. Only handle removal and registration
+  // cannot run guest code or read from a device.
+  const enter = asynchronous ? invokeAsync : invoke;
 
   function proxy(id, callable) {
     const ref = { id, owner };
-    const send = (name, ...args) => invoke(4, check(ref), name, args);
+    const send = (name, ...args) => enter(4, check(ref), name, args);
     function toJs() {
       const dimension = send("DIMENSION");
       // ARRAY~new has no dimension until its first assignment.
@@ -210,16 +282,26 @@ export async function loadCorrexxt({
       }
       return result;
     }
+    async function toJsAsync() {
+      const dimension = await send("DIMENSION");
+      if (dimension === "0") return [];
+      if (dimension !== "1") throw new TypeError("expected a one-dimensional Array");
+      const result = new Array(Number(await send("SIZE")));
+      for (let i = 1; i <= result.length; i++) {
+        if (await send("HASINDEX", i) === "1") result[i - 1] = await send("AT", i);
+      }
+      return result;
+    }
     function destroy() {
       if (ref.id && wasm) invoke(6, ref.id);
       ref.id = 0;
       finalizers.unregister(ref);
     }
-    const target = callable ? (...args) => invoke(3, check(ref), "", args) : Object.create(null);
+    const target = callable ? (...args) => enter(3, check(ref), "", args) : Object.create(null);
     const object = new Proxy(target, {
       get(target, key, receiver) {
         if (key === "send") return send;
-        if (key === "toJs") return toJs;
+        if (key === "toJs") return asynchronous ? toJsAsync : toJs;
         if (key === "destroy" || key === dispose) return destroy;
         // Promise resolution must never send THEN to a Rexx object.
         if (key === "then") return undefined;
@@ -233,20 +315,25 @@ export async function loadCorrexxt({
     return object;
   }
 
+  function cleanup() {
+    callbacks.clear();
+    objects.clear();
+    resume = null;
+    wasm = null;
+    wasi.memory = null;
+  }
   function destroy() {
     if (!wasm) return;
     if (busy) throw new Error("recursive entry into a Rexx session");
-    try { invoke(7); } finally {
-      callbacks.clear();
-      objects.clear();
-      wasm = null;
-      wasi.memory = null;
-    }
+    if (asynchronous) return enter(7).finally(cleanup);
+    try { enter(7); } finally { cleanup(); }
   }
-  invoke(0);
+  await enter(0);
   let deliver;
   const objects = objectTable(decode, (id, args) => {
-    deliver ??= invoke(1, 0, 'return .JS\n::requires "JS.CLS"');
+    if (busy) throw new Error("recursive entry into a Rexx session");
+    deliver ??= enter(1, 0, 'return .JS\n::requires "JS.CLS"');
+    if (asynchronous) return deliver.then(cls => cls.send("DISPATCH", id, ...args));
     return deliver.send("DISPATCH", id, ...args);
   });
   register("jsBind", objects.bind);
@@ -254,14 +341,15 @@ export async function loadCorrexxt({
   register("jsReference", objects.reference);
   register("jsInvoke", objects.invoke);
   return {
-    register,
+    register, cancelPending,
     expose(name, target, members) {
       if (!wasm) throw new Error("closed Rexx session");
       return objects.expose(name, target, members);
     },
-    runRexx: (source, ...args) => invoke(1, 0, source, args),
-    newRoutine: (name, source) => invoke(2, 0, name, [bytes(source)]),
-    callProgram: (path, ...args) => invoke(5, 0, path, args),
-    destroy, [dispose]: destroy,
+    runRexx: (source, ...args) => enter(1, 0, source, args),
+    newRoutine: (name, source) => enter(2, 0, name, [bytes(source)]),
+    callProgram: (path, ...args) => enter(5, 0, path, args),
+    destroy,
+    [asynchronous ? Symbol.asyncDispose ?? Symbol.for("Symbol.asyncDispose") : dispose]: destroy,
   };
 }

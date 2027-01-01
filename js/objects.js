@@ -87,6 +87,7 @@ export function objectTable(decode, dispatch) {
   }
 
   function pack(value) {
+    if (value instanceof Promise) return value.then(pack);
     if (value == null) return null;
     if (byObject.has(value)) return "O" + byObject.get(value);
     if (typeof value === "boolean") return value ? "S1" : "S0";

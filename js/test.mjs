@@ -332,3 +332,70 @@ subscribe(0);
 assert.equal(notify({ type: "click" }), "1 0");
 events.destroy();
 assert.throws(() => notify(), /released/);
+
+// Exercise the missing-feature path even on a JSPI-capable test runner.
+const suspending = WebAssembly.Suspending;
+try {
+  WebAssembly.Suspending = undefined;
+  await assert.rejects(loadCorrexxt({ module, async: true }), /Promise Integration/);
+  const sync = await loadCorrexxt({ module });
+  sync.register("rejectMe", async () => { throw new Error("host failure"); });
+  assert.throws(() => sync.runRexx("return rejectMe()"), RexxError);
+  assert.equal(sync.runRexx("return 17"), "17");
+  sync.destroy();
+} finally {
+  WebAssembly.Suspending = suspending;
+}
+
+if (suspending && WebAssembly.promising) {
+  globalThis.FinalizationRegistry = TestFinalizationRegistry;
+  const session = await loadCorrexxt({
+    module, async: true, files: { "/async.rex": "return lookup(41)" },
+  });
+  globalThis.FinalizationRegistry = originalRegistry;
+  const registry = registries.at(-1);
+  const held = await session.runRexx("return .array~of(1)");
+  let calls = 0;
+  session.register("lookup", value => new Promise(resolve => {
+    calls++;
+    setTimeout(() => resolve(Number(value) + 1), 0);
+  }));
+  assert.equal(await session.callProgram("/async.rex"), "42");
+  assert.equal(calls, 1);
+  const routine = await session.newRoutine("lookup.rex", "return lookup(arg(1))");
+  assert.equal(await routine(6), "7");
+  let tick = false;
+  setTimeout(() => { tick = true; }, 0);
+  await session.runRexx("call SysSleep 0.01");
+  assert.equal(tick, true);
+  const list = await session.runRexx("return .array~of(1,lookup(2))");
+  assert.deepEqual(await list.toJs(), ["1", "3"]);
+  list.destroy();
+  session.expose("service", { async getData() { return "found"; } }, { call: ["getData"] });
+  const service = await session.runRexx("return .js~object('service')\n::requires 'JS.CLS'");
+  assert.equal(await service.send("call", "getData"), "found");
+  session.register("failAsync", async () => { throw new Error("failed"); });
+  assert.equal(await session.runRexx(
+    "signal on syntax; call failAsync; return 'missed'; syntax: return rc"), "40");
+  assert.equal(await session.runRexx("return 'recovered'"), "recovered");
+
+  let complete;
+  session.register("pending", () => new Promise(resolve => { complete = resolve; }));
+  const waiting = session.runRexx("return pending()");
+  registry.collectOne();
+  await assert.rejects(session.runRexx("nop"), /recursive/);
+  assert.throws(() => session.destroy(), /recursive/);
+  const independent = await loadCorrexxt({ module });
+  assert.equal(independent.runRexx("return 12"), "12");
+  independent.destroy();
+  assert.equal(session.cancelPending(), true);
+  await assert.rejects(waiting, error => error instanceof RexxError && error.major === 40);
+  await assert.rejects(held.send("SIZE"), RexxError);
+  assert.equal(session.cancelPending(), false);
+  const late = complete;
+  const again = session.runRexx("return pending()");
+  late("late");
+  complete("fresh");
+  assert.equal(await again, "fresh");
+  await session.destroy();
+}

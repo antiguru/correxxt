@@ -1,7 +1,7 @@
 # Call Rexx from JavaScript
 
 The ES module loads a WebAssembly interpreter. Each call to `loadCorrexxt` creates a session
-with its own objects and files. Calls on that session are synchronous. Use a worker for long
+with its own objects and files. Calls are synchronous by default. Use a worker for long
 programs or when you need to stop a program from outside. Sleeps block in Node and in a worker
 that supports SharedArrayBuffer and Atomics.wait. On a browser main thread, or where shared
 memory is unavailable, synchronous sleeps busy-wait instead.
@@ -136,3 +136,35 @@ session is idle. A callback during another call on that session fails.
 Keep the listener for removal. Pass it to the matching `removeEventListener` call,
 then send it `release` to drop the target. Destroying the session disconnects all
 callbacks. Remove listeners from their event sources before shutdown.
+
+## Await a host operation
+
+Use `async: true` when creating the session to let the browser or Node process events
+while Rexx waits for a Promise. The engine must support WebAssembly JS Promise Integration
+(JSPI). Loading an async session rejects if the engine lacks that feature.
+
+```js
+const session = await loadCorrexxt({ async: true });
+try {
+  session.register("lookup", async key => {
+    const response = await fetch("/items/" + encodeURIComponent(key));
+    if (!response.ok) throw new Error("lookup failed");
+    return response.text();
+  });
+  console.log(await session.runRexx("return lookup('Ada')"));
+} finally {
+  await session.destroy();
+}
+```
+
+Await program execution, routine creation and calls, message sends, `toJs()` and session
+shutdown. Registration, exposure and destruction of individual object handles stay
+synchronous. Registered functions and exposed methods may return Promises. A rejection
+raises SYNTAX 40.1. Returning a Promise to a synchronous session also fails the call.
+
+A pending host operation suspends the entire instance. Use a second session for independent
+work. The busy session rejects further calls and disposal. `session.cancelPending()` returns
+true if it ended a pending host read with a failed routine. A late reply is ignored.
+Cancel the underlying operation in the host if needed. This does not interrupt CPU-bound
+Rexx code. Async sleeps yield to the event loop. Event listeners return Promises in this
+mode, so arrange for the host to observe failures.
