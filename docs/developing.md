@@ -382,7 +382,7 @@ Install mdBook 0.4.40 and run these commands from the repository root under the
 ```sh
 cargo test --locked -p correxxt-spec --test docs
 cargo test --locked -p correxxt --test sdk_example
-cargo test --locked -p correxxt --doc
+cargo test --locked -p correxxt-doctests --doc
 cargo test --locked -p correxxt --test classic_api the_guides_cpp_host
 cargo build --locked -p correxxt-spec --bin mdbook-rexx-spec --bin mdbook-repo-docs
 export PATH="$PWD/target/debug:$PATH"
@@ -393,8 +393,12 @@ mdbook build docs -d "$PWD/target/site/docs/main"
 Open `target/site/docs/main/index.html` and follow the links you changed.
 The first test checks the chapter list, files and headings. The second checks the
 [C host](embedding.md#the-sdk-example) against the files the release workflow builds.
-Rustdoc tests the Rust examples in the README and the embedding guide as documentation
-on private modules. The last test compiles the guide's C++ host against the libraries
+The unpublished `correxxt-doctests` crate tests Rust examples in the README and every
+chapter under `docs/` against the public host API. It generates one private module per
+page, with a name derived from the page path for diagnostics. New chapters are included
+automatically. Mark illustrative, incomplete Rust snippets with `rust,ignore`, and
+label non-Rust fences with their language (or `text`). The workspace doc-test job in CI
+also runs these tests. The last test compiles the guide's C++ host against the libraries
 from the [workspace build](#run-the-regular-tests) and checks its output.
 
 For a runnable Rexx example, use **Copy link** in the

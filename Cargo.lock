@@ -375,6 +375,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "correxxt-doctests"
+version = "0.1.0"
+dependencies = [
+ "correxxt",
+]
+
+[[package]]
 name = "correxxt-extract"
 version = "0.1.0"
 dependencies = [
