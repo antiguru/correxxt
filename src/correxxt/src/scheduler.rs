@@ -3989,6 +3989,23 @@ impl Interp {
             self.activities.strand.owners.push((stopped, below));
             self.activities.push_lend(stopped, activity);
         }
+        // A host callback that starts code on an idle native base must not
+        // inherit a process signal that arrived between its guest calls.
+        // In particular a lone root recall can be selected before a later
+        // OS signal post. File earlier signals before a guest activation.
+        #[cfg(unix)]
+        if matches!(by, Recaller::Context(address) if address != 0)
+            && asks == Asks::Run
+            && self.halts_given != crate::signal::halts()
+            && self.nothing_below(0)
+            && self
+                .activity
+                .native_handles
+                .last()
+                .is_some_and(|frame| frame.base)
+        {
+            self.serve_idle_signals();
+        }
         // An attached activity runs nothing between its callbacks, so what a
         // callback rooted as a temporary is dropped once it gives the baton
         // back. The references it made are in the base frame's table.
@@ -6650,6 +6667,28 @@ impl Interp {
             }
         }
         false
+    }
+
+    /// At an idle host callback boundary, file OS signals before guest code
+    /// starts. Explicit host HALT requests and all other posts keep their
+    /// order; a signal arriving later can still halt the new guest.
+    #[cfg(unix)]
+    #[cold]
+    fn serve_idle_signals(&mut self) {
+        crate::timer::serve_signal();
+        let (signals, posted) = self
+            .timer
+            .drain()
+            .into_iter()
+            .partition::<std::collections::VecDeque<_>, _>(|post| {
+                matches!(post, Posted::Halt(Some(_)))
+            });
+        self.timer.requeue(posted);
+        for signal in signals {
+            if let Posted::Halt(arrived) = signal {
+                self.halt_all_for(arrived);
+            }
+        }
     }
 
     /// Serves a signal's halt posted while this thread ran outside the clause

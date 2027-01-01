@@ -3871,3 +3871,125 @@ fn a_withdrawn_recall_is_taken_from_the_inbox_and_the_held_callbacks() {
         .collect();
     assert_eq!(left, [other]);
 }
+
+/// A lone host recall can be selected before an OS signal already taken by
+/// another instance is filed. The synthetic embedding root is not guest code:
+/// the signal belongs before entry to the next guest, not to the guest itself.
+// spec: bif.charout.std.halt
+#[cfg(unix)]
+#[test]
+fn idle_host_recall_files_a_signal_before_guest_code() {
+    use super::{Asks, DrainAt, Posted, Recall, RecallStack, Recaller};
+    use crate::{Activation, plan::BodyKey};
+    use std::rc::Rc;
+
+    let mut interp = Interp::new();
+    let program = Rc::new(LoadedProgram::from(
+        parse_program(b"nop".to_vec()).expect("a NOP program"),
+    ));
+    let program_id = interp.programs.insert(Rc::clone(&program));
+    interp.instance_root = Some(program_id);
+    let plan = interp.plan_for(
+        BodyKey {
+            program: program_id,
+            directive: None,
+        },
+        &program.main,
+        &program.symbols,
+        &program.source,
+    );
+    let slots = interp.roots.push_slots(plan.len());
+    let id = interp.next_activation_id();
+    interp.push_activation(Activation::new(id, program, program_id, plan, slots));
+    let thread = interp.thread_context();
+    interp.push_attached_frame();
+    let frame = interp.native_token();
+    interp.note_root_call(frame);
+    let count = crate::signal::halts();
+    interp.halts_given = count.wrapping_sub(1);
+    interp
+        .timer
+        .inbox()
+        .post(Posted::Halt(Some(crate::sync::Arc::new(
+            crate::signal::Arrived::already_taken_for_test(count),
+        ))));
+    interp.timer.inbox().post(Posted::Halt(None));
+    interp.timer.requests().set(crate::timer::HALT);
+    let served = interp.enter_recall(
+        Recall {
+            by: Recaller::Context(thread.address()),
+            thread: std::thread::current().id(),
+            stack: RecallStack::Unknown,
+            asks: Asks::Run,
+        },
+        DrainAt::Stopped,
+    );
+    assert_eq!(
+        interp.halts_given, count,
+        "old signal crossed the guest boundary"
+    );
+    assert!(interp.activity.pending_traps.is_empty());
+    assert!(interp.timer.requests().pending(crate::timer::HALT));
+    let remaining = interp.timer.drain();
+    assert_eq!(remaining.len(), 1);
+    assert!(matches!(remaining.front(), Some(Posted::Halt(None))));
+    interp.leave_recall(served);
+    // A later signal on an actual guest must still be delivered. The same
+    // recall geometry now has a real guest activation above the root.
+    let guest = Rc::new(LoadedProgram::from(
+        parse_program(b"nop".to_vec()).expect("a guest program"),
+    ));
+    let guest_id = interp.programs.insert(Rc::clone(&guest));
+    let plan = interp.plan_for(
+        BodyKey {
+            program: guest_id,
+            directive: None,
+        },
+        &guest.main,
+        &guest.symbols,
+        &guest.source,
+    );
+    let slots = interp.roots.push_slots(plan.len());
+    let guest_activation = interp.next_activation_id();
+    interp.push_activation(Activation::new(
+        guest_activation,
+        guest,
+        guest_id,
+        plan,
+        slots,
+    ));
+    interp.halts_given = count.wrapping_sub(1);
+    interp
+        .timer
+        .inbox()
+        .post(Posted::Halt(Some(crate::sync::Arc::new(
+            crate::signal::Arrived::already_taken_for_test(count),
+        ))));
+    interp.timer.requests().set(crate::timer::HALT);
+    let served = interp.enter_recall(
+        Recall {
+            by: Recaller::Context(thread.address()),
+            thread: std::thread::current().id(),
+            stack: RecallStack::Unknown,
+            asks: Asks::Run,
+        },
+        DrainAt::Stopped,
+    );
+    assert_eq!(interp.halts_given, count.wrapping_sub(1));
+    interp.serve_posted_halt();
+    assert_eq!(interp.halts_given, count);
+    assert!(
+        interp
+            .activity
+            .pending_traps
+            .iter()
+            .any(|pending| { pending.request && pending.activation == guest_activation })
+    );
+    interp.leave_recall(served);
+    let ended = interp.pop_activation().expect("the guest");
+    interp.roots.activity_mut().pop_slots(ended.frame);
+    interp.end_root_call(frame);
+    interp.pop_attached_frame();
+    let ended = interp.pop_activation().expect("the synthetic root");
+    interp.roots.activity_mut().pop_slots(ended.frame);
+}
