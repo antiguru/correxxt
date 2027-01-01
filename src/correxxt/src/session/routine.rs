@@ -9,7 +9,7 @@ use correxxt_core::ObjRef;
 
 use super::{Scalar, Session};
 use crate::Interp;
-use crate::error::Raised;
+use crate::error::{Failure, Raised};
 use crate::exits::Registered;
 
 /// Argument positions start at one. The limit for an excess argument is
@@ -23,7 +23,7 @@ pub enum RoutineError {
 }
 
 impl RoutineError {
-    pub(crate) fn condition(self, name: &[u8]) -> Raised {
+    pub(crate) fn into_failure(self, name: &[u8]) -> Failure {
         match self {
             Self::Missing(position) => Raised::missing_native_argument(position),
             Self::ExpectedString(position) => {
@@ -32,6 +32,7 @@ impl RoutineError {
             Self::TooMany(limit) => Raised::too_many_external_arguments(limit),
             Self::Failed => Raised::routine_failed(name),
         }
+        .into()
     }
 }
 

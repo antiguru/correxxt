@@ -215,7 +215,9 @@ impl Interp {
     ) -> Result<Started<Option<ObjRef>>, Failure> {
         let args = Arguments::new(self, arguments);
         let value = match function {
-            Registered::Routine(adapter) => adapter(args).map_err(|error| error.condition(name))?,
+            Registered::Routine(adapter) => {
+                adapter(args).map_err(|error| error.into_failure(name))?
+            }
             #[cfg(target_family = "wasm")]
             Registered::Async(id) => {
                 let values = args.all().map_err(|_| Raised::routine_failed(name))?;
