@@ -8,6 +8,11 @@ repository.workspace = true
 description = "The rexx command as a WebAssembly module, for a page that runs Rexx programs in the browser"
 publish = false
 
+[lib]
+name = "correxxt_session"
+crate-type = ["cdylib"]
+test = false
+
 [[bin]]
 name = "correxxt-browser"
 test = false
