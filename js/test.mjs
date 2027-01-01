@@ -241,7 +241,7 @@ try {
 
 // JS.CLS runs in the same in-memory filesystem as the caller's program.
 const bridge = await loadCorrexxt({ module });
-const run = source => bridge.runRexx(source + "\n::requires 'JS.CLS'");
+const run = source => bridge.runRexx(source + "\n::requires '/JS.CLS'");
 const counter = {
   total: 1, secret: 9,
   add(n) { this.total = Number(this.total) + Number(n); return this.total; },
@@ -255,6 +255,24 @@ const counter = {
 };
 const access = { read: ["total", "broken"], write: ["total"], call: ["add", "echo", "hidden", "check"] };
 const revoke = bridge.expose("counter", counter, access);
+for (const name of ["jsBind", "jsUnbind", "jsReference", "jsInvoke"]) {
+  assert.throws(() => bridge.register(name.toLowerCase(), () => "wrong"), /reserved/);
+}
+assert.throws(() => bridge.expose("counter", {}, {}), /already exposed/);
+assert.throws(() => bridge.expose("alias", counter, {}), /already exposed/);
+assert.throws(() => bridge.expose("badTarget", null, {}), /expected a name and an object/);
+assert.throws(() => bridge.expose("badTarget", 1, {}), /expected a name and an object/);
+assert.throws(() => bridge.expose("badList", {}, { read: "value" }), /expected a list/);
+bridge.expose("fixed", Object.freeze({ n: 1 }), { write: ["n"] });
+assert.throws(() => run("return .js~object('fixed')~set('n', 2)"), e =>
+  e instanceof RexxError && e.major === 40 && e.minor === 1);
+assert.throws(() => run("return .js~object('counter')~call('echo', .array~new)"), e =>
+  e instanceof RexxError && e.major === 93 && e.minor === 900);
+bridge.runRexx("call directory '/tmp'");
+const override = await loadCorrexxt({ module, files: { "/JS.CLS": "::routine customBridge public\n return 'custom'" } });
+assert.equal(override.runRexx("return customBridge()\n::requires '/JS.CLS'"), "custom");
+override.destroy();
+
 access.read.push("secret");
 const first = run("return .js~object('counter')");
 const second = run("return .js~object('counter')");
@@ -296,7 +314,7 @@ const subscribe = count => events.runRexx(`
   listener = .js~callback(.handler~new, "clicked", count)
   .js~object("button")~call("on", listener)
   return listener
-  ::requires "JS.CLS"
+  ::requires "/JS.CLS"
   ::class handler
   ::method init
     expose clicks
@@ -312,7 +330,7 @@ const quiet = events.runRexx(`
   listener = .js~callback(.observer~new, "receive")
   .js~object("button")~call("on", listener)
   return listener
-  ::requires "JS.CLS"
+  ::requires "/JS.CLS"
   ::class observer
   ::method receive
     call recordClick arg(1)
@@ -323,12 +341,37 @@ quiet.release();
 const sub = subscribe(null);
 assert.equal(notify("hello", 1), "1 2");
 assert.equal(notify(), "2 0");
-const source = events.runRexx("return .js~object('button')\n::requires 'JS.CLS'");
+const source = events.runRexx("return .js~object('button')\n::requires '/JS.CLS'");
 assert.throws(() => source.call("immediate", sub), RexxError);
 source.call("off", sub);
 sub.release();
-assert.throws(() => notify(), /released/);
+assert.throws(() => notify(), /released Rexx callback/);
+assert.throws(() => source.call("off", sub), RexxError);
 subscribe(0);
 assert.equal(notify({ type: "click" }), "1 0");
-events.destroy();
+
+// A listener may start an activity that needs the JS class guard. Release
+// the listener inside that activity; the in-flight pair must stay live.
+events.expose("b", { n: 27 }, { read: ["n"] });
+assert.throws(() => subscribe("not-a-count"), e => e instanceof RexxError && e.major === 40);
+const active = events.runRexx(`
+  listener = .js~callback(.worker~new, "go")
+  .local~listener = listener
+  .js~object("button")~call("on", listener)
+  return listener
+  ::requires "/JS.CLS"
+  ::class worker
+  ::method go
+    m = self~start("work")
+    return m~result
+  ::method work unguarded
+    n = .js~object("b")~get("n")
+    .local~listener~release
+    return n
+`);
+assert.equal(notify(), "27");
 assert.throws(() => notify(), /released/);
+active.destroy();
+subscribe(0);
+events.destroy();
+assert.throws(() => notify(), /released Rexx callback/);

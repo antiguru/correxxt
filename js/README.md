@@ -99,7 +99,7 @@ rx.runRexx(`
   c = .js~object("counter")
   say c~call("increment")
   say c~get("count")
-  ::requires "JS.CLS"
+  ::requires "/JS.CLS"
 `);
 revoke();
 ```
@@ -122,7 +122,7 @@ listener = .js~callback(.handler~new, "clicked", 0)
 button~call("addEventListener", "click", listener)
 return listener
 
-::requires "JS.CLS"
+::requires "/JS.CLS"
 ::class handler
 ::method clicked
   say "Clicked"
@@ -136,3 +136,8 @@ session is idle. A callback during another call on that session fails.
 Keep the listener for removal. Pass it to the matching `removeEventListener` call,
 then send it `release` to drop the target. Destroying the session disconnects all
 callbacks. Remove listeners from their event sources before shutdown.
+
+The bridge package is installed at `/JS.CLS`; use the absolute path after changing the
+working directory. A host can explicitly supply that path in the `files` option to
+replace the package. The bridge routine names `jsBind`, `jsUnbind`, `jsReference`, `jsInvoke` are
+reserved (case-insensitively) and cannot be replaced by `register`.

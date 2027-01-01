@@ -14,7 +14,9 @@
   listeners[id] = .array~of(target, message)
   return .JSCallback~new(id)
 
-::method dispatch class
+-- Keep the selected pair in a local before running arbitrary guest code.
+-- Another activity may release the listener; the in-flight pair stays live.
+::method dispatch class unguarded
   expose listeners
   use strict arg id, ...
   pair = listeners[id]

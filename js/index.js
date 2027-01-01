@@ -246,15 +246,22 @@ export async function loadCorrexxt({
   invoke(0);
   let deliver;
   const objects = objectTable(decode, (id, args) => {
-    deliver ??= invoke(1, 0, 'return .JS\n::requires "JS.CLS"');
+    deliver ??= invoke(1, 0, 'return .JS\n::requires "/JS.CLS"');
     return deliver.send("DISPATCH", id, ...args);
   });
   register("jsBind", objects.bind);
   register("jsUnbind", objects.unbind);
   register("jsReference", objects.reference);
   register("jsInvoke", objects.invoke);
+  const reserved = new Set(["JSBIND", "JSUNBIND", "JSREFERENCE", "JSINVOKE"]);
+  function registerPublic(name, callback) {
+    if (typeof name === "string" && reserved.has(name.toUpperCase())) {
+      throw new TypeError("reserved JS bridge routine");
+    }
+    return register(name, callback);
+  }
   return {
-    register,
+    register: registerPublic,
     expose(name, target, members) {
       if (!wasm) throw new Error("closed Rexx session");
       return objects.expose(name, target, members);
