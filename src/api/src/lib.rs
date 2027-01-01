@@ -19,5 +19,6 @@ pub mod load;
 #[cfg(target_family = "wasm")]
 mod no_libraries;
 pub mod redirect;
+pub mod routine;
 mod scan;
 pub mod values;

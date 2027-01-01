@@ -327,11 +327,7 @@ impl Drop for Session {
 pub type HostFunction =
     dyn Fn(&[Option<Scalar>]) -> Result<Option<Scalar>, HostError> + Send + Sync;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Scalar {
-    Nil,
-    Bytes(Vec<u8>),
-}
+pub use correxxt_api::routine::Scalar;
 
 /// The handler failed. Rexx sees the same condition as for a failing
 /// external routine.
