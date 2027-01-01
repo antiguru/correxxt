@@ -6,24 +6,25 @@ mod support;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, UNIX_EPOCH};
 
 use support::oracle::{assert_finished, locate};
 
 /// The address-space limit in KiB each run is under, which `bounded-run -v` sets.
 const MEMORY_LIMIT_KIB: &str = "4194304";
 
-/// The zones each probe is run under, with why each earns its place.
+/// The zones each probe is run under, with why each earns its place. Each says when its summer time
+/// starts and ends, as the two sides can differ on a zone that doesn't
+/// (`r[bif.time.deviation.292]`) and on a day that can't be read (`r[bif.time.zone]`).
 const ZONES: &[&str] = &[
     "UTC",
     "Asia/Kolkata",
     "Etc/GMT+12",
     "America/New_York",
-    // Rules with a summer time, without and with the days of its changes.
-    "CET-1CEST",
-    "EST5EDT4",
+    // Rules with a summer time, without and with its offset and the hours of its changes.
+    "CET-1CEST,M3.5.0,M10.5.0/3",
+    "EST5EDT4,M3.2.0,M11.1.0",
     "<-02>2<-01>,M3.5.0/-1,M10.5.0/0",
-    // One whose start can't be read, which leaves no summer time.
-    "EST5EDT,M13.1.0,M11.1.0",
 ];
 
 /// One line per probe, each a program and what it is the witness for.
@@ -142,6 +143,58 @@ fn date_and_time_read_the_same_zone_the_oracle_does() {
         "the fixed-input conversions moved with the zone: {conversions:?}. \
          `corpus/builtin-probes.txt` requires them to be deterministic"
     );
+}
+
+/// Midnight UTC on 1 January 2027, and how far apart the moments of
+/// [`every_part_of_a_year_has_the_offset_the_oracle_gives_it`] are.
+const YEAR_START: u64 = 1_798_761_600;
+const STEP: u64 = 3_600;
+
+/// The clock shows a zone at the moment of the run alone. The time stamp of a file shows it at any
+/// moment, so this one reads the stamps of a year, in each of [`ZONES`].
+#[test]
+fn every_part_of_a_year_has_the_offset_the_oracle_gives_it() {
+    let oracle = locate();
+    let dir = empty_dir("year");
+    let moments: Vec<u64> = (0..=365 * 24)
+        .map(|step| YEAR_START + step * STEP)
+        .collect();
+    for moment in &moments {
+        let file = fs::File::create(dir.join(moment.to_string())).expect("a file for a moment");
+        file.set_modified(UNIX_EPOCH + Duration::from_secs(*moment))
+            .expect("the file's time stamp");
+    }
+    let program = dir.join("year.rex");
+    let source = format!(
+        "numeric digits 12\ndo at = {YEAR_START} by {STEP} for {}\n\
+         say at SysGetFileDateTime(at)\nend\n",
+        moments.len()
+    );
+    fs::write(&program, source).expect("the program written");
+    for zone in ZONES {
+        let cpp = oracle.run_in(&program, &dir, &[("TZ", zone)]);
+        assert_finished(&cpp, &format!("the oracle's run under TZ={zone}"));
+        let out = Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg(&program)
+            .current_dir(&dir)
+            .env("TZ", zone)
+            .output()
+            .unwrap_or_else(|e| panic!("cannot run this crate under TZ={zone}: {e}"));
+        let ours = String::from_utf8_lossy(&out.stdout);
+        let theirs = String::from_utf8_lossy(&cpp.stdout);
+        assert_eq!(ours.lines().count(), moments.len(), "under TZ={zone}");
+        let differ: Vec<_> = ours
+            .lines()
+            .zip(theirs.lines())
+            .filter(|(ours, theirs)| ours != theirs)
+            .collect();
+        assert!(
+            differ.is_empty() && ours == theirs,
+            "{} moments differ under TZ={zone}, this crate first: {:?}",
+            differ.len(),
+            differ.iter().take(5).collect::<Vec<_>>()
+        );
+    }
 }
 
 /// The zones the file date and time witness is run under: one whose
