@@ -182,10 +182,18 @@ pub fn render_doc(
     out
 }
 
-/// The versioned destinations of the site's redirects to the latest release.
-/// The playground lives inside each version of the tutorial (deploy-spec.yml).
+/// The site's redirects and the files that travel with each tutorial (deploy-spec.yml).
 fn published(path: &str, up: &str, version: &str) -> Option<String> {
     let section = path.strip_prefix("https://antiguru.github.io/correxxt/")?;
+    // Only the tutorial's index has a redirect. Link to main's files on GitHub.
+    if let Some(file) = section.strip_prefix("tutorial/main/")
+        && matches!(
+            file,
+            "correxxt.wasm" | "wasi.js" | "THIRD-PARTY-NOTICES.txt"
+        )
+    {
+        return Some(format!("{up}tutorial/{version}/{file}"));
+    }
     match section {
         "api/" | "capi/" | "tutorial/" => Some(format!("{up}{section}{version}/")),
         "playground/" => Some(format!("{up}tutorial/{version}/playground.html")),

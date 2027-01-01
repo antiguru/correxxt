@@ -42,8 +42,16 @@ fn published_references_and_examples_follow_the_guides_version() {
         "[Learn](../../tutorial/v1/) \
          [Run](../../tutorial/v1/playground.html#program=say%202%20%2B%202)\n"
     );
+    for file in ["correxxt.wasm", "wasi.js", "THIRD-PARTY-NOTICES.txt"] {
+        let link = format!("[{file}](https://antiguru.github.io/correxxt/tutorial/main/{file})");
+        assert_eq!(
+            rendered("embedding.md", &link),
+            format!("[{file}](../../tutorial/v1/{file})")
+        );
+    }
     let fixed = "[Report](https://antiguru.github.io/correxxt/conformance/) \
-                 [Pinned](https://antiguru.github.io/correxxt/api/v0/)\n";
+                 [Pinned](https://antiguru.github.io/correxxt/api/v0/) \
+                 [Module](https://antiguru.github.io/correxxt/tutorial/v0/correxxt.wasm)\n";
     assert_eq!(rendered("user-guide.md", fixed), fixed);
 }
 

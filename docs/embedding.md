@@ -1,10 +1,9 @@
 # Embedding correxxt
 
-A host program can run Rexx and use the result directly. In the
-[command-line example](running.md#run-a-program), `SAY` writes the greeting to standard output.
-Here `RETURN` gives the greeting to the host, which decides what to print.
-Choose the [Rust crate](#rust) for a Rust application or the [native API](#c-and-c)
-for a C or C++ host that uses the ooRexx interface.
+A host program can run Rexx and decide what to do with the result.
+The [Rust crate](#rust) and the [C and C++ API](#c-and-c) let the host read the value
+that `RETURN` gives it. A [web page](#webassembly) can run the `rexx` command in the
+browser and display what the program writes with `SAY`.
 
 ## Rust
 
@@ -13,6 +12,87 @@ An `Invocation` supplies the argument, input and working directory.
 The `Outcome` keeps the return value, output streams, exit code and error separate.
 The [Rust API reference](https://antiguru.github.io/correxxt/api/) includes a runnable
 example that checks both what the program prints and what it returns.
+
+## WebAssembly
+
+The [playground](https://antiguru.github.io/correxxt/playground/) runs Rexx in your browser.
+You can use the same interpreter in your own page.
+The interpreter uses the WebAssembly System Interface (WASI) to read files and write
+output. The JavaScript module answers those calls using files in memory and functions
+you supply.
+
+Create a directory called `hello` and save the tutorial's
+[`correxxt.wasm`](https://antiguru.github.io/correxxt/tutorial/main/correxxt.wasm),
+[`wasi.js`](https://antiguru.github.io/correxxt/tutorial/main/wasi.js) and
+[`THIRD-PARTY-NOTICES.txt`](https://antiguru.github.io/correxxt/tutorial/main/THIRD-PARTY-NOTICES.txt)
+there. Take all three files from the same version. You can also
+[build them from source](#build-the-browser-module).
+
+Save this page as `hello/index.html`. It runs the [command-line example](running.md#run-a-program)
+with `Ada Lovelace` as its argument. The path in `args` names the file in `files`.
+You can change the program or the argument without rebuilding the interpreter.
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<title>Rexx in a browser</title>
+<pre id="output"></pre>
+<script type="module">
+  import { Wasi } from "./wasi.js";
+
+  const module = await WebAssembly.compileStreaming(fetch("./correxxt.wasm"));
+  const output = document.querySelector("#output");
+  const decoder = new TextDecoder();
+  const wasi = new Wasi({
+    args: ["rexx", "/hello.rex", "Ada Lovelace"],
+    files: {
+      "/hello.rex": `parse arg name
+if name = '' then name = 'Ada'
+say 'Hello,' name`,
+    },
+    readInput: () => null,
+    write(stream, bytes) {
+      output.append(decoder.decode(bytes, { stream: true }));
+    },
+  });
+  const status = await wasi.run(module);
+  output.append(decoder.decode(), "Exit status: " + status);
+</script>
+```
+
+Serve the directory over HTTP with a server that sends `.wasm` files as `application/wasm`.
+For example, run the following command from the directory containing `hello` and open
+`http://127.0.0.1:8000/` in your browser.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory hello
+```
+
+You should see `Hello, Ada Lovelace` followed by `Exit status: 0`.
+Remove the last argument from `args` and reload. The program now uses its default name,
+just as it does when you [run the Rexx part in the playground](https://antiguru.github.io/correxxt/playground/#program=parse%20arg%20name%0Aif%20name%20%3D%20%27%27%20then%20name%20%3D%20%27Ada%27%0Asay%20%27Hello%2C%27%20name).
+
+The page displays both standard output (stream 1) and standard error (stream 2).
+Returning `null` from `readInput` tells the interpreter that it has reached the end of input.
+For an interactive page, [run each program in a worker](design/tutorial.md#the-interpreter-in-the-pages)
+so the reader can stop it even during an endless loop. Use a native host for programs
+that [run shell commands, open sockets or load native libraries](design/architecture.md#webassembly).
+
+### Build the browser module
+
+The tutorial on `main` reuses its last build until the tutorial or the browser launcher
+changes. To try a change to the interpreter itself, run the following commands from
+the root of a [source checkout](running.md#from-source). They put the same three files
+in `hello` for the page above.
+
+```sh
+rustup target add wasm32-wasip1
+cargo build --locked --profile wasm -p correxxt-browser --target wasm32-wasip1
+mkdir -p hello
+cp target/wasm32-wasip1/wasm/correxxt-browser.wasm hello/correxxt.wasm
+cp tutorial/page/wasi.js hello/
+python3 scripts/third_party_notices.py --target wasm32-wasip1 --out "$PWD/hello/THIRD-PARTY-NOTICES.txt"
+```
 
 ## C and C++
 

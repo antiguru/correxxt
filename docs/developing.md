@@ -373,6 +373,7 @@ Add each new page to `docs/SUMMARY.md` once and use relative links to
 repository files. The preprocessor sends links to the specification to the matching version
 of that book and other repository links to GitHub. For the API references, tutorial and
 playground, use the site's unversioned URLs in Markdown so they work on GitHub.
+For the tutorial's interpreter, WASI helper and notices, use URLs under `tutorial/main/`.
 The published guide turns them into relative links to the same version as the guide.
 
 Install mdBook 0.4.40 and run these commands from the repository root under the

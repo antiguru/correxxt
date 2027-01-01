@@ -17,7 +17,7 @@ If you already run Rexx scripts from a shell, you can keep using the same `rexx`
 The difference is easier to see when you want to run a script inside another program.
 A [Rust application](embedding.md#rust) can pass the source as bytes and collect the result,
 standard output and errors separately. The [Rexx tutorial](https://antiguru.github.io/correxxt/tutorial/)
-uses a [WebAssembly build](design/tutorial.md#the-interpreter-in-the-pages) of the same Rust
+uses a [WebAssembly build](embedding.md#webassembly) of the same Rust
 interpreter to run each lesson in your browser.
 
 The choice of interpreter can also affect how programs work together. In ooRexx two
@@ -42,7 +42,7 @@ its own image format.
 | <a id="run-a-program"></a><a id="a-program-in-two-files"></a>Run a script | [Pass an argument](running.md#run-a-program) or [load a routine from a second file](running.md#a-program-in-two-files) |
 | <a id="known-limits"></a>Check a dependency | [Supported systems and bundled packages](platforms.md) |
 | <a id="differences-to-check-when-moving-from-oorexx"></a>Test an existing application | [Compare a run with ooRexx](migration.md) |
-| <a id="the-sdk-example"></a><a id="debian-sdk"></a><a id="sdk-from-a-release-archive"></a><a id="linux-and-macos"></a><a id="windows"></a>Call Rexx from a host | [Rust](embedding.md#rust) or [C and C++](embedding.md#c-and-c) |
+| <a id="the-sdk-example"></a><a id="debian-sdk"></a><a id="sdk-from-a-release-archive"></a><a id="linux-and-macos"></a><a id="windows"></a>Call Rexx from a host | [Rust](embedding.md#rust), [WebAssembly](embedding.md#webassembly) or [C and C++](embedding.md#c-and-c) |
 | <a id="output-memory-and-the-shared-service"></a>Configure the interpreter | [Output, memory and shared queues](runtime.md) |
 | <a id="what-stays-the-same-between-releases"></a>Upgrade an installation | [Compatibility between releases](compatibility.md) and [implementation limits](implementation-limits.md) |
 
