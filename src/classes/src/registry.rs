@@ -8,9 +8,13 @@ use correxxt_core::NameMap;
 use correxxt_core::ObjRef;
 use std::collections::BTreeSet;
 use std::ops::{Deref, DerefMut};
+use std::sync::Arc;
 
 #[cfg(test)]
 mod tests;
+
+const PREFIX: &[u8] = b"The ";
+const SUFFIX: &[u8] = b" class";
 
 /// The classes of an interpreter. Everything about their methods and their
 /// places among each other is asked of the [`ClassTables`] it derefs to.
@@ -18,17 +22,16 @@ mod tests;
 pub struct ClassRegistry {
     tables: ClassTables,
     next_method: u32,
-    /// The id of each class, as it was declared.
-    names: NameMap<ObjRef, Vec<u8>>,
-    /// See [`ClassRegistry::default_name`].
-    default_names: NameMap<ObjRef, Vec<u8>>,
+    /// The id as declared lies between the prefix and suffix of the default
+    /// name. Copies of the registry share the bytes, each with its own map.
+    default_names: NameMap<ObjRef, Arc<[u8]>>,
     /// The names that `objectName=` gave class objects.
     object_names: NameMap<ObjRef, Vec<u8>>,
     /// The built-in classes that `.NAME` finds, by their names in upper case.
-    by_name: NameMap<String, ObjRef>,
+    by_name: NameMap<Arc<str>, ObjRef>,
     /// The built-in classes that no name finds. See
     /// [`ClassRegistry::define_system_class`].
-    by_system_name: NameMap<String, ObjRef>,
+    by_system_name: NameMap<Arc<str>, ObjRef>,
     /// See [`ClassRegistry::private_native_methods`].
     private_native_methods: Vec<MethodId>,
     /// See [`ClassRegistry::protected_native_methods`].
@@ -60,9 +63,8 @@ impl ClassRegistry {
 
     /// Gives the class `id` the id string `name` and the default name made of it.
     fn name_class(&mut self, id: ObjRef, name: &[u8]) {
-        self.names.insert(id, name.to_vec());
         self.default_names
-            .insert(id, [b"The ".as_slice(), name, b" class"].concat());
+            .insert(id, [PREFIX, name, SUFFIX].concat().into());
     }
 
     /// Enters the built-in class `name`, which `.NAME` finds.
@@ -75,7 +77,7 @@ impl ClassRegistry {
         metaclass: ObjRef,
     ) -> ObjRef {
         self.define_unregistered_class(id, name, superclass, kind, metaclass);
-        self.by_name.insert(name.to_ascii_uppercase(), id);
+        self.by_name.insert(name.to_ascii_uppercase().into(), id);
         id
     }
 
@@ -90,7 +92,8 @@ impl ClassRegistry {
         metaclass: ObjRef,
     ) -> ObjRef {
         self.define_unregistered_class(id, name, superclass, kind, metaclass);
-        self.by_system_name.insert(name.to_ascii_uppercase(), id);
+        self.by_system_name
+            .insert(name.to_ascii_uppercase().into(), id);
         id
     }
 
@@ -124,7 +127,9 @@ impl ClassRegistry {
 
     /// The built-in class that `.NAME` finds, in any case.
     pub fn lookup(&self, name: &str) -> Option<ObjRef> {
-        self.by_name.get(&name.to_ascii_uppercase()).copied()
+        self.by_name
+            .get(name.to_ascii_uppercase().as_str())
+            .copied()
     }
 
     /// [`Self::lookup`] for a name in upper case.
@@ -134,12 +139,15 @@ impl ClassRegistry {
 
     /// A class that [`Self::define_system_class`] entered.
     pub fn system_lookup(&self, name: &str) -> Option<ObjRef> {
-        self.by_system_name.get(&name.to_ascii_uppercase()).copied()
+        self.by_system_name
+            .get(name.to_ascii_uppercase().as_str())
+            .copied()
     }
 
     /// The id of the class, in the case it was declared in.
     pub fn id_string(&self, class: ObjRef) -> &[u8] {
-        &self.names[&class]
+        let default = self.default_name(class);
+        &default[PREFIX.len()..default.len() - SUFFIX.len()]
     }
 
     /// The default name of a class object, which `SAY` shows: `The`, the id
@@ -169,21 +177,20 @@ impl ClassRegistry {
 
     /// Every class [`Self::lookup`] finds, with its name in upper case.
     pub fn registered(&self) -> impl Iterator<Item = (&str, ObjRef)> {
-        self.by_name.iter().map(|(name, id)| (name.as_str(), *id))
+        self.by_name.iter().map(|(name, id)| (name.as_ref(), *id))
     }
 
     /// Every class [`Self::system_lookup`] finds, with its name in upper case.
     pub fn system_registered(&self) -> impl Iterator<Item = (&str, ObjRef)> {
         self.by_system_name
             .iter()
-            .map(|(name, id)| (name.as_str(), *id))
+            .map(|(name, id)| (name.as_ref(), *id))
     }
 
     /// Forgets the collected classes `dead`.
     pub fn expunge(&mut self, dead: &[ObjRef]) {
         self.tables.remove(dead);
         for class in dead {
-            self.names.remove(class);
             self.default_names.remove(class);
             self.object_names.remove(class);
         }

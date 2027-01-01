@@ -76,3 +76,23 @@ fn a_class_that_gets_the_method_late_comes_after_those_of_its_place() {
     registry.inherit(classes[0], classes[2], None).unwrap();
     assert_eq!(at_the_end(&mut registry), [&b"ZED"[..], b"QQ", b"MX"]);
 }
+
+#[test]
+fn registry_copies_share_class_names_but_change_them_independently() {
+    let (original, ids) = world(&[b"MiX\xff"], 1);
+    let id = ids[0];
+    let mut copy = original.clone();
+    assert_eq!(copy.id_string(id), b"MiX\xff");
+    assert_eq!(copy.default_name(id), b"The MiX\xff class");
+    assert!(std::ptr::eq(copy.id_string(id), original.id_string(id)));
+    assert!(std::ptr::eq(
+        copy.default_name(id),
+        original.default_name(id)
+    ));
+
+    copy.set_object_name(id, b"other");
+    assert_eq!(copy.object_name(id), b"other");
+    assert_eq!(original.object_name(id), b"The MiX\xff class");
+    copy.expunge(&[id]);
+    assert_eq!(original.id_string(id), b"MiX\xff");
+}
