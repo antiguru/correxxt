@@ -341,7 +341,13 @@ sort, a method that <code>run</code> runs, a package's prologue or the installat
 interpreter gives them. At most 256 such waits get one at a time, 4 on a 32-bit
 platform and fewer where the process may use little address space. At a wait
 beyond these, or where the system gives no further thread, the activities
-suspended beneath the wait go on only once it has ended. A message that an
+suspended beneath the wait go on only once it has ended. There is an exception
+when the main activity runs on the host's thread under <code>RexxStart</code>: another
+activity must not run on that thread. If no worker can be obtained, the wait
+raises <code>SYNTAX 48.1</code> and leaves the activity ready for retry. After main has
+returned, inability to finish another activity is reported and the program
+return code is 120. ooRexx can run such a program under an address-space limit
+that does not admit another correxxt worker. A message that an
 attached thread sends is such a construct too where no thread is left: it runs
 above the activity it interrupts, where that one is itself inside a nested
 construct, and that activity goes on only once the message has ended. One that

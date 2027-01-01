@@ -114880,7 +114880,15 @@ waits</a>), on a thread that the interpreter gives them.
 At most 256 such waits get a thread at a time, 4 on a 32-bit platform and fewer
 where the process may use little address space. At a wait beyond these, or where
 the system gives no further thread, the other activities run above the wait, and
-those suspended beneath it go on only once it has ended. A message that an
+those suspended beneath it go on only once it has ended. This fallback does
+not run another activity on a host's thread while main runs there under
+<a href="concurrency/../native/threads.html#r-native.threads.start"><code>RexxStart</code></a>. That wait asks for a worker even beyond
+the optional nested-wait limit. If no worker can be obtained, it raises
+<code>SYNTAX 48.1</code> and leaves the other activity ready for a retry. After main
+returns, the interpreter instead reports that it cannot finish the activity
+and gives the host 120 as the program's return code. ooRexx can run such a
+program under an address-space limit that does not admit another correxxt
+worker. A message that an
 attached thread sends is such a construct too where no thread is left: it runs
 above the activity it interrupts, where that one is itself inside a nested
 construct, and that activity goes on only once the message has ended. One that
@@ -119626,10 +119634,16 @@ the outcome is that program's output and return code.</p>
 <p><code>RexxStart</code> runs the program's main activity on the thread that called it. The
 handlers of the system exits, the registered functions, the command handlers
 and the native routines and methods that the main activity calls run on that
-thread, so a host may keep what they need in the thread's own storage. This
-holds also while activities that <code>REPLY</code> or <code>start</code> began run; what those call
-runs on other threads. A method that the interpreter itself calls, such as the
-compare method of a sort, nests on that thread's stack, so where a recursion
+thread, so a host may keep what they need in the thread's own storage. The
+native calls of activities begun by <code>REPLY</code> or <code>start</code> run on other threads, even
+when the main program has returned and the interpreter waits for them to
+finish. Even at the limit on nested waits in
+<a href="native/../concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a>, the interpreter asks for a worker
+to run them. If the system cannot supply one, the wait raises <code>SYNTAX 48.1</code>.
+If main has already returned, the interpreter reports that it cannot finish
+the activity and gives the host 120 as the program's return code.
+A method the interpreter calls on behalf of main, such as the compare
+method of a sort, nests on the caller's stack, so where a recursion
 through it ends in <code>SYNTAX 11.1</code> depends on the stack that the host gave the
 thread (<a href="native/../deviations.html#deviation-23">Deviation 23</a>). A thread with less than about half a mebibyte of stack
 left has no room for a program: <code>RexxStart</code> then runs it on a thread of its
@@ -165099,7 +165113,13 @@ sort, a method that <code>run</code> runs, a package's prologue or the installat
 interpreter gives them. At most 256 such waits get one at a time, 4 on a 32-bit
 platform and fewer where the process may use little address space. At a wait
 beyond these, or where the system gives no further thread, the activities
-suspended beneath the wait go on only once it has ended. A message that an
+suspended beneath the wait go on only once it has ended. There is an exception
+when the main activity runs on the host's thread under <code>RexxStart</code>: another
+activity must not run on that thread. If no worker can be obtained, the wait
+raises <code>SYNTAX 48.1</code> and leaves the activity ready for retry. After main has
+returned, inability to finish another activity is reported and the program
+return code is 120. ooRexx can run such a program under an address-space limit
+that does not admit another correxxt worker. A message that an
 attached thread sends is such a construct too where no thread is left: it runs
 above the activity it interrupts, where that one is itself inside a nested
 construct, and that activity goes on only once the message has ended. One that
