@@ -44,6 +44,9 @@ use syn::{Error, ItemFn, LitByteStr, Safety, parse_macro_input};
 /// ```compile_fail
 /// #[correxxt_macros::routine(unknown)]
 /// fn invalid() {}
+/// # fn main() {
+/// # let _ = <invalid::Entry as correxxt_api::routine::Routine>::NAME;
+/// # }
 /// ```
 ///
 /// The adapter needs a concrete signature and a synchronous result.
