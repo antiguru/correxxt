@@ -14,6 +14,7 @@ use names::{NameId, Names};
 use order::{Order, Place, Slot, Stands};
 use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeSet, HashSet};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The source of every [`ClassTables::epoch`] value in the process, so that two
@@ -73,6 +74,17 @@ pub enum OwnEntry {
 /// The methods of one kind that a class has of its own.
 type Table = NameMap<NameId, OwnEntry>;
 
+/// Registry copies share a class's method tables until one changes. Only
+/// name and method numbers live here. Each registry counts its own holders
+/// of those names and invalidates its own searches.
+#[derive(Clone, Default)]
+struct Methods {
+    instance: Table,
+    class: Table,
+    /// See [`ClassTables::put_in_front`].
+    front: Table,
+}
+
 /// One class.
 #[derive(Clone)]
 struct ClassRecord {
@@ -106,23 +118,24 @@ struct ClassRecord {
     uninit_turn: Option<u64>,
     /// What [`ClassTables::answers_uninit`] last found, and when.
     answers_uninit: Cell<Option<(Epoch, bool)>>,
-    instance_methods: Table,
-    class_methods: Table,
-    /// See [`ClassTables::put_in_front`].
-    front: Table,
+    methods: Arc<Methods>,
     instance_order: OnceCell<Order>,
     class_order: OnceCell<Order>,
 }
 
 impl ClassRecord {
+    fn methods_mut(&mut self) -> &mut Methods {
+        Arc::make_mut(&mut self.methods)
+    }
+
     /// The tables that a place in an order stands for, in the order of the
     /// search, each with the class that a method in it belongs to.
     #[inline]
     fn tables(&self, stands: Stands) -> impl Iterator<Item = (ObjRef, &Table)> {
-        let of_class = [(self.class, &self.class_methods)];
+        let of_class = [(self.class, &self.methods.class)];
         let of_instances = [
-            (ObjRef::NIL, &self.front),
-            (self.class, &self.instance_methods),
+            (ObjRef::NIL, &self.methods.front),
+            (self.class, &self.methods.instance),
         ];
         let first = matches!(stands, Stands::ClassMethods | Stands::Both).then_some(of_class);
         let last = (stands == Stands::InstanceThenClass).then_some(of_class);
@@ -137,23 +150,23 @@ impl ClassRecord {
     #[inline]
     fn first_entry(&self, stands: Stands, name: NameId) -> Option<(ObjRef, OwnEntry)> {
         if matches!(stands, Stands::ClassMethods | Stands::Both)
-            && let Some(&entry) = self.class_methods.get(&name)
+            && let Some(&entry) = self.methods.class.get(&name)
         {
             return Some((self.class, entry));
         }
         if stands == Stands::ClassMethods {
             return None;
         }
-        if let Some(&entry) = self.front.get(&name) {
+        if let Some(&entry) = self.methods.front.get(&name) {
             return Some((ObjRef::NIL, entry));
         }
-        if let Some(&entry) = self.instance_methods.get(&name) {
+        if let Some(&entry) = self.methods.instance.get(&name) {
             return Some((self.class, entry));
         }
         if stands != Stands::InstanceThenClass {
             return None;
         }
-        let entry = self.class_methods.get(&name)?;
+        let entry = self.methods.class.get(&name)?;
         Some((self.class, *entry))
     }
 }
@@ -290,9 +303,7 @@ impl ClassTables {
             uninit_done: false,
             uninit_turn: None,
             answers_uninit: Cell::new(None),
-            instance_methods: Table::default(),
-            class_methods: Table::default(),
-            front: Table::default(),
+            methods: Arc::default(),
             instance_order: OnceCell::new(),
             class_order: OnceCell::new(),
         };
@@ -515,9 +526,9 @@ impl ClassTables {
         for &slot in &slots {
             let record = self.records[slot.0].take().expect("a class in its slot");
             for table in [
-                &record.instance_methods,
-                &record.class_methods,
-                &record.front,
+                &record.methods.instance,
+                &record.methods.class,
+                &record.methods.front,
             ] {
                 for &name in table.keys() {
                     self.names.release(name);
@@ -719,9 +730,15 @@ impl ClassTables {
             return false;
         };
         let slot = self.slot(class);
-        let Some(entry) = self.record_mut(slot).instance_methods.remove(&name) else {
+        if !self.record(slot).methods.instance.contains_key(&name) {
             return false;
-        };
+        }
+        let entry = self
+            .record_mut(slot)
+            .methods_mut()
+            .instance
+            .remove(&name)
+            .expect("present");
         self.names.release(name);
         self.note_dropped(slot, entry);
         self.entry_changed(slot, name);
@@ -742,7 +759,7 @@ impl ClassTables {
     fn put_class_method(&mut self, class: ObjRef, name: &[u8], entry: OwnEntry) {
         let slot = self.slot(class);
         let name = self.enter_name(name);
-        let table = &mut self.record_mut(slot).class_methods;
+        let table = &mut self.record_mut(slot).methods_mut().class;
         if table.insert(name, entry).is_some() {
             self.names.release(name);
         }
@@ -755,7 +772,8 @@ impl ClassTables {
     pub fn copy_methods(&mut self, class: ObjRef, from: ObjRef) {
         let entries: Vec<(NameId, OwnEntry)> = self
             .get(from)
-            .instance_methods
+            .methods
+            .instance
             .iter()
             .map(|(&name, &entry)| (name, entry))
             .collect();
@@ -779,7 +797,13 @@ impl ClassTables {
         for (name, method) in entries {
             let name = self.enter_name(name.as_ref());
             let entry = method.map_or(OwnEntry::Hidden, OwnEntry::Method);
-            if self.record_mut(slot).front.insert(name, entry).is_some() {
+            if self
+                .record_mut(slot)
+                .methods_mut()
+                .front
+                .insert(name, entry)
+                .is_some()
+            {
                 self.names.release(name);
             }
             self.entry_changed(slot, name);
@@ -789,18 +813,18 @@ impl ClassTables {
     /// What the table of the instance methods of `class` holds for `name`.
     pub fn own_entry(&self, class: ObjRef, name: impl AsRef<[u8]>) -> Option<OwnEntry> {
         let name = self.names.get(name.as_ref())?;
-        self.get(class).instance_methods.get(&name).copied()
+        self.get(class).methods.instance.get(&name).copied()
     }
 
     /// The names for which `class` has an instance method of its own. A byte
     /// that isn't UTF-8 shows as the replacement character.
     pub fn own_method_names(&self, class: ObjRef) -> BTreeSet<String> {
-        self.names_with_methods(&self.get(class).instance_methods)
+        self.names_with_methods(&self.get(class).methods.instance)
     }
 
     /// [`Self::own_method_names`] for the class methods.
     pub fn own_class_method_names(&self, class: ObjRef) -> BTreeSet<String> {
-        self.names_with_methods(&self.get(class).class_methods)
+        self.names_with_methods(&self.get(class).methods.class)
     }
 
     /// Whether the tables of a class other than `class` hold `method`, as they
@@ -829,10 +853,12 @@ impl ClassTables {
         let Some(name) = self.names.get(name.as_ref()) else {
             return;
         };
-        if let Some(entry) = self.get_mut(class).instance_methods.get_mut(&name)
-            && *entry == OwnEntry::Method(old)
-        {
-            *entry = OwnEntry::Method(new);
+        let record = self.get_mut(class);
+        if record.methods.instance.get(&name) == Some(&OwnEntry::Method(old)) {
+            record
+                .methods_mut()
+                .instance
+                .insert(name, OwnEntry::Method(new));
             self.search_changed();
         }
     }
@@ -847,11 +873,19 @@ impl ClassTables {
     /// Puts `entries`, whose names are counted for them, into the table of the
     /// instance methods of the class in `slot`.
     fn put(&mut self, slot: Slot, entries: &[(NameId, OwnEntry)]) {
+        if entries.is_empty() {
+            return;
+        }
         self.record_mut(slot)
-            .instance_methods
+            .methods_mut()
+            .instance
             .reserve(entries.len());
         for &(name, entry) in entries {
-            let before = self.record_mut(slot).instance_methods.insert(name, entry);
+            let before = self
+                .record_mut(slot)
+                .methods_mut()
+                .instance
+                .insert(name, entry);
             if let Some(before) = before {
                 self.names.release(name);
                 if before == entry {
