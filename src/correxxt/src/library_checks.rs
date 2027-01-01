@@ -31,7 +31,8 @@ pub(crate) struct LibraryClass {
     /// The file of the library the directive lies in.
     pub(crate) file: Option<&'static str>,
     /// The class's name in upper case, as its package holds it.
-    pub(crate) name: Box<[u8]>,
+    /// Copies share the spelling and resolve the object independently.
+    pub(crate) name: std::sync::Arc<[u8]>,
     /// The class object, once a check has looked it up. The library package
     /// holds it for the interpreter's life.
     object: Option<ObjRef>,
