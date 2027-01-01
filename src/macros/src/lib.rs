@@ -44,6 +44,9 @@ use syn::{Error, ItemFn, LitByteStr, Safety, parse_macro_input};
 /// ```compile_fail
 /// #[correxxt_macros::routine(unknown)]
 /// fn invalid() {}
+/// # fn main() {
+/// # let _ = <invalid::Entry as correxxt_api::routine::Routine>::NAME;
+/// # }
 /// ```
 ///
 /// The adapter needs a concrete signature and a synchronous result.
@@ -102,8 +105,18 @@ pub fn routine(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// returning the initial `T` without a receiver.
 ///
 /// ```compile_fail
+/// use correxxt_api::method::State;
+/// use correxxt_api::routine::RoutineError;
+/// struct Receiver;
+/// impl State for Receiver {
+///     fn decode(_: Vec<u8>) -> Result<Self, RoutineError> { Ok(Self) }
+///     fn encode(self) -> Result<Vec<u8>, RoutineError> { Ok(Vec::new()) }
+/// }
 /// #[correxxt_macros::method]
-/// fn bad() {}
+/// fn bad(_: &Receiver) {}
+/// # fn main() {
+/// # let _ = <bad::Entry as correxxt_api::method::Method>::NAME;
+/// # }
 /// ```
 #[proc_macro_attribute]
 pub fn method(attr: TokenStream, item: TokenStream) -> TokenStream {
