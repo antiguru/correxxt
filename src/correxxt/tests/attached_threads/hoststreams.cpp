@@ -1,9 +1,17 @@
 // The host's ordinary native base is not a Rexx activation. Each CallRoutine
-// starts a fresh stream table; its nested routine shares the caller's position.
+// or CallProgram starts a fresh stream table; its nested external program
+// shares the caller's position.
 #include <cstdio>
 #include <cstring>
 #include <thread>
 #include "oorexxapi.h"
+
+static bool check(RexxThreadContext *context, const char *label, RexxObjectPtr answer)
+{
+    const char *text = answer ? context->ObjectToStringValue(answer) : "null";
+    printf("%s %s\n", label, text);
+    return strcmp(text, "first second") == 0 && !context->CheckCondition();
+}
 
 int main()
 {
@@ -18,20 +26,26 @@ int main()
     fputs("return linein('hoststream-data')\n", next);
     fclose(next);
 
+    const char *source =
+        "first = linein('hoststream-data'); call 'hoststream-next.rex'; return first result";
+    FILE *outer = fopen("hoststream-outer.rex", "w");
+    if (!outer)
+        return 2;
+    fputs(source, outer);
+    fclose(outer);
+
     RexxInstance *instance = nullptr;
     RexxThreadContext *context = nullptr;
     if (!RexxCreateInterpreter(&instance, &context, nullptr))
         return 3;
-    const char *source =
-        "first = linein('hoststream-data'); call 'hoststream-next.rex'; return first result";
     RexxRoutineObject routine = context->NewRoutine("hoststreams", source, strlen(source));
     bool ok = routine != nullptr;
     for (int i = 0; i < 2 && ok; ++i)
     {
-        RexxObjectPtr answer = context->CallRoutine(routine, NULLOBJECT);
-        const char *text = answer ? context->ObjectToStringValue(answer) : "null";
-        printf("%s\n", text);
-        ok = strcmp(text, "first second") == 0 && !context->CheckCondition();
+        if (!check(context, "routine", context->CallRoutine(routine, NULLOBJECT)))
+            ok = false;
+        if (!check(context, "program", context->CallProgram("hoststream-outer.rex", NULLOBJECT)))
+            ok = false;
     }
     std::thread other([&] {
         RexxThreadContext *attached = nullptr;
@@ -41,10 +55,10 @@ int main()
         }
         for (int i = 0; i < 2; ++i)
         {
-            RexxObjectPtr answer = attached->CallRoutine(routine, NULLOBJECT);
-            const char *text = answer ? attached->ObjectToStringValue(answer) : "null";
-            printf("attached %s\n", text);
-            if (strcmp(text, "first second") != 0 || attached->CheckCondition())
+            if (!check(attached, "attached routine", attached->CallRoutine(routine, NULLOBJECT)))
+                ok = false;
+            if (!check(attached, "attached program",
+                       attached->CallProgram("hoststream-outer.rex", NULLOBJECT)))
                 ok = false;
         }
         attached->DetachThread();
@@ -53,5 +67,6 @@ int main()
     instance->Terminate();
     remove("hoststream-data");
     remove("hoststream-next.rex");
+    remove("hoststream-outer.rex");
     return ok ? 0 : 4;
 }
