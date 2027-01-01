@@ -11,6 +11,7 @@ repository = "https://github.com/antiguru/correxxt"
 
 [workspace.dependencies]
 correxxt = { path = "src/correxxt", version = "0.1.0" }
+correxxt-abi = { path = "src/abi", version = "0.1.0" }
 correxxt-api = { path = "src/api", version = "0.1.0" }
 correxxt-cast = { path = "src/cast", version = "0.1.0" }
 correxxt-classes = { path = "src/classes", version = "0.1.0" }

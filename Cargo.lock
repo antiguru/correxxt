@@ -292,9 +292,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "correxxt-abi"
+version = "0.1.0"
+
+[[package]]
 name = "correxxt-api"
 version = "0.1.0"
 dependencies = [
+ "correxxt-abi",
  "correxxt-cast",
  "correxxt-core",
  "correxxt-forks",
@@ -339,7 +344,7 @@ dependencies = [
 name = "correxxt-capi-rxapi"
 version = "0.1.0"
 dependencies = [
- "correxxt-api",
+ "correxxt-abi",
  "correxxt-capi-rxapi",
  "correxxt-cast",
  "correxxt-names",

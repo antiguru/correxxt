@@ -19,7 +19,7 @@ correxxt-names.workspace = true
 
 [dependencies]
 # The `#[repr(C)]` structs of `api/rexx.h` the forwarded signatures name.
-correxxt-api.workspace = true
+correxxt-abi.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # `dlopen` and `dlsym` find each forwarded name in the interpreter library.
@@ -32,6 +32,8 @@ windows-sys = { version = "0.101.0", features = ["Win32_System_LibraryLoader"] }
 correxxt-cast.workspace = true
 
 [dev-dependencies]
+# The host library names the export test opens.
+correxxt-names.workspace = true
 # This package itself, as in `correxxt-capi`: its tests read the library.
 correxxt-capi-rxapi = { path = "." }
 # Reads `cargo metadata` in the dependency test.

@@ -1889,6 +1889,11 @@ mod tests {
             c_type("*mut *mut RexxThreadContext_"),
             "RexxThreadContext **"
         );
+        assert_eq!(c_type("* const c_char"), "const char *");
+        assert_eq!(
+            c_type("* mut * mut RexxThreadContext_"),
+            "RexxThreadContext **"
+        );
         assert_eq!(c_type("Option<RexxPackageLoader>"), "RexxPackageLoader");
         assert_eq!(c_type("Option < RexxPackageLoader >"), "RexxPackageLoader");
     }

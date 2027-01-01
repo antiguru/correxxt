@@ -128,6 +128,8 @@ Do not remove quarantine marks or disable Gatekeeper.
 Publishing uses crates.io trusted publishing: the workflow holds no registry token. Trusted
 publishing cannot create a crate. So a new publishable crate needs its name published by hand first,
 and a trusted publisher entry on crates.io naming this repository and `release-plz.yml`.
+The new `correxxt-abi` crate needs this setup before the first release that includes it;
+its version must be available before `correxxt-api` and `correxxt-capi-rxapi`.
 
 ### What each crate must hold
 

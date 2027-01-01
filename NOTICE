@@ -25,8 +25,8 @@ from DirectiveParser.cpp. The cases in
 src/correxxt/tests/numeric_cases/rexxref-examples have the numbers of examples
 in the ooRexx reference. The texts of the error messages are correxxt's own.
 
-The C and C++ headers in include/, and the definitions in src/api/ that parts of
-them are generated from, declare ooRexx's public programming interface: the
+The C and C++ headers in include/, and the definitions in src/abi/ and src/api/ that parts
+of them are generated from, declare ooRexx's public programming interface: the
 names, constants, types and function signatures and the order of each
 structure's members are the same, so that a native library built for ooRexx
 loads here. The comments are correxxt's own.

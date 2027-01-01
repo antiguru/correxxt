@@ -41,8 +41,8 @@ native API contract.
 `include/` holds the header set an extension or embedder compiles against (`spec/src/native/header.md`
 states what it declares). Each file is hand-written text around sections between `BEGIN GENERATED`
 and `END GENERATED` lines, which `src/api/src/header.rs` renders from the `#[repr(C)]`
-definitions of `src/api/src/layout.rs`, the constants and the exports, so a change to a Rust
-definition changes the header. The headers of the platform sit under `include/platform/<platform>/`,
+definitions in `src/api/src/layout.rs` and `src/abi/src/layout.rs`, the export declarations in
+`src/abi/src/exports.rs`, and the constants, so a Rust definition changes the header. The headers of the platform sit under `include/platform/<platform>/`,
 `unix` and `windows`. The `headers_are_current` test of `correxxt-api` checks every file, and
 `REXX_HEADERS_REFRESH=1` writes the generated sections. The ABI dump (`tests/abi_dump.rs`) compiles
 a program against the headers and measures each offset and size against the Rust layout. The tests

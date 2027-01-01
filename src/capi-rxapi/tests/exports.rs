@@ -5,7 +5,7 @@ mod cdylibs;
 #[path = "support/names.rs"]
 mod names;
 
-use correxxt_api::library_names::host_api_libraries;
+use correxxt_names::host_api_libraries;
 use names::{
     LIBREXX, LIBREXXAPI, NOT_EXPORTED, exported_rexx_functions, exported_symbols, needed,
     oracle_lib, own_name, search_path, set,
