@@ -1363,8 +1363,13 @@ impl Interp {
         name: &[u8],
         source: Result<correxxt_parse::ProgramSource, Raised>,
     ) -> Option<ObjRef> {
+        let form = match kind {
+            BufferKind::Method => crate::loaded::ReadAs::executable(name, false),
+            BufferKind::Routine => crate::loaded::ReadAs::executable(name, true),
+            BufferKind::Package => crate::loaded::ReadAs::Program,
+        };
         let parsed = match source {
-            Ok(source) => correxxt_parse::program_from(source)
+            Ok(source) => crate::loaded::read(source, form)
                 .map_err(|rejected| self.raise_parse_failure(&rejected, Some(name))),
             Err(raised) => Err(raised.into()),
         };
@@ -1378,7 +1383,7 @@ impl Interp {
                 super::super::class_protocol::routine_in_package(self, name, parsed, None)
             }
             BufferKind::Package => self
-                .package_from_program(name, std::rc::Rc::new(parsed.into()), None, true)
+                .package_from_program(name, std::rc::Rc::new(parsed), None, true)
                 .and_then(|program| self.package_object(Package::Program(program))),
         });
         self.held(built)

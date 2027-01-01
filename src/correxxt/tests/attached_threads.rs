@@ -3379,3 +3379,20 @@ sorted
         "{stderr}"
     );
 }
+
+/// Native-created methods, routines and packages retain their own executable
+/// names, class state, prologue, conditions and trace when the same source
+/// survives the first two calls in the process cache.
+// spec: env.objects.deviation.85, native.threads.trace
+#[test]
+fn native_buffer_cache_preserves_embedding_semantics() {
+    let (output, trace, status) = run_driver("hostnativecache", &[]);
+    assert_eq!(status, 0, "{output}\n{trace}");
+    assert_eq!(output, "native buffer semantics ok\n");
+    assert_eq!(trace.matches("return 7").count(), 1, "{trace}");
+    assert_eq!(trace.matches("return 11").count(), 2, "{trace}");
+    for name in ["trace-one", "trace-two"] {
+        let entry = format!(">I> Routine \"{name}\", package \"{name}\".");
+        assert_eq!(trace.matches(&entry).count(), 1, "{trace}");
+    }
+}

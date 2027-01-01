@@ -1,5 +1,5 @@
 use super::*;
-use correxxt_parse::{ExprId, Exprs};
+use correxxt_parse::{CodeBody, ExprId, Exprs};
 
 /// A `::CONSTANT` expression ready to run: its arena, wrapped in a code body
 /// of no clauses so ops read its nodes as any code's, and its value chunk.
