@@ -165,6 +165,24 @@ Keep the listener for removal. Pass it to the matching `removeEventListener` cal
 then send it `release` to drop the target. Destroying the session disconnects all
 callbacks. Remove listeners from their event sources before shutdown.
 
+### Queue events while the session is busy
+
+With `async: true`, use `.js~queuedCallback(target, "clicked", 0)` to accept another
+click while the previous handler waits. As with `callback`, omit the count to pass
+all arguments. Queued listeners accept only scalars and copy byte arrays on submission.
+
+A successful submission returns `undefined` immediately. A host method can safely
+await that return value since it does not depend on the handler running. Delivery
+starts in a microtask when the session is idle. All queued listeners in one session
+share a FIFO queue with room for 64 waiting events. An additional submission throws
+`RangeError`. Direct calls and ordinary callbacks keep their existing entry rules.
+
+Handler return values are discarded. A failed handler is reported to the synchronous
+`onEventError(error)` session option (by default to `stderr`), then delivery continues.
+Cancelling a pending Promise in a handler leaves the queue intact. Releasing a listener
+drops its waiting events, lets an active handler finish and makes later submissions throw.
+Destroying an idle session drops all waiting events.
+
 ## Await a host operation
 
 Use `async: true` when creating the session to let the browser or Node process events
@@ -201,12 +219,12 @@ The session still accepts one JavaScript entry at a time. Wait for that call to
 finish before starting another or destroying the session. `session.cancelPending()`
 fails all outstanding Promise calls with SYNTAX 40.1 and returns true if it
 cancelled any. Late answers are ignored. Cancel the underlying operations in
-the host if needed. Cancellation does not interrupt CPU-bound Rexx code. Event
+the host if needed. Cancellation does not interrupt CPU-bound Rexx code. Ordinary event
 listeners return Promises in this mode, so arrange for the host to observe failures.
 
 For a browser check, set `CHROME` to the Chrome executable and run
 `JS_PACKAGE=target/npm node tutorial/test-page.mjs` from the repository root.
-The check clicks a button twice, waits for a Promise in the Rexx listener and
+The check clicks a button while the Rexx listener waits for a Promise and
 verifies that removing the listener stops further calls. It also checks two
 Rexx activities waiting for Promises that settle in reverse order.
 

@@ -438,6 +438,8 @@ try {
   sync.register("rejectMe", async () => { throw new Error("host failure"); });
   assert.throws(() => sync.runRexx("return rejectMe()"), RexxError);
   assert.equal(sync.runRexx("return 17"), "17");
+  assert.throws(() => sync.runRexx(
+    'return .js~queuedCallback(.nil,"go")\n::requires "JS.CLS"'), RexxError);
   sync.destroy();
 } finally {
   WebAssembly.Suspending = suspending;
@@ -489,6 +491,88 @@ if (suspending && WebAssembly.promising) {
   const promises = await session.runRexx("return .js~object('promises')\n::requires '/JS.CLS'");
   assert.equal(await promises.send("call", "thenable"), "object thenable");
   assert.equal(await promises.send("call", "foreign"), "object foreign");
+  const failures = [];
+  const queued = await loadCorrexxt({ module, async: true, onEventError: e => failures.push(e) });
+  const seen = [];
+  let emit, other, gate, entered;
+  const end = () => new Promise(resolve => setImmediate(resolve));
+  queued.register("record", value => { seen.push(value); });
+  queued.register("hold", () => {
+    entered.resolve();
+    return gate.promise;
+  });
+  queued.expose("source", {
+    bind(a, b) { emit = a; other = b; },
+    async forward() { await emit("nested"); return "accepted"; },
+  }, { call: ["bind", "forward"] });
+  await queued.runRexx(`
+    h = .handler~new
+    .local~first = .js~queuedCallback(h, "go")
+    .js~source~bind(.local~first, .js~queuedCallback(h, "go", 1))
+    ::requires "JS.CLS"
+    ::class handler
+    ::method init
+      expose n
+      n = 0
+    ::method go
+      expose n
+      use strict arg value
+      n += 1
+      call record n":"value
+      if value == "hold" then call hold
+      if value == "bad" then raise syntax 93.900 array("failed")
+      if value == "release" then .local~first~release
+      return self
+  `);
+  const block = async () => {
+    gate = Promise.withResolvers();
+    entered = Promise.withResolvers();
+    assert.equal(emit("hold"), undefined);
+    await entered.promise;
+  };
+  await block();
+  other("bad", {}); // The limit applies before scalar validation.
+  const data = new Uint8Array([65]);
+  emit(data);
+  data[0] = 66;
+  assert.throws(() => emit({}), /scalar/);
+  assert.deepEqual(seen, ["1:hold"]);
+  await assert.rejects(queued.runRexx("nop"), /recursive/);
+  assert.equal(await session.runRexx("return 42"), "42");
+  gate.resolve();
+  await end();
+  assert.deepEqual(seen, ["1:hold", "2:bad", "3:A"]);
+  assert.equal(failures.length, 1);
+  assert.ok(failures[0] instanceof RexxError);
+
+  await block();
+  other("after");
+  assert.ok(queued.cancelPending());
+  await end();
+  assert.equal(failures.length, 2);
+  assert.equal(failures[1].major, 40);
+  assert.equal(seen.at(-1), "5:after");
+  gate.resolve();
+
+  // The host method can await submission without waiting for Rexx.
+  assert.equal(await queued.runRexx('return .js~source~forward\n::requires "JS.CLS"'), "accepted");
+  await end();
+  assert.equal(seen.at(-1), "6:nested");
+
+  await block();
+  other("release");
+  for (let i = 0; i < 62; i++) emit("discard");
+  other("kept");
+  assert.throws(() => emit("overflow"), RangeError);
+  gate.resolve();
+  await end();
+  assert.deepEqual(seen.slice(6), ["7:hold", "8:release", "9:kept"]);
+  assert.throws(() => emit("later"), /released/);
+  other("shutdown");
+  await queued.destroy();
+  assert.equal(seen.length, 9);
+  assert.throws(() => other("later"), /released/);
+
   let asyncNotify;
   session.expose("asyncButton", { on(fn) { asyncNotify = fn; } }, { call: ["on"] });
   const asyncListener = await session.runRexx(`

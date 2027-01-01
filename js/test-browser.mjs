@@ -53,6 +53,49 @@ await session.runRexx(`
 button.click();
 await new Promise(resolve => setTimeout(resolve, 0));
 if (labels.join() !== "1,2") throw new Error("listener still active");
+// Two more clicks arrive before the first handler receives its label.
+const firstLabel = Promise.withResolvers();
+const clicked = Promise.withResolvers();
+const complete = Promise.withResolvers();
+const queuedLabels = [];
+session.register("queuedLabel", n => {
+  queuedLabels.push(n);
+  if (n === "1") {
+    clicked.resolve();
+    return firstLabel.promise;
+  }
+  if (n === "3") setTimeout(complete.resolve, 0);
+  return n;
+});
+const queuedListener = await session.runRexx(`
+  listener = .js~queuedCallback(.counter~new, "clicked", 0)
+  .js~button~addEventListener("click", listener)
+  return listener
+  ::requires "JS.CLS"
+  ::class counter
+  ::method init
+    expose n
+    n = 0
+  ::method clicked
+    expose n
+    n += 1
+    .js~button~textContent = queuedLabel(n)
+`);
+button.click();
+await clicked.promise;
+button.click();
+button.click();
+if (queuedLabels.join() !== "1") throw new Error("reentered busy listener");
+firstLabel.resolve("1");
+await complete.promise;
+if (queuedLabels.join() !== "1,2,3" || button.textContent !== "3") throw new Error("lost click");
+await session.runRexx(`
+  use arg listener
+  .js~button~removeEventListener("click", listener)
+  listener~release
+  ::requires "JS.CLS"
+`, queuedListener);
+
 // Both calls must reach the host before the first can return.
 const waiting = new Map();
 session.register("together", key => new Promise(resolve => {
