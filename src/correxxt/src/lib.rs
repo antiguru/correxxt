@@ -6192,6 +6192,7 @@ pub(crate) fn run_instance(
     // Only `RexxCreateInterpreter` creates an instance, for a host that holds
     // it and may attach a thread at any time (Deviation 20).
     interp.note_outside_host();
+    interp.note_embedding_process();
     interp.measure_stack(base, INTERPRETER_STACK_BYTES);
     interp.program_path = b"RexxCreateInterpreter".to_vec();
     interp.activity.call_context.name = Rc::from(&b"RexxCreateInterpreter"[..]);

@@ -2787,6 +2787,51 @@ fn a_forked_child_of_a_host_runs_programs() {
     );
 }
 
+/// A host fork inherits handles but not the parent's embedding runtime.
+// spec: native.threads.fork, native.threads.fork.deviation.331
+#[test]
+fn a_forked_host_uses_its_own_embedding_instance() {
+    for args in [&[][..], &["stale"][..], &["active"][..]] {
+        assert_eq!(
+            run_driver("hostrootfork", args),
+            (
+                "fresh child and original parent both answered\n".to_owned(),
+                String::new(),
+                0
+            )
+        );
+    }
+}
+
+/// Even a foreign host thread can fork while a callback is admitted on
+/// the parent's root. The child never reaches the parent's native locks.
+// spec: native.threads.fork, native.threads.fork.deviation.331
+#[test]
+fn a_foreign_host_fork_does_not_enter_an_active_parent() {
+    for args in [&[][..], &["stale"][..]] {
+        assert_eq!(
+            run_driver("hostrootforkactive", args),
+            (
+                "active fork: fresh child and blocked parent's native call both answered\n"
+                    .to_owned(),
+                String::new(),
+                0
+            )
+        );
+    }
+}
+
+/// The child of a CLI SysFork continues the original Rexx interpreter,
+/// including its already-created native thread context.
+// spec: native.threads.fork, util.sysfork.answer
+#[test]
+fn a_sysfork_child_can_reuse_its_native_context() {
+    assert_eq!(
+        run_ours("fork-native", "forknative.rex"),
+        ("native ok\nnative ok\n7\n".to_owned(), String::new(), 0)
+    );
+}
+
 /// SysFork raises 48.1 in a program that a host runs, started or called: a program that traps it
 /// goes on, one that doesn't gives the host the error, and no child of the host is there. The
 /// oracle makes the children, so it is not asked.

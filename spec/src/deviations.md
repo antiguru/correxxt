@@ -3324,3 +3324,10 @@ gives a null pointer for the program (upstream bug #2365). Where a native method
 as for a method of the class library
 ([rule](r:cond.information.object.unpositioned.deviation.330)). ooRexx's object has no
 `PROGRAM` then, as in Deviation 296. Ruled by the owner on 2026-12-31.
+
+## 331. An embedding instance inherited by a host-forked child
+
+ooRexx runs a routine on an inherited idle instance in a host-forked child;
+correxxt refuses it (#2524)
+([rule](r:native.threads.fork.deviation.331)). The behavior of inherited
+instances is unspecified; the child makes its own instance.

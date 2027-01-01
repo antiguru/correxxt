@@ -1,7 +1,7 @@
 ---
 element: "Threads and halting"
 kind: concept
-deviations: [10, 19, 23, 24, 166, 176, 177, 235, 298]
+deviations: [10, 19, 23, 24, 166, 176, 177, 235, 298, 331]
 ---
 
 # Threads and halting
@@ -223,6 +223,21 @@ call sysfiledelete 'n3zqidle.rex'
 rc 0 waited 0
 main ends
 ```
+
+r[native.threads.fork]
+On Unix, continuation of the interpreter after a fork is supported only for
+a [SysFork](../rexxutil/sysfork.md) that the interpreter itself makes, subject
+to [Deviation 42](r:util.sysfork.deviation.42). To use the instance API after
+a host's own `fork`, the child must make its own fresh instance with
+`RexxCreateInterpreter`. The behavior of an inherited live instance and its
+contexts in the child is unspecified. The parent's instance continues to
+run. The tests run a host that forks both outside and inside a native
+callback, and a program that uses its own SysFork.
+
+r[native.threads.fork.deviation.331]
+In a probe of an inherited idle instance on the thread that forked, ooRexx
+runs a routine and correxxt refuses it. This does not specify the behavior
+of inherited instances.
 
 r[native.threads.end.root]
 A call that the thread which created the instance makes through the
