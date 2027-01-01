@@ -228,7 +228,7 @@ impl Host for Interpreter {
     }
 
     fn constants(&mut self) -> Constants<ObjRef> {
-        constants_of(self)
+        constants_of()
     }
 
     fn set_object_variable(&mut self, name: &[u8], value: Option<ObjRef>) {
@@ -355,13 +355,14 @@ impl Host for Interpreter {
 
 /// What a stand-in interpreter answers for the constant objects: `.nil`,
 /// `.true` and `.false` as the one-byte handles `1` and `0` (ruling D15,
-/// #599), and an empty string object.
-fn constants_of(interpreter: &mut Interpreter) -> Constants<ObjRef> {
+/// #599), and the empty string, which the reference carries, as the
+/// interpreter's own constants are, so that their handles never move.
+fn constants_of() -> Constants<ObjRef> {
     Constants {
         nil: ObjRef::NIL,
         true_object: ObjRef::inline_byte(b'1'),
         false_object: ObjRef::inline_byte(b'0'),
-        null_string: interpreter.text(b""),
+        null_string: ObjRef::inline_text(b"").expect("the null string is inline"),
     }
 }
 
