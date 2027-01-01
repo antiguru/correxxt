@@ -821,6 +821,7 @@ impl Interp {
             frame,
             stack: self.stack,
             vacancy: std::cell::Cell::new(None),
+            served: std::cell::Cell::new(false),
             own: crate::island::Island::of(self),
             #[cfg(debug_assertions)]
             thread: crate::baton::this_thread(),
@@ -2214,6 +2215,9 @@ pub(crate) struct Vacated {
     /// [`Vacated::around`], where the calling thread holds the baton: it held
     /// it to make this, and `around` takes it back before it returns.
     vacancy: std::cell::Cell<Option<u64>>,
+    /// Whether another thread served the last recall, rather than this thread
+    /// taking its vacancy back.
+    served: std::cell::Cell<bool>,
     /// The interpreter's root pointer, derived from the calling thread's own
     /// borrow, which reaches it until this drops.
     own: crate::island::Island,
@@ -2312,9 +2316,13 @@ impl correxxt_api::values::Baton for Vacated {
             stack: RecallStack::Measured(self.stack),
             asks: need.into(),
         };
+        self.served.set(true);
         if let Some(vacancy) = self.vacancy.get() {
             match self.baton.take_vacancy(vacancy) {
-                crate::baton::Took::Back => return true,
+                crate::baton::Took::Back => {
+                    self.served.set(false);
+                    return true;
+                }
                 crate::baton::Took::Above(island) => {
                     std::mem::forget(crate::island::serve_above(&self.baton, island, recall()));
                     return true;
@@ -2350,6 +2358,10 @@ impl correxxt_api::values::Baton for Vacated {
         self.inbox.post(Posted::Recall(recall()));
         std::mem::forget(crate::island::Lent::wait(&self.baton));
         true
+    }
+
+    fn was_served(&self) -> bool {
+        self.served.get()
     }
 
     fn release(&self) {

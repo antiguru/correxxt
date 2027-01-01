@@ -1823,7 +1823,8 @@ for the state of a `Supplier`. Every request of this kind names the class of
 the object that it works on, an object of a subclass included, and the six
 requests for a `StringTable` or a `Directory` also take the other hashed
 collections. An object of any other class raises `SYNTAX 98.901` in the
-routine, and none of its methods runs.
+routine. None of its methods runs but `OBJECTNAME`, whose answer names the
+object in the error's text.
 
 ```rexx
 do name over .array~of('StringTablePut', 'StringTableAt', 'StringTableRemove',,

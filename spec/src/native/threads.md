@@ -121,7 +121,7 @@ has returned, and begins in the end also where none returns, after a time that
 is not specified; one that a callback under way waits for, or that
 belongs to a call it made, begins at once. So does one that asks only for a
 value, such as a new string, an item of an array or the string value of an
-object, also where the object's own `MAKESTRING` method runs for it; such a
+object, unless the conversion can run a method such as `MAKESTRING`; such a
 callback, like the end of a call, does not start that time again. A call made
 by a callback is the exception once more are under way even so than get a
 thread, a number that is not specified either, or where the

@@ -2542,7 +2542,19 @@ unsafe fn guarded_activation_of<'a>(
 /// As [`addressed`].
 unsafe fn variables_of<'a, C: CallLinked>(context: *mut C) -> Option<(Reached<'a>, Option<u64>)> {
     // SAFETY: as `addressed`.
-    match unsafe { addressed(context, Need::Data) } {
+    unsafe { variables_for(context, Need::Data) }
+}
+
+/// What [`variables_of`] answers, for `need`.
+///
+/// # Safety
+/// As [`addressed`].
+unsafe fn variables_for<'a, C: CallLinked>(
+    context: *mut C,
+    need: Need,
+) -> Option<(Reached<'a>, Option<u64>)> {
+    // SAFETY: as `addressed`.
+    match unsafe { addressed(context, need) } {
         Addressed::Here(activation, frame) => Some((activation, frame)),
         Addressed::Elsewhere(running, _) => {
             raise_invalid_thread(&running);
@@ -2611,6 +2623,54 @@ unsafe fn innermost_for<'a, 'c: 'a>(
         }
         Addressed::Refused => None,
     }
+}
+
+/// [`innermost_activation`] for a member that works on `object`, and for an
+/// instance of the built-in class `id` runs none of its methods.
+///
+/// Any other object can run its own: 98.901 names it by its `OBJECTNAME`, a
+/// `Directory` given for a `StringTable` runs the methods set in it, and a
+/// conversion asks the object for its string. For one of those a baton taken for
+/// values is given back, and the answer is [`innermost_to_run`]'s. A member whose
+/// thread had the baton, or took it back by itself, made no request that could be
+/// held back, so its object is not looked at.
+///
+/// # Safety
+/// As [`innermost_activation`].
+unsafe fn innermost_on<'a, 'c: 'a>(
+    rooms: &'a mut [Room<'c, 'a>; 2],
+    context: *mut RexxThreadContext_,
+    slot: &str,
+    object: RexxObjectPtr,
+    id: &'static str,
+) -> Option<Reached<'a>> {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        innermost_when(rooms, context, slot, |activation| {
+            activation.is_other_than(object, id)
+        })
+    }
+}
+
+/// Like `innermost_on`, but where the operation's ability to run code also
+/// depends on which conversion its caller asks for.
+///
+/// # Safety
+/// As [`innermost_activation`].
+unsafe fn innermost_when<'a, 'c: 'a>(
+    [room, room_to_run]: &'a mut [Room<'c, 'a>; 2],
+    context: *mut RexxThreadContext_,
+    slot: &str,
+    may_run: impl FnOnce(&Activation<'_>) -> bool,
+) -> Option<Reached<'a>> {
+    // SAFETY: as the caller guarantees.
+    let reached = unsafe { innermost_activation(room, context, slot) }?;
+    if !reached.held.was_served() || !may_run(&reached) {
+        return Some(reached);
+    }
+    drop(reached);
+    // SAFETY: as the caller guarantees.
+    unsafe { innermost_to_run(room_to_run, context, slot) }
 }
 
 /// Gives `running` 98.983 for a member reached through a context whose call
@@ -3053,6 +3113,11 @@ impl Room<'_, '_> {
             root_reach: None,
         }
     }
+
+    /// The rooms of a member that may take the baton twice ([`innermost_on`]).
+    fn pair() -> [Self; 2] {
+        [Room::new(), Room::new()]
+    }
 }
 
 /// The attached activity's context a [`Room`] opened an entry on, whose
@@ -3325,7 +3390,7 @@ unsafe extern "C" fn raise_exception1(
 ) {
     let mut room = Room::new();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "RaiseException1") }).raise_with(
+    or_nothing!(unsafe { innermost_to_run(&mut room, context, "RaiseException1") }).raise_with(
         "RexxThreadInterface.RaiseException1",
         number,
         &[first],
@@ -3342,7 +3407,7 @@ unsafe extern "C" fn raise_exception2(
 ) {
     let mut room = Room::new();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "RaiseException2") }).raise_with(
+    or_nothing!(unsafe { innermost_to_run(&mut room, context, "RaiseException2") }).raise_with(
         "RexxThreadInterface.RaiseException2",
         number,
         &[first, second],
@@ -3358,7 +3423,7 @@ unsafe extern "C" fn raise_exception(
 ) {
     let mut room = Room::new();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "RaiseException") })
+    or_nothing!(unsafe { innermost_to_run(&mut room, context, "RaiseException") })
         .raise_with_array(number, substitutions.cast());
 }
 
@@ -3405,7 +3470,7 @@ fn throw_after(record: impl FnOnce() -> bool) {
 }
 
 /// A `Throw` member's body: `record` through the activation `context`
-/// addresses ([`activation_of`]), then out of the extension by [`unwind`],
+/// addresses ([`activation_for`]), then out of the extension by [`unwind`],
 /// whose boundary is the call running on this thread. Where the context's
 /// call runs elsewhere the member returns instead, having given that call
 /// 98.983 (`r[native.threads.context.deviation.19]`): this thread may run no
@@ -3415,10 +3480,14 @@ fn throw_after(record: impl FnOnce() -> bool) {
 ///
 /// # Safety
 /// As [`activation_of`].
-unsafe fn throw_through<'a, C: CallLinked>(context: *mut C, record: impl FnOnce(Reached<'a>)) {
+unsafe fn throw_through<'a, C: CallLinked>(
+    context: *mut C,
+    need: Need,
+    record: impl FnOnce(Reached<'a>),
+) {
     throw_after(|| {
         // SAFETY: as the caller guarantees.
-        if let Some(activation) = unsafe { activation_of(context) } {
+        if let Some(activation) = unsafe { activation_for(context, need) } {
             record(activation);
             return true;
         }
@@ -3466,7 +3535,11 @@ fn loading<R>(load: impl FnOnce() -> R) -> R {
 /// As [`activation_of`].
 unsafe extern "C-unwind" fn throw_exception0<C: CallLinked>(context: *mut C, number: usize) {
     // SAFETY: as the caller guarantees.
-    unsafe { throw_through(context, |activation| activation.raise_syntax(number)) };
+    unsafe {
+        throw_through(context, Need::Data, |activation| {
+            activation.raise_syntax(number)
+        })
+    };
 }
 
 /// `ThrowException1`: [`raise_exception1`], then out of the extension.
@@ -3480,7 +3553,7 @@ unsafe extern "C-unwind" fn throw_exception1<C: CallLinked>(
 ) {
     // SAFETY: as the caller guarantees.
     unsafe {
-        throw_through(context, |activation| {
+        throw_through(context, Need::Run, |activation| {
             activation.raise_with(C::THROW[1], number, &[first]);
         });
     }
@@ -3498,7 +3571,7 @@ unsafe extern "C-unwind" fn throw_exception2<C: CallLinked>(
 ) {
     // SAFETY: as the caller guarantees.
     unsafe {
-        throw_through(context, |activation| {
+        throw_through(context, Need::Run, |activation| {
             activation.raise_with(C::THROW[2], number, &[first, second]);
         });
     }
@@ -3515,7 +3588,7 @@ unsafe extern "C-unwind" fn throw_exception<C: CallLinked>(
 ) {
     // SAFETY: as the caller guarantees.
     unsafe {
-        throw_through(context, |activation| {
+        throw_through(context, Need::Run, |activation| {
             activation.raise_with_array(number, substitutions.cast());
         });
     }
@@ -3534,7 +3607,7 @@ unsafe extern "C-unwind" fn throw_condition<C: CallLinked>(
 ) {
     // SAFETY: as the caller guarantees, the terminator included.
     unsafe {
-        throw_through(context, |activation| {
+        throw_through(context, Need::Data, |activation| {
             let name = name_of(name).unwrap_or_default();
             activation.raise_condition(name, description.cast(), additional, result);
         });
@@ -3556,7 +3629,7 @@ unsafe extern "C-unwind" fn throw<C: CallLinked>(
 ) {
     // SAFETY: as the caller guarantees, the terminator included.
     unsafe {
-        throw_through(context, |activation| {
+        throw_through(context, Need::Run, |activation| {
             let name = name_of(name);
             activation.throw(C::THROW_SLOT, name, rc, description.cast(), additional);
         });
@@ -3613,7 +3686,7 @@ unsafe extern "C" fn decode_condition_info(
     let mut room = Room::new();
     // SAFETY: as `whole_number_to_object`.
     let activation =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "DecodeConditionInfo") });
+        or_nothing!(unsafe { innermost_to_run(&mut room, context, "DecodeConditionInfo") });
     if condition.is_null() {
         return;
     }
@@ -3754,11 +3827,12 @@ unsafe extern "C" fn object_to_whole_number(
     object: RexxObjectPtr,
     result: *mut wholenumber_t,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToWholeNumber") })
-            .signed_value(object, -MAX_WHOLENUMBER, MAX_WHOLENUMBER);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToWholeNumber", object, "String")
+    })
+    .signed_value(object, -MAX_WHOLENUMBER, MAX_WHOLENUMBER);
     // SAFETY: the caller guarantees `result`; the value is within the range,
     // and one a narrower target's `wholenumber_t` cannot hold is no answer.
     unsafe {
@@ -3776,11 +3850,12 @@ unsafe extern "C" fn object_to_string_size(
     object: RexxObjectPtr,
     result: *mut stringsize_t,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToStringSize") })
-            .unsigned_value(object, MAX_WHOLENUMBER.unsigned_abs());
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToStringSize", object, "String")
+    })
+    .unsigned_value(object, MAX_WHOLENUMBER.unsigned_abs());
     // SAFETY: the caller guarantees `result`; the value is within the range,
     // and one a narrower target's `stringsize_t` cannot hold is no answer.
     unsafe {
@@ -3798,10 +3873,12 @@ unsafe extern "C" fn object_to_int64(
     object: RexxObjectPtr,
     result: *mut i64,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToInt64") })
-        .signed_value(object, i64::MIN, i64::MAX);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToInt64", object, "String")
+    })
+    .signed_value(object, i64::MIN, i64::MAX);
     // SAFETY: the caller guarantees `result`.
     unsafe { answer_through(result, found) }
 }
@@ -3813,11 +3890,18 @@ unsafe extern "C" fn object_to_unsigned_int64(
     object: RexxObjectPtr,
     result: *mut u64,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToUnsignedInt64") })
-            .unsigned_value(object, u64::MAX);
+    let found = or_nothing!(unsafe {
+        innermost_on(
+            &mut rooms,
+            context,
+            "ObjectToUnsignedInt64",
+            object,
+            "String",
+        )
+    })
+    .unsigned_value(object, u64::MAX);
     // SAFETY: the caller guarantees `result`.
     unsafe { answer_through(result, found) }
 }
@@ -3829,10 +3913,12 @@ unsafe extern "C" fn object_to_int32(
     object: RexxObjectPtr,
     result: *mut i32,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToInt32") })
-        .signed_value(object, i64::from(i32::MIN), i64::from(i32::MAX));
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToInt32", object, "String")
+    })
+    .signed_value(object, i64::from(i32::MIN), i64::from(i32::MAX));
     // SAFETY: the caller guarantees `result`; the value is within the range.
     unsafe {
         answer_through(
@@ -3849,11 +3935,18 @@ unsafe extern "C" fn object_to_unsigned_int32(
     object: RexxObjectPtr,
     result: *mut u32,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToUnsignedInt32") })
-            .unsigned_value(object, u64::from(u32::MAX));
+    let found = or_nothing!(unsafe {
+        innermost_on(
+            &mut rooms,
+            context,
+            "ObjectToUnsignedInt32",
+            object,
+            "String",
+        )
+    })
+    .unsigned_value(object, u64::from(u32::MAX));
     // SAFETY: the caller guarantees `result`; the value is within the range.
     unsafe {
         answer_through(
@@ -3870,10 +3963,12 @@ unsafe extern "C" fn object_to_uintptr(
     object: RexxObjectPtr,
     result: *mut usize,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToUintptr") })
-        .unsigned_value(object, u64::MAX);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToUintptr", object, "String")
+    })
+    .unsigned_value(object, u64::MAX);
     // SAFETY: the caller guarantees `result`; a value wider than a pointer
     // is no answer.
     unsafe {
@@ -3891,10 +3986,12 @@ unsafe extern "C" fn object_to_intptr(
     object: RexxObjectPtr,
     result: *mut isize,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToIntptr") })
-        .signed_value(object, i64::MIN, i64::MAX);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToIntptr", object, "String")
+    })
+    .signed_value(object, i64::MIN, i64::MAX);
     // SAFETY: the caller guarantees `result`; a value wider than a pointer
     // is no answer.
     unsafe {
@@ -3912,10 +4009,12 @@ unsafe extern "C" fn object_to_logical(
     object: RexxObjectPtr,
     result: *mut logical_t,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToLogical") })
-        .logical_value(object);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToLogical", object, "String")
+    })
+    .logical_value(object);
     // SAFETY: the caller guarantees `result`.
     unsafe { answer_through(result, found.map(logical_t::from)) }
 }
@@ -3951,10 +4050,12 @@ unsafe extern "C" fn object_to_double(
     object: RexxObjectPtr,
     result: *mut f64,
 ) -> logical_t {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    let found = or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToDouble") })
-        .double_value(object);
+    let found = or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToDouble", object, "String")
+    })
+    .double_value(object);
     // SAFETY: the caller guarantees `result`.
     unsafe { answer_through(result, found) }
 }
@@ -4079,10 +4180,15 @@ unsafe extern "C" fn object_to_value(
     object: RexxObjectPtr,
     descriptor: *mut ValueDescriptor,
 ) -> logical_t {
-    let mut room = Room::new();
-    // SAFETY: as `whole_number_to_object`.
-    let activation =
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToValue") });
+    let mut rooms = Room::pair();
+    // SAFETY: as `whole_number_to_object`; the caller guarantees a non-null
+    // descriptor is readable. Its type is read only after reaching the context.
+    let activation = or_nothing!(unsafe {
+        innermost_when(&mut rooms, context, "ObjectToValue", |activation| {
+            !descriptor.is_null()
+                && activation.value_conversion_may_run(object, (*descriptor).r#type)
+        })
+    });
     if descriptor.is_null() {
         return 0;
     }
@@ -4103,9 +4209,9 @@ unsafe extern "C" fn object_to_string(
     context: *mut RexxThreadContext_,
     object: RexxObjectPtr,
 ) -> RexxStringObject {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToString") })
+    or_nothing!(unsafe { innermost_on(&mut rooms, context, "ObjectToString", object, "String") })
         .object_to_string(object)
         .cast()
 }
@@ -4116,10 +4222,12 @@ unsafe extern "C" fn object_to_string_value(
     context: *mut RexxThreadContext_,
     object: RexxObjectPtr,
 ) -> CSTRING {
-    let mut room = Room::new();
+    let mut rooms = Room::pair();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "ObjectToStringValue") })
-        .object_to_string_value(object)
+    or_nothing!(unsafe {
+        innermost_on(&mut rooms, context, "ObjectToStringValue", object, "String")
+    })
+    .object_to_string_value(object)
 }
 
 /// # Safety
@@ -4464,7 +4572,7 @@ unsafe extern "C" fn get_cself(context: *mut RexxMethodContext_) -> POINTER {
 /// callback on the innermost activation; `name` arguments are
 /// NUL-terminated strings the caller keeps for the call.
 mod collections {
-    use super::{Room, innermost_activation, innermost_to_run, name_of};
+    use super::{Room, innermost_activation, innermost_on, innermost_to_run, name_of};
     use crate::callbacks::Argument;
     use crate::layout::{
         CSTRING, RexxArrayObject, RexxDirectoryObject, RexxObjectPtr, RexxStemObject,
@@ -4564,11 +4672,17 @@ mod collections {
         item: RexxObjectPtr,
         name: CSTRING,
     ) {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `directory_put`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "StringTablePut"),
+                innermost_on(
+                    &mut rooms,
+                    context,
+                    "StringTablePut",
+                    table.cast(),
+                    "StringTable",
+                ),
                 name_of(name).unwrap_or_default(),
             )
         };
@@ -4588,11 +4702,17 @@ mod collections {
         table: RexxStringTableObject,
         name: CSTRING,
     ) -> RexxObjectPtr {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `directory_put`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "StringTableAt"),
+                innermost_on(
+                    &mut rooms,
+                    context,
+                    "StringTableAt",
+                    table.cast(),
+                    "StringTable",
+                ),
                 name_of(name).unwrap_or_default(),
             )
         };
@@ -4607,11 +4727,17 @@ mod collections {
         table: RexxStringTableObject,
         name: CSTRING,
     ) -> RexxObjectPtr {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `directory_put`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "StringTableRemove"),
+                innermost_on(
+                    &mut rooms,
+                    context,
+                    "StringTableRemove",
+                    table.cast(),
+                    "StringTable",
+                ),
                 name_of(name).unwrap_or_default(),
             )
         };
@@ -4652,9 +4778,9 @@ mod collections {
         array: RexxArrayObject,
         index: usize,
     ) -> RexxObjectPtr {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ArrayAt") })
+        or_nothing!(unsafe { innermost_on(&mut rooms, context, "ArrayAt", array.cast(), "Array",) })
             .array_at(array.cast(), index)
     }
 
@@ -4666,13 +4792,12 @@ mod collections {
         item: RexxObjectPtr,
         index: usize,
     ) {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ArrayPut") }).array_put(
-            array.cast(),
-            item,
-            index,
-        );
+        or_nothing!(unsafe {
+            innermost_on(&mut rooms, context, "ArrayPut", array.cast(), "Array")
+        })
+        .array_put(array.cast(), item, index);
     }
 
     /// # Safety
@@ -4682,14 +4807,16 @@ mod collections {
         array: RexxArrayObject,
         item: RexxObjectPtr,
     ) -> usize {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ArrayAppend") })
-            .array_append(
-                "RexxThreadInterface.ArrayAppend",
-                array.cast(),
-                Argument::Handle(item),
-            )
+        or_nothing!(unsafe {
+            innermost_on(&mut rooms, context, "ArrayAppend", array.cast(), "Array")
+        })
+        .array_append(
+            "RexxThreadInterface.ArrayAppend",
+            array.cast(),
+            Argument::Handle(item),
+        )
     }
 
     /// # Safety
@@ -4701,10 +4828,17 @@ mod collections {
         data: CSTRING,
         length: usize,
     ) -> usize {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        let activation =
-            or_nothing!(unsafe { innermost_activation(&mut room, context, "ArrayAppendString") });
+        let activation = or_nothing!(unsafe {
+            innermost_on(
+                &mut rooms,
+                context,
+                "ArrayAppendString",
+                array.cast(),
+                "Array",
+            )
+        });
         // SAFETY: the caller guarantees the range.
         let Some(bytes) = (unsafe { super::bytes_of(data, length) }) else {
             return 0;
@@ -4722,13 +4856,12 @@ mod collections {
         context: *mut RexxThreadContext_,
         array: RexxArrayObject,
     ) -> usize {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ArraySize") }).array_count(
-            "RexxThreadInterface.ArraySize",
-            array.cast(),
-            b"SIZE",
-        )
+        or_nothing!(unsafe {
+            innermost_on(&mut rooms, context, "ArraySize", array.cast(), "Array")
+        })
+        .array_count("RexxThreadInterface.ArraySize", array.cast(), b"SIZE")
     }
 
     /// # Safety
@@ -4737,13 +4870,12 @@ mod collections {
         context: *mut RexxThreadContext_,
         array: RexxArrayObject,
     ) -> usize {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ArrayItems") }).array_count(
-            "RexxThreadInterface.ArrayItems",
-            array.cast(),
-            b"ITEMS",
-        )
+        or_nothing!(unsafe {
+            innermost_on(&mut rooms, context, "ArrayItems", array.cast(), "Array")
+        })
+        .array_count("RexxThreadInterface.ArrayItems", array.cast(), b"ITEMS")
     }
 
     /// # Safety
@@ -4752,10 +4884,12 @@ mod collections {
         context: *mut RexxThreadContext_,
         array: RexxArrayObject,
     ) -> usize {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "ArrayDimension") })
-            .array_dimension(array.cast())
+        or_nothing!(unsafe {
+            innermost_on(&mut rooms, context, "ArrayDimension", array.cast(), "Array")
+        })
+        .array_dimension(array.cast())
     }
 
     /// # Safety
@@ -4909,7 +5043,7 @@ mod collections {
     ) -> RexxSupplierObject {
         let mut room = Room::new();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "NewSupplier") })
+        or_nothing!(unsafe { innermost_to_run(&mut room, context, "NewSupplier") })
             .new_supplier(values.cast(), names.cast())
             .cast()
     }
@@ -4946,11 +5080,11 @@ mod collections {
         tail: CSTRING,
         value: RexxObjectPtr,
     ) {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `directory_put`.
         let (activation, tail) = unsafe {
             (
-                innermost_activation(&mut room, context, "SetStemElement"),
+                innermost_on(&mut rooms, context, "SetStemElement", stem.cast(), "Stem"),
                 name_of(tail).unwrap_or_default(),
             )
         };
@@ -4970,11 +5104,11 @@ mod collections {
         stem: RexxStemObject,
         tail: CSTRING,
     ) -> RexxObjectPtr {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `directory_put`.
         let (activation, tail) = unsafe {
             (
-                innermost_activation(&mut room, context, "GetStemElement"),
+                innermost_on(&mut rooms, context, "GetStemElement", stem.cast(), "Stem"),
                 name_of(tail).unwrap_or_default(),
             )
         };
@@ -4993,11 +5127,11 @@ mod collections {
         stem: RexxStemObject,
         tail: CSTRING,
     ) {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `directory_put`.
         let (activation, tail) = unsafe {
             (
-                innermost_activation(&mut room, context, "DropStemElement"),
+                innermost_on(&mut rooms, context, "DropStemElement", stem.cast(), "Stem"),
                 name_of(tail).unwrap_or_default(),
             )
         };
@@ -5017,15 +5151,23 @@ mod collections {
         index: usize,
         value: RexxObjectPtr,
     ) {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "SetStemArrayElement") })
-            .stem_set(
-                "RexxThreadInterface.SetStemArrayElement",
+        or_nothing!(unsafe {
+            innermost_on(
+                &mut rooms,
+                context,
+                "SetStemArrayElement",
                 stem.cast(),
-                Argument::Number(index),
-                value,
-            );
+                "Stem",
+            )
+        })
+        .stem_set(
+            "RexxThreadInterface.SetStemArrayElement",
+            stem.cast(),
+            Argument::Number(index),
+            value,
+        );
     }
 
     /// # Safety
@@ -5035,14 +5177,22 @@ mod collections {
         stem: RexxStemObject,
         index: usize,
     ) -> RexxObjectPtr {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "GetStemArrayElement") })
-            .stem_get(
-                "RexxThreadInterface.GetStemArrayElement",
+        or_nothing!(unsafe {
+            innermost_on(
+                &mut rooms,
+                context,
+                "GetStemArrayElement",
                 stem.cast(),
-                Argument::Number(index),
+                "Stem",
             )
+        })
+        .stem_get(
+            "RexxThreadInterface.GetStemArrayElement",
+            stem.cast(),
+            Argument::Number(index),
+        )
     }
 
     /// # Safety
@@ -5052,14 +5202,22 @@ mod collections {
         stem: RexxStemObject,
         index: usize,
     ) {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "DropStemArrayElement") })
-            .stem_drop(
-                "RexxThreadInterface.DropStemArrayElement",
+        or_nothing!(unsafe {
+            innermost_on(
+                &mut rooms,
+                context,
+                "DropStemArrayElement",
                 stem.cast(),
-                Argument::Number(index),
-            );
+                "Stem",
+            )
+        })
+        .stem_drop(
+            "RexxThreadInterface.DropStemArrayElement",
+            stem.cast(),
+            Argument::Number(index),
+        );
     }
 
     /// # Safety
@@ -5068,15 +5226,23 @@ mod collections {
         context: *mut RexxThreadContext_,
         stem: RexxStemObject,
     ) -> RexxDirectoryObject {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "GetAllStemElements") })
-            .stem_whole(
-                "RexxThreadInterface.GetAllStemElements",
+        or_nothing!(unsafe {
+            innermost_on(
+                &mut rooms,
+                context,
+                "GetAllStemElements",
                 stem.cast(),
-                b"TODIRECTORY",
+                "Stem",
             )
-            .cast()
+        })
+        .stem_whole(
+            "RexxThreadInterface.GetAllStemElements",
+            stem.cast(),
+            b"TODIRECTORY",
+        )
+        .cast()
     }
 
     /// # Safety
@@ -5085,13 +5251,12 @@ mod collections {
         context: *mut RexxThreadContext_,
         stem: RexxStemObject,
     ) -> RexxObjectPtr {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "GetStemValue") }).stem_whole(
-            "RexxThreadInterface.GetStemValue",
-            stem.cast(),
-            b"[]",
-        )
+        or_nothing!(unsafe {
+            innermost_on(&mut rooms, context, "GetStemValue", stem.cast(), "Stem")
+        })
+        .stem_whole("RexxThreadInterface.GetStemValue", stem.cast(), b"[]")
     }
 
     /// # Safety
@@ -5118,7 +5283,7 @@ mod collections {
 mod variables {
     use super::{
         ContextVariables, Need, Room, activation_of, activation_to_run, guarded_activation_of,
-        innermost_activation, name_of, variables_of,
+        innermost_activation, innermost_on, name_of, variables_for, variables_of,
     };
     use crate::layout::{
         CSTRING, RexxCallContext_, RexxDirectoryObject, RexxMethodContext_, RexxObjectPtr,
@@ -5134,9 +5299,17 @@ mod variables {
         context: *mut C,
         name: CSTRING,
     ) -> RexxObjectPtr {
-        // SAFETY: the caller guarantees the context and the name.
+        // SAFETY: the caller guarantees the name.
+        let name = unsafe { name_of(name) };
+        // The name `.` is looked up in the environment directories, where a
+        // method of the program's own can answer. No other name sends anything.
+        let need = match name {
+            Some(b".") => Need::Run,
+            _ => Need::Data,
+        };
+        // SAFETY: the caller guarantees the context.
         let (Some((activation, outer)), Some(name)) =
-            (unsafe { variables_of(context) }, unsafe { name_of(name) })
+            (unsafe { variables_for(context, need) }, name)
         else {
             return std::ptr::null_mut();
         };
@@ -5191,7 +5364,7 @@ mod variables {
         object: RexxObjectPtr,
     ) -> RexxStemObject {
         // SAFETY: as `get_context_variable`.
-        let Some(activation) = (unsafe { activation_of(context) }) else {
+        let Some(activation) = (unsafe { activation_to_run(context) }) else {
             return std::ptr::null_mut();
         };
         activation.resolve_stem(object).cast()
@@ -5318,15 +5491,23 @@ mod variables {
         context: *mut RexxThreadContext_,
         reference: RexxVariableReferenceObject,
     ) -> RexxStringObject {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "VariableReferenceName") })
-            .reference_answer(
-                "RexxThreadInterface.VariableReferenceName",
+        or_nothing!(unsafe {
+            innermost_on(
+                &mut rooms,
+                context,
+                "VariableReferenceName",
                 reference.cast(),
-                b"NAME",
+                "VariableReference",
             )
-            .cast()
+        })
+        .reference_answer(
+            "RexxThreadInterface.VariableReferenceName",
+            reference.cast(),
+            b"NAME",
+        )
+        .cast()
     }
 
     /// # Safety
@@ -5335,14 +5516,22 @@ mod variables {
         context: *mut RexxThreadContext_,
         reference: RexxVariableReferenceObject,
     ) -> RexxObjectPtr {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "VariableReferenceValue") })
-            .reference_answer(
-                "RexxThreadInterface.VariableReferenceValue",
+        or_nothing!(unsafe {
+            innermost_on(
+                &mut rooms,
+                context,
+                "VariableReferenceValue",
                 reference.cast(),
-                b"VALUE",
+                "VariableReference",
             )
+        })
+        .reference_answer(
+            "RexxThreadInterface.VariableReferenceValue",
+            reference.cast(),
+            b"VALUE",
+        )
     }
 
     /// # Safety
@@ -5352,10 +5541,16 @@ mod variables {
         reference: RexxVariableReferenceObject,
         value: RexxObjectPtr,
     ) {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
         or_nothing!(unsafe {
-            innermost_activation(&mut room, context, "SetVariableReferenceValue")
+            innermost_on(
+                &mut rooms,
+                context,
+                "SetVariableReferenceValue",
+                reference.cast(),
+                "VariableReference",
+            )
         })
         .set_reference_value(reference.cast(), value);
     }
@@ -5571,7 +5766,7 @@ mod messages {
     ) -> RexxDirectoryObject {
         let mut room = Room::new();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "GetLocalEnvironment") })
+        or_nothing!(unsafe { innermost_to_run(&mut room, context, "GetLocalEnvironment") })
             .environment("RexxThreadInterface.GetLocalEnvironment", true)
             .cast()
     }
@@ -5583,7 +5778,7 @@ mod messages {
     ) -> RexxDirectoryObject {
         let mut room = Room::new();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "GetGlobalEnvironment") })
+        or_nothing!(unsafe { innermost_to_run(&mut room, context, "GetGlobalEnvironment") })
             .environment("RexxThreadInterface.GetGlobalEnvironment", false)
             .cast()
     }
@@ -5614,7 +5809,7 @@ mod messages {
         // SAFETY: as `send_message`.
         let (activation, name) = unsafe {
             (
-                innermost_activation(&mut room, context, "IsOfType"),
+                innermost_to_run(&mut room, context, "IsOfType"),
                 name_of(name),
             )
         };
@@ -5935,7 +6130,7 @@ mod messages {
 
 /// The members over packages, libraries, routines and methods.
 mod packages {
-    use super::{Room, bytes_of, innermost_activation, innermost_to_run, name_of};
+    use super::{Room, bytes_of, innermost_on, innermost_to_run, name_of};
     use crate::layout::{
         CSTRING, RexxArrayObject, RexxDirectoryObject, RexxMethodObject, RexxObjectPtr,
         RexxPackageObject, RexxRoutineObject, RexxThreadContext_, logical_t,
@@ -6019,16 +6214,18 @@ mod packages {
                 context: *mut RexxThreadContext_,
                 package: RexxPackageObject,
             ) -> RexxDirectoryObject {
-                let mut room = Room::new();
+                let mut rooms = Room::pair();
                 // SAFETY: as `whole_number_to_object`.
-                or_nothing!(unsafe { innermost_activation(&mut room, context, $member) })
-                    .package_answer(
-                        concat!("RexxThreadInterface.", $member),
-                        package.cast(),
-                        "Package",
-                        $message,
-                    )
-                    .cast()
+                or_nothing!(unsafe {
+                    innermost_on(&mut rooms, context, $member, package.cast(), "Package")
+                })
+                .package_answer(
+                    concat!("RexxThreadInterface.", $member),
+                    package.cast(),
+                    "Package",
+                    $message,
+                )
+                .cast()
             }
         };
     }
@@ -6053,16 +6250,24 @@ mod packages {
         context: *mut RexxThreadContext_,
         routine: RexxRoutineObject,
     ) -> RexxPackageObject {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "GetRoutinePackage") })
-            .package_answer(
-                "RexxThreadInterface.GetRoutinePackage",
+        or_nothing!(unsafe {
+            innermost_on(
+                &mut rooms,
+                context,
+                "GetRoutinePackage",
                 routine.cast(),
                 "Routine",
-                b"PACKAGE",
             )
-            .cast()
+        })
+        .package_answer(
+            "RexxThreadInterface.GetRoutinePackage",
+            routine.cast(),
+            "Routine",
+            b"PACKAGE",
+        )
+        .cast()
     }
 
     /// # Safety
@@ -6071,16 +6276,24 @@ mod packages {
         context: *mut RexxThreadContext_,
         method: RexxMethodObject,
     ) -> RexxPackageObject {
-        let mut room = Room::new();
+        let mut rooms = Room::pair();
         // SAFETY: as `whole_number_to_object`.
-        or_nothing!(unsafe { innermost_activation(&mut room, context, "GetMethodPackage") })
-            .package_answer(
-                "RexxThreadInterface.GetMethodPackage",
+        or_nothing!(unsafe {
+            innermost_on(
+                &mut rooms,
+                context,
+                "GetMethodPackage",
                 method.cast(),
                 "Method",
-                b"PACKAGE",
             )
-            .cast()
+        })
+        .package_answer(
+            "RexxThreadInterface.GetMethodPackage",
+            method.cast(),
+            "Method",
+            b"PACKAGE",
+        )
+        .cast()
     }
 
     /// # Safety
@@ -6910,7 +7123,7 @@ unsafe extern "C" fn raise_condition_object(
 ) {
     let mut room = Room::new();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "RaiseConditionObject") })
+    or_nothing!(unsafe { innermost_to_run(&mut room, context, "RaiseConditionObject") })
         .raise_condition_object(condition.cast(), false);
 }
 
@@ -6924,7 +7137,7 @@ unsafe extern "C-unwind" fn throw_object(
 ) {
     let mut room = Room::new();
     // SAFETY: as `whole_number_to_object`.
-    or_nothing!(unsafe { innermost_activation(&mut room, context, "ThrowObject") })
+    or_nothing!(unsafe { innermost_to_run(&mut room, context, "ThrowObject") })
         .raise_condition_object(condition.cast(), true);
 }
 

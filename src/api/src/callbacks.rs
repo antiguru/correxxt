@@ -64,6 +64,10 @@ pub trait Surface {
     /// Whether `object`'s class is exactly the class `id` names.
     fn is_of_class(&mut self, object: ObjRef, id: &str) -> bool;
 
+    /// Whether `object` is an instance of the class `id` names or of a subclass
+    /// of it: what [`Surface::send_own`] asks of its receiver.
+    fn is_instance(&mut self, object: ObjRef, id: &str) -> bool;
+
     /// Whether `object` is an instance of `String` that is not a number.
     fn is_string(&mut self, object: ObjRef) -> bool;
 
@@ -911,6 +915,55 @@ impl<'a> Activation<'a> {
                     .is_string(object)
             },
         )
+    }
+
+    /// Whether `handle` names an object that is not an instance of the
+    /// built-in class `id`. A handle this activation does not hold names none.
+    pub(crate) fn is_other_than(&self, handle: RexxObjectPtr, id: &'static str) -> bool {
+        self.resolve(handle).is_some_and(|object| {
+            let mut cx = self.callback();
+            (cx.host.surface()).is_some_and(|surface| !surface.is_instance(object, id))
+        })
+    }
+
+    /// Whether `ObjectToValue`'s particular conversion can send a method of
+    /// the program's own. Descriptors refused without converting, and rows
+    /// that only test or return handles, do not send.
+    pub(crate) fn value_conversion_may_run(&self, handle: RexxObjectPtr, declared: u16) -> bool {
+        use values::code;
+        if is_optional(declared)
+            || values::source(declared) != Some(Source::Argument)
+            || matches!(
+                declared,
+                code::REXX_OBJECT_PTR
+                    | code::POINTER
+                    | code::REXX_CLASS_OBJECT
+                    | code::REXX_MUTABLE_BUFFER_OBJECT
+                    | code::REXX_VARIABLE_REFERENCE_OBJECT
+            )
+        {
+            return false;
+        }
+        let mut cx = self.callback();
+        let Some(object) = cx.host.resolve(handle) else {
+            return false;
+        };
+        if declared == code::REXX_STEM_OBJECT && (cx.host.is_stem(object) || cx.host.is_method()) {
+            return false;
+        }
+        let Some(surface) = cx.host.surface() else {
+            return false;
+        };
+        match declared {
+            // An Array request can send REQUEST or MAKEARRAY, even on a
+            // String subclass.
+            code::REXX_ARRAY_OBJECT => {
+                !surface.is_of_class(object, "String") && !surface.is_of_class(object, "Array")
+            }
+            // Scalar and pointer-string conversions read a String
+            // subclass's own characters.
+            _ => !surface.is_instance(object, "String"),
+        }
     }
 
     /// `IsDirectory`, `IsStringTable`, `IsArray`, `IsStem`, `IsBuffer`,

@@ -653,6 +653,253 @@ pub unsafe extern "C-unwind" fn nap_ask(
     std::ptr::null_mut()
 }
 
+/// `REQUEST(member, object, other)`: sleeps a tenth of a second, then calls
+/// the member of the thread or call context that `member` names with `object`
+/// and, where it takes two, `other`, and clears the condition it raised: a
+/// native for a test of what a member asks for. `GetContextVariable` asks for
+/// the name `.`.
+///
+/// # Panics
+/// Where `member` names none of those below.
+///
+/// # Safety
+/// As [`send_then_await`].
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn request(
+    context: *mut RexxCallContext_,
+    arguments: *mut ValueDescriptor,
+) -> *mut u16 {
+    use crate::values::code;
+    static SIGNATURE: [u16; 5] = [
+        code::REXX_OBJECT_PTR,
+        code::CSTRING,
+        code::REXX_OBJECT_PTR,
+        code::REXX_OBJECT_PTR,
+        ARGUMENT_TERMINATOR,
+    ];
+    if arguments.is_null() {
+        return SIGNATURE.as_ptr().cast_mut();
+    }
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let null = std::ptr::null_mut();
+    // SAFETY: as `send_then_await`'s; `SIGNATURE` declares three arguments, the
+    // names are literals, and `condition`, `number` and `value` last for the
+    // calls and hold what each writes.
+    unsafe {
+        let member = CStr::from_ptr((*arguments.add(1)).value.value_CSTRING);
+        let o = (*arguments.add(2)).value.value_RexxObjectPtr;
+        let other = (*arguments.add(3)).value.value_RexxObjectPtr;
+        let thread = (*context).threadContext;
+        let mut condition: crate::layout::RexxCondition = std::mem::zeroed();
+        let mut number = 0u64;
+        match member.to_bytes() {
+            b"ObjectToWholeNumber" => {
+                ((*(*thread).functions).ObjectToWholeNumber)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToStringSize" => {
+                ((*(*thread).functions).ObjectToStringSize)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToInt64" => {
+                ((*(*thread).functions).ObjectToInt64)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToUnsignedInt64" => {
+                ((*(*thread).functions).ObjectToUnsignedInt64)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToInt32" => {
+                ((*(*thread).functions).ObjectToInt32)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToUnsignedInt32" => {
+                ((*(*thread).functions).ObjectToUnsignedInt32)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToUintptr" => {
+                ((*(*thread).functions).ObjectToUintptr)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToIntptr" => {
+                ((*(*thread).functions).ObjectToIntptr)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToLogical" => {
+                ((*(*thread).functions).ObjectToLogical)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToDouble" => {
+                ((*(*thread).functions).ObjectToDouble)(thread, o, (&raw mut number).cast());
+            }
+            b"ObjectToValue" => {
+                let mut value: ValueDescriptor = std::mem::zeroed();
+                value.r#type = code::INT32_T;
+                ((*(*thread).functions).ObjectToValue)(thread, o, &raw mut value);
+            }
+            b"ObjectToValueArray"
+            | b"ObjectToValuePointerString"
+            | b"ObjectToValueStem"
+            | b"ObjectToValueObject" => {
+                let mut value: ValueDescriptor = std::mem::zeroed();
+                value.r#type = match member.to_bytes() {
+                    b"ObjectToValueArray" => code::REXX_ARRAY_OBJECT,
+                    b"ObjectToValuePointerString" => code::POINTERSTRING,
+                    b"ObjectToValueStem" => code::REXX_STEM_OBJECT,
+                    _ => code::REXX_OBJECT_PTR,
+                };
+                assert_ne!(
+                    ((*(*thread).functions).ObjectToValue)(thread, o, &raw mut value),
+                    0,
+                    "{member:?}"
+                );
+            }
+            b"ObjectToValueUnknown" => {
+                let mut value: ValueDescriptor = std::mem::zeroed();
+                value.r#type = u16::MAX;
+                assert_eq!(
+                    ((*(*thread).functions).ObjectToValue)(thread, o, &raw mut value),
+                    0,
+                    "{member:?}"
+                );
+            }
+            b"ObjectToString" => {
+                ((*(*thread).functions).ObjectToString)(thread, o);
+            }
+            b"ObjectToStringValue" => {
+                ((*(*thread).functions).ObjectToStringValue)(thread, o);
+            }
+            b"StringTablePut" => {
+                ((*(*thread).functions).StringTablePut)(thread, o.cast(), other, c"X".as_ptr());
+            }
+            b"StringTableAt" => {
+                ((*(*thread).functions).StringTableAt)(thread, o.cast(), c"X".as_ptr());
+            }
+            b"StringTableRemove" => {
+                ((*(*thread).functions).StringTableRemove)(thread, o.cast(), c"X".as_ptr());
+            }
+            b"ArrayAt" => {
+                ((*(*thread).functions).ArrayAt)(thread, o.cast(), 1);
+            }
+            b"ArrayPut" => {
+                ((*(*thread).functions).ArrayPut)(thread, o.cast(), other, 1);
+            }
+            b"ArrayAppend" => {
+                ((*(*thread).functions).ArrayAppend)(thread, o.cast(), other);
+            }
+            b"ArrayAppendString" => {
+                ((*(*thread).functions).ArrayAppendString)(thread, o.cast(), c"X".as_ptr(), 1);
+            }
+            b"ArraySize" => {
+                ((*(*thread).functions).ArraySize)(thread, o.cast());
+            }
+            b"ArrayItems" => {
+                ((*(*thread).functions).ArrayItems)(thread, o.cast());
+            }
+            b"ArrayDimension" => {
+                ((*(*thread).functions).ArrayDimension)(thread, o.cast());
+            }
+            b"SetStemElement" => {
+                ((*(*thread).functions).SetStemElement)(thread, o.cast(), c"X".as_ptr(), other);
+            }
+            b"GetStemElement" => {
+                ((*(*thread).functions).GetStemElement)(thread, o.cast(), c"X".as_ptr());
+            }
+            b"DropStemElement" => {
+                ((*(*thread).functions).DropStemElement)(thread, o.cast(), c"X".as_ptr());
+            }
+            b"SetStemArrayElement" => {
+                ((*(*thread).functions).SetStemArrayElement)(thread, o.cast(), 1, other);
+            }
+            b"GetStemArrayElement" => {
+                ((*(*thread).functions).GetStemArrayElement)(thread, o.cast(), 1);
+            }
+            b"DropStemArrayElement" => {
+                ((*(*thread).functions).DropStemArrayElement)(thread, o.cast(), 1);
+            }
+            b"GetAllStemElements" => {
+                ((*(*thread).functions).GetAllStemElements)(thread, o.cast());
+            }
+            b"GetStemValue" => {
+                ((*(*thread).functions).GetStemValue)(thread, o.cast());
+            }
+            b"VariableReferenceName" => {
+                ((*(*thread).functions).VariableReferenceName)(thread, o.cast());
+            }
+            b"VariableReferenceValue" => {
+                ((*(*thread).functions).VariableReferenceValue)(thread, o.cast());
+            }
+            b"SetVariableReferenceValue" => {
+                ((*(*thread).functions).SetVariableReferenceValue)(thread, o.cast(), other);
+            }
+            b"GetRoutinePackage" => {
+                ((*(*thread).functions).GetRoutinePackage)(thread, o.cast());
+            }
+            b"GetMethodPackage" => {
+                ((*(*thread).functions).GetMethodPackage)(thread, o.cast());
+            }
+            b"GetPackageRoutines" => {
+                ((*(*thread).functions).GetPackageRoutines)(thread, o.cast());
+            }
+            b"GetPackagePublicRoutines" => {
+                ((*(*thread).functions).GetPackagePublicRoutines)(thread, o.cast());
+            }
+            b"GetPackageClasses" => {
+                ((*(*thread).functions).GetPackageClasses)(thread, o.cast());
+            }
+            b"GetPackagePublicClasses" => {
+                ((*(*thread).functions).GetPackagePublicClasses)(thread, o.cast());
+            }
+            b"GetPackageMethods" => {
+                ((*(*thread).functions).GetPackageMethods)(thread, o.cast());
+            }
+            b"NewSupplier" => {
+                ((*(*thread).functions).NewSupplier)(thread, o.cast(), other.cast());
+            }
+            b"IsOfType" => {
+                ((*(*thread).functions).IsOfType)(thread, o, c"X".as_ptr());
+            }
+            b"GetLocalEnvironment" => {
+                ((*(*thread).functions).GetLocalEnvironment)(thread);
+            }
+            b"GetGlobalEnvironment" => {
+                ((*(*thread).functions).GetGlobalEnvironment)(thread);
+            }
+            b"DecodeConditionInfo" => {
+                ((*(*thread).functions).DecodeConditionInfo)(thread, o.cast(), &raw mut condition);
+            }
+            b"RaiseException1" => {
+                ((*(*thread).functions).RaiseException1)(thread, 40_900, o);
+            }
+            b"RaiseException2" => {
+                ((*(*thread).functions).RaiseException2)(thread, 40_900, o, o);
+            }
+            b"RaiseException" => {
+                ((*(*thread).functions).RaiseException)(thread, 40_900, o.cast());
+            }
+            b"RaiseConditionObject" => {
+                ((*(*thread).functions).RaiseConditionObject)(thread, o.cast());
+            }
+            b"ThrowObject" => {
+                ((*(*thread).functions).ThrowObject)(thread, o.cast());
+            }
+            b"ResolveStemVariable" => {
+                ((*(*context).functions).ResolveStemVariable)(context, o);
+            }
+            b"GetContextVariable" => {
+                ((*(*context).functions).GetContextVariable)(context, c".".as_ptr());
+            }
+            b"ThrowException1" => {
+                ((*(*context).functions).ThrowException1)(context, 40_900, o);
+            }
+            b"ThrowException2" => {
+                ((*(*context).functions).ThrowException2)(context, 40_900, o, o);
+            }
+            b"ThrowException" => {
+                ((*(*context).functions).ThrowException)(context, 40_900, o.cast());
+            }
+            b"Throw" => {
+                ((*(*context).functions).Throw)(context, c"USER X".as_ptr(), null, o.cast(), null);
+            }
+            unknown => panic!("no member {}", String::from_utf8_lossy(unknown)),
+        }
+        ((*(*thread).functions).ClearCondition)(thread);
+        (*arguments).value.value_RexxObjectPtr = null;
+    }
+    std::ptr::null_mut()
+}
+
 /// `SENDTWICE(object, first, second)`: sends `first`, then `second`, to
 /// `object` through the call's thread context, answering what `second`
 /// answered: a native that calls back twice, for a test.
