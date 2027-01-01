@@ -146,6 +146,12 @@ fn native_queue_put(
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Reads that go through store lookup and general subscript handling.
+    static GENERAL_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// `Queue~at(index)` and `Queue~[index]`, and the same of an `Array`, whose
 /// methods a `Queue` inherits: `Array`'s `at` over the store.
 fn native_queue_at(
@@ -154,6 +160,18 @@ fn native_queue_at(
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
+    // A bare array holds its own slots. A small integer needs no conversion,
+    // so the lookup that checks the shape can also read the slot. Other
+    // subscripts can run Rexx code that changes the array before the read.
+    if let [Some(index)] = args
+        && let Some(position) = super::super::array::small_index(*index)
+        && let Some((slots, None)) = interp.array_body(receiver)
+        && let Some(value) = slots.get(position - 1)
+    {
+        return Ok(Some(value.unwrap_or(ObjRef::NIL)));
+    }
+    #[cfg(test)]
+    GENERAL_READS.with(|reads| reads.set(reads.get() + 1));
     let store = store_of(interp, receiver)?;
     // r[class.queue.at]: a queue's `at` takes one argument, and a second is
     // 93.926 however many items the queue holds.
@@ -212,6 +230,37 @@ pub(in crate::dispatch) const NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn direct_array_reads_include_holes_and_leave_conversion_to_the_general_path() {
+        let source = br#"
+a = .array~new(3)
+a[1] = 'first'
+a[3] = .nil
+say a[1] (a~at(2) == .nil) (a[3] == .nil) (a[4] == .nil)
+say a[.subscript~new(a)]
+g = .array~new(2, 2)
+g[2, 1] = 'grid'
+q = .queue~of('queue')
+say g[2, 1] q[1]
+::class subscript
+::method init
+  expose target
+  use arg target
+::method string
+  expose target
+  target[1] = 'changed'
+  return '1'
+"#;
+        let (outcome, general) = crate::run_program_inspected(source.to_vec(), |_| {
+            GENERAL_READS.with(std::cell::Cell::get)
+        });
+        assert_eq!(outcome.exit_code, 0, "{:?}", outcome.stderr);
+        assert!(outcome.stderr.is_empty());
+        assert_eq!(outcome.stdout, b"first 1 1 1\nchanged\ngrid queue\n");
+        // Only the out-of-bounds, object, multidimensional and queue reads.
+        assert_eq!(general, Some(4));
+    }
 
     /// The primitive must actually use the front room, not just leave it in
     /// the ArraySlots implementation unused. After removing a head while the

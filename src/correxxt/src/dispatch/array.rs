@@ -512,7 +512,7 @@ fn whole_subscript(interp: &mut Interp, value: ObjRef) -> Result<Option<u64>, Fa
 /// rounding rule would change nothing: the shortcut `builtin::whole_number`
 /// takes against the same width.
 #[inline(always)]
-fn small_index(value: ObjRef) -> Option<usize> {
+pub(super) fn small_index(value: ObjRef) -> Option<usize> {
     if let Decoded::SmallInt(small) = value.decode()
         && let Some(whole) = correxxt_num::whole_i64(small, correxxt_num::ARGUMENT_DIGITS)
         && let Ok(index) = usize::try_from(whole)
