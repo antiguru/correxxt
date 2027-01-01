@@ -1718,7 +1718,8 @@ for the state of a <code>Supplier</code>. Every request of this kind names the c
 the object that it works on, an object of a subclass included, and the six
 requests for a <code>StringTable</code> or a <code>Directory</code> also take the other hashed
 collections. An object of any other class raises <code>SYNTAX 98.901</code> in the
-routine, and none of its methods runs.</p>
+routine. None of its methods runs but <code>OBJECTNAME</code>, whose answer names the
+object in the error's text.</p>
 <pre><code class="language-rexx">do name over .array~of('StringTablePut', 'StringTableAt', 'StringTableRemove',,
     'DirectoryPut', 'DirectoryAt', 'DirectoryRemove', 'SupplierItem',,
     'SupplierIndex', 'SupplierAvailable', 'SupplierNext')
