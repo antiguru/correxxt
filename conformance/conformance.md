@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `2dc21dee242dfa067484313c5431c9abf4dbf0ec`
+- Correxxt inventory commit `31d451bc668c1a7267a4fcee6c317f93238e3688`
 - ooRexx pin `b35c76f5364047a076bf109240a374ab2a56b8b1` from `third_party/ooRexx`
 - ooTest pin r14477
 
@@ -10,7 +10,7 @@ These counts describe recorded coverage and exclusions.
 
 - 1629 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 242 active and 88 withdrawn Deviations.
+- `deviations.tsv` lists 241 active and 90 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -29,11 +29,11 @@ the gate excludes on correxxt, each with its reason.
 | Directives | 0 | 3 | 0 | 0 |
 | Documentation examples | 0 | 0 | 1 | 0 |
 | Keywords | 6 | 34 | 0 | 0 |
-| Native API | 3 | 4 | 0 | 0 |
+| Native API | 3 | 5 | 0 | 0 |
 | Other extensions | 0 | 17 | 0 | 0 |
 | Platform extensions | 7 | 0 | 166 | 0 |
 | Regressions | 0 | 0 | 2 | 0 |
-| RexxUtil | 0 | 0 | 180 | 0 |
+| RexxUtil | 0 | 2 | 180 | 0 |
 | Runtime and source | 4 | 5 | 0 | 0 |
 | Samples | 0 | 0 | 16 | 0 |
 | Streams | 2 | 0 | 0 | 0 |
@@ -72,7 +72,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Expressions | ooRexx | 2909 | 2909 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Keywords | correxxt | 2539 | 2533 | 6 | 0 | 0 | 0 | 0 | 0 |
 | Keywords | ooRexx | 2539 | 2539 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Native API | correxxt | 906 | 902 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Native API | correxxt | 906 | 903 | 3 | 0 | 0 | 0 | 0 | 0 |
 | Native API | ooRexx | 906 | 906 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | correxxt | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | ooRexx | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -82,7 +82,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Platform extensions | ooRexx | 32 | 32 | 0 | 0 | 0 | 0 | 166 | 0 |
 | Regressions | correxxt | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Regressions | ooRexx | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
-| RexxUtil | correxxt | 266 | 264 | 2 | 0 | 0 | 0 | 180 | 0 |
+| RexxUtil | correxxt | 266 | 266 | 0 | 0 | 0 | 0 | 180 | 0 |
 | RexxUtil | ooRexx | 266 | 266 | 0 | 0 | 0 | 0 | 180 | 0 |
 | Runtime and source | correxxt | 84 | 80 | 4 | 0 | 0 | 0 | 0 | 0 |
 | Runtime and source | ooRexx | 84 | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -169,6 +169,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Native API | Deviation 85 | case 6 of detach_root_terminate calls a guarded method on an object of another interpreter instance from an UNINIT method; objects belong to their owning instance | 1 |
 | Native API | Unspecified | assertions 1405; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text] | 1 |
 | Native API | Unspecified | assertions 3498; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3497 | 1 |
+| Native API | Unspecified | assertions 3662; the test compares the message text of error 93.983 for a CODE that is no error number, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3661 | 1 |
 | Native API | Unspecified | assertions 4002; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]; the nonzero return code stays checked | 1 |
 | Native API | Unspecified | assertions 4025; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked | 1 |
 | Other extensions | Unspecified | assertions 1423; the test compares the message text of error 98.958, whose wording is unspecified, r[conv.error.text] | 1 |
@@ -195,6 +196,8 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | RexxUtil | NotRun | restrictOS line 42 | 93 |
 | RexxUtil | NotRun | restrictOS line 43 | 72 |
 | RexxUtil | NotRun | restrictOS line 44 | 15 |
+| RexxUtil | Unspecified | assertions 207; the expectSyntax compares the insert of error 40.928 that lists the option letters, whose wording is unspecified, r[conv.error.text]; the code stays checked | 1 |
+| RexxUtil | Unspecified | assertions 211; the expectSyntax compares the insert of error 40.928 that lists the option letters, whose wording is unspecified, r[conv.error.text]; the code stays checked | 1 |
 | Runtime and source | Deviation 111 | the manager replaces NAME in the first REQUIRES message, so it is not sent a second; the test expects two | 1 |
 | Runtime and source | Deviation 111 | the manager replaces NAME with an object that is not a string in every REQUIRES message; the first replacement chooses the file, so the test gets 43.901 naming the written name where it expects the 3.1 the second replacement gives | 1 |
 | Runtime and source | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `wrote`, the first line the test expects | 2 |
