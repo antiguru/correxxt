@@ -1316,6 +1316,53 @@ fn an_activity_without_a_native_call_retains_no_thread_context() {
     assert_eq!(kept, 0, "an ended activity's unmade context was kept");
 }
 
+/// A cold worker needs the spare record. Each later wait switches from
+/// main to the started activity and back, without a third switch.
+#[test]
+fn a_warm_worker_switches_straight_from_the_waiter() {
+    crate::on_interpreter_thread(|| {
+        let mut interp = Interp::new();
+        interp.main_stays = true;
+        assert!(interp.bootstrap_library().is_ok());
+        let program = parse_program(
+            b"o = .t~new\ndo 4\n  say o~start('w')~result\nend\n\
+              ::class t\n::method w unguarded\n  return 1\n"
+                .to_vec(),
+        )
+        .expect("the program parses");
+        let before = interp.activities.switches();
+        let cold = u64::from(interp.activities.nobody.is_none());
+        assert!(interp.run(program).is_ok());
+        assert_eq!(interp.out, b"1\n1\n1\n1\n");
+        assert_eq!(interp.activities.switches() - before, 8 + cold);
+        assert!(interp.terminate().is_empty());
+        ((), None)
+    });
+}
+
+/// Post after the caller has parked but before the worker picks, without
+/// relying on the relative speed of two threads.
+#[test]
+fn a_post_in_transit_is_served_with_nobody_running() {
+    use super::{MAIN, NOBODY, Posted, Scheduler};
+    let mut interp = Interp::new();
+    interp.switch_to_nobody(false);
+    interp.switch_to(MAIN, false);
+    let idle = interp.new_activity();
+    let next = interp.spawn(idle);
+    interp.activities.handoff = Some(next);
+    let id = interp.park_for_worker(MAIN, false);
+    assert_eq!(interp.activities.running, MAIN);
+    interp.timer.inbox().post(Posted::TraceAll(true));
+    assert_eq!(interp.next_runnable(NOBODY, 0, false).unwrap(), Some(next));
+    assert!(interp.trace_switchable);
+    assert_eq!(interp.activities.running, NOBODY);
+    interp.switch_to(next, false);
+    interp.switch_to(MAIN, true);
+    assert!(!interp.turn_back(MAIN, id).unwrap());
+    assert!(interp.terminate().is_empty());
+}
+
 /// An unowned vacancy server files an instance trace request without a
 /// running activation. It still makes subsequent compilation switchable.
 #[test]

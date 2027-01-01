@@ -587,8 +587,8 @@ pub(crate) struct Activities {
     /// line, whose guards and mutexes it holds as its own
     /// (`r[instr.trace.delivery.owner]`).
     pub(crate) delivery_owners: FxHashMap<ActivityId, ActivityId>,
-    /// A trace delivery just started, which the next pick runs before any
-    /// other ready activity: the line is delivered before another runs.
+    /// A trace delivery just started or the activity picked for a new
+    /// strand. The next pick gives it precedence over the ready queue.
     pub(crate) handoff: Option<ActivityId>,
     /// The thread contexts of ended activities that made a native call or
     /// ran a package hook, which an extension may have kept and which last
@@ -749,6 +749,9 @@ pub(crate) struct Strand {
     /// The vacated call whose vacancy it began with
     /// ([`Interp::serve_vacancy`]), by its activity and native frame.
     serves: Option<(ActivityId, u64)>,
+    /// Until this strand's first pick, the waiting activity's record is
+    /// still installed. Only the worker may switch away from it.
+    direct: bool,
     /// Whether [`Interp::run_unowned`] runs on it: the frames that end the
     /// program are then on another strand.
     #[cfg(unix)]
@@ -4370,8 +4373,8 @@ impl Interp {
         self.switch_to(NOBODY, ended);
     }
 
-    /// On a thread whose strand has just begun, with [`NOBODY`] running and
-    /// its stack bounds: runs the ready activities and serves what is posted
+    /// On a thread whose strand has just begun, with [`NOBODY`] or the
+    /// outgoing waiter installed: runs the ready activities and serves what is posted
     /// until its strand ends, as [`Interp::serve_vacancy`] says.
     fn run_unowned(&mut self, stack: StackBounds) {
         self.stack = stack;
@@ -4676,13 +4679,32 @@ impl Interp {
                 std::mem::forget(lent);
             });
         }));
-        self.switch_to_nobody(ended);
-        self.activities.put_back(0);
-        let here = std::mem::take(&mut self.activities.strand);
-        let id = self.park_strand(here, std::thread::current().id(), me, None);
+        let id = self.park_for_worker(me, ended);
         let baton = crate::sync::Arc::clone(&self.baton);
         let _ = baton.start_strand(server, crate::island::Island::of(self));
         self.turn_back(me, id).map(Some)
+    }
+
+    /// Once a worker is reserved, leave a live waiter's record in place
+    /// for a direct switch at dispatch. Keep the ordinary switch for cold
+    /// strands (which need a spare record), callbacks, and modes that
+    /// observe each switch. The worker still picks the activity itself.
+    fn park_for_worker(&mut self, me: ActivityId, ended: bool) -> u64 {
+        let table = &self.activities;
+        let direct = !ended
+            && table.running == me
+            && table.nobody.is_some()
+            && table.handoff.is_some()
+            && table.held.is_empty()
+            && self.sim.is_none()
+            && !self.stress_collect;
+        if !direct {
+            self.switch_to_nobody(ended);
+        }
+        self.activities.put_back(0);
+        let here = std::mem::take(&mut self.activities.strand);
+        self.activities.strand.direct = direct;
+        self.park_strand(here, std::thread::current().id(), me, None)
     }
 
     /// Once the baton is back on this thread, which set the strand numbered
@@ -5293,12 +5315,26 @@ impl Interp {
         {
             return Err(failure);
         }
+        let drain = self.timer.requests().pending(crate::timer::INBOX)
+            || (!self.activities.held.is_empty() && !self.holds_callbacks());
+        if std::mem::take(&mut self.activities.strand.direct) {
+            debug_assert_eq!(me, NOBODY);
+            debug_assert!(self.activities.handoff.is_some());
+            // A post may have arrived while the baton was in transit.
+            // Serve it in the same neutral context as a cold strand.
+            if drain {
+                self.switch_to_nobody(false);
+            }
+        }
         let running = self.activities.running;
         // The frames of `me` lie below this loop where the loop is buried.
         let owners = &self.activities.strand.owners;
         let free = owners.get(level) == Some(&(me, Below::Free));
         self.activities.parked_running =
             ((running != me || free) && !ended && running != NOBODY).then_some(running);
+        if drain {
+            self.drain_completions(DrainAt::Stopped);
+        }
         let picked = self.pick_runnable(me, level);
         self.activities.parked_running = None;
         picked
@@ -5311,11 +5347,6 @@ impl Interp {
         me: ActivityId,
         level: usize,
     ) -> Result<Option<ActivityId>, Failure> {
-        if self.timer.requests().pending(crate::timer::INBOX)
-            || (!self.activities.held.is_empty() && !self.holds_callbacks())
-        {
-            self.drain_completions(DrainAt::Stopped);
-        }
         loop {
             if self.holds_a_calls_callback() {
                 if self.activities.leaves_callbacks {
