@@ -9,6 +9,8 @@ pub mod constants;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod crypt;
 pub mod exports;
+#[cfg(not(target_family = "wasm"))]
+pub mod extension;
 pub mod ffi;
 pub mod handles;
 pub mod header;

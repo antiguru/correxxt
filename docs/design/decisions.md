@@ -270,6 +270,11 @@ Ruled by the owner on 2026-12-03 (#1164). [Compatibility between releases](../co
   (`docs/developing.md`).
   The [January 1 approval](https://github.com/antiguru/correxxt/issues/227#issuecomment-8284001871)
   covers the optional `correxxt-macros` attribute for session routine registration.
+  For native packages ([#227](https://github.com/antiguru/correxxt/issues/227)), the owner
+  approved the [extension module](../../src/api/src/extension.rs) under D-U1. It owns the
+  `RexxGetPackage` export, the immutable tables it returns and the two types of callbacks.
+  Handles, descriptor pointers and context calls stay inside the module. The Rust routines
+  and methods receive owned values.
 
 ## Native conversions and system libraries
 
