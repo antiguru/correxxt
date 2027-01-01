@@ -2485,6 +2485,70 @@ fn host_routines_share_streams_with_their_callees_but_not_other_host_calls() {
     }
 }
 
+/// Root buffer copies have the lifetime of the ordinary native base,
+/// including while a global reference outlives a released local handle.
+#[test]
+fn root_buffer_copies_outlive_individual_api_callbacks() {
+    assert_eq!(
+        run_driver_for("hostrootpool", &[], "15"),
+        (
+            "root buffer survived callbacks and release\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// The embedding root must not be reclaimed under an admitted callback.
+#[test]
+fn foreign_termination_drains_the_root_native_entry() {
+    assert_eq!(
+        run_driver_for("hostrootclose", &[], "15"),
+        (
+            "Terminate waited for admitted root callback\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// A wrong-thread call on an idle root leaves the ordinary native
+/// condition. During a busy callback it leaves the persistent sticky
+/// condition; a later lexical API Room must not lose that condition.
+#[test]
+fn root_conditions_survive_idle_and_busy_invalid_thread_calls() {
+    assert_eq!(
+        run_driver_for("hostrootsticky", &["idle"], "15"),
+        (
+            "idle refused 1, condition 98983\nafter clear 0\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+    assert_eq!(
+        run_driver_for("hostrootsticky", &[], "15"),
+        (
+            "ready 1, refused 1, answer 1, condition 1\nafter clear 1\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// The root context of another live instance cannot be reached under the
+/// wrong instance's baton; the running native call gets the refusal.
+#[test]
+fn a_foreign_root_is_rejected_without_reading_its_active_call() {
+    assert_eq!(
+        run_driver_for("hostrootcross", &[], "15"),
+        (
+            "foreign callback rejected on A; B remained intact\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
 /// An embedding host's program waits on an event semaphore that only a thread of the host posts,
 /// after it attaches: the host holds the instance, so the wait is not refused, and the routine
 /// answers once the thread has posted.

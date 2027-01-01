@@ -240,12 +240,16 @@ Raising and throwing differ, as in ooRexx:
   The context and its local references remain valid between the host's callbacks; a guest
   routine/program runs above that frame and owns its own outermost stream table. The root has
   no clause to halt or trace and contributes no Rexx level to a condition's traceback.
-  On the instance's waiting thread, that native frame's vacancy and API entry remain in flight
-  until Terminate. A lone recall of the idle root can claim the vacancy on the host's thread;
-  other recalls and started activities use the existing vacancy server. Terminate first closes
-  callback admission and drains the callbacks in flight, then takes back the vacancy, ends the
-  native base and reports any outstanding refusal. No reference from this frame is released
-  before the admitted callbacks have finished.
+  On the instance's waiting thread, that native frame's vacancy remains in flight until
+  Terminate. Each host API member opens a lexical native entry (a Room) for the base. An
+  independently owned root admission token retains its C string and buffer copies and its
+  recorded conditions between those entries. The room borrows those fields under the baton;
+  its entry, activation and pool borrow end before its baton and admission count are given up.
+  A lone recall of the idle root can claim the vacancy on the host's thread; other recalls and
+  started activities use the existing vacancy server. Terminate closes callback admission,
+  waits for the last full Room to leave, then takes back the vacancy and clears the root's
+  copies once. It ends the native base and reports any outstanding refusal. Neither references
+  nor copies of this frame are released before the admitted callbacks have finished.
 * A program run through `RexxStart` or `RexxCreateInterpreter` is marked as run by an outside host,
   which turns off the refusal of waits nothing can end (see `architecture.md`, Concurrency). The
   `rexx` executable and the in-process test harnesses do not set the mark.

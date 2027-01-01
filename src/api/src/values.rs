@@ -364,20 +364,23 @@ pub fn descriptor(declared: u16, converted: Converted) -> ValueDescriptor {
 /// its copies instead, so a collection cannot free them, and each one is a
 /// separate boxed slice, so growing the pool does not move a pointer already
 /// handed out. Dropping the pool is what ends the lifetime, and that is the end
-/// of the call.
+/// of the call. Keys are opaque identity bits of handles: they are never
+/// resolved or reconstructed as ObjRefs. The pool owns only byte copies,
+/// not live interpreter references, so an independent root closer may
+/// own and clear it.
 #[derive(Default)]
 pub struct CStringPool {
     /// Each terminated copy with its object key, if it has one.
-    entries: Vec<(Option<ObjRef>, Box<[u8]>)>,
+    entries: Vec<(Option<u64>, Box<[u8]>)>,
     /// Positions of object-keyed copies in the dense reverse lookup list.
     /// The maps hash with no per-process seed: a seeded map reads its seed
     /// from a thread-local as it is made, and a pool is made for every native
     /// call, most of which intern nothing.
-    keyed: FxHashMap<ObjRef, usize>,
+    keyed: FxHashMap<u64, usize>,
     /// The bytes an extension writes a buffer string's value into, by string.
     /// A vector's elements are addressed through its own pointer, so moving
     /// the vector as this list grows does not move them.
-    writable: FxHashMap<ObjRef, Vec<u8>>,
+    writable: FxHashMap<u64, Vec<u8>>,
 }
 
 impl CStringPool {
@@ -403,6 +406,7 @@ impl CStringPool {
     /// asked. `object` is what makes that hold here; the bytes are read again
     /// only when the pool has no copy for it yet.
     pub fn intern_for(&mut self, object: ObjRef, bytes: &[u8]) -> CSTRING {
+        let object = object.bits();
         if let Some(&index) = self.keyed.get(&object) {
             return self.entries[index].1.as_ptr().cast::<c_char>();
         }
@@ -412,7 +416,7 @@ impl CStringPool {
         pointer
     }
 
-    fn push(&mut self, key: Option<ObjRef>, bytes: &[u8]) -> CSTRING {
+    fn push(&mut self, key: Option<u64>, bytes: &[u8]) -> CSTRING {
         let mut owned = Vec::with_capacity(bytes.len() + 1);
         owned.extend_from_slice(bytes);
         owned.push(0);
@@ -447,7 +451,7 @@ impl CStringPool {
         // A string with an area here already is gone and its object reused:
         // the insert replaces that area, so the lookups below answer the new
         // one, and it costs one probe however many areas the pool holds.
-        self.writable.insert(string, area);
+        self.writable.insert(string.bits(), area);
         Some(())
     }
 
@@ -456,6 +460,7 @@ impl CStringPool {
     /// is no longer valid, and a later object at the same reference gets
     /// areas of its own.
     pub fn forget(&mut self, object: ObjRef) {
+        let object = object.bits();
         if let Some(index) = self.keyed.remove(&object) {
             // The box keeps its address when the last entry moves into this slot.
             self.entries.swap_remove(index);
@@ -468,14 +473,14 @@ impl CStringPool {
 
     /// The length [`CStringPool::writable`] made `string`'s bytes at.
     pub fn writable_length(&self, string: ObjRef) -> Option<usize> {
-        self.writable.get(&string).map(Vec::len)
+        self.writable.get(&string.bits()).map(Vec::len)
     }
 
     /// The address of `string`'s writable bytes, valid until the pool is
     /// cleared.
     pub fn writable_address(&mut self, string: ObjRef) -> Option<POINTER> {
         self.writable
-            .get_mut(&string)
+            .get_mut(&string.bits())
             .map(|bytes| bytes.as_mut_ptr().cast())
     }
 
@@ -483,7 +488,7 @@ impl CStringPool {
     /// made, which becomes the area's length. The area stays where it is
     /// until the pool is cleared.
     pub fn written(&mut self, string: ObjRef, length: usize) -> Option<(Vec<u8>, usize)> {
-        let bytes = self.writable.get_mut(&string)?;
+        let bytes = self.writable.get_mut(&string.bits())?;
         let made = bytes.clone();
         bytes.truncate(length);
         Some((made, bytes.len()))
@@ -954,10 +959,7 @@ pub struct Activation<'a> {
     /// The baton a guarded host is reached under, apart from the conversion
     /// state so that it is readable while that state is held.
     baton: Option<&'a dyn Baton>,
-    pending: Cell<Option<usize>>,
-    /// A condition no later member of the call drops or replaces: the 98.983 a member reached
-    /// through one of its contexts from another thread leaves on it ([`Activation::stick`]).
-    sticky: Cell<Option<usize>>,
+    conditions: ActivationConditions<'a>,
     frame: Cell<Option<u64>>,
     between_halves: Cell<bool>,
     /// Whether `RexxVariablePool` reaches the calling activation's variables
@@ -972,19 +974,56 @@ pub struct Activation<'a> {
     pool_kept: Cell<bool>,
 }
 
+/// The recorded condition and the sticky invalid-thread condition. For a
+/// native call these live in its Activation. The embedding root borrows
+/// these cells instead: both conditions outlive the lexical API Room.
+#[derive(Default)]
+pub(crate) struct CallConditions {
+    pending: Cell<Option<usize>>,
+    sticky: Cell<Option<usize>>,
+}
+
+enum ActivationConditions<'a> {
+    Local(CallConditions),
+    Root(&'a CallConditions),
+}
+
+impl ActivationConditions<'_> {
+    fn get(&self) -> &CallConditions {
+        match self {
+            Self::Local(conditions) => conditions,
+            Self::Root(conditions) => conditions,
+        }
+    }
+}
+
 impl<'a> Activation<'a> {
     pub fn new(conversion: Conversion<'a>) -> Activation<'a> {
         Activation {
             baton: conversion.host.baton(),
             conversion: RefCell::new(conversion),
-            pending: Cell::new(None),
-            sticky: Cell::new(None),
+            conditions: ActivationConditions::Local(CallConditions::default()),
             frame: Cell::new(None),
             between_halves: Cell::new(false),
             pool: Cell::new(false),
             pool_cursor: RefCell::new(None),
             pool_kept: Cell::new(false),
         }
+    }
+
+    /// One member's lexical activation on a kept embedding native base.
+    /// Its conditions and native frame belong to the base, not the member.
+    pub(crate) fn new_root(
+        conversion: Conversion<'a>,
+        conditions: &'a CallConditions,
+        frame: u64,
+    ) -> Activation<'a> {
+        let activation = Activation {
+            conditions: ActivationConditions::Root(conditions),
+            ..Activation::new(conversion)
+        };
+        activation.set_frame(frame);
+        activation
     }
 
     /// Marks the string pool as one that outlives the calls through this
@@ -1111,14 +1150,15 @@ impl<'a> Activation<'a> {
     /// `RaiseException0` records the condition and returns, leaving the
     /// extension to run on. A second raise overwrites the first.
     pub fn raise(&self, number: usize) {
-        self.pending.set(Some(number));
+        self.conditions.get().pending.set(Some(number));
     }
 
     /// The condition the call has to raise once it returns
     /// or `None`: a sticky one ahead of any
     /// other.
     pub fn pending(&self) -> Option<usize> {
-        self.sticky.get().or(self.pending.get())
+        let conditions = self.conditions.get();
+        conditions.sticky.get().or(conditions.pending.get())
     }
 
     /// Records `number` as a condition the call raises once it returns whatever it does in
@@ -1126,22 +1166,24 @@ impl<'a> Activation<'a> {
     /// member reached from another thread leaves on a call whose own thread is in a callback
     /// (or that its activity abandoned) is not lost to the call's own later members.
     pub fn stick(&self, number: usize) {
-        if self.sticky.get().is_none() {
-            self.sticky.set(Some(number));
+        let conditions = self.conditions.get();
+        if conditions.sticky.get().is_none() {
+            conditions.sticky.set(Some(number));
         }
     }
 
     /// Forgets a recorded condition, which is what raising it does. A sticky one stays until
     /// [`Activation::clear_sticky`].
     pub fn clear_pending(&self) {
-        self.pending.set(None);
+        self.conditions.get().pending.set(None);
     }
 
     /// Forgets a sticky condition too, once the call's end has raised it or a refusal ahead of
     /// it ends the call.
     pub fn clear_sticky(&self) {
-        self.sticky.set(None);
-        self.pending.set(None);
+        let conditions = self.conditions.get();
+        conditions.sticky.set(None);
+        conditions.pending.set(None);
     }
 
     /// `SetObjectVariable`: `value` is the handle the extension passed, and a

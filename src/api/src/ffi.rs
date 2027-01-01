@@ -603,6 +603,24 @@ pub struct ThreadContext {
     home: Rc<Home>,
 }
 
+/// The independently owned admission state of one embedding native base.
+/// Neither this token nor its pool contains an interpreter borrow or an Rc.
+/// It remains safe even after the retained C context head leads nowhere.
+pub struct EmbeddingRoot(std::sync::Arc<RootAdmission>);
+
+impl EmbeddingRoot {
+    /// Stops admission and waits for full callback Room teardown.
+    pub fn close(&self) {
+        self.0.close();
+    }
+
+    /// Releases the base's copies and conditions exactly once, after its
+    /// native vacancy was reclaimed. No Room can borrow them any more.
+    pub fn clear(&self) {
+        self.0.clear();
+    }
+}
+
 /// One thread table, which every [`ThreadContext`] built from it links: its
 /// data members are one interpreter's constants. It carries the interpreter's
 /// one instance, which every context linking the table links too
@@ -1213,6 +1231,7 @@ impl Thread {
                 requester: table.requester.clone(),
                 retired: Cell::new(false),
                 attached: Cell::new(false),
+                root_admission: std::sync::OnceLock::default(),
                 detaching: Cell::new(false),
                 retry: Cell::new(false),
                 retryable: Cell::new(false),
@@ -1265,6 +1284,10 @@ struct Innermost {
     /// native call in flight opens an entry of its own. Written only before
     /// the context's address is handed out.
     attached: Cell<bool>,
+    /// An embedding root with a permanent native base but no entered call.
+    /// Installed once on the baton before publishing the root. The lifecycle
+    /// owner retains a separate Arc, so closing needs no C context pointer.
+    root_admission: std::sync::OnceLock<std::sync::Arc<RootAdmission>>,
     /// Whether the last `DetachThread` of the attached activity came while
     /// a callback of its thread through the context was in flight: the
     /// activity ends once that callback's member returns ([`Room`]). Only
@@ -1284,11 +1307,10 @@ struct Innermost {
     /// is [`attached`](Innermost::attached), and only by its own threads,
     /// which take turns ([`retries_here`]).
     retryable: Cell<bool>,
-    /// The C strings and buffer strings the callbacks of an attached
-    /// activity's context make with no native call in flight, which last
-    /// until its thread detaches, as the references they make do. Only the
-    /// thread attached to the context borrows it ([`open_attached`],
-    /// [`detach_thread`]).
+    /// The C strings and buffer strings made by a callback opening its own
+    /// entry on an attached context ([`open_attached`]), until detach. The
+    /// opening Room holds the baton until its borrow drops. An explicit root
+    /// instead uses its separately owned RootAdmission pool.
     strings: std::cell::RefCell<crate::values::CStringPool>,
     /// The instance the context links.
     instance: *mut RexxInstance_,
@@ -1299,8 +1321,47 @@ struct Innermost {
     thread: *mut Thread,
     /// The callbacks in flight that reach the context's innermost call from a
     /// thread other than the call's own, which the instance's root call waits
-    /// for before it ends ([`close_root`]).
+    /// for before it ends ([`RootAdmission::close`]).
     reaching: Reaching,
+}
+
+/// The native base's shared admission and owned string copies. Every Room
+/// retains its reach count until it drops its pool borrow and the baton.
+/// Closing the admission therefore waits for the mutex to be unused; no
+/// live interpreter context pointer or borrowed conversion is needed.
+struct RootAdmission {
+    reaching: Reaching,
+    copies: std::sync::Mutex<RootCopies>,
+    frame: u64,
+}
+
+/// The permanent native base's conversion copies and sticky condition state.
+/// A Room borrows disjoint fields while holding the baton and this mutex;
+/// the borrowed cells obey the same baton serialization as a native call's.
+#[derive(Default)]
+struct RootCopies {
+    strings: crate::values::CStringPool,
+    conditions: crate::values::CallConditions,
+}
+
+impl RootAdmission {
+    fn new(frame: u64) -> Self {
+        Self {
+            reaching: Reaching::default(),
+            copies: std::sync::Mutex::default(),
+            frame,
+        }
+    }
+
+    fn close(&self) {
+        drop(self.reaching.drain());
+    }
+
+    fn clear(&self) {
+        self.reaching.close(|| {
+            *lock(&self.copies) = RootCopies::default();
+        });
+    }
 }
 
 /// The count of the callbacks that reach a context's innermost call from a
@@ -1309,8 +1370,15 @@ struct Innermost {
 /// code does, and the call must not end under it then.
 #[derive(Default)]
 struct Reaching {
-    state: std::sync::Mutex<(usize, bool)>,
+    state: std::sync::Mutex<ReachingState>,
     left: std::sync::Condvar,
+}
+
+#[derive(Default)]
+struct ReachingState {
+    callbacks: usize,
+    closed: bool,
+    cleaned: bool,
 }
 
 impl Reaching {
@@ -1318,32 +1386,46 @@ impl Reaching {
     /// them.
     fn enter(&self) -> Option<Reach<'_>> {
         let mut state = self.lock();
-        if state.1 {
+        if state.closed {
             return None;
         }
-        state.0 += 1;
+        state.callbacks += 1;
         Some(Reach(self))
     }
 
     /// Whether [`Reaching::close`] has been called: the call takes no more
     /// callbacks, and may already have ended.
     fn closed(&self) -> bool {
-        self.lock().1
+        self.lock().closed
     }
 
-    /// Takes no more callbacks, and answers once those in flight have ended.
-    fn close(&self) {
+    /// Takes no more callbacks, and answers once those in flight have ended
+    /// and cleanup ran exactly once. Keep its mutex held across cleanup:
+    /// no competing Terminate may return from close and reclaim the root
+    /// before the first closer has finished clearing its callback pool.
+    fn close(&self, cleanup: impl FnOnce()) {
+        let mut state = self.drain();
+        if !state.cleaned {
+            cleanup();
+            state.cleaned = true;
+        }
+    }
+
+    /// Closes admission and waits for full reach, without freeing copies
+    /// that live until the native base is reclaimed.
+    fn drain(&self) -> std::sync::MutexGuard<'_, ReachingState> {
         let mut state = self.lock();
-        state.1 = true;
-        while state.0 > 0 {
+        state.closed = true;
+        while state.callbacks > 0 {
             state = self
                 .left
                 .wait(state)
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
         }
+        state
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, (usize, bool)> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, ReachingState> {
         self.state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1356,27 +1438,18 @@ pub(crate) struct Reach<'r>(&'r Reaching);
 impl Drop for Reach<'_> {
     fn drop(&mut self) {
         let mut state = self.0.lock();
-        state.0 -= 1;
-        if state.0 == 0 {
+        state.callbacks -= 1;
+        if state.callbacks == 0 {
             self.0.left.notify_all();
         }
     }
 }
 
-/// Makes the instance's root call, whose thread context is at `context`, take
-/// no more callbacks from other threads, and answers once those in flight have
-/// ended, so that the call may end: the root call's activation lives on its
-/// own thread's stack, and a callback from the thread that created the
-/// instance reaches it.
-///
-/// # Safety
-/// `context` is the thread context of the root call, which is in flight.
-pub(crate) unsafe fn close_root(context: usize) {
-    let context = std::ptr::with_exposed_provenance_mut::<RexxThreadContext_>(context);
-    // SAFETY: the caller guarantees the context is the root call's, which is
-    // live while that call is in flight.
-    if let Some(cell) = unsafe { innermost_of(context) } {
-        cell.reaching.close();
+impl Innermost {
+    fn reaching(&self) -> &Reaching {
+        self.root_admission
+            .get()
+            .map_or(&self.reaching, |root| &root.reaching)
     }
 }
 
@@ -1929,11 +2002,25 @@ impl ThreadContext {
         unsafe { (*raw).innermost.instance.expose_provenance() }
     }
 
-    /// Closes the callbacks admitted to the embedding root's native frame.
-    pub fn close_embedding_root(&self) {
-        // SAFETY: self holds its live context; close waits for callbacks
-        // to leave before the native root frame can end.
-        unsafe { close_root(self.address()) }
+    /// Marks this kept embedding root as having a native base frame without
+    /// an entered call. Its own attached thread opens a Room for each member.
+    /// Called before its address is passed to the host.
+    pub fn make_explicit_root(&self, frame: u64) -> EmbeddingRoot {
+        self.keep();
+        let root = std::sync::Arc::new(RootAdmission::new(frame));
+        let raw = self.home.0.as_ptr();
+        // SAFETY: self holds the live context. The admission is installed
+        // exactly once before publishing the root and never mutated after.
+        assert!(
+            unsafe {
+                (*raw)
+                    .innermost
+                    .root_admission
+                    .set(std::sync::Arc::clone(&root))
+            }
+            .is_ok()
+        );
+        EmbeddingRoot(root)
     }
 
     /// Sets the `applicationData` the instance this context links carries
@@ -2744,6 +2831,26 @@ unsafe fn reached<'a, 'c: 'a>(
     }
     // SAFETY: a call in flight on this thread outlives the callback it makes.
     let calling = unsafe { CALLING.get().cast::<Entered<'a>>().as_ref() };
+    // An attached thread with no call on the target already took its own
+    // entry above. Otherwise a call of a different interpreter cannot read
+    // this target's cells under its own baton. Raise against its own call.
+    if let Some(calling) = calling
+        && calling.innermost.instance != cell.instance
+    {
+        // SAFETY: the calling activation remains entered on this thread.
+        let running = unsafe { &*calling.activation.cast::<Activation<'a>>() };
+        let held = running.hold_baton(need);
+        return Addressed::Elsewhere(Reached::checked(running, held), None);
+    }
+    // A foreign host callback on an explicit root gets the same base
+    // activation as an attached callback, but its member refuses with the
+    // invalid-thread error. The helper takes its own lifetime-bound hold.
+    if calling.is_none() && cell.root_admission.get().is_some() {
+        return match attached_call(context, cell, slot, room) {
+            Addressed::Here(reached, frame) => Addressed::Elsewhere(reached, frame),
+            other => other,
+        };
+    }
     // An attached activity's context reached from a thread running no call,
     // and not attached to it, is one its thread detached from, or detached
     // from twice, or never had: the activity may have ended, or the context
@@ -2776,10 +2883,21 @@ unsafe fn reached<'a, 'c: 'a>(
     if innermost.is_null() && (calling.is_some() && cell.retired.get() || cell.attached.get()) {
         return Addressed::Refused;
     }
+    if innermost.is_null() && cell.root_admission.get().is_some() {
+        if cell.reaching().closed() {
+            return Addressed::Refused;
+        }
+        if let Some(calling) = calling {
+            // SAFETY: calling remains entered on this thread.
+            let running = unsafe { &*calling.activation.cast::<Activation<'a>>() };
+            return Addressed::Elsewhere(Reached::checked(running, held), None);
+        }
+        return Addressed::Refused;
+    }
     // A root call that `Terminate` has closed may have ended while the
     // interpreter still runs: a callback then finds no call, and is refused as
     // one after `Terminate` is.
-    if innermost.is_null() && cell.reaching.closed() {
+    if innermost.is_null() && cell.reaching().closed() {
         return Addressed::Refused;
     }
     assert!(
@@ -2799,8 +2917,8 @@ unsafe fn reached<'a, 'c: 'a>(
     let here = calls_here().any(|entry| std::ptr::eq(entry.innermost, cell));
     let Some(calling) = calling else {
         // The call runs on another thread, which must not end it under this
-        // callback ([`close_root`]).
-        let Some(reach) = cell.reaching.enter() else {
+        // callback ([`RootAdmission::close`]).
+        let Some(reach) = cell.reaching().enter() else {
             return Addressed::Refused;
         };
         return Addressed::Elsewhere(Reached::checked(innermost, held).reaching(reach), None);
@@ -2852,17 +2970,26 @@ fn attached_call<'a, 'c: 'a>(
         None => crate::values::BatonHold::none(),
     };
     let innermost = cell.call.get();
-    // Read with the baton held, as the cell beside it is.
+    // The root is its own native base, not a recyclable attached activity.
+    if innermost.is_null() && cell.root_admission.get().is_some() {
+        return match (room, &cell.requester, cell.reaching().enter()) {
+            (Some(room), Some(requester), Some(reach)) => Addressed::Here(
+                open_attached(room, cell, &**requester, held, Some(reach)),
+                None,
+            ),
+            _ => Addressed::Refused,
+        };
+    }
     if innermost.is_null() && cell.attached.get() {
         return match (room, &cell.requester) {
             (Some(room), Some(requester)) => {
-                Addressed::Here(open_attached(room, cell, &**requester, held), None)
+                Addressed::Here(open_attached(room, cell, &**requester, held, None), None)
             }
             _ => Addressed::Refused,
         };
     }
     // As in `reached`: the root call `Terminate` closed may have ended.
-    if innermost.is_null() && cell.reaching.closed() {
+    if innermost.is_null() && cell.reaching().closed() {
         return Addressed::Refused;
     }
     assert!(
@@ -2870,14 +2997,14 @@ fn attached_call<'a, 'c: 'a>(
         "RexxThreadInterface.{slot} was called with no native call in flight"
     );
     // SAFETY: a non-null pointer is an entry linked from the cell until its
-    // drop. It is no `Room` entry ([`open_attached`]): only the thread
-    // attached to an attached activity's context opens one, and this thread
-    // runs no entry of the cell. So it is a call `ThreadContext::enter` is
-    // running, whose activation is borrowed for as long as the pointer is
-    // there, and the baton is held, so nothing else reaches it meanwhile.
+    // drop, with the baton held so its owner cannot unlink it here. A
+    // foreign caller on an explicit root can find a lexical Room here; the
+    // foreign path in reached maps this to Elsewhere. Invalid-thread handling
+    // never runs Rexx or gives up the baton, so it cannot outlive this entry.
+    // An attached context's Room is otherwise reached only by its own thread.
     let innermost = unsafe { &*(*innermost).activation.cast::<Activation<'a>>() };
     // As in `reached`: the call runs on another thread.
-    let Some(reach) = cell.reaching.enter() else {
+    let Some(reach) = cell.reaching().enter() else {
         return Addressed::Refused;
     };
     Addressed::Here(Reached::checked(innermost, held).reaching(reach), None)
@@ -2889,15 +3016,28 @@ fn attached_call<'a, 'c: 'a>(
 /// against an activation of its own, whose baton is the context's requester
 /// and whose host is the one lent with it. Its C strings and buffer strings
 /// are the context's, which outlive the member until the thread detaches. The
-/// fields drop in order: the entry is unlinked while the baton is still held,
-/// then the baton is given back, then the strings, and last a detach the
-/// member made while its callback was in flight ends the activity.
+/// fields drop in order: unlink the entry, drop the activation, and give
+/// up the pool borrow while the baton is still held. Then release the baton,
+/// end an attached activity that detached during the member, and finally
+/// leave the explicit root's reach count. In particular a foreign root
+/// callback may open another Room after this one releases the baton, and
+/// Terminate may clear the root pool after this count reaches zero.
 pub(crate) struct Room<'c, 'p> {
     entered: Option<Entered<'c>>,
-    held: Option<crate::values::BatonHold<'c>>,
     activation: Option<Activation<'p>>,
-    strings: Option<std::cell::RefMut<'c, crate::values::CStringPool>>,
+    strings: Option<RoomStrings<'c>>,
+    held: Option<crate::values::BatonHold<'c>>,
     ending: Option<Ending<'c>>,
+    root_reach: Option<Reach<'c>>,
+}
+
+/// A Room borrows the context's copies, either the existing attached
+/// context's cell or the explicitly owned root's mutex. The latter gives
+/// the independent lifecycle owner a safe retained pool, with no pointer
+/// through the C context needed at its close.
+enum RoomStrings<'c> {
+    Attached(std::cell::RefMut<'c, crate::values::CStringPool>),
+    Root(std::sync::MutexGuard<'c, RootCopies>),
 }
 
 impl Room<'_, '_> {
@@ -2906,10 +3046,11 @@ impl Room<'_, '_> {
     fn new() -> Self {
         Room {
             entered: None,
-            held: None,
             activation: None,
             strings: None,
+            held: None,
             ending: None,
+            root_reach: None,
         }
     }
 }
@@ -2937,6 +3078,7 @@ fn open_attached<'a, 'c: 'a>(
     cell: &'c Innermost,
     requester: &'c (dyn Baton + Send + Sync),
     held: crate::values::BatonHold<'c>,
+    reach: Option<Reach<'c>>,
 ) -> Reached<'a> {
     let Room {
         entered,
@@ -2944,16 +3086,44 @@ fn open_attached<'a, 'c: 'a>(
         activation,
         strings,
         ending,
+        root_reach,
     } = room;
-    *ending = Some(Ending(cell));
+    // Make the room responsible for the reach before any of its fields
+    // borrow state. It outlives the return value Reached, which drops
+    // before the Room, including on early return or unwind.
+    if cell.root_admission.get().is_some() {
+        assert!(reach.is_some());
+        *root_reach = reach;
+    } else {
+        assert!(reach.is_none());
+        *ending = Some(Ending(cell));
+    }
     *kept = Some(held);
-    let strings = strings.insert(cell.strings.borrow_mut());
-    let activation: &'a Activation<'a> =
-        activation.insert(Activation::new(crate::values::Conversion {
-            host: crate::values::HostRef::through(requester),
-            strings,
-        }));
-    activation.keep_pool();
+    let strings = strings.insert(match cell.root_admission.get() {
+        Some(root) => RoomStrings::Root(lock(&root.copies)),
+        None => RoomStrings::Attached(cell.strings.borrow_mut()),
+    });
+    let host = crate::values::HostRef::through(requester);
+    let activation: &'a Activation<'a> = activation.insert(match strings {
+        RoomStrings::Attached(strings) => {
+            Activation::new(crate::values::Conversion { host, strings })
+        }
+        RoomStrings::Root(copies) => {
+            let RootCopies {
+                strings,
+                conditions,
+            } = &mut **copies;
+            let root = cell.root_admission.get().expect("the root owns its copies");
+            Activation::new_root(
+                crate::values::Conversion { host, strings },
+                conditions,
+                root.frame,
+            )
+        }
+    });
+    if cell.attached.get() {
+        activation.keep_pool();
+    }
     entered.insert(Entered::new(cell, activation)).link();
     Reached::checked(activation, crate::values::BatonHold::none())
 }
@@ -7804,6 +7974,171 @@ mod tests {
     };
     use correxxt_cast::CastTruncate;
     use correxxt_core::ObjRef;
+
+    #[test]
+    fn root_pool_survives_until_the_last_room_and_is_cleared_at_close() {
+        use super::{RootAdmission, lock};
+        use std::sync::mpsc;
+
+        let root = RootAdmission::new(17);
+        let reach = root.reaching.enter().expect("admitted room");
+        let mut copies = lock(&root.copies);
+        copies
+            .strings
+            .writable(ObjRef::NIL, 16)
+            .expect("buffer copy");
+        let pointer = copies
+            .strings
+            .writable_address(ObjRef::NIL)
+            .expect("writable bytes");
+        std::thread::scope(|scope| {
+            let (done, completed) = mpsc::channel();
+            let admission = &root;
+            scope.spawn(move || {
+                admission.close();
+                done.send(()).unwrap();
+            });
+            while !root.reaching.closed() {
+                std::thread::yield_now();
+            }
+            assert!(root.reaching.enter().is_none());
+            assert_eq!(copies.strings.writable_address(ObjRef::NIL), Some(pointer));
+            assert!(completed.try_recv().is_err());
+            drop(copies);
+            // The lexical conversion and pool borrow have ended, but the
+            // Room's reach count still holds native admission open.
+            assert!(completed.try_recv().is_err());
+            drop(reach);
+            completed.recv().unwrap();
+        });
+        // Closing admission does not end the native base's copy lifetime.
+        // Reclaim the base first, then clear; repeated clear is harmless.
+        assert_eq!(
+            lock(&root.copies).strings.writable_address(ObjRef::NIL),
+            Some(pointer)
+        );
+        root.clear();
+        assert!(
+            lock(&root.copies)
+                .strings
+                .writable_address(ObjRef::NIL)
+                .is_none()
+        );
+        root.clear();
+    }
+
+    #[test]
+    fn string_copy_keys_keep_the_whole_handle_identity() {
+        let before = ObjRef::heap(7, 1);
+        let after = ObjRef::heap(7, 2);
+        let mut pool = CStringPool::new();
+        let one = pool.intern_for(before, b"one");
+        let two = pool.intern_for(after, b"two");
+        assert_ne!(one, two);
+        assert_eq!(pool.intern_for(before, b"not reread"), one);
+        assert_eq!(pool.intern_for(after, b"not reread"), two);
+        pool.writable(before, 8).unwrap();
+        pool.writable(after, 16).unwrap();
+        pool.forget(before);
+        assert_eq!(pool.bytes_at(one), None);
+        assert_eq!(pool.bytes_at(two), Some(b"two".as_slice()));
+        assert_eq!(pool.intern_for(after, b"moved key"), two);
+        assert_eq!(pool.writable_length(before), None);
+        assert_eq!(pool.writable_length(after), Some(16));
+    }
+
+    #[test]
+    fn the_root_admission_owns_only_sendable_state() {
+        fn send_sync<T: Send + Sync>() {}
+        send_sync::<super::EmbeddingRoot>();
+    }
+
+    #[test]
+    fn root_conditions_and_frame_survive_lexical_activations() {
+        use super::RootCopies;
+
+        let mut copies = RootCopies::default();
+        let mut host = FakeHost::new();
+        {
+            let activation = values::Activation::new_root(
+                Conversion {
+                    host: (&mut host).into(),
+                    strings: &mut copies.strings,
+                },
+                &copies.conditions,
+                17,
+            );
+            assert_eq!(activation.frame(), Some(17));
+            assert_eq!(activation.pending(), None);
+            activation.raise(40_001);
+            activation.stick(super::INVALID_THREAD);
+        }
+        {
+            let activation = values::Activation::new_root(
+                Conversion {
+                    host: (&mut host).into(),
+                    strings: &mut copies.strings,
+                },
+                &copies.conditions,
+                17,
+            );
+            assert_eq!(activation.frame(), Some(17));
+            assert_eq!(activation.pending(), Some(super::INVALID_THREAD));
+            activation.clear_pending();
+            assert_eq!(activation.pending(), Some(super::INVALID_THREAD));
+            activation.clear_sticky();
+        }
+        let activation = values::Activation::new_root(
+            Conversion {
+                host: (&mut host).into(),
+                strings: &mut copies.strings,
+            },
+            &copies.conditions,
+            17,
+        );
+        assert_eq!(activation.pending(), None);
+    }
+
+    #[test]
+    fn root_close_waits_for_room_and_cleans_once() {
+        use super::Reaching;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::mpsc;
+
+        let reaching = Reaching::default();
+        let reaches = AtomicUsize::new(0);
+        let room = reaching.enter().unwrap();
+        std::thread::scope(|scope| {
+            let (done, completed) = mpsc::channel();
+            // The first closer shuts admission, but it cannot run cleanup
+            // while the Room is still alive. A second closer must wait too.
+            let first = done.clone();
+            let reaching = &reaching;
+            let reaches = &reaches;
+            scope.spawn(move || {
+                reaching.close(|| {
+                    reaches.fetch_add(1, Ordering::SeqCst);
+                });
+                first.send(()).unwrap();
+            });
+            while !reaching.closed() {
+                std::thread::yield_now();
+            }
+            assert!(reaching.enter().is_none());
+            scope.spawn(move || {
+                reaching.close(|| {
+                    reaches.fetch_add(1, Ordering::SeqCst);
+                });
+                done.send(()).unwrap();
+            });
+            assert_eq!(reaches.load(Ordering::SeqCst), 0);
+            assert!(completed.try_recv().is_err());
+            drop(room);
+            completed.recv().unwrap();
+            completed.recv().unwrap();
+            assert_eq!(reaches.load(Ordering::SeqCst), 1);
+        });
+    }
 
     /// Runs `body` with the thread context and table of a native call `host`
     /// serves, recording the first member it refused.
