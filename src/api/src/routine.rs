@@ -1,5 +1,9 @@
 //! Scalar conversions shared by Rust session adapters and native packages.
 
+mod numeric;
+pub use correxxt_num::{Form, Number, Settings};
+pub use numeric::RexxNumber;
+
 /// A supplied argument or a returned value. Rexx strings can contain any bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Scalar {
@@ -13,6 +17,15 @@ pub enum Scalar {
 pub enum RoutineError {
     Missing(usize),
     ExpectedString(usize),
+    ExpectedNumber(usize, Vec<u8>),
+    ExpectedLogical(Vec<u8>),
+    OutsideRange {
+        position: usize,
+        min: i128,
+        max: i128,
+        found: Vec<u8>,
+    },
+    Arithmetic(Box<correxxt_num::ArithError>),
     TooMany(usize),
     Failed,
 }
@@ -26,6 +39,7 @@ pub struct Arguments<'a> {
     len: usize,
     read: &'a mut dyn FnMut(usize) -> Result<Option<Scalar>, RoutineError>,
     consumed: usize,
+    numeric: Settings,
 }
 
 impl<'a> Arguments<'a> {
@@ -37,7 +51,19 @@ impl<'a> Arguments<'a> {
             len,
             read,
             consumed: 0,
+            numeric: Settings::default(),
         }
+    }
+
+    /// Use the caller's settings. Method contexts and standalone adapters
+    /// have no calling routine and start with Rexx defaults.
+    pub fn with_numeric(mut self, numeric: Settings) -> Self {
+        self.numeric = numeric;
+        self
+    }
+
+    pub fn numeric(&self) -> &Settings {
+        &self.numeric
     }
 
     /// Read one position, including an omission at the end of the list.
@@ -73,6 +99,11 @@ impl<'a> Arguments<'a> {
 pub trait FromRexx: Sized {
     fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError>;
 
+    /// The call supplies its NUMERIC settings for context-sensitive types.
+    fn from_rexx_with(value: Scalar, position: usize, _: &Settings) -> Result<Self, RoutineError> {
+        Self::from_rexx(value, position)
+    }
+
     fn omitted(position: usize) -> Result<Self, RoutineError> {
         Err(RoutineError::Missing(position))
     }
@@ -106,6 +137,14 @@ impl<T: FromRexx> FromRexx for Option<T> {
         T::from_rexx(value, position).map(Some)
     }
 
+    fn from_rexx_with(
+        value: Scalar,
+        position: usize,
+        numeric: &Settings,
+    ) -> Result<Self, RoutineError> {
+        T::from_rexx_with(value, position, numeric).map(Some)
+    }
+
     fn omitted(_: usize) -> Result<Self, RoutineError> {
         Ok(None)
     }
@@ -115,7 +154,7 @@ impl Arguments<'_> {
     /// Convert the next parameter, numbering it from one for errors.
     pub fn take<T: FromRexx>(&mut self) -> Result<T, RoutineError> {
         match self.optional()? {
-            Some(value) => T::from_rexx(value, self.consumed),
+            Some(value) => T::from_rexx_with(value, self.consumed, &self.numeric),
             None => T::omitted(self.consumed),
         }
     }

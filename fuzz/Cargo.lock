@@ -183,6 +183,7 @@ dependencies = [
  "correxxt-core",
  "correxxt-forks",
  "correxxt-names",
+ "correxxt-num",
  "libc",
  "libloading",
  "object",

@@ -12,7 +12,9 @@ use crate::Interp;
 use crate::error::{Failure, Raised};
 use crate::exits::Registered;
 
-pub use correxxt_api::routine::{Answer, Arguments, FromRexx, IntoRexx, RoutineError};
+pub use correxxt_api::routine::{
+    Answer, Arguments, Form, FromRexx, IntoRexx, Number, RexxNumber, RoutineError, Settings,
+};
 
 pub(crate) fn read(
     interp: &mut Interp,
@@ -35,6 +37,17 @@ pub(crate) fn into_failure(error: RoutineError, name: &[u8]) -> Failure {
         RoutineError::ExpectedString(position) => {
             Raised::native_argument_needs_a_string_value(position)
         }
+        RoutineError::ExpectedNumber(position, found) => {
+            Raised::native_argument_not_a_number(&position.to_string(), &found)
+        }
+        RoutineError::ExpectedLogical(found) => Raised::native_argument_not_logical(&found),
+        RoutineError::OutsideRange {
+            position,
+            min,
+            max,
+            found,
+        } => Raised::native_argument_outside_range(position, min, max, &found),
+        RoutineError::Arithmetic(error) => Raised::from(*error),
         RoutineError::TooMany(limit) => Raised::too_many_external_arguments(limit),
         RoutineError::Failed => Raised::routine_failed(name),
     }
