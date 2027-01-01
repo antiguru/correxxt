@@ -505,7 +505,7 @@ pub(super) fn build(
     // Rooted as soon as it exists, as everything an allocation answers is.
     // The entries copied in stay reachable through the table still bound
     // until this one replaces it.
-    let table = interp.alloc_charged(BehaviourId::OBJECT, Body::Hash(Box::new(table)));
+    let table = interp.alloc_charged(BehaviourId::OBJECT, Body::Hash(table));
     interp.roots.activity_mut().push_temp(table);
     let scope = hash_scope(interp);
     let name = Rc::clone(pool_name(&interp.hash_names, half));

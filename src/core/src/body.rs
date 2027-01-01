@@ -145,7 +145,7 @@ pub enum Body {
     /// A hash collection's store, bound in its owner's pool: the entries of a
     /// `Table`, `Set`, `Bag`, `Relation` or `Directory`, or a `Directory`'s
     /// method table. No program reaches it.
-    Hash(#[held(count)] Box<crate::HashTable>),
+    Hash(#[held(count)] crate::HashTable),
     /// What keeps the storage of a variable a `>name` reference was taken
     /// to: the index of that storage in [`crate::RootSet`]'s cells, which the
     /// collector frees with this object, and the name of the variable that
