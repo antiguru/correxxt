@@ -1,11 +1,11 @@
 # Implementation limits
 
-The [specification](../spec/src/introduction.md) leaves some limits and times open: it says that a
-limit exists and what happens there, and calls its value *not specified*. This page lists the values
-that correxxt uses today. They are tuned for speed and memory, so any release may change them, and
-[what stays the same between releases](user-guide.md#what-stays-the-same-between-releases) does not
-cover them. A limit that the specification gives as a number, such as the 65,535 arguments of a
-call, is a promise and is not listed here.
+The [specification](../spec/src/introduction.md) sometimes defines what happens at a limit
+and leaves its value open. The tables below give the current values, which can change in any
+release as the interpreter trades speed for memory. A limit that the specification sets
+explicitly, such as the maximum of 65,535 arguments to a call, falls under the
+[compatibility promise](compatibility.md). For limits you can set yourself, see
+[Memory and nesting](runtime.md#memory-and-nesting).
 
 ## Threads and their stacks
 

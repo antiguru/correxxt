@@ -96,7 +96,7 @@
 //! | `correxxt-names` | the file names of the two libraries on each host |
 //! | `correxxt-upstream` | the tables derived from the pinned ooRexx sources |
 //!
-//! [compatibility]: https://github.com/antiguru/correxxt/blob/main/docs/user-guide.md#what-stays-the-same-between-releases
+//! [compatibility]: https://github.com/antiguru/correxxt/blob/main/docs/compatibility.md
 
 // Under `--cfg loom` only `tests/loom.rs` runs: the unit tests would meet
 // `loom`'s primitives outside a model (`sync.rs`).
