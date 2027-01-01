@@ -872,15 +872,16 @@ search ends and ITEMS stays 0. ooRexx answers -1 for REMOVE and REMOVEITEM, and
 its REMOVEALL and ALLAT go on comparing with an object that is no stored index.</p>
 <p class="deviation-uses">Stated in <a href="classes/bag.html#r-class.bag.deviation.84"><code>class.bag.deviation.84</code></a>, <a href="classes/relation.html#r-class.relation.deviation.84"><code>class.relation.deviation.84</code></a>, <a href="classes/set.html#r-class.set.deviation.84"><code>class.set.deviation.84</code></a>, <a href="classes/stringtable.html#r-class.stringtable.deviation.84"><code>class.stringtable.deviation.84</code></a>, <a href="classes/table.html#r-class.table.deviation.84"><code>class.table.deviation.84</code></a>.</p>
 <h2 id="deviation-85"><a class="header" href="#deviation-85">85. <code>.environment</code> per interpreter</a></h2>
-<p>Each interpreter instance has its own <code>.environment</code>, and an object passed
-between instances through the native API is refused. ooRexx shares one
+<p>Each interpreter instance has its own <code>.environment</code>. ooRexx shares one
 <code>.environment</code> between every instance in a process.</p>
 <p>Each instance also has its own objects. A reference that native code got from
 one instance names no object in another: passed as an argument there it is
 omitted, a message sent to it answers <code>NULLOBJECT</code>, and any other call given
-it answers as for <code>NULLOBJECT</code>. A reference that carries its value, an
-integer, a string of at most 7 bytes or <code>.nil</code> (<a href="#deviation-95">Deviation 95</a>), is that same
-value in every instance.
+it answers as for <code>NULLOBJECT</code>. On 32-bit targets, a kept handle to a heap
+object currently carries no instance key, so it can name a different object
+in another instance (<a href="https://github.com/antiguru/correxxt/issues/2544">#2544</a>).
+A reference that carries its value, an integer, a string of at most 7 bytes
+or <code>.nil</code> (<a href="#deviation-95">Deviation 95</a>), is that same value in every instance.
 ooRexx keeps the objects of every instance in a process in one space, so an
 extension that holds an object it got from one instance, as BSF4ooRexx does
 for the objects it hands to Java, can use it from any other

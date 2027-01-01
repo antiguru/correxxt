@@ -1114,10 +1114,15 @@ that was reworded, or quoted in fragments shorter than that. The scan did not re
 sentences quoted from the documentation were found by reading. To repeat it, write the script again
 against the catalogue of the pinned revision.</p>
 <h2 id="code-conventions"><a class="header" href="#code-conventions">Code conventions</a></h2>
-<h3 id="unsafe-code"><a class="header" href="#unsafe-code">Unsafe code</a></h3>
-<p>The workspace denies <code>unsafe</code> code (<code>unsafe_code = "deny"</code>) outside the modules that
-<code>src/core/tests/unsafe_sites.rs</code> lists. A new site needs the owner's approval, and it must clear
-this bar:</p>
+<p><a id="unsafe-code"></a></p>
+<h3 id="d-u1-unsafe-code"><a class="header" href="#d-u1-unsafe-code">D-U1. Unsafe code</a></h3>
+<p>The workspace denies <code>unsafe</code> code by default.
+Each exception requires the project owner's approval and must stay inside the module
+that received it. The <a href="https://github.com/antiguru/correxxt/blob/main/src/core/tests/unsafe_sites.rs">workspace test</a> checks both the
+modules that opt in and the files that use <code>unsafe</code>. For example, the <a href="https://github.com/antiguru/correxxt/blob/main/src/api/src/load.rs">native loader</a>
+uses <code>libloading</code> and keeps the checks for opening a library and calling its entry points
+at that boundary.</p>
+<p>A new site must meet all four conditions.</p>
 <ul>
 <li>The unsafety sits in one module behind a safe interface.</li>
 <li>Its invariant is stated there and checkable from that module alone.</li>
@@ -1210,6 +1215,18 @@ crash ooRexx; no differential case may run one.</p>
 <p>Checks against the ANSI X3.274 standard record three values per finding: what ANSI says, what
 ooRexx does, what correxxt does. Where ooRexx departs from ANSI, correxxt follows ooRexx, so a
 two-way comparison against ANSI would report deliberate choices as defects.</p>
+<h2 id="d8-conformance"><a class="header" href="#d8-conformance">D8. Conformance</a></h2>
+<p>A conformance claim must identify the builds, the tests that ran and what the comparison
+left out. The <a href="design/testing.html#the-differential-corpus">differential corpus</a> compares individual programs
+on both interpreters. <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/tests/assertions.rs">Extracted assertions</a>
+check individual cases independently of the ooTest framework. Starting the framework
+shows that it can run, while the <a href="design/testing.html#the-ootest-suite-gate">suite gate</a> checks the expected
+tests in each group.</p>
+<p>Keep those results separate when reporting progress. For example, a group that runs to
+completion can still omit an expected test. The gate must detect the omission and
+distinguish it from a test excluded for a recorded reason. The
+<a href="design/testing.html#generate-a-conformance-summary">conformance summary</a> reports the scope of each run
+alongside its results.</p>
 <h2 id="the-differential-corpus"><a class="header" href="#the-differential-corpus">The differential corpus</a></h2>
 <p><code>corpus/</code> holds deterministic programs: <code>lang/</code> (language features), <code>errors/</code> (parse errors
 through <code>rexxc</code>), <code>expr/</code>, <code>num/</code>, <code>model/</code> and <code>gate-tables/</code>. <code>differential.txt</code> names
@@ -1685,23 +1702,29 @@ follows from this harness.</li>
 This is useful independent of whether native substitutions ever ship.
 It is not a prerequisite for the first release.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="performance"><a class="header" href="#performance">Performance</a></h1>
-<p>Choose the measurement according to the question. To check whether a change makes
-correxxt do less work, count <a href="design/performance.html#measuring-a-change-of-our-own">instructions in two builds</a>
-on the same input. To find out which interpreter finishes a job sooner, compare
-<a href="design/performance.html#measuring-against-oorexx">elapsed time or cycles</a> on the same machine.
-In both cases, <a href="design/../migration.html#compare-the-two-runs">check the results</a> before drawing a
-conclusion from the measurements.</p>
+<h2 id="d9-performance-regressions"><a class="header" href="#d9-performance-regressions">D9. Performance regressions</a></h2>
+<p>A regression check must compare the same workload on the proposed build and a pinned
+baseline of correxxt. Check that both runs produce the same results before comparing
+<a href="design/performance.html#measuring-a-change-of-our-own">retired instructions</a>. Report the change for each program
+so a gain on one cannot hide a regression on another. The <a href="design/decisions.html#performance">performance budget</a>
+guards against large regressions and leaves small changes visible for investigation.</p>
+<p>A <a href="design/performance.html#measuring-against-oorexx">comparison with ooRexx</a> asks how long each interpreter
+takes to finish the same job. Use cycles or elapsed time for that comparison.
+The two interpreters do different amounts of work per instruction, so an instruction
+count ratio cannot answer the timing question. Identify both builds and the workload
+when reporting the result.</p>
 <h2 id="measuring-a-change-of-our-own"><a class="header" href="#measuring-a-change-of-our-own">Measuring a change of our own</a></h2>
-<p>Compare two builds of correxxt by <strong>retired instructions</strong>, not wall clock. Instruction counts
-reproduce to several significant figures; wall clock on a busy host moves several percent and has
-inverted the sign of a 2% change.</p>
+<p>Instruction counts tend to vary less than elapsed time on a busy host. Check how much
+the counts vary on an unchanged workload before interpreting a small difference.
+A program the change cannot affect provides a control. If that program moves too,
+investigate the measurement before attributing the change to the patch.</p>
 <ol>
 <li>Build both arms from committed trees into separate target directories, and compare the binaries'
 <code>sha256sum</code>. A clean <code>git status</code> says nothing about what is in <code>target/</code>.</li>
 <li>Run <code>bench/programs/callgrind.sh base=A head=B</code> (whole-process instruction counts per
 program, with and without libc; <code>-B PCT</code> fails a delta over PCT), or
 <code>perf stat -e instructions:u</code> with one event per run, so nothing is multiplexed.</li>
-<li>Read a program the change cannot reach as a control. If it moves, the measurement is noise.</li>
+<li>Compare the control program across the two builds.</li>
 <li>Check stdout is identical between arms; a number from a run that did different work compares
 nothing.</li>
 <li>Before building an optimisation, ablate to its ceiling: make the thing free, unsoundly if need
@@ -1964,20 +1987,46 @@ those registers. For example, it can store a small integer directly in a handle,
 program can still send that value a message. The interpreter has to preserve the behaviour
 the program can observe, including any side effects of a method call. The
 <a href="design/architecture.html#crates">crate list</a> locates the code responsible for each step.</p>
+<h2 id="standing-decisions"><a class="header" href="#standing-decisions">Standing decisions</a></h2>
+<p>These decisions govern changes to correxxt. The <a href="design/../../../spec/main/introduction.html#authority">language specification</a>
+defines what a Rexx program can observe. The numbered decisions below also constrain how
+correxxt implements that behaviour and how contributors check a change. If a change requires
+reversing a decision, <a href="design/decisions.html">ask the project owner for a ruling</a> before proceeding.</p>
+<ul>
+<li><strong>Execution</strong> — <a href="design/architecture.html#d10-scanner-and-parser">D10 Scanner and parser</a>, <a href="design/architecture.html#d13-syntax-trees">D13 Syntax trees</a>,
+<a href="design/architecture.html#d-u4-register-frames">D-U4 Register frames</a> and <a href="design/architecture.html#d-u5-generated-code">D-U5 Generated code</a>.</li>
+<li><strong>Values</strong> — <a href="design/architecture.html#d1-heap-references">D1 Heap references</a>, <a href="design/architecture.html#d14-byte-strings">D14 Byte strings</a>,
+<a href="design/architecture.html#d4-decimal-arithmetic">D4 Decimal arithmetic</a> and <a href="design/architecture.html#d15-value-semantics">D15 Value semantics</a>.</li>
+<li><strong>Interpreter state</strong> — <a href="design/architecture.html#d2-startup">D2 Startup</a>, <a href="design/architecture.html#d3-interpreter-isolation">D3 Interpreter isolation</a>,
+<a href="design/architecture.html#d-u2-thread-transfers">D-U2 Thread transfers</a> and <a href="design/architecture.html#d-u3-interrupts">D-U3 Interrupts</a>.</li>
+<li><strong>Host interfaces</strong> — <a href="design/architecture.html#d6-platform-calls">D6 Platform calls</a>, <a href="design/architecture.html#d12-security-checks">D12 Security checks</a>,
+<a href="design/extensions.html#d11-rexxutil">D11 RexxUtil</a>, <a href="design/native-api.html#d5-native-handles">D5 Native handles</a>
+and <a href="design/rxapi.html#d7-shared-services">D7 Shared services</a>.</li>
+<li><strong>Unsafe code</strong> — <a href="design/../developing.html#d-u1-unsafe-code">D-U1 Approval and review</a>,
+<a href="design/decisions.html#d-u6-pointer-strings">D-U6 Pointer strings</a> and <a href="design/decisions.html#d-u7-syscrypt">D-U7 SysCrypt</a>.</li>
+<li><strong>Verification</strong> — <a href="design/testing.html#d8-conformance">D8 Conformance</a> and
+<a href="design/performance.html#d9-performance-regressions">D9 Performance regressions</a>.</li>
+</ul>
 <h2 id="parsing"><a class="header" href="#parsing">Parsing</a></h2>
-<p>The scanner reads source bytes and reports tokens, including blanks. A blank can change
-the parse of an expression, as in <code>f(x)</code> and <code>f (x)</code>. The first calls a function and the
-second concatenates values with a blank. The parser also decides from the position of a
-word whether it acts as a keyword, since Rexx has no reserved words.</p>
-<p>The clause splitter finds clause boundaries at semicolons and line ends, accounting for
-continuations. The parser builds an abstract syntax tree (AST) with a stack of open blocks
-for instructions and operator precedence for expressions. These passes work iteratively,
-so nesting does not consume a native stack frame per level. The parser enforces its own
-<a href="design/../../../spec/main/expressions/index.html#nesting">nesting limit</a> and raises <code>11.1</code> beyond it.</p>
-<p>The AST consists of ordinary Rust data. Neither the language nor the C API exposes code
-below Method, Routine and Package, and programs see source only as text.
-Each body stores its <a href="design/expressions.html">expressions</a> in a single arena in post-order.
-The nodes of a subtree occupy a contiguous range, so a pass can walk the range in a loop.</p>
+<h3 id="d10-scanner-and-parser"><a class="header" href="#d10-scanner-and-parser">D10. Scanner and parser</a></h3>
+<p>The hand-written scanner must preserve blanks wherever they can affect the parse.
+For example, <code>f(x)</code> calls a function, while <code>f (x)</code> joins two values with a blank.
+Rexx has no reserved words, so the parser must decide from a word's position whether
+it acts as a keyword. The clause splitter must account for continuations when it looks
+for clause boundaries at semicolons and line ends.</p>
+<p>The hand-written parser must handle nesting without consuming a native stack frame per
+level. It keeps a stack of open instruction blocks and uses
+<a href="design/../../../spec/main/expressions/index.html#precedence">operator precedence</a> for expressions.
+A long chain of additions at one level must not count as deeper nesting.
+The parser raises error <code>11.1</code> when the program exceeds the
+<a href="design/../../../spec/main/expressions/index.html#nesting">nesting limit</a>.</p>
+<h3 id="d13-syntax-trees"><a class="header" href="#d13-syntax-trees">D13. Syntax trees</a></h3>
+<p>The parser must build the abstract syntax tree (AST) from owned Rust data outside the
+Rexx heap. Programs can inspect source text, methods, routines and packages, but the
+language and the native API give them no handles to individual syntax nodes.
+The collector therefore need not trace the syntax tree. Each body stores its
+<a href="design/expressions.html">expressions</a> in a single arena in post-order, so a pass can walk the
+contiguous range of a subtree in a loop.</p>
 <h2 id="the-ir-and-executor"><a class="header" href="#the-ir-and-executor">The IR and executor</a></h2>
 <p>The first time the interpreter enters a body, it compiles the body into a <code>Chunk</code>.
 Each chunk holds an immutable stream of 16-byte operations (<code>Op</code>s) over a register file.
@@ -2036,31 +2085,72 @@ it, so a call in a target and a setter written in Rexx run in the driver loop li
 has a <code>:scope</code>. <code>USE ARG</code> holds the argument (or
 computes its default) and assigns a message-term target with the same ops.</li>
 </ul>
+<h3 id="d-u4-register-frames"><a class="header" href="#d-u4-register-frames">D-U4. Register frames</a></h3>
+<p>Each activity must own its <a href="https://github.com/antiguru/correxxt/blob/main/src/core/src/frame.rs">frame arena</a> while it runs or
+waits. A call pushes a frame and a return releases it in reverse order within that
+activity. Another activity can run between the two, so a single stack shared by both
+would let one activity pop the other's frame. The scheduler may reuse an arena after
+the activity has finished and released its frames.</p>
+<h3 id="d-u5-generated-code"><a class="header" href="#d-u5-generated-code">D-U5. Generated code</a></h3>
+<p>The optional JIT must confine its unsafe interface to <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/jit.rs"><code>jit.rs</code></a>.
+Generated code may access the <code>layout::Native</code> block, the current register frame and the
+window of variable slots directly. It must use offsets derived from the Rust types and
+stay within the bounds of the frame and window. Access to the rest of the interpreter
+goes through the host helpers.</p>
+<p>A helper can run Rexx code that changes the frame or the slot window. The helper must
+make the interpreter's state current before that call and refresh the block and window
+before generated code resumes. A helper may omit this work only for state it can prove
+remains current. The safety argument in <code>jit.rs</code> must account for each such exception.</p>
 <h2 id="values-and-the-object-model"><a class="header" href="#values-and-the-object-model">Values and the object model</a></h2>
-<p>A handle (<code>ObjRef</code>) is 64 bits with a 2-bit tag: a heap slot with a 30-bit generation, a small
-integer, <code>.nil</code>, or a string of up to 7 bytes held inline. The heap is a vector of slots; a freed
-slot's generation moves on, so a stale handle misses instead of naming a new object. A byte beside
-each slot says whether its object can reach others and whether it owns memory of its own, so that a
-collection marks and sweeps most strings without reading them; the slot of a string swept this way
-keeps its generation until it is used again, and <code>Heap::peek</code> is the lookup that a handle nothing
-kept alive goes through. Collection is
-mark-and-sweep, triggered at allocation by slot count and by bytes allocated; every allocation is a
-potential collection point, and values in flight are held in rooted registers or temps. A Rust local
-or a Rust collection is not a root: an object held only there is swept by the next allocation, so a
-freshly allocated object is rooted before anything else allocates. Tracing is one exhaustive match
-over the <code>Body</code> enum.</p>
-<p><strong>Representation is never observable.</strong> Every value behaves as an object of its class: identity,
-<code>objectName</code>, object variables, methods, <code>copy</code>, collection. Inline strings, small integers and any
-fast path that assumes a plain kind are optimisations, and each must be able to become a full
-object the moment a program asks something only an object can answer. A difference only the
-representation explains is a defect unless a Deviation licenses it. The licensed rule: plain
-String values (numbers, <code>.true</code> and <code>.false</code> included) are value-based. Whether two equal ones are
-one object is unspecified, they carry no per-object state (<code>objectName=</code> refuses), and the
-<code>identityHash</code> of a held value is stable. Subclass and enhanced strings are full objects.</p>
+<h3 id="d1-heap-references"><a class="header" href="#d1-heap-references">D1. Heap references</a></h3>
+<p>A heap reference must identify both a slot and its generation. Reusing a slot must never
+make an old reference name its new occupant. The 64-bit <code>ObjRef</code> uses a two-bit tag to
+distinguish a heap reference with a 30-bit generation from a small integer, <code>.nil</code> or a
+string of up to seven bytes. <a href="design/native-api.html#d5-native-handles">Native handles</a> encode
+these references for the host.</p>
+<p>Every allocation can trigger a collection. Code that needs an object across an allocation
+must keep it reachable from a root, such as a register or a temporary in the current frame.
+A Rust local holding an <code>ObjRef</code> gives the collector no way to find the object.
+When adding a <a href="https://github.com/antiguru/correxxt/blob/main/src/core/src/body.rs"><code>Body</code> variant</a>, account for every reference
+it holds in the collector's exhaustive match, including references in nested structures.</p>
+<p>The <a href="https://github.com/antiguru/correxxt/blob/main/src/core/src/heap.rs">heap</a> triggers a mark-and-sweep collection by slot count
+and by bytes allocated. A byte beside each slot records whether the object can reach
+others and whether it owns additional storage. This lets the collector skip reading
+most strings. A string swept this way keeps its generation until the slot is reused,
+so <code>Heap::peek</code> must also check whether the slot is live.</p>
+<h3 id="d14-byte-strings"><a class="header" href="#d14-byte-strings">D14. Byte strings</a></h3>
+<p>A Rexx string must preserve arbitrary bytes. For example, <code>'FFFE'x</code> is a valid two-byte
+string even though those bytes do not encode valid UTF-8. String lengths and positions
+count bytes. An operation that interprets a character encoding must do so explicitly
+and leave the byte semantics of other <a href="design/../../../spec/main/classes/string.html">string operations</a>
+intact.</p>
+<h3 id="d4-decimal-arithmetic"><a class="header" href="#d4-decimal-arithmetic">D4. Decimal arithmetic</a></h3>
+<p>Use <a href="https://github.com/antiguru/correxxt/tree/main/src/num"><code>correxxt-num</code></a> for Rexx decimal arithmetic.
+A cached parse of a string must retain the exact number, since the same string can take
+part in operations at different precisions. Each operation must apply the
+<a href="design/../../../spec/main/numbers/arithmetic.html">arithmetic rules</a> under the numeric settings in
+force when it runs. Formatting the result must preserve those settings as D15 requires.</p>
+<h3 id="d15-value-semantics"><a class="header" href="#d15-value-semantics">D15. Value semantics</a></h3>
+<p>An optimisation must preserve the behaviour of the receiver's class, including method
+dispatch, object variables, copying and identity. Plain strings, including numbers,
+<code>.true</code> and <code>.false</code>, have <a href="design/../../../spec/main/deviations.html#deviation-36">value semantics</a>.
+Equal values need not share an identity, but a held value's <code>identityHash</code> must stay
+stable. Plain strings refuse <code>objectName=</code>, while enhanced strings and instances of
+String subclasses retain their full object behaviour.</p>
+<p>A text value must retain its bytes even after the interpreter parses it as a number.
+A numeric result must retain the spelling determined by <code>NUMERIC DIGITS</code> and
+<code>NUMERIC FORM</code> when the operation produced it, even if the interpreter delays formatting.
+<a href="design/../../../tutorial/main/playground.html#program=numeric%20digits%209%0Ax%20%3D%201e10%20%2B%200%0Anumeric%20digits%2020%0Asay%20x%0Asay%201e10%20%2B%200">Run this example in the playground</a>.
+The first <code>SAY</code> prints <code>1E+10</code> and the second prints <code>10000000000</code>, although both run
+at the same precision.</p>
+<pre><code class="language-rexx">numeric digits 9
+x = 1e10 + 0
+numeric digits 20
+say x
+say 1e10 + 0
+</code></pre>
+<h3 id="object-behaviour"><a class="header" href="#object-behaviour">Object behaviour</a></h3>
 <ul>
-<li><strong>Numbers.</strong> A string is bytes, never UTF-8 text; every index and length is a byte offset. A
-number's rendering is fixed when it is created, under the <code>DIGITS</code> and <code>FORM</code> then in force. Text
-values cache their parse; the cache is exact and rounding belongs to each operation.</li>
 <li><strong>Stems</strong> are objects with a default and a tail map; a dropped tail is a tombstone, not an absent
 key. <code>stem. = x</code> and <code>DROP stem.</code> replace the object; a tail assignment mutates it. Iteration
 order over a stem's tails is unspecified (a Deviation).</li>
@@ -2068,16 +2158,15 @@ order over a stem's tails is unspecified (a Deviation).</li>
 <code>PRIVATE</code>, <code>PACKAGE</code> and <code>PROTECTED</code> checks, and the restricted check on <code>run</code>, <code>setMethod</code> and
 <code>unsetMethod</code>. Strings answer messages through the required-string protocol where the language
 asks for a string.</li>
-<li><strong>Instances</strong> dispatch against the behaviour their class held at construction. <code>~define</code>,
-<code>~defineMethods</code> and <code>~delete</code> give the class a new behaviour, so existing instances keep the
-old one; <code>~inherit</code> and <code>~uninherit</code> change the behaviour in place, so existing instances see it.</li>
+<li><strong>Instances</strong> must see <a href="design/../../../spec/main/deviations.html#deviation-110">later changes to their class</a>,
+including changes through <code>define</code>, <code>defineMethods</code>, <code>delete</code>, <code>inherit</code> and <code>uninherit</code>.
+A cached lookup must respect changes to superclasses and mixins too.</li>
 <li><strong>Class lifetime.</strong> Built-in classes are immortal. Every other class, and every package, method,
 routine and compiled program, is an ordinary heap object and is collected when unreachable. Rows
 keyed by a program id are pruned when the program is freed, and an id is never reused.</li>
 <li><strong>UNINIT</strong> runs when a collection finds the object unreachable, when an activity ends, and at
 termination for every live object that defines it. The order over several instances at
 termination is not reproducible on ooRexx and nothing may depend on it.</li>
-<li><strong>Startup</strong> has no saved image: the embedded library program is parsed and run at every start.</li>
 </ul>
 <h2 id="collections"><a class="header" href="#collections">Collections</a></h2>
 <p>One contents protocol (iterate index and item pairs, look up, put, remove, count) serves the
@@ -2094,39 +2183,50 @@ table, so it sends nothing. The live entries of one hash form a chain from the o
 insertion order (Deviation 33). Argument arity per entry point is taken from the ooRexx method
 table, not guessed.</p>
 <h2 id="concurrency"><a class="header" href="#concurrency">Concurrency</a></h2>
+<h3 id="d2-startup"><a class="header" href="#d2-startup">D2. Startup</a></h3>
+<p>A new interpreter must start with the state produced by the embedded Rexx library.
+correxxt runs that library or copies the result from an in-memory
+<a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/template.rs">template</a> in the same process.
+Startup must work without a saved heap image. The <a href="design/../running.html#check-or-compile-a-program">images written by <code>rexxc</code></a>
+hold individual programs and serve a different purpose.</p>
+<p>A template must never retain a host's arguments or open descriptors. The interpreter can
+copy a complete <code>.local</code> directory with pristine standard streams for the canonical empty
+argument list when the heap is unbounded. Other eligible runs copy the state before
+<code>.local</code> and build their own directory, preserving allocation order and heap limit checks.
+Simulation, collection stress tests and runs with an explicit hash seed bypass both
+templates.</p>
+<h3 id="d3-interpreter-isolation"><a class="header" href="#d3-interpreter-isolation">D3. Interpreter isolation</a></h3>
+<p>Each interpreter owns its heap, collector, classes, <a href="design/../../../spec/main/environment/objects.html#the-directories"><code>.environment</code> and <code>.local</code></a>,
+scheduler and guard table. Only the thread holding that interpreter's baton may access
+its mutable state. An activity can relinquish the baton while it waits, allowing another
+activity to change that state. Code that resumes after a wait must account for those changes.</p>
+<p>The baton belongs to one interpreter. Independent interpreters must be able to run
+without acquiring a common execution lock. A thread without the baton can signal a
+request through a flag or the interpreter's inbox. To act on the request it must
+acquire the baton or ask its holder to perform the work.</p>
+<h3 id="d-u2-thread-transfers"><a class="header" href="#d-u2-thread-transfers">D-U2. Thread transfers</a></h3>
+<p>Keep the <code>Send</code> implementation for interpreter state in the
+<a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/island.rs"><code>Islanded</code> wrapper</a>. Transferring a pointer to another
+thread gives that thread no right to use it until it holds the baton.
+Only the holder may clone or drop an interpreter's <code>Rc</code>s or access its <code>Cell</code>s.
+A thread waiting to resume must not keep a borrow of a field another activity can change.</p>
+<p>A startup template has its own lock because the interpreters that copy it hold different
+batons. Reading or replacing the template requires that lock. Each copy must detach
+its <code>Rc</code>s from the source so that two threads cannot update the same reference count.
+The <a href="design/../ci.html#the-test-suite"><code>sendable_refs</code> build</a> checks the fields that can move
+between threads.</p>
+<h3 id="scheduling-and-native-calls"><a class="header" href="#scheduling-and-native-calls">Scheduling and native calls</a></h3>
 <ul>
 <li>
-<p><strong>Isolation.</strong> An interpreter owns its heap, collector, classes, <code>.environment</code>, <code>.local</code>,
-scheduler and guard table, and shares nothing with another interpreter. <code>.environment</code> is per
-interpreter (a Deviation; ooRexx's is per process).</p>
+<p><strong>Activities</strong> keep a chain of activations and their <a href="design/architecture.html#d-u4-register-frames">register frames</a>.
+The scheduler can suspend one chain and resume another. An operation outside the baton
+can post its completion to the inbox for the activity to finish when it next runs.</p>
 </li>
 <li>
-<p><strong>Starting.</strong> Each interpreter starts on a new thread, which takes what the thread that starts it
-has: its rights, its priority, the signals it blocks. The first two interpreters of a process
-install the library, and later ones start from a copy that the second leaves
-(<code>src/correxxt/src/template.rs</code>). Unbounded interpreters with canonical empty command arguments
-keep a separate, lazily made copy after the complete .local graph has been built. It may contain
-only pristine local standard streams, which own no descriptor and route through the new
-interpreter's own buffers. Other argument shapes and bounded heaps preserve the original
-pre-.local copy and mint order; no host argument bytes are retained. A copy changes threads, so
-it shares no <code>Rc</code> with any interpreter, which a build with <code>--cfg sendable_refs</code> checks.
-Interpreters read each copy one after another under its lock. One whose hash seed is named, or
-that is simulated, neither starts from a copy nor leaves one.</p>
-</li>
-<li>
-<p><strong>Activities are continuations</strong>: a chain of activations with register frames, in an arena of
-their own. Switching between them is a pointer swap.</p>
-</li>
-<li>
-<p><strong>The baton.</strong> Exactly one thread touches an interpreter's state at a time: the baton holder. The
-baton is released only at a driver exit, around native calls and blocking operations, where the
-releasing thread holds no interpreter value. The off-baton operation posts a typed completion to
-the interpreter's inbox, and the activity finishes it when it next runs.</p>
-<p>A C callback from off the baton requests it, or is delegated to the holder.</p>
-<p>A thread that waits for the baton in the middle of a run keeps a <code>&amp;mut Interp</code> in each Rust frame
-of that run, and threads may take turns with it in any order: <code>Interp</code> holds a <code>PhantomPinned</code>, so
-its <code>&amp;mut</code> claims no exclusive access, and a wait takes <code>&amp;mut Interp</code>, so no other borrow into the
-interpreter outlives one (<code>src/correxxt/src/island.rs</code>).</p>
+<p><strong>Waiting threads</strong> can retain a <code>&amp;mut Interp</code> in a suspended Rust frame. <code>Interp</code> contains
+<code>PhantomPinned</code>, and a wait borrows the interpreter mutably so that borrows of its fields
+end before the wait. The <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/island.rs">transfer rules</a> also cover
+references into allocations that the Rust borrow checker cannot track across the wait.</p>
 </li>
 <li>
 <p><strong>Pinning.</strong> An activity with Rust frames between the scheduler and its driver (a native re-entry,
@@ -2247,14 +2347,22 @@ clause boundary.</p>
 <p>HALT, trace toggles and raises from elsewhere set request bits that the target applies at its next
 clause boundary; nobody touches another activity's frames.</p>
 </li>
-<li>
-<p><strong>Signals.</strong> SIGINT and SIGTERM handlers are installed where the action is the default or ignored,
-as ooRexx does, and SIGHUP's only where it is the default; none replaces a handler that is set. A
-handler sets an atomic and writes a byte to a self-pipe; the timer thread turns that into HALT in
-every live interpreter. The command installs them for good. A host has its own actions back once
-its last <code>RexxStart</code> or instance has ended, and so has a child it forks, since the timer thread
-doesn't live there. A signal that no program takes as a HALT is left to them.</p>
-</li>
+</ul>
+<h3 id="d-u3-interrupts"><a class="header" href="#d-u3-interrupts">D-U3. Interrupts</a></h3>
+<p>Signal handlers must leave Rexx execution to the interpreter.
+On Unix the <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/signal.rs">handler</a> records pending signals atomically
+and writes a byte to the timer's nonblocking wake socket, preserving <code>errno</code>.
+It must neither allocate nor take a lock. The timer thread requests a HALT in each live
+interpreter. On Windows the <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/signal_windows.rs">console handler</a>
+sets a pending flag and wakes the timer for Ctrl+C or Ctrl+Break.</p>
+<p>On Unix correxxt installs handlers for SIGINT and SIGTERM when the action is the default
+or ignore, and for SIGHUP only when the action is the default. It must preserve a handler
+the host has installed. The command keeps its handlers for the life of the process.
+A host gets its own actions back when its last <code>RexxStart</code> or instance ends, as does a
+child after a fork because the timer thread does not survive it.
+A signal that no program takes as a HALT goes to the host's actions.</p>
+<h3 id="forks-and-activity-lifetime"><a class="header" href="#forks-and-activity-lifetime">Forks and activity lifetime</a></h3>
+<ul>
 <li>
 <p><strong>Forks.</strong> A host may fork while other threads of it run programs, and run programs in the child
 as well. What a thread of the process serves (the timer, the connection to the service, the
@@ -2313,12 +2421,25 @@ decisions while preserving a reproducible failure.
 Anything that cannot be simulated (named semaphores, rxapi) is refused in sim. ooRexx differences
 under a seed are reported, never gating.</p>
 <h2 id="streams-and-platform"><a class="header" href="#streams-and-platform">Streams and platform</a></h2>
+<h3 id="d6-platform-calls"><a class="header" href="#d6-platform-calls">D6. Platform calls</a></h3>
+<p>Use <code>std</code> for platform operations where it provides the required behaviour. On Unix
+prefer <code>rustix</code> where <code>std</code> falls short, then another safe interface such as <code>nix</code>.
+For example, the process-wide identity changes in <code>rxunixsys</code> need the semantics of the
+C library's wrappers. If a host requires a raw call through <code>libc</code> or <code>windows-sys</code>,
+explain the need and confine it to an <a href="design/../developing.html#d-u1-unsafe-code">approved module</a>.</p>
+<h3 id="d12-security-checks"><a class="header" href="#d12-security-checks">D12. Security checks</a></h3>
+<p>Every <a href="design/../../../spec/main/environment/security.html">security manager checkpoint</a> must use the
+<a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/security.rs">common check</a> before performing the operation.
+The caller supplies the request and its arguments. The common code sends the message to
+the applicable manager, checks the reply and propagates errors. If the manager handles
+the request, the caller must honour the result without performing the operation again.</p>
+<h3 id="streams-and-commands"><a class="header" href="#streams-and-commands">Streams and commands</a></h3>
 <ul>
-<li>Output is buffered in the interpreter and written at exit or before a blocking stdin read;
-nothing writes to descriptors 1 and 2 directly. <code>.STDOUT</code> and <code>.STDERR</code> write into those buffers.</li>
-<li>The interpreter mutates no process-global state. It holds a shadow environment and a shadow
-current directory, initialised from the process unless the caller supplies them. Every relative
-path, <code>VALUE(..., 'ENVIRONMENT')</code>, <code>DIRECTORY()</code> and every child process uses the shadows.</li>
+<li>The interpreter <a href="design/../runtime.html#output">buffers standard output</a> to files and pipes by
+default. It flushes the buffer at exit and before a blocking read from standard input.</li>
+<li>Each interpreter has a shadow environment and current directory, initially supplied by
+the caller or inherited from the process. Relative paths, <code>VALUE(..., 'ENVIRONMENT')</code>,
+<code>DIRECTORY()</code> and child processes use these shadows.</li>
 <li>A stream's state lives in its object. Files are write-through, reads have a 4 KiB read-ahead,
 and the stream builtins are message sends through a per-activation stream table keyed by
 qualified name. <code>.File</code> qualification is lexical and works for paths that do not exist.</li>
@@ -2326,10 +2447,7 @@ qualified name. <code>.File</code> qualification is lexical and works for paths 
 ooRexx's do, with a direct write only while the default route is untouched.</li>
 <li>Commands run through <code>std::process::Command</code> with the shadows; stdout and stderr are drained and
 appended where ooRexx's own writes would fall. <code>cd</code>, <code>set</code>, <code>unset</code> and <code>export</code> are handled in
-the interpreter. The security manager is checked per executable for commands, streams,
-environment lookups, protected methods, calls and requires.</li>
-<li>OS access goes through <code>std</code>, then <code>rustix</code>, then a safe crate; raw <code>libc</code> only in granted
-modules.</li>
+the interpreter.</li>
 </ul>
 <h2 id="hosts"><a class="header" href="#hosts">Hosts</a></h2>
 <p>correxxt builds for Linux, macOS and Windows; Linux is the reference host, and the specification
@@ -2481,32 +2599,6 @@ only, with the reason beside its <code>cfg</code>.</p>
 <tr><td><code>correxxt-bench</code></td><td>the benchmark harness and suite tools</td></tr>
 <tr><td><code>correxxt-spec</code></td><td>parser and checker for the language specification under <code>spec/</code></td></tr>
 </tbody></table>
-</div>
-<h2 id="standing-decisions"><a class="header" href="#standing-decisions">Standing decisions</a></h2>
-<div class="table-wrapper"><table><thead><tr><th></th><th>decision</th><th>reason</th></tr></thead><tbody>
-<tr><td>D1</td><td>arena of slots with tagged, generation-checked handles; one traced <code>Body</code> enum</td><td>memory safety without hand-written mark methods; full-GC pause measured within 1.5x of ooRexx</td></tr>
-<tr><td>D2</td><td>no saved image; bootstrap from the embedded library program at start</td><td>an image is an optimisation and startup is fast enough without one</td></tr>
-<tr><td>D3</td><td>isolated interpreters, a per-interpreter baton, no process-wide lock; cross-activity requests by flag or channel only</td><td>no invariant may rest on one activity running at a time</td></tr>
-<tr><td>D4</td><td>the decimal arithmetic is correxxt's own, not a decimal crate</td><td>ANSI rounding and rendering differ from IEEE decimal in tested details</td></tr>
-<tr><td>D5</td><td>the C API is source-compatible with ooRexx's frozen headers; <code>RexxObjectPtr</code> is a handle: an object's reference, keyed by its interpreter, held in the activation's reference table while the call runs</td><td>extensions recompile unchanged; a kept handle names its object while it lives, as an ooRexx pointer does, and a handle to a collected object or another interpreter's misses instead of aliasing</td></tr>
-<tr><td>D6</td><td>platform calls through <code>std</code>, then <code>rustix</code>, then raw <code>libc</code> only with a reason</td><td>safety by construction</td></tr>
-<tr><td>D7</td><td>a Rust API daemon with its own protocol; no wire compatibility with ooRexx's <code>rxapi</code></td><td>no C++ at run time, and no shared daemon with ooRexx</td></tr>
-<tr><td>D8</td><td>conformance ladder: differential corpus (L0), extracted assertions (L1), the ooTest framework boots (L2), the suite passes (L3)</td><td>the suite needs a nearly complete interpreter to run at all</td></tr>
-<tr><td>D9</td><td>performance regressions judged by instruction counts against a pinned binary</td><td>instruction counts are deterministic; wall clock is not on this host</td></tr>
-<tr><td>D10</td><td>hand-written parser over a hand-written scanner: a stack of open blocks for the clauses, operator precedence for expressions</td><td>measured faster, smaller and dependency-free against <code>chumsky</code></td></tr>
-<tr><td>D11</td><td>RexxUtil routines are internal packages of the interpreter, not a loaded library</td><td>ooRexx resolves them as internal packages, after <code>::ROUTINE</code>s and before files</td></tr>
-<tr><td>D12</td><td>the security manager has one check mechanism with hooks at each interception site</td><td>one mechanism, call sites added as subsystems land</td></tr>
-<tr><td>D13</td><td>the AST is plain owned Rust data</td><td>nothing exposes code below Method, Routine and Package</td></tr>
-<tr><td>D14</td><td>strings are byte strings; character semantics, if added, arrive as operations</td><td><code>'FFFE'x</code> is a legal value, so a UTF-8 type cannot hold Rexx strings</td></tr>
-<tr><td>D15</td><td>a value's identity is its bytes or its number, and a number's rendering is fixed under the <code>NUMERIC DIGITS</code> and <code>FORM</code> in force when it is created</td><td>ooRexx makes the difference observable: <code>x = 1e10 + 0</code> renders <code>1E+10</code> under <code>DIGITS 9</code> and still does under <code>DIGITS 20</code></td></tr>
-<tr><td>D-U1</td><td><code>unsafe</code> only in granted modules, listed in <code>src/core/tests/unsafe_sites.rs</code>; <code>libloading</code> for <code>dlopen</code></td><td>the workspace denies <code>unsafe</code>; each grant is one module behind a safe interface</td></tr>
-<tr><td>D-U2</td><td>the interpreter island is <code>Send</code> only inside <code>island.rs</code>'s baton wrapper</td><td>moving a driver between threads; <code>Rc</code> and <code>Cell</code> are touched by the baton holder only</td></tr>
-<tr><td>D-U3</td><td>signal handlers in <code>signal.rs</code> only set an atomic and write to a self-pipe</td><td>async-signal safety</td></tr>
-<tr><td>D-U4</td><td>one frame arena per activity</td><td>frames stay LIFO within an activity while activities interleave</td></tr>
-<tr><td>D-U5</td><td>the <code>jit</code> feature's generated code and its helpers are the <code>unsafe</code> of <code>correxxt/src/jit.rs</code> only; generated code touches the <code>jit::layout::Native</code> block, the register frame and the slot window, at offsets taken from those types</td><td>Cranelift-compiled loops behind one module, with the invariant stated and checked there</td></tr>
-<tr><td>D-U6</td><td><code>src/api/src/scan.rs</code> makes the one <code>sscanf(text, "0x%p", &amp;pointer)</code> call that reads a <code>POINTERSTRING</code> argument</td><td>the host C library decides which spellings of a pointer read, as it does for ooRexx on that host</td></tr>
-<tr><td>D-U7</td><td><code>src/api/src/crypt.rs</code> hashes for <code>SysCrypt</code>: on Linux it loads the system's crypt library and calls its <code>crypt_r</code>, on macOS it calls <code>crypt</code> behind a lock</td><td>the system's library decides which settings make a hash, as it does for ooRexx on that system</td></tr>
-</tbody></table>
 </div><div style="break-before: page; page-break-before: always;"></div><h1 id="expressions-as-a-term-graph"><a class="header" href="#expressions-as-a-term-graph">Expressions as a term graph</a></h1>
 <p>Each code body holds its expressions in one flat arena of nodes in post-order (<code>Exprs</code>, in
 <code>src/parse/src/exprs.rs</code>), which the parser builds and the compiled engine runs, so that no pass
@@ -2610,7 +2702,7 @@ leaf too.</li>
 <li><strong>Every node is addressable by its id.</strong> An op names a node by its <code>ExprId</code>, which addresses any
 node of the body. An address that is a route from the slot's root would have a width, past
 which a node has no address; an id has none.</li>
-<li><strong>The AST is plain owned Rust data</strong> (D13). The arena is three vectors.</li>
+<li><strong>The AST is plain owned Rust data</strong> (<a href="design/architecture.html#d13-syntax-trees">D13</a>). The arena is three vectors.</li>
 </ul>
 <p><code>Debug</code>, <code>PartialEq</code> and <code>Clone</code> are derived on <code>Exprs</code>, and over flat vectors they are loops. An
 instruction's <code>Debug</code> prints ids; a test that wants an expression's text uses <code>Exprs::shape</code> (see
@@ -2652,7 +2744,7 @@ lookups, so any arena answers rather than panicking.</p>
 question about a subtree is a scan of that slice, and running a subtree is a loop over it.</p>
 <h2 id="construction"><a class="header" href="#construction">Construction</a></h2>
 <p>The expression parser (<code>src/parse/src/expression.rs</code> and <code>expression/reading.rs</code>) is written by hand
-and reads by operator precedence (D10). It keeps three stacks on the heap: the operators that wait
+and reads by operator precedence (<a href="design/architecture.html#d10-scanner-and-parser">D10</a>). It keeps three stacks on the heap: the operators that wait
 for their right operand, the parentheses, brackets and argument lists that are open, and the items
 read so far in them. An operator is applied once its right operand is known and the operator after
 it does not bind tighter. That pushes each node into the arena once its children are there
@@ -3093,12 +3185,28 @@ start a Rexx program. An extension makes the opposite call across the same bound
 The interpreter hands it a table of functions when it calls a routine or method, so the
 extension can call back without linking the interpreter. This lets an extension built
 against ooRexx's public headers load unchanged.</p>
-<p>The <a href="https://github.com/antiguru/correxxt/tree/main/include">headers</a> declare the names in the frozen ooRexx interface.
-A host can recompile against them without source changes.
-The <a href="design/../../../capi/main/">C and C++ reference</a> describes the calls
-available to the host and the extension.
-The implementation has to keep the <a href="design/../compatibility.html#native-extensions">layout of each interface</a>
-and the <a href="design/native-api.html#handles-and-lifetimes">lifetime of each handle</a> consistent across that boundary.</p>
+<p>The <a href="design/../../../capi/main/">C and C++ reference</a> describes the calls
+available to the host and the extension. Both use the declarations in <a href="https://github.com/antiguru/correxxt/tree/main/include"><code>include/</code></a>.
+The same host source can compile against correxxt or the corresponding ooRexx headers.
+The <a href="design/../compatibility.html#native-extensions">compatibility promise</a> also covers extensions
+built against earlier interface versions.</p>
+<h2 id="d5-native-handles"><a class="header" href="#d5-native-handles">D5. Native handles</a></h2>
+<p>correxxt must preserve the names, signatures and interface layouts of the pinned ooRexx
+public API. A <code>RexxObjectPtr</code> is an opaque handle. The interpreter must keep the object
+reachable while a native reference table holds it. Keeping a copy of the handle alone
+does not keep the object alive after the table releases it.</p>
+<p>A heap reference must resolve only to its original live object in the issuing interpreter.
+Reusing a slot must not make the reference name a different object
+(<a href="design/../../../spec/main/deviations.html#deviation-95">Deviation 95</a>).
+A handle that encodes a value directly carries that value across instances
+(<a href="design/../../../spec/main/deviations.html#deviation-85">Deviation 85</a>).
+The <a href="design/native-api.html#handles-and-lifetimes">handle representation</a> depends on the target's pointer width.</p>
+<p><strong>32-bit limitation.</strong> A 32-bit handle carries no interpreter key. Two interpreters can
+assign the same handle to different objects, so a retained handle from one can resolve
+to an object in the other. <a href="https://github.com/antiguru/correxxt/issues/2544">Issue #2544</a>
+tracks the fix for this gap in the isolation required by Deviation 85.
+The <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/tests/instance_identity.rs">test for retained handles</a> checks
+cross-instance isolation on 64-bit targets only.</p>
 <h2 id="the-headers"><a class="header" href="#the-headers">The headers</a></h2>
 <p><code>include/</code> holds the header set an extension or embedder compiles against (<code>spec/src/native/header.md</code>
 states what it declares). Each file is hand-written text around sections between <code>BEGIN GENERATED</code>
@@ -3196,17 +3304,16 @@ it (the lent check included), and a numbered one because registering a lent obje
 handle is a number holds that number in the interpreter's borrowed handles until a collection
 finds the object gone. A value carried in a handle never dies, so a kept handle to one whose
 bits a 32-bit address cannot carry (an integer that is negative or 2^29 or more, a string of 4
-to 7 bytes, or of 3 whose third byte is not ASCII) is not held: its number is given back with its call, and the kept handle misses. A 32-bit handle carries no key, so there two interpreters' heaps laid
-out alike make the same handles, and a handle kept from one can name a lent object of the
-other: instance isolation of kept handles is a 64-bit property, and its tests run there only.</li>
+to 7 bytes, or of 3 whose third byte is not ASCII) is not held.
+Its number is given back when the call ends. The <a href="design/native-api.html#d5-native-handles">32-bit limitation</a>
+also applies to handles kept across instances.</li>
 <li><code>RequestGlobalReference</code> holds an object in a separate table until <code>ReleaseGlobalReference</code>.
 Each request adds a hold and each release drops one, so an object requested twice stays held
 until it has been released twice.</li>
 <li>Memory lent to a native call (a <code>CSTRING</code> argument, <code>BufferData</code>, <code>MutableBufferData</code>) stays
 valid until that call completes. A buffer that grows during the call gets new storage, and the
 old stays alive until the call returns.</li>
-<li>Objects never cross interpreter instances through the API; such a call is refused. A heap
-object's handle is its reference's bits mixed with its interpreter's key
+<li>On 64-bit targets the interpreter mixes a heap reference's bits with its own key
 (<code>handles::instance_key</code>, splitmix64 of a per-process random base and a counter, tag bits
 clear), so instances whose heaps are laid out alike still make different handles for their
 objects: another instance's handle decodes here to a random slot and a random 30-bit
@@ -3391,6 +3498,12 @@ is <code>api/src/crypt.rs</code> (<code>SysCrypt</code>'s call of the system), <
 socket options on a borrowed descriptor), <code>set_disposition</code> and <code>send</code> in <code>correxxt/src/signal.rs</code>
 for <code>SysSignal</code> and <code>SysKill</code>, and <code>correxxt/src/host/sys.rs</code> for <code>SysSetuid</code>'s <code>setgroups</code> and
 <code>SockSelect</code>'s descriptor table on macOS.</p>
+<h2 id="d11-rexxutil"><a class="header" href="#d11-rexxutil">D11. RexxUtil</a></h2>
+<p>correxxt must provide the <a href="design/../../../spec/main/rexxutil/index.html#availability">RexxUtil routines available on the host</a>
+as an internal package. Calling one requires neither registration nor a library directive.
+The interpreter must search routines in the program and public routines in required packages
+before RexxUtil, and external files after it. A macro registered for search before functions
+takes precedence over RexxUtil, while one registered for search after functions does not.</p>
 <h2 id="shared-conventions"><a class="header" href="#shared-conventions">Shared conventions</a></h2>
 <ul>
 <li>A package library loads whole, by <code>::requires 'name' LIBRARY</code>, <code>Package~loadLibrary</code> or
@@ -3641,11 +3754,12 @@ sends <code>EHLO</code> with that name, logs in with <code>AUTH LOGIN</code> whe
 <code>response</code> is the text of the last reply after its code (Deviation 220).</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="the-api-service"><a class="header" href="#the-api-service">The API service</a></h1>
-<p>Two programs that share a named queue can run in separate processes.
-A per-user service called <a href="https://github.com/antiguru/correxxt/tree/main/src/rxapi"><code>rxapi</code></a> holds their queues, the macrospace
-and the function, subcommand and exit registries.
-The service uses its own protocol, so ooRexx and correxxt clients each contact their own daemon.
-For a program that cannot see another program's queue, check the
+<h2 id="d7-shared-services"><a class="header" href="#d7-shared-services">D7. Shared services</a></h2>
+<p>correxxt must keep shared queues, registrations and the macrospace in its own per-user
+<a href="https://github.com/antiguru/correxxt/tree/main/src/rxapi"><code>rxapi</code> service</a>. Clients and the service must agree on the version of
+the <a href="design/rxapi.html#wire-protocol">wire protocol</a> before exchanging requests. The Rust service uses a
+different protocol from ooRexx's daemon, so a queue producer and its consumer must use
+the same implementation. If a program cannot see another program's queue, check the
 <a href="design/../runtime.html#shared-queues-and-registrations">service directory</a> first.</p>
 <p>The service compares queue, macro, registration and library names without regard to ASCII
 case. It keeps the spelling supplied first. For example, a second spelling of a queue's name
@@ -3881,11 +3995,12 @@ playground with the program of the link. The site's first page links to both. Th
 publishes a new one only where <code>tutorial/</code> or <code>src/browser</code> has changed. A change to the interpreter
 alone reaches the page with the next of those, or when the workflow is started by hand.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="decisions"><a class="header" href="#decisions">Decisions</a></h1>
-<p>This page lists the standing decisions that shape correxxt, with the reason for each. A change
-that would reverse one needs the project owner's ruling first; raise it on an issue rather than
-working around it. Each entry names the issue or pull request that holds the discussion, where
-there is one. The rules themselves live in the specification and in <code>docs/developing.md</code>; this
-page records why they are the way they are.</p>
+<p>These decisions govern the implementation and maintenance of correxxt.
+The <a href="design/architecture.html#standing-decisions">numbered decisions</a> state what a change must
+preserve, and the <a href="design/../developing.html#checks">development guide</a> explains how to check it.
+The <a href="design/../../../spec/main/introduction.html#authority">language specification</a> defines the behaviour a
+program can rely on. To reverse a decision, raise the question in an issue and obtain the
+project owner's ruling first.</p>
 <h2 id="semantics"><a class="header" href="#semantics">Semantics</a></h2>
 <ul>
 <li><strong>The specification is normative; ooRexx is evidence</strong> (2026-10-19). Derive a rule from the
@@ -3963,7 +4078,8 @@ reach one instance's objects from a second are listed as expected failures. One 
 or <code>.nil</code>, names that same value in every instance. Such a value is no object of either
 instance, and native code may keep its handle across calls because ooSQLite does (it caches
 <code>lastErrCode</code> and its NULL text that way); decoding it needs no table, so it decodes the same
-anywhere. A heap object's handle carries its instance's key and names nothing in another.</li>
+anywhere. The <a href="design/native-api.html#d5-native-handles">native handle rules</a> describe how the
+implementation distinguishes heap references and where 32-bit handles fall short.</li>
 <li><strong>Comparing a <code>DateTime</code>, <code>TimeSpan</code> or <code>File</code> with an object of another class</strong> (2026-11-15,
 #74, Deviation 126). <code>compareTo</code> and the ordering operators raise <code>SYNTAX 88.914</code>, since any
 order between the two would be arbitrary. The equality operators answer not equal, as ooRexx
@@ -4099,7 +4215,7 @@ its own sake; a targeted performance round handles it.</li>
 <li><strong>The speed of a traced program is not a target</strong> (2026-10-19). What counts is what tracing
 support costs a program that does not trace.</li>
 <li><strong>Hot loops may be compiled with Cranelift, behind the <code>jit</code> feature</strong> (2026-11-20, #842). The
-<code>unsafe</code> this needs is granted to <code>jit.rs</code> (D-U5), and the Cranelift crates are a dependency of
+<code>unsafe</code> this needs is granted to <a href="design/architecture.html#d-u5-generated-code"><code>jit.rs</code> under D-U5</a>, and the Cranelift crates are a dependency of
 the feature only, off by default. The feature may need a newer Rust than the workspace's
 <code>rust-version</code>, which the default build keeps (2026-11-20). <code>INTERPRET</code>ed code is never compiled: each execution would
 compile afresh, and it is not expected to be fast.</li>
@@ -4143,15 +4259,23 @@ documented behaviour is not an issue.</li>
 build with older toolchains.</li>
 <li><code>unsafe</code> and macros beyond small mechanical code need the owner's approval
 (<code>docs/developing.md</code>).</li>
-<li><strong>A <code>POINTERSTRING</code> argument is read by the host's <code>sscanf</code></strong> (2026-12-08, #1183). The one
-<code>unsafe</code> call this needs is granted to <code>src/api/src/scan.rs</code> (D-U6), so a pointer string reads
-as ooRexx reads it on the same host, rather than as one measured C library does.</li>
-<li><strong><code>SysCrypt</code> calls the system's <code>crypt_r</code></strong> (2026-12-23, #2107), from the system's crypt library,
-loaded together with <code>rxunixsys</code>, rather than hashing in Rust, so a setting makes a hash where
-ooRexx makes one on the same system. macOS has <code>crypt</code> but no <code>crypt_r</code>, so <code>SysCrypt</code> calls <code>crypt</code>
-there, behind a lock. Moritz ruled on both, and the <code>unsafe</code> this needs is granted to
-<code>src/api/src/crypt.rs</code> (D-U7).</li>
 </ul>
+<h2 id="native-conversions-and-system-libraries"><a class="header" href="#native-conversions-and-system-libraries">Native conversions and system libraries</a></h2>
+<h3 id="d-u6-pointer-strings"><a class="header" href="#d-u6-pointer-strings">D-U6. Pointer strings</a></h3>
+<p>For a <code>POINTERSTRING</code> argument, correxxt must accept the pointer spellings that the
+host C library reads with <code>sscanf(text, "0x%p", &amp;pointer)</code>. The host decides what
+<code>%p</code> accepts, so a parser based on one platform's results can disagree on another.
+The <a href="https://github.com/antiguru/correxxt/issues/1183">approval of 2026-12-08</a> covers
+this call in <a href="https://github.com/antiguru/correxxt/blob/main/src/api/src/scan.rs"><code>scan.rs</code></a>. The format must request exactly
+one pointer, and both strings must remain NUL-terminated and live until the call returns.</p>
+<h3 id="d-u7-syscrypt"><a class="header" href="#d-u7-syscrypt">D-U7. SysCrypt</a></h3>
+<p><code>SysCrypt</code> must use the host's implementation so that the host determines which settings
+it accepts. On Linux, correxxt loads the system crypt library with <code>rxunixsys</code> and
+calls <code>crypt_r</code> with storage private to that call. On macOS, <code>crypt</code> returns shared
+storage, so correxxt must hold its lock until it has copied the result. This lock
+serialises calls made by correxxt alone. The
+<a href="https://github.com/antiguru/correxxt/issues/2107">approval of 2026-12-23</a> covers these
+calls in <a href="https://github.com/antiguru/correxxt/blob/main/src/api/src/crypt.rs"><code>crypt.rs</code></a>.</p>
 <h2 id="interactive-raise-and-finally-1525"><a class="header" href="#interactive-raise-and-finally-1525">Interactive RAISE and FINALLY (#1525)</a></h2>
 <p>Moritz gave these rulings during review of the pin bump. They apply to different
 points in condition delivery.</p>
@@ -4328,7 +4452,7 @@ oracle, <code>say "41"U</code> prints <code>41U</code>, and with <code>U=7</code
 for what may follow it.</li>
 <li>The content is codepoints separated by blanks (spaces or tabs): each group of one to six
 hexadecimal digits is one codepoint, so <code>"41 1F3B7"U</code> is two. The value is the UTF-8 encoding
-of each codepoint in turn, and <code>""U</code> is the null string. Strings stay byte strings (D14): the
+of each codepoint in turn, and <code>""U</code> is the null string. Strings stay byte strings (<a href="design/architecture.html#d14-byte-strings">D14</a>): the
 literal is a way to write bytes, not a new kind of value. The <code>X</code> literal's pairing rule does not
 apply, since a group is a number, not a run of bytes.</li>
 <li>The faults are the <code>X</code> literal's where they mean the same thing: a blank at the start or end is

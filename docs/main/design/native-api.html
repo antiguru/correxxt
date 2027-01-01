@@ -181,12 +181,28 @@ start a Rexx program. An extension makes the opposite call across the same bound
 The interpreter hands it a table of functions when it calls a routine or method, so the
 extension can call back without linking the interpreter. This lets an extension built
 against ooRexx's public headers load unchanged.</p>
-<p>The <a href="https://github.com/antiguru/correxxt/tree/main/include">headers</a> declare the names in the frozen ooRexx interface.
-A host can recompile against them without source changes.
-The <a href="../../../capi/main/">C and C++ reference</a> describes the calls
-available to the host and the extension.
-The implementation has to keep the <a href="../compatibility.html#native-extensions">layout of each interface</a>
-and the <a href="#handles-and-lifetimes">lifetime of each handle</a> consistent across that boundary.</p>
+<p>The <a href="../../../capi/main/">C and C++ reference</a> describes the calls
+available to the host and the extension. Both use the declarations in <a href="https://github.com/antiguru/correxxt/tree/main/include"><code>include/</code></a>.
+The same host source can compile against correxxt or the corresponding ooRexx headers.
+The <a href="../compatibility.html#native-extensions">compatibility promise</a> also covers extensions
+built against earlier interface versions.</p>
+<h2 id="d5-native-handles"><a class="header" href="#d5-native-handles">D5. Native handles</a></h2>
+<p>correxxt must preserve the names, signatures and interface layouts of the pinned ooRexx
+public API. A <code>RexxObjectPtr</code> is an opaque handle. The interpreter must keep the object
+reachable while a native reference table holds it. Keeping a copy of the handle alone
+does not keep the object alive after the table releases it.</p>
+<p>A heap reference must resolve only to its original live object in the issuing interpreter.
+Reusing a slot must not make the reference name a different object
+(<a href="../../../spec/main/deviations.html#deviation-95">Deviation 95</a>).
+A handle that encodes a value directly carries that value across instances
+(<a href="../../../spec/main/deviations.html#deviation-85">Deviation 85</a>).
+The <a href="#handles-and-lifetimes">handle representation</a> depends on the target's pointer width.</p>
+<p><strong>32-bit limitation.</strong> A 32-bit handle carries no interpreter key. Two interpreters can
+assign the same handle to different objects, so a retained handle from one can resolve
+to an object in the other. <a href="https://github.com/antiguru/correxxt/issues/2544">Issue #2544</a>
+tracks the fix for this gap in the isolation required by Deviation 85.
+The <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/tests/instance_identity.rs">test for retained handles</a> checks
+cross-instance isolation on 64-bit targets only.</p>
 <h2 id="the-headers"><a class="header" href="#the-headers">The headers</a></h2>
 <p><code>include/</code> holds the header set an extension or embedder compiles against (<code>spec/src/native/header.md</code>
 states what it declares). Each file is hand-written text around sections between <code>BEGIN GENERATED</code>
@@ -284,17 +300,16 @@ it (the lent check included), and a numbered one because registering a lent obje
 handle is a number holds that number in the interpreter's borrowed handles until a collection
 finds the object gone. A value carried in a handle never dies, so a kept handle to one whose
 bits a 32-bit address cannot carry (an integer that is negative or 2^29 or more, a string of 4
-to 7 bytes, or of 3 whose third byte is not ASCII) is not held: its number is given back with its call, and the kept handle misses. A 32-bit handle carries no key, so there two interpreters' heaps laid
-out alike make the same handles, and a handle kept from one can name a lent object of the
-other: instance isolation of kept handles is a 64-bit property, and its tests run there only.</li>
+to 7 bytes, or of 3 whose third byte is not ASCII) is not held.
+Its number is given back when the call ends. The <a href="#d5-native-handles">32-bit limitation</a>
+also applies to handles kept across instances.</li>
 <li><code>RequestGlobalReference</code> holds an object in a separate table until <code>ReleaseGlobalReference</code>.
 Each request adds a hold and each release drops one, so an object requested twice stays held
 until it has been released twice.</li>
 <li>Memory lent to a native call (a <code>CSTRING</code> argument, <code>BufferData</code>, <code>MutableBufferData</code>) stays
 valid until that call completes. A buffer that grows during the call gets new storage, and the
 old stays alive until the call returns.</li>
-<li>Objects never cross interpreter instances through the API; such a call is refused. A heap
-object's handle is its reference's bits mixed with its interpreter's key
+<li>On 64-bit targets the interpreter mixes a heap reference's bits with its own key
 (<code>handles::instance_key</code>, splitmix64 of a per-process random base and a counter, tag bits
 clear), so instances whose heaps are laid out alike still make different handles for their
 objects: another instance's handle decodes here to a random slot and a random 30-bit

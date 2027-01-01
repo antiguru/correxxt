@@ -1186,11 +1186,12 @@ own <code>.environment</code>, as it has its own <code>.local</code>: an entry o
 its <code>.environment</code> is not in another's. Each instance also has its own
 objects. A reference to an object of one instance names nothing in another: a
 message sent to it there answers <code>NULLOBJECT</code> and raises nothing, and passed
-there as an argument to a program it is omitted. A reference that carries its
-value, an integer, a string of at most 7 bytes or <code>.nil</code>, is that value in
-every instance. ooRexx shares one <code>.environment</code> and one space of objects
-between every instance in a process (<a href="../deviations.html#deviation-85">Deviation
-85</a>).</p>
+there as an argument to a program it is omitted. On 32-bit targets, a kept
+handle to a heap object currently carries no instance key, so it can name a
+different object in another instance (<a href="https://github.com/antiguru/correxxt/issues/2544">#2544</a>).
+A reference that carries its value, an integer, a string of at most 7 bytes
+or <code>.nil</code>, is that value in every instance. ooRexx shares one <code>.environment</code>
+and one space of objects between every instance in a process (<a href="../deviations.html#deviation-85">Deviation 85</a>).</p>
 <div class="rule" id="r-env.objects.deviation.144"><a href="#r-env.objects.deviation.144">[env.objects.deviation.144]</a> <a class="deviation-link" href="../deviations.html#deviation-144">Deviation 144</a></div>
 <p>LINES in normal mode answers 1 for every answer of the object it sends <code>LINES</code>
 to that does not equal zero as a number: one that is not a number, such as

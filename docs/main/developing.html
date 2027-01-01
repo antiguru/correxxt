@@ -526,10 +526,15 @@ that was reworded, or quoted in fragments shorter than that. The scan did not re
 sentences quoted from the documentation were found by reading. To repeat it, write the script again
 against the catalogue of the pinned revision.</p>
 <h2 id="code-conventions"><a class="header" href="#code-conventions">Code conventions</a></h2>
-<h3 id="unsafe-code"><a class="header" href="#unsafe-code">Unsafe code</a></h3>
-<p>The workspace denies <code>unsafe</code> code (<code>unsafe_code = "deny"</code>) outside the modules that
-<code>src/core/tests/unsafe_sites.rs</code> lists. A new site needs the owner's approval, and it must clear
-this bar:</p>
+<p><a id="unsafe-code"></a></p>
+<h3 id="d-u1-unsafe-code"><a class="header" href="#d-u1-unsafe-code">D-U1. Unsafe code</a></h3>
+<p>The workspace denies <code>unsafe</code> code by default.
+Each exception requires the project owner's approval and must stay inside the module
+that received it. The <a href="https://github.com/antiguru/correxxt/blob/main/src/core/tests/unsafe_sites.rs">workspace test</a> checks both the
+modules that opt in and the files that use <code>unsafe</code>. For example, the <a href="https://github.com/antiguru/correxxt/blob/main/src/api/src/load.rs">native loader</a>
+uses <code>libloading</code> and keeps the checks for opening a library and calling its entry points
+at that boundary.</p>
+<p>A new site must meet all four conditions.</p>
 <ul>
 <li>The unsafety sits in one module behind a safe interface.</li>
 <li>Its invariant is stated there and checkable from that module alone.</li>

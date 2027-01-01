@@ -104912,11 +104912,12 @@ own <code>.environment</code>, as it has its own <code>.local</code>: an entry o
 its <code>.environment</code> is not in another's. Each instance also has its own
 objects. A reference to an object of one instance names nothing in another: a
 message sent to it there answers <code>NULLOBJECT</code> and raises nothing, and passed
-there as an argument to a program it is omitted. A reference that carries its
-value, an integer, a string of at most 7 bytes or <code>.nil</code>, is that value in
-every instance. ooRexx shares one <code>.environment</code> and one space of objects
-between every instance in a process (<a href="environment/../deviations.html#deviation-85">Deviation
-85</a>).</p>
+there as an argument to a program it is omitted. On 32-bit targets, a kept
+handle to a heap object currently carries no instance key, so it can name a
+different object in another instance (<a href="https://github.com/antiguru/correxxt/issues/2544">#2544</a>).
+A reference that carries its value, an integer, a string of at most 7 bytes
+or <code>.nil</code>, is that value in every instance. ooRexx shares one <code>.environment</code>
+and one space of objects between every instance in a process (<a href="environment/../deviations.html#deviation-85">Deviation 85</a>).</p>
 <div class="rule" id="r-env.objects.deviation.144"><a href="environment/objects.html#r-env.objects.deviation.144">[env.objects.deviation.144]</a> <a class="deviation-link" href="environment/../deviations.html#deviation-144">Deviation 144</a></div>
 <p>LINES in normal mode answers 1 for every answer of the object it sends <code>LINES</code>
 to that does not equal zero as a number: one that is not a number, such as
@@ -165668,15 +165669,16 @@ search ends and ITEMS stays 0. ooRexx answers -1 for REMOVE and REMOVEITEM, and
 its REMOVEALL and ALLAT go on comparing with an object that is no stored index.</p>
 <p class="deviation-uses">Stated in <a href="classes/bag.html#r-class.bag.deviation.84"><code>class.bag.deviation.84</code></a>, <a href="classes/relation.html#r-class.relation.deviation.84"><code>class.relation.deviation.84</code></a>, <a href="classes/set.html#r-class.set.deviation.84"><code>class.set.deviation.84</code></a>, <a href="classes/stringtable.html#r-class.stringtable.deviation.84"><code>class.stringtable.deviation.84</code></a>, <a href="classes/table.html#r-class.table.deviation.84"><code>class.table.deviation.84</code></a>.</p>
 <h2 id="deviation-85"><a class="header" href="#deviation-85">85. <code>.environment</code> per interpreter</a></h2>
-<p>Each interpreter instance has its own <code>.environment</code>, and an object passed
-between instances through the native API is refused. ooRexx shares one
+<p>Each interpreter instance has its own <code>.environment</code>. ooRexx shares one
 <code>.environment</code> between every instance in a process.</p>
 <p>Each instance also has its own objects. A reference that native code got from
 one instance names no object in another: passed as an argument there it is
 omitted, a message sent to it answers <code>NULLOBJECT</code>, and any other call given
-it answers as for <code>NULLOBJECT</code>. A reference that carries its value, an
-integer, a string of at most 7 bytes or <code>.nil</code> (<a href="deviations.html#deviation-95">Deviation 95</a>), is that same
-value in every instance.
+it answers as for <code>NULLOBJECT</code>. On 32-bit targets, a kept handle to a heap
+object currently carries no instance key, so it can name a different object
+in another instance (<a href="https://github.com/antiguru/correxxt/issues/2544">#2544</a>).
+A reference that carries its value, an integer, a string of at most 7 bytes
+or <code>.nil</code> (<a href="deviations.html#deviation-95">Deviation 95</a>), is that same value in every instance.
 ooRexx keeps the objects of every instance in a process in one space, so an
 extension that holds an object it got from one instance, as BSF4ooRexx does
 for the objects it hands to Java, can use it from any other

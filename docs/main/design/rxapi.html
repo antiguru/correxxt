@@ -176,11 +176,12 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="the-api-service"><a class="header" href="#the-api-service">The API service</a></h1>
-<p>Two programs that share a named queue can run in separate processes.
-A per-user service called <a href="https://github.com/antiguru/correxxt/tree/main/src/rxapi"><code>rxapi</code></a> holds their queues, the macrospace
-and the function, subcommand and exit registries.
-The service uses its own protocol, so ooRexx and correxxt clients each contact their own daemon.
-For a program that cannot see another program's queue, check the
+<h2 id="d7-shared-services"><a class="header" href="#d7-shared-services">D7. Shared services</a></h2>
+<p>correxxt must keep shared queues, registrations and the macrospace in its own per-user
+<a href="https://github.com/antiguru/correxxt/tree/main/src/rxapi"><code>rxapi</code> service</a>. Clients and the service must agree on the version of
+the <a href="#wire-protocol">wire protocol</a> before exchanging requests. The Rust service uses a
+different protocol from ooRexx's daemon, so a queue producer and its consumer must use
+the same implementation. If a program cannot see another program's queue, check the
 <a href="../runtime.html#shared-queues-and-registrations">service directory</a> first.</p>
 <p>The service compares queue, macro, registration and library names without regard to ASCII
 case. It keeps the spelling supplied first. For example, a second spelling of a queue's name

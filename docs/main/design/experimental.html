@@ -326,7 +326,7 @@ oracle, <code>say "41"U</code> prints <code>41U</code>, and with <code>U=7</code
 for what may follow it.</li>
 <li>The content is codepoints separated by blanks (spaces or tabs): each group of one to six
 hexadecimal digits is one codepoint, so <code>"41 1F3B7"U</code> is two. The value is the UTF-8 encoding
-of each codepoint in turn, and <code>""U</code> is the null string. Strings stay byte strings (D14): the
+of each codepoint in turn, and <code>""U</code> is the null string. Strings stay byte strings (<a href="architecture.html#d14-byte-strings">D14</a>): the
 literal is a way to write bytes, not a new kind of value. The <code>X</code> literal's pairing rule does not
 apply, since a group is a number, not a run of bytes.</li>
 <li>The faults are the <code>X</code> literal's where they mean the same thing: a blank at the start or end is

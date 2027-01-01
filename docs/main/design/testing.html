@@ -225,6 +225,18 @@ crash ooRexx; no differential case may run one.</p>
 <p>Checks against the ANSI X3.274 standard record three values per finding: what ANSI says, what
 ooRexx does, what correxxt does. Where ooRexx departs from ANSI, correxxt follows ooRexx, so a
 two-way comparison against ANSI would report deliberate choices as defects.</p>
+<h2 id="d8-conformance"><a class="header" href="#d8-conformance">D8. Conformance</a></h2>
+<p>A conformance claim must identify the builds, the tests that ran and what the comparison
+left out. The <a href="#the-differential-corpus">differential corpus</a> compares individual programs
+on both interpreters. <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/tests/assertions.rs">Extracted assertions</a>
+check individual cases independently of the ooTest framework. Starting the framework
+shows that it can run, while the <a href="#the-ootest-suite-gate">suite gate</a> checks the expected
+tests in each group.</p>
+<p>Keep those results separate when reporting progress. For example, a group that runs to
+completion can still omit an expected test. The gate must detect the omission and
+distinguish it from a test excluded for a recorded reason. The
+<a href="#generate-a-conformance-summary">conformance summary</a> reports the scope of each run
+alongside its results.</p>
 <h2 id="the-differential-corpus"><a class="header" href="#the-differential-corpus">The differential corpus</a></h2>
 <p><code>corpus/</code> holds deterministic programs: <code>lang/</code> (language features), <code>errors/</code> (parse errors
 through <code>rexxc</code>), <code>expr/</code>, <code>num/</code>, <code>model/</code> and <code>gate-tables/</code>. <code>differential.txt</code> names

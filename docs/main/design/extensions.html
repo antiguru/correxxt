@@ -196,6 +196,12 @@ is <code>api/src/crypt.rs</code> (<code>SysCrypt</code>'s call of the system), <
 socket options on a borrowed descriptor), <code>set_disposition</code> and <code>send</code> in <code>correxxt/src/signal.rs</code>
 for <code>SysSignal</code> and <code>SysKill</code>, and <code>correxxt/src/host/sys.rs</code> for <code>SysSetuid</code>'s <code>setgroups</code> and
 <code>SockSelect</code>'s descriptor table on macOS.</p>
+<h2 id="d11-rexxutil"><a class="header" href="#d11-rexxutil">D11. RexxUtil</a></h2>
+<p>correxxt must provide the <a href="../../../spec/main/rexxutil/index.html#availability">RexxUtil routines available on the host</a>
+as an internal package. Calling one requires neither registration nor a library directive.
+The interpreter must search routines in the program and public routines in required packages
+before RexxUtil, and external files after it. A macro registered for search before functions
+takes precedence over RexxUtil, while one registered for search after functions does not.</p>
 <h2 id="shared-conventions"><a class="header" href="#shared-conventions">Shared conventions</a></h2>
 <ul>
 <li>A package library loads whole, by <code>::requires 'name' LIBRARY</code>, <code>Package~loadLibrary</code> or

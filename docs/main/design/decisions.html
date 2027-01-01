@@ -176,11 +176,12 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="decisions"><a class="header" href="#decisions">Decisions</a></h1>
-<p>This page lists the standing decisions that shape correxxt, with the reason for each. A change
-that would reverse one needs the project owner's ruling first; raise it on an issue rather than
-working around it. Each entry names the issue or pull request that holds the discussion, where
-there is one. The rules themselves live in the specification and in <code>docs/developing.md</code>; this
-page records why they are the way they are.</p>
+<p>These decisions govern the implementation and maintenance of correxxt.
+The <a href="architecture.html#standing-decisions">numbered decisions</a> state what a change must
+preserve, and the <a href="../developing.html#checks">development guide</a> explains how to check it.
+The <a href="../../../spec/main/introduction.html#authority">language specification</a> defines the behaviour a
+program can rely on. To reverse a decision, raise the question in an issue and obtain the
+project owner's ruling first.</p>
 <h2 id="semantics"><a class="header" href="#semantics">Semantics</a></h2>
 <ul>
 <li><strong>The specification is normative; ooRexx is evidence</strong> (2026-10-19). Derive a rule from the
@@ -258,7 +259,8 @@ reach one instance's objects from a second are listed as expected failures. One 
 or <code>.nil</code>, names that same value in every instance. Such a value is no object of either
 instance, and native code may keep its handle across calls because ooSQLite does (it caches
 <code>lastErrCode</code> and its NULL text that way); decoding it needs no table, so it decodes the same
-anywhere. A heap object's handle carries its instance's key and names nothing in another.</li>
+anywhere. The <a href="native-api.html#d5-native-handles">native handle rules</a> describe how the
+implementation distinguishes heap references and where 32-bit handles fall short.</li>
 <li><strong>Comparing a <code>DateTime</code>, <code>TimeSpan</code> or <code>File</code> with an object of another class</strong> (2026-11-15,
 #74, Deviation 126). <code>compareTo</code> and the ordering operators raise <code>SYNTAX 88.914</code>, since any
 order between the two would be arbitrary. The equality operators answer not equal, as ooRexx
@@ -394,7 +396,7 @@ its own sake; a targeted performance round handles it.</li>
 <li><strong>The speed of a traced program is not a target</strong> (2026-10-19). What counts is what tracing
 support costs a program that does not trace.</li>
 <li><strong>Hot loops may be compiled with Cranelift, behind the <code>jit</code> feature</strong> (2026-11-20, #842). The
-<code>unsafe</code> this needs is granted to <code>jit.rs</code> (D-U5), and the Cranelift crates are a dependency of
+<code>unsafe</code> this needs is granted to <a href="architecture.html#d-u5-generated-code"><code>jit.rs</code> under D-U5</a>, and the Cranelift crates are a dependency of
 the feature only, off by default. The feature may need a newer Rust than the workspace's
 <code>rust-version</code>, which the default build keeps (2026-11-20). <code>INTERPRET</code>ed code is never compiled: each execution would
 compile afresh, and it is not expected to be fast.</li>
@@ -438,15 +440,23 @@ documented behaviour is not an issue.</li>
 build with older toolchains.</li>
 <li><code>unsafe</code> and macros beyond small mechanical code need the owner's approval
 (<code>docs/developing.md</code>).</li>
-<li><strong>A <code>POINTERSTRING</code> argument is read by the host's <code>sscanf</code></strong> (2026-12-08, #1183). The one
-<code>unsafe</code> call this needs is granted to <code>src/api/src/scan.rs</code> (D-U6), so a pointer string reads
-as ooRexx reads it on the same host, rather than as one measured C library does.</li>
-<li><strong><code>SysCrypt</code> calls the system's <code>crypt_r</code></strong> (2026-12-23, #2107), from the system's crypt library,
-loaded together with <code>rxunixsys</code>, rather than hashing in Rust, so a setting makes a hash where
-ooRexx makes one on the same system. macOS has <code>crypt</code> but no <code>crypt_r</code>, so <code>SysCrypt</code> calls <code>crypt</code>
-there, behind a lock. Moritz ruled on both, and the <code>unsafe</code> this needs is granted to
-<code>src/api/src/crypt.rs</code> (D-U7).</li>
 </ul>
+<h2 id="native-conversions-and-system-libraries"><a class="header" href="#native-conversions-and-system-libraries">Native conversions and system libraries</a></h2>
+<h3 id="d-u6-pointer-strings"><a class="header" href="#d-u6-pointer-strings">D-U6. Pointer strings</a></h3>
+<p>For a <code>POINTERSTRING</code> argument, correxxt must accept the pointer spellings that the
+host C library reads with <code>sscanf(text, "0x%p", &amp;pointer)</code>. The host decides what
+<code>%p</code> accepts, so a parser based on one platform's results can disagree on another.
+The <a href="https://github.com/antiguru/correxxt/issues/1183">approval of 2026-12-08</a> covers
+this call in <a href="https://github.com/antiguru/correxxt/blob/main/src/api/src/scan.rs"><code>scan.rs</code></a>. The format must request exactly
+one pointer, and both strings must remain NUL-terminated and live until the call returns.</p>
+<h3 id="d-u7-syscrypt"><a class="header" href="#d-u7-syscrypt">D-U7. SysCrypt</a></h3>
+<p><code>SysCrypt</code> must use the host's implementation so that the host determines which settings
+it accepts. On Linux, correxxt loads the system crypt library with <code>rxunixsys</code> and
+calls <code>crypt_r</code> with storage private to that call. On macOS, <code>crypt</code> returns shared
+storage, so correxxt must hold its lock until it has copied the result. This lock
+serialises calls made by correxxt alone. The
+<a href="https://github.com/antiguru/correxxt/issues/2107">approval of 2026-12-23</a> covers these
+calls in <a href="https://github.com/antiguru/correxxt/blob/main/src/api/src/crypt.rs"><code>crypt.rs</code></a>.</p>
 <h2 id="interactive-raise-and-finally-1525"><a class="header" href="#interactive-raise-and-finally-1525">Interactive RAISE and FINALLY (#1525)</a></h2>
 <p>Moritz gave these rulings during review of the pin bump. They apply to different
 points in condition delivery.</p>
