@@ -1,0 +1,16 @@
+{
+  "name": "correxxt",
+  "version": "0.1.0",
+  "description": "Run Rexx programs and call Rexx objects from JavaScript",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    },
+    "./correxxt_session.wasm": "./correxxt_session.wasm"
+  },
+  "files": ["index.js", "index.d.ts", "wasi.js", "correxxt_session.wasm", "THIRD-PARTY-NOTICES.txt", "LICENSE-*"],
+  "repository": "github:antiguru/correxxt",
+  "license": "MIT OR Apache-2.0"
+}

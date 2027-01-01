@@ -108,6 +108,11 @@ impl Session {
         measure_stack(&mut interp)?;
         interp.program_path = b"session".to_vec();
         interp.activity.call_context.name = Rc::from(&b"session"[..]);
+        // The browser installs the session's input at the WASI standard descriptor.
+        #[cfg(target_family = "wasm")]
+        {
+            interp.input = crate::Input::new(crate::ProgramInput::Stdin);
+        }
         interp.set_heap_limit(None);
         interp
             .bootstrap_library()
