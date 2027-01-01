@@ -471,7 +471,7 @@ The published guide turns them into relative links to the same version as the gu
 <a href="#memory-cap">memory cap</a>.</p>
 <pre><code class="language-sh">cargo test --locked -p correxxt-spec --test docs
 cargo test --locked -p correxxt --test sdk_example
-cargo test --locked -p correxxt --doc
+cargo test --locked -p correxxt-doctests --doc
 cargo test --locked -p correxxt --test classic_api the_guides_cpp_host
 cargo build --locked -p correxxt-spec --bin mdbook-rexx-spec --bin mdbook-repo-docs
 export PATH="$PWD/target/debug:$PATH"
@@ -481,8 +481,12 @@ mdbook build docs -d "$PWD/target/site/docs/main"
 <p>Open <code>target/site/docs/main/index.html</code> and follow the links you changed.
 The first test checks the chapter list, files and headings. The second checks the
 <a href="embedding.html#the-sdk-example">C host</a> against the files the release workflow builds.
-Rustdoc tests the Rust examples in the README and the embedding guide as documentation
-on private modules. The last test compiles the guide's C++ host against the libraries
+The unpublished <code>correxxt-doctests</code> crate tests Rust examples in the README and every
+chapter under <code>docs/</code> against the public host API. It generates one private module per
+page, with a name derived from the page path for diagnostics. New chapters are included
+automatically. Mark illustrative, incomplete Rust snippets with <code>rust,ignore</code>, and
+label non-Rust fences with their language (or <code>text</code>). The workspace doc-test job in CI
+also runs these tests. The last test compiles the guide's C++ host against the libraries
 from the <a href="#run-the-regular-tests">workspace build</a> and checks its output.</p>
 <p>For a runnable Rexx example, use <strong>Copy link</strong> in the
 <a href="../../tutorial/main/playground.html">playground</a>. Add its expected output

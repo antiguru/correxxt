@@ -223,9 +223,7 @@ arena per body, not per clause, by the owner's ruling). An instruction names eac
 expressions by <code>ExprId</code>, the index of the expression's root in its body's arena. A <code>Fragment</code> for
 <code>INTERPRET</code> holds a body and so an arena of its own. The <code>::CONSTANT</code> value of a directive, the one
 expression outside any code body, holds an arena of its own in <code>ConstantValue::Expression</code>.</p>
-<pre><pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
-</span>pub struct ExprId(NonZeroU32);       // ExprId(n) is nodes[n - 1]; Option&lt;ExprId&gt; is four bytes
+<pre><code class="language-rust ignore">pub struct ExprId(NonZeroU32);       // ExprId(n) is nodes[n - 1]; Option&lt;ExprId&gt; is four bytes
 
 pub struct Exprs {
     nodes: Vec&lt;Node&gt;,                // post-order
@@ -255,8 +253,7 @@ pub enum NodeKind {
     Message { name: Selector, cascade: bool, scoped: bool, children: EdgeRange },
     List(EdgeRange),
     Logical(EdgeRange),
-}
-<span class="boring">}</span></code></pre></pre>
+}</code></pre>
 <p><code>Node</code>'s size is fixed by an assertion in <code>exprs.rs</code>, as <code>Op</code>'s is in <code>ir.rs</code>. The points that
 matter:</p>
 <ul>
