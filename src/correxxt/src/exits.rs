@@ -17,13 +17,14 @@ use crate::capi::Registry;
 use crate::command::{CommandOutcome, ReturnStatus, Supplied, whole_value};
 use crate::error::Raised;
 use crate::run::Started;
-use crate::session::{HostFunction, Scalar};
+use crate::session::Scalar;
+use crate::session::routine::{Adapter, Arguments};
 use crate::{Failure, Interp};
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub(crate) enum Registered {
-    Sync(Arc<HostFunction>),
+    Routine(Arc<Adapter>),
     #[cfg(target_family = "wasm")]
     Async(u32),
 }
@@ -212,23 +213,14 @@ impl Interp {
         function: Registered,
         arguments: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
-        let mut values = Vec::with_capacity(arguments.len());
-        for item in arguments {
-            values.push(match item {
-                None => None,
-                Some(value) if *value == ObjRef::NIL => Some(Scalar::Nil),
-                Some(value) if correxxt_api::callbacks::Surface::is_string(self, *value) => {
-                    Some(Scalar::Bytes(self.to_text(*value).into_owned()))
-                }
-                _ => return Err(Raised::routine_failed(name).into()),
-            });
-        }
+        let args = Arguments::new(self, arguments);
         let value = match function {
-            Registered::Sync(function) => {
-                function(&values).map_err(|_| Raised::routine_failed(name))?
-            }
+            Registered::Routine(adapter) => adapter(args).map_err(|error| error.condition(name))?,
             #[cfg(target_family = "wasm")]
-            Registered::Async(id) => return self.start_host(name, subroutine, id, &values),
+            Registered::Async(id) => {
+                let values = args.all().map_err(|_| Raised::routine_failed(name))?;
+                return self.start_host(name, subroutine, id, &values);
+            }
         };
         self.host_answer(name, subroutine, value).map(Started::Ran)
     }
