@@ -6,12 +6,31 @@ The interpreter hands it a table of functions when it calls a routine or method,
 extension can call back without linking the interpreter. This lets an extension built
 against ooRexx's public headers load unchanged.
 
-The [headers](../../include) declare the names in the frozen ooRexx interface.
-A host can recompile against them without source changes.
 The [C and C++ reference](https://antiguru.github.io/correxxt/capi/) describes the calls
-available to the host and the extension.
-The implementation has to keep the [layout of each interface](../compatibility.md#native-extensions)
-and the [lifetime of each handle](#handles-and-lifetimes) consistent across that boundary.
+available to the host and the extension. Both use the declarations in [`include/`](../../include).
+The same host source can compile against correxxt or the corresponding ooRexx headers.
+The [compatibility promise](../compatibility.md#native-extensions) also covers extensions
+built against earlier interface versions.
+
+## D5. Native handles
+
+correxxt must preserve the names, signatures and interface layouts of the pinned ooRexx
+public API. A `RexxObjectPtr` is an opaque handle. The interpreter must keep the object
+reachable while a native reference table holds it. Keeping a copy of the handle alone
+does not keep the object alive after the table releases it.
+
+A heap reference must resolve only to its original live object in the issuing interpreter.
+Reusing a slot must not make the reference name a different object
+([Deviation 95](../../spec/src/deviations.md#95-a-native-handle-used-after-its-object-is-collected)).
+A handle that encodes a value directly carries that value across instances
+([Deviation 85](../../spec/src/deviations.md#85-environment-per-interpreter)).
+The [handle representation](#handles-and-lifetimes) depends on the target's pointer width.
+
+**32-bit limitation.** A 32-bit handle carries no interpreter key. Two interpreters can
+assign the same handle to different objects, so a retained handle from one can resolve
+to an object in the other. This falls short of the isolation required by Deviation 85.
+The [test for retained handles](../../src/correxxt/tests/instance_identity.rs) checks
+cross-instance isolation on 64-bit targets only.
 
 ## The headers
 
@@ -114,17 +133,16 @@ statics of `unsafe extern "C" fn` slots.
   handle is a number holds that number in the interpreter's borrowed handles until a collection
   finds the object gone. A value carried in a handle never dies, so a kept handle to one whose
   bits a 32-bit address cannot carry (an integer that is negative or 2^29 or more, a string of 4
-  to 7 bytes, or of 3 whose third byte is not ASCII) is not held: its number is given back with its call, and the kept handle misses. A 32-bit handle carries no key, so there two interpreters' heaps laid
-  out alike make the same handles, and a handle kept from one can name a lent object of the
-  other: instance isolation of kept handles is a 64-bit property, and its tests run there only.
+  to 7 bytes, or of 3 whose third byte is not ASCII) is not held.
+  Its number is given back when the call ends. The [32-bit limitation](#d5-native-handles)
+  also applies to handles kept across instances.
 * `RequestGlobalReference` holds an object in a separate table until `ReleaseGlobalReference`.
   Each request adds a hold and each release drops one, so an object requested twice stays held
   until it has been released twice.
 * Memory lent to a native call (a `CSTRING` argument, `BufferData`, `MutableBufferData`) stays
   valid until that call completes. A buffer that grows during the call gets new storage, and the
   old stays alive until the call returns.
-* Objects never cross interpreter instances through the API; such a call is refused. A heap
-  object's handle is its reference's bits mixed with its interpreter's key
+* On 64-bit targets the interpreter mixes a heap reference's bits with its own key
   (`handles::instance_key`, splitmix64 of a per-process random base and a counter, tag bits
   clear), so instances whose heaps are laid out alike still make different handles for their
   objects: another instance's handle decodes here to a random slot and a random 30-bit

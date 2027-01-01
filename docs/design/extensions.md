@@ -22,6 +22,14 @@ socket options on a borrowed descriptor), `set_disposition` and `send` in `corre
 for `SysSignal` and `SysKill`, and `correxxt/src/host/sys.rs` for `SysSetuid`'s `setgroups` and
 `SockSelect`'s descriptor table on macOS.
 
+## D11. RexxUtil
+
+correxxt must provide the [RexxUtil routines available on the host](../../spec/src/rexxutil/index.md#availability)
+as an internal package. Calling one requires neither registration nor a library directive.
+The interpreter must search routines in the program and public routines in required packages
+before RexxUtil, and external files after it. A macro registered for search before functions
+takes precedence over RexxUtil, while one registered for search after functions does not.
+
 ## Shared conventions
 
 * A package library loads whole, by `::requires 'name' LIBRARY`, `Package~loadLibrary` or

@@ -57,6 +57,21 @@ Checks against the ANSI X3.274 standard record three values per finding: what AN
 ooRexx does, what correxxt does. Where ooRexx departs from ANSI, correxxt follows ooRexx, so a
 two-way comparison against ANSI would report deliberate choices as defects.
 
+## D8. Conformance
+
+A conformance claim must identify the builds, the tests that ran and what the comparison
+left out. The [differential corpus](#the-differential-corpus) compares individual programs
+on both interpreters. [Extracted assertions](../../src/correxxt/tests/assertions.rs)
+check individual cases independently of the ooTest framework. Starting the framework
+shows that it can run, while the [suite gate](#the-ootest-suite-gate) checks the expected
+tests in each group.
+
+Keep those results separate when reporting progress. For example, a group that runs to
+completion can still omit an expected test. The gate must detect the omission and
+distinguish it from a test excluded for a recorded reason. The
+[conformance summary](#generate-a-conformance-summary) reports the scope of each run
+alongside its results.
+
 ## The differential corpus
 
 `corpus/` holds deterministic programs: `lang/` (language features), `errors/` (parse errors
