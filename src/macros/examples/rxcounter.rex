@@ -42,6 +42,14 @@ say a~add(3) b~add(10)
 say check("a~add('bad')", a) check("a~add('18446744073709551615')", a) a~add(1)
 say check("a~add()", a)
 say .Counter~new~add(1)
+r = .routine~new('echo', 'use arg x; return x')
+say c2x(rxcall(r, '00ff'x)) (rxcall(r, .nil) == .nil)
+say check("rxcall(, 1)") check("rxcall('text', 1)")
+v = .Visitor~new
+say rxnotify(v) v~notified
+say a~visit(v)
+say check("a~visit(.Broken~new)", a) a~add(0)
+say a~visit(v)
 
 ::routine check
   use arg expr, a
@@ -58,3 +66,17 @@ syntax:
 ::class Counter
 ::method init external 'LIBRARY rxcounter counter_init'
 ::method add external 'LIBRARY rxcounter counter_add'
+::method visit external 'LIBRARY rxcounter counter_visit'
+
+::class Visitor
+::attribute notified
+::method notify
+  self~notified = (arg(1, 'O') & arg(2, 'E') & (arg(2) == .nil))
+  return
+::method visit
+  use arg n
+  return n * 10
+
+::class Broken
+::method visit
+  raise syntax 93.900 array('visitor failed')

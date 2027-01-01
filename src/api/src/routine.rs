@@ -43,6 +43,8 @@ pub struct Arguments<'a> {
     read: &'a mut dyn FnMut(usize, Kind) -> Answer,
     consumed: usize,
     numeric: Settings,
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) native: Option<&'a crate::extension::Call>,
 }
 
 impl<'a> Arguments<'a> {
@@ -52,6 +54,8 @@ impl<'a> Arguments<'a> {
             read,
             consumed: 0,
             numeric: Settings::default(),
+            #[cfg(not(target_family = "wasm"))]
+            native: None,
         }
     }
 
@@ -64,6 +68,19 @@ impl<'a> Arguments<'a> {
 
     pub fn numeric(&self) -> &Settings {
         &self.numeric
+    }
+
+    /// Borrow the next argument as a live callback target. A standalone
+    /// adapter has no interpreter and cannot supply such an argument.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn object(&mut self) -> Result<crate::extension::Object<'a>, RoutineError> {
+        self.consumed += 1;
+        if self.consumed > self.len {
+            return Err(RoutineError::Missing(self.consumed));
+        }
+        self.native
+            .ok_or(RoutineError::Failed)?
+            .object(self.consumed, self.numeric.clone())
     }
 
     /// Read one position, including an omission at the end of the list.

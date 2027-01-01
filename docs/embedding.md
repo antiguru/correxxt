@@ -267,6 +267,38 @@ unwinding panic leaves the old bytes in place. An unwinding panic raises
 Load only trusted libraries. They run in the interpreter's process.
 The WebAssembly build does not load native libraries.
 
+### Call Rexx from a Rust library
+
+Mark a parameter of a native routine or method with `#[rexx(object)]`
+to borrow that Rexx argument. For example, a library can accept a Rexx
+visitor with a `visit` method and pass it a byte string.
+
+```rust
+use correxxt_api::extension::Object;
+use correxxt_api::routine::{RoutineError, Scalar};
+
+#[correxxt_macros::routine(native)]
+fn apply(#[rexx(object)] visitor: Object<'_>, input: Scalar) -> Result<Scalar, RoutineError> {
+    visitor.send(c"VISIT", vec![Some(input)])?.ok_or(RoutineError::Failed)
+}
+# fn main() {
+#     let _ = <apply::Entry as correxxt_api::routine::Routine>::NAME;
+# }
+```
+
+Use `object.call(arguments)` for a Rexx `Routine` object. Both operations
+accept a vector of scalar arguments. A `None` omits one argument and
+`Some(Scalar::Nil)` passes `.nil`. Choose any `FromRexx` result type.
+An absent result gives `Ok(None)`. A Rexx condition stays pending for
+the caller and prevents a method's new state from being saved.
+
+The object belongs to the current invocation. It cannot be sent to another
+thread or stored for a later call. A callback runs synchronously and can
+re-enter Rexx. Avoid recursive updates of the same receiver. A Rust method
+works on a private copy and commits it only after the callback returns.
+Standalone calls through a package table have no interpreter and return
+`RoutineError::Failed` if asked to borrow an object.
+
 ## JavaScript
 
 The [JavaScript package](../js/README.md) lets Node or a browser call a Rexx routine
