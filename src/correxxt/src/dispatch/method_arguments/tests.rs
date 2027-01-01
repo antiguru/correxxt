@@ -233,3 +233,75 @@ fn a_number_past_the_addresses_is_the_largest_length() {
     let count = optional_non_negative_argument(interp, &args, 0);
     assert_eq!(count.ok(), Some(Some(expected)));
 }
+
+/// The guarded method fast path agrees with the full Number conversion,
+/// including above-18-digit tagged values that must still follow rounding.
+#[test]
+fn tagged_method_arguments_keep_the_whole_digit_rule() {
+    let mut interp = Interp::new();
+    for value in [
+        correxxt_core::SMALL_INT_MIN,
+        -1_000_000_000_000_000_000,
+        -999_999_999_999_999_999,
+        -1,
+        0,
+        1,
+        7,
+        50,
+        4096,
+        999_999_999_999_999_999,
+        1_000_000_000_000_000_000,
+        correxxt_core::SMALL_INT_MAX,
+    ] {
+        let handle = ObjRef::small_int(value).expect("a tagged integer");
+        let expected = correxxt_num::Number::from_i64(value).whole_value(WHOLE_DIGITS);
+        assert_eq!(
+            whole_number(&mut interp, handle).expect("conversion"),
+            expected,
+            "{value}"
+        );
+    }
+}
+
+thread_local! {
+    static WHOLE_NUMBER_CONVERSIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub(super) fn count_whole_number_conversion() {
+    WHOLE_NUMBER_CONVERSIONS.with(|count| count.set(count.get() + 1));
+}
+
+/// Admitted tags need no general Number conversion. The guard must still
+/// hand larger tags and text back to the general conversion path.
+#[test]
+fn admitted_tagged_method_arguments_skip_number_conversion() {
+    let mut interp = Interp::new();
+    let before = WHOLE_NUMBER_CONVERSIONS.with(std::cell::Cell::get);
+    for value in [
+        -999_999_999_999_999_999,
+        -1,
+        0,
+        1,
+        7,
+        4096,
+        999_999_999_999_999_999,
+    ] {
+        let handle = ObjRef::small_int(value).expect("tagged integer");
+        assert_eq!(
+            whole_number(&mut interp, handle).expect("conversion"),
+            Some(value)
+        );
+    }
+    assert_eq!(WHOLE_NUMBER_CONVERSIONS.with(std::cell::Cell::get), before);
+    let large = ObjRef::small_int(1_000_000_000_000_000_000).expect("tagged integer");
+    assert_eq!(whole_number(&mut interp, large).expect("conversion"), None);
+    let text = interp.text(b"7.0");
+    assert_eq!(
+        whole_number(&mut interp, text).expect("conversion"),
+        Some(7)
+    );
+    assert_eq!(
+        WHOLE_NUMBER_CONVERSIONS.with(std::cell::Cell::get),
+        before + 2
+    );
+}

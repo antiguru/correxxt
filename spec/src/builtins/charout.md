@@ -283,7 +283,8 @@ signal ends a write to the standard error in the same way, where ooRexx goes on
 waiting (Deviation 10): CHAROUT and LINEOUT to `STDERR`, the methods of
 `.ERROR`, and the trace lines and error reports that the interpreter writes
 there. A CHAROUT, LINEOUT, method of `.OUTPUT` or `.ERROR`, trace line or error
-report that still waits a slice of 10 to 20 ms after its write began lets the
+report that still waits a short time after its write began, how long is not
+specified, lets the
 other activities run while it waits, as in ooRexx (Deviation 16), and a `halt`
 of the activity's message, or one that native code asks for, then ends it as a
 signal does, where ooRexx goes on waiting (Deviation 10); a later write of the

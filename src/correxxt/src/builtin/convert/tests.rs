@@ -1061,3 +1061,80 @@ fn a_result_too_large_to_allocate_raises_the_oracles_error_5() {
     // pair that reads rather than writes.
     assert_eq!(answer(b"C2D", &[b"\xff", b"123456789012345678"]), b"255");
 }
+
+/// The inline pair path accepts exactly two hex digits, and every accepted
+/// byte matches the general grouped parser.
+#[test]
+fn x2c_pair_fast_path_is_exact() {
+    for high in 0..=u8::MAX {
+        for low in 0..=u8::MAX {
+            let pair = [high, low];
+            let answer = super::x2c_inline_pair(&pair);
+            let valid = high.is_ascii_hexdigit() && low.is_ascii_hexdigit();
+            assert_eq!(answer.is_some(), valid);
+            if let Some(answer) = answer {
+                let correxxt_core::Decoded::Text(bytes) = answer.decode() else {
+                    panic!("not inline");
+                };
+                assert_eq!(&*bytes, &super::x2c_bytes(&pair).unwrap()[..]);
+            }
+        }
+    }
+    for s in [
+        b"".as_slice(),
+        b"4",
+        b"414",
+        b"4 1424",
+        b"41 42",
+        b" 41",
+        b"41 ",
+    ] {
+        assert!(super::x2c_inline_pair(s).is_none());
+    }
+}
+
+/// Public builtin and String method retain the general grouping and error path.
+#[test]
+fn x2c_builtin_and_method_keep_group_and_error_rules() {
+    let source = include_bytes!("x2c_method.rex").to_vec();
+    let outcome = crate::run_program("/t/x2c_method.rex", source, crate::Invocation::none());
+    assert_eq!(outcome.exit_code, 0, "{:?}", outcome.stderr);
+    assert_eq!(
+        outcome.stdout,
+        concat!(
+            "[00] 00 00\n",
+            "[ff] FF FF\n",
+            "[fF] FF FF\n",
+            "[aB] AB AB\n",
+            "[4] 04 04\n",
+            "[4 1424] 041424 041424\n",
+            "[]  \n",
+            "[414] 0414 0414\n",
+            "[41 42] 4142 4142\n",
+            "[4G] 93.933 93.933\n",
+            "[G4] 93.933 93.933\n",
+            "[ 4] 93.931 93.931\n",
+            "[4 ] 93.931 93.931\n",
+            "[4 4] 93.976 93.976\n",
+            "[414 243] 93.976 93.976\n",
+        )
+        .as_bytes()
+    );
+    assert!(outcome.stderr.is_empty(), "{:?}", outcome.stderr);
+}
+
+/// The common decoder does not replace a retained result buffer with a
+/// newly allocated one-byte Vec.
+#[test]
+fn x2c_inline_pair_preserves_the_reusable_result_buffer() {
+    let mut interp = interp_at("9");
+    let input = interp.text(b"AB");
+    let scratch: Vec<u8> = Vec::with_capacity(4096);
+    let capacity = scratch.capacity();
+    interp.give_result_buffer(scratch);
+    let result = dispatch(&mut interp, b"X2C", &[Some(input)])
+        .expect("X2C")
+        .expect("valid hex");
+    assert_eq!(result, correxxt_core::ObjRef::inline_byte(0xab));
+    assert_eq!(interp.take_result_buffer().capacity(), capacity);
+}

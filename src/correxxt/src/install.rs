@@ -22,8 +22,8 @@ use crate::{
 use correxxt_classes::{ClassKind, InheritRefusal, MethodId};
 use correxxt_core::{ObjRef, SlotFrame};
 use correxxt_parse::{
-    Access, AttributeDirective, ClassDirective, ClassRef, CodeBody, ConstantDirective,
-    ConstantValue, Directive, DirectiveKind, GuardOption, MethodDirective, Program, Protection,
+    Access, AttributeDirective, ClassDirective, ClassRef, ConstantDirective, ConstantValue,
+    Directive, DirectiveKind, MethodDirective, Protection,
 };
 use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;
@@ -627,7 +627,7 @@ impl Interp {
     /// Waits on this Rust stack until no other activity runs `package`'s
     /// prologue; 98.905 where the wait would close a ring of waits
     /// (`r[conc.locks.deadlock]`).
-    fn await_prologue_pinned(&mut self, package: ProgramId) -> Result<(), Failure> {
+    pub(crate) fn await_prologue_pinned(&mut self, package: ProgramId) -> Result<(), Failure> {
         while let Some(runner) = self.prologue_runner_elsewhere(package) {
             if self.deadlocks(runner) {
                 return Err(Raised::deadlock().into());
@@ -1152,8 +1152,8 @@ impl Interp {
         // A restored package inherits no context: measured, its routine
         // calling one the caller defines raises 43.1.
         let parent = parent.filter(|_| source.is_traceable());
-        let parsed = match correxxt_parse::program_from(source) {
-            Ok(parsed) => Rc::new(parsed.into()),
+        let parsed = match crate::loaded::read(source, ReadAs::Program) {
+            Ok(parsed) => Rc::new(parsed),
             Err(rejected) => return Err(self.raise_parse_failure(&rejected, Some(name))),
         };
         self.package_from_program(name, parsed, parent, requires)
@@ -1988,37 +1988,10 @@ impl Interp {
         &mut self,
         object: ObjRef,
         name: &[u8],
-        parsed: Program,
+        parsed: LoadedProgram,
         parent: Option<ObjRef>,
     ) -> Result<(), Failure> {
-        let Program {
-            source,
-            main,
-            symbols,
-            features,
-            ..
-        } = parsed;
-        let program = Rc::new(LoadedProgram::from(Program {
-            source,
-            main: CodeBody::default(),
-            directives: vec![Directive {
-                kind: DirectiveKind::Method(Box::new(MethodDirective {
-                    name: name.into(),
-                    class_method: false,
-                    attribute: false,
-                    abstract_: false,
-                    access: Access::default(),
-                    protection: Protection::default(),
-                    guard: GuardOption::default(),
-                    external: None,
-                    delegate: None,
-                    body: Some(correxxt_parse::Body::new(main)),
-                })),
-                clause_span: 0..0,
-            }],
-            symbols,
-            features,
-        }));
+        let program = Rc::new(parsed);
         let program_id = self.load_program(program);
         self.compiled_method_names.insert(program_id, name.into());
         self.override_package_settings(program_id)?;
@@ -2134,32 +2107,10 @@ impl Interp {
         &mut self,
         object: ObjRef,
         name: &[u8],
-        parsed: Program,
+        parsed: LoadedProgram,
         parent: Option<ObjRef>,
     ) -> Result<(), Failure> {
-        let Program {
-            source,
-            main,
-            symbols,
-            features,
-            ..
-        } = parsed;
-        let routine_name = source.image_name().unwrap_or(name).into();
-        let program = Rc::new(LoadedProgram::from(Program {
-            source,
-            main: CodeBody::default(),
-            directives: vec![Directive {
-                kind: DirectiveKind::Routine(Box::new(correxxt_parse::RoutineDirective {
-                    name: routine_name,
-                    access: Access::default(),
-                    external: None,
-                    body: Some(correxxt_parse::Body::new(main)),
-                })),
-                clause_span: 0..0,
-            }],
-            symbols,
-            features,
-        }));
+        let program = Rc::new(parsed);
         let program_id = self.load_program(program);
         self.compiled_method_names.insert(program_id, name.into());
         self.override_package_settings(program_id)?;

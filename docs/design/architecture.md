@@ -170,11 +170,15 @@ table, not guessed.
   interpreter (a Deviation; ooRexx's is per process).
 * **Starting.** Each interpreter starts on a new thread, which takes what the thread that starts it
   has: its rights, its priority, the signals it blocks. The first two interpreters of a process
-  install the library, and every later one starts from a copy that the second leaves
-  (`src/correxxt/src/template.rs`). The copy changes threads, so it shares no `Rc` with any
-  interpreter, which a build with `--cfg sendable_refs` checks. Interpreters that start at once copy
-  it one after the other, under a lock. One whose hash seed is named, or that is simulated, neither
-  starts from the copy nor leaves one.
+  install the library, and later ones start from a copy that the second leaves
+  (`src/correxxt/src/template.rs`). Unbounded interpreters with canonical empty command arguments
+  keep a separate, lazily made copy after the complete .local graph has been built. It may contain
+  only pristine local standard streams, which own no descriptor and route through the new
+  interpreter's own buffers. Other argument shapes and bounded heaps preserve the original
+  pre-.local copy and mint order; no host argument bytes are retained. A copy changes threads, so
+  it shares no `Rc` with any interpreter, which a build with `--cfg sendable_refs` checks.
+  Interpreters read each copy one after another under its lock. One whose hash seed is named, or
+  that is simulated, neither starts from a copy nor leaves one.
 * **Activities are continuations**: a chain of activations with register frames, in an arena of
   their own. Switching between them is a pointer swap.
 * **The baton.** Exactly one thread touches an interpreter's state at a time: the baton holder. The
@@ -202,7 +206,11 @@ table, not guessed.
 
   Each such wait costs a thread for as long as it lasts, up to `Pool::strand_bound`. Beyond them, or
   where the pool gives no thread, the loop runs the others on its own stack, and an activity set
-  aside below it waits until its wait has ended.
+  aside below it waits until its wait has ended. An exception is a host's thread running
+  main under `RexxStart`: other activities must run on a worker to preserve native caller
+  affinity. The wait asks for a worker beyond the optional limit; if no worker can be
+  obtained it raises `SYNTAX 48.1`, leaving the activity ready for retry. After main has
+  returned, inability to finish the activity is reported with program return code 120.
 
   A wait that inverts that nesting is refused loudly until an external native library has loaded or
   an outside host runs the program; after that it goes on, as **Waits nothing can end** says

@@ -23,6 +23,7 @@ One `.rex` file per performance dimension, each sized to run roughly 0.5-2s unde
 | `fibcall.rex` | Recursive fib(22) by internal `CALL`, 30 times |
 | `fibfunc.rex` | Recursive fib(22) by internal function call, 30 times |
 | `sendloop.rex` | An empty `::METHOD` sent 5,000,000 times |
+| `exprtree.rex` | Short methods that send one another in turn: a lexer, a parser and an evaluator of small expressions, 4,000 expressions. Sized against this crate (0.6s) |
 | `extcall.rex` | `liborxfunction`'s `TestIntArg` called 3,000,000 times; needs the library's directory on `LD_LIBRARY_PATH` |
 | `dirread.rex` | Directory entry reads by message and by `[]`, and a `.local` entry read as an environment symbol: the store-backed read path, 200,000 passes. Sized against this crate (0.3s), not the oracle (0.05s) |
 | `hashnew.rex` | Hash-collection construction: a `.directory~new`, `.stringtable~new` and `.table~new` per pass, 50,000 passes, none kept. |

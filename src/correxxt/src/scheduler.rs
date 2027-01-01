@@ -635,8 +635,8 @@ pub(crate) struct Activities {
     /// Whether main's program has ended, so main waits for the others as an
     /// activity that has finished.
     main_finished: bool,
-    /// Whether the program's end found activities that nothing can wake any
-    /// more and refused their wait (Deviation 20).
+    /// Whether the program's end cannot make progress: nothing can wake
+    /// another activity (Deviation 20), or no thread can run it.
     ended_stuck: bool,
     /// The attached activities filed ([`Interp::file_attached`]).
     attached: usize,
@@ -4571,16 +4571,24 @@ impl Interp {
     }
 
     /// In the loop of `me`, whose running activity has `ended` or not, on a
-    /// wait whose Rust frames lie below that loop, with another activity
+    /// wait with Rust frames below that loop or on the host, with another activity
     /// ready or a call's callback held: has a pool thread run it and the
     /// others on a strand of its own
     /// ([`Interp::run_unowned`]), with this thread's set aside, to go on once
     /// `me` is picked, so that no frames of theirs come to lie above `me`'s.
     /// Answers as [`Interp::take_turn`], or `None`, with nothing changed,
     /// where the pool gives no thread or [`pool::Pool::strand_bound`] waits
-    /// are set aside.
-    fn start_strand(&mut self, me: ActivityId, ended: bool) -> Result<Option<bool>, Failure> {
-        if self.activities.waits_set_aside() >= self.pool.strand_bound() {
+    /// are set aside and the thread is optional.
+    fn start_strand(
+        &mut self,
+        me: ActivityId,
+        ended: bool,
+        required: bool,
+    ) -> Result<Option<bool>, Failure> {
+        // The host cannot run a started activity even if it has room on
+        // its stack: a classic handler would see the caller's TLS. The
+        // budget limits optional nested waits, not this required worker.
+        if !required && self.activities.waits_set_aside() >= self.pool.strand_bound() {
             return Ok(None);
         }
         let Some(worker) = self.pool.reserve_strand().ok().flatten() else {
@@ -4971,7 +4979,7 @@ impl Interp {
             };
             match woken {
                 Some(NOBODY) => {
-                    match self.start_strand(me, ended)? {
+                    match self.start_strand(me, ended, false)? {
                         Some(true) => return Ok(Waited::Woken),
                         Some(false) => ended = false,
                         None => {
@@ -5003,15 +5011,31 @@ impl Interp {
                     // the arm above has handed it a turn there.
                 }
                 Some(ready) if ready != me => {
-                    if buried {
+                    // Main's thread stays the host's even after its last
+                    // clause, while it waits for outstanding activities.
+                    let host = self.main_stays && me == MAIN;
+                    if buried || host {
                         // The strand runs the one picked here first.
                         self.activities.ready.push_front(ready);
                         self.activities.handoff = Some(ready);
-                        match self.start_strand(me, ended)? {
+                        match self.start_strand(me, ended, host)? {
                             Some(true) => return Ok(Waited::Woken),
                             Some(false) => {
                                 ended = false;
                                 continue;
+                            }
+                            None if host => {
+                                // Leave the picked activity ready for a retry. A yield
+                                // queued main too, which is already running here.
+                                self.activities.handoff = None;
+                                self.activities.ready.retain(|&id| id != me);
+                                if self.activities.main_finished {
+                                    // No caller can retry the wait. Do not spin in
+                                    // run_started_to_end or report a successful exit.
+                                    self.activities.ended_stuck = true;
+                                    return Err(Loud::no_worker_to_finish_activity().into());
+                                }
+                                return Err(pool::spawn_failed());
                             }
                             None => {
                                 self.activities.ready.pop_front();

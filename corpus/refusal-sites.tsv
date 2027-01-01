@@ -240,6 +240,7 @@ Raised	no_method	body+send	src/correxxt/src/error.rs	diverges	yes	97.1	.DN~new~z
 Raised	no_more_supplier_items	send	src/correxxt/src/error.rs	agrees	yes	93.937	.Supplier~new(.Array~new,.Array~new)~item
 Raised	no_result	body+ir+send	src/correxxt/src/error.rs	agrees	yes	91.999	.Array~of(2,1)~sortWith(a Comparator whose compare returns nothing)
 Raised	no_supplier	send	src/correxxt/src/error.rs	agrees	yes	98.994	.K~defineMethods(.H~new) over ::class H / ::method supplier; return 'x' -- trapped, saying the code; any non-Supplier answer reaches it, .nil and an object answering AVAILABLE among them
+Loud	no_worker_to_finish_activity	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	nomethod	send	src/correxxt/src/error.rs	agrees	yes	NOMETHOD	signal on nomethod over o~zzz
 Raised	nonnumeric	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	nostring	send	src/correxxt/src/error.rs	agrees	yes	NOSTRING	substr('abcdef', o)

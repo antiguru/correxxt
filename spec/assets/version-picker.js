@@ -1,4 +1,5 @@
-// Version picker for the published specification. The site holds one
+// Version picker for the published specification and the book of docs/, which
+// loads it from here (docs/theme/head.hbs). The site holds for each one
 // directory per version (`main/`, `v0.1.0/`, ...) beside a `versions.json`
 // listing them; this adds a picker to the menu bar that opens the same page in
 // another version. When `versions.json` is absent, as under `mdbook serve`,
@@ -28,7 +29,7 @@
       var select = document.createElement("select");
       select.className = "version-picker";
       select.style.margin = "0 0.5em";
-      select.setAttribute("aria-label", "Specification version");
+      select.setAttribute("aria-label", "Version");
       versions.forEach(function (v) {
         var option = document.createElement("option");
         option.value = v;

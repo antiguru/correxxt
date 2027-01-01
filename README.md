@@ -269,7 +269,9 @@ releases, and the known limits, supported platforms among them.
 
 ## Documentation
 
-- [User guide](docs/user-guide.md): installing and running correxxt.
+- [User guide](docs/user-guide.md): installing and running correxxt. The
+  [site](https://antiguru.github.io/correxxt/docs/) has it for each version,
+  with the pages for developers.
 - [Tutorial](https://antiguru.github.io/correxxt/tutorial/): Rexx in 27 short
   lessons, which run in the browser.
 - [Playground](https://antiguru.github.io/correxxt/playground/): any Rexx

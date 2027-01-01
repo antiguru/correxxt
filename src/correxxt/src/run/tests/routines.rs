@@ -235,23 +235,34 @@ fn a_routine_has_its_own_pool_and_a_called_label_shares_the_callers() {
     );
 }
 
-/// A call's argument list is written into the list its recycled activation
-/// was entered with where nothing else holds that one, and into a list of its
-/// own where something does or the lengths differ.
+/// An entered call's argument list is written into one an ended activation of
+/// as many arguments left, and into a list of its own where something still
+/// holds that one or none of its length is kept.
 #[test]
 fn an_argument_list_written_over_a_spare_one_leaves_a_held_one_alone() {
-    let interp = Interp::new();
+    let mut interp = Interp::new();
     let two = |a, b| [a, b].map(ObjRef::small_int);
-    let first = interp.shared_arguments(&two(1, 2));
-    let reused = interp.shared_arguments_over(Some(first), &two(3, 4));
-    assert_eq!(&*reused, &two(3, 4));
+    let first = interp.entry_arguments(&two(1, 2));
+    let place = Rc::as_ptr(&first);
+    interp.activity.spare_arguments.keep(first);
 
-    let held = Rc::clone(&reused);
-    let fresh = interp.shared_arguments_over(Some(reused), &two(5, 6));
-    assert_eq!((&*held, &*fresh), (&two(3, 4)[..], &two(5, 6)[..]));
-
-    let shorter = interp.shared_arguments_over(Some(fresh), &two(7, 8)[..1]);
+    let shorter = interp.entry_arguments(&two(7, 8)[..1]);
     assert_eq!(&*shorter, &two(7, 8)[..1]);
+
+    let reused = interp.entry_arguments(&two(3, 4));
+    assert_eq!(&*reused, &two(3, 4));
+    assert!(std::ptr::eq(Rc::as_ptr(&reused), place), "a list is reused");
+
+    interp.activity.spare_arguments.keep(Rc::clone(&reused));
+    let fresh = interp.entry_arguments(&two(5, 6));
+    assert_eq!((&*reused, &*fresh), (&two(3, 4)[..], &two(5, 6)[..]));
+
+    for length in [0, 1, 2, 3, 4, 5, 9] {
+        let values = vec![ObjRef::small_int(9); length];
+        let kept = interp.entry_arguments(&values);
+        interp.activity.spare_arguments.keep(kept);
+        assert_eq!(*interp.entry_arguments(&values), *values);
+    }
 }
 
 /// None of the five things an internal call inherits crosses into a

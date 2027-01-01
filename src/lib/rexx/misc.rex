@@ -236,7 +236,19 @@ finished:
 ::method positiveWholeNumber class
   self~!run('positiveWholeNumber', arg(1, 'A'))
 ::method requestClassType class
-  return self~!run('requestClassType', arg(1, 'A'))
+  /* The usual three present arguments need no Array copy or generic dispatch.
+     Keep the old helper for all omissions and excess arguments. */
+  /* Inherited methods retain their dynamic private-helper send. */
+  if .Validate \== self then return self~!run('requestClassType', arg(1, 'A'))
+  if arg() \== 3 then return self~!run('requestClassType', arg(1, 'A'))
+  if \arg(1, 'E') | \arg(2, 'E') | \arg(3, 'E') then
+    return self~!run('requestClassType', arg(1, 'A'))
+  /* Keep the conversion below in sync with the requestClassType branch of !run. */
+  use arg name, value, class
+  id = class~id
+  answer = value~request(id)
+  if \ ('' || answer~isA(class)) then raise syntax 93.978 array (name, id, value)
+  return answer
 ::method wholeNumber class
   self~!run('wholeNumber', arg(1, 'A'))
 ::method wholeNumberRange class

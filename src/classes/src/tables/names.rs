@@ -9,18 +9,21 @@ use std::sync::Arc;
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub(super) struct NameId(u32);
 
-#[derive(Clone)]
-struct Entry {
-    text: Arc<[u8]>,
-    holders: usize,
+/// Copies of the interpreter template share both directions of the lookup
+/// until a name enters or leaves one copy. Changing the number of methods
+/// with an existing name needs neither a copy nor a new spelling.
+#[derive(Default, Clone)]
+struct Spellings {
+    ids: NameMap<Arc<[u8]>, NameId>,
+    /// By the number of the name. A number in `free` has a stale spelling.
+    text: Vec<Arc<[u8]>>,
 }
 
 /// See the module.
 #[derive(Default, Clone)]
 pub(super) struct Names {
-    ids: NameMap<Arc<[u8]>, NameId>,
-    /// By the number of the name. A number in `free` has a stale entry.
-    entries: Vec<Entry>,
+    spellings: Arc<Spellings>,
+    holders: Vec<usize>,
     free: Vec<NameId>,
 }
 
@@ -28,7 +31,7 @@ impl Names {
     /// The number of `name`, which can be in any case, if a table holds it.
     #[inline]
     pub(super) fn get(&self, name: &[u8]) -> Option<NameId> {
-        self.ids.get(&*upper(name)).copied()
+        self.spellings.ids.get(&*upper(name)).copied()
     }
 
     /// The number of `name`, a new one where no table holds the name. The
@@ -36,52 +39,51 @@ impl Names {
     /// is in one before anything else is entered here.
     pub(super) fn enter(&mut self, name: &[u8]) -> NameId {
         let name = upper(name);
-        if let Some(&id) = self.ids.get(&*name) {
+        if let Some(&id) = self.spellings.ids.get(&*name) {
             return id;
         }
+        let spellings = Arc::make_mut(&mut self.spellings);
         let text: Arc<[u8]> = Arc::from(&*name);
-        let entry = Entry {
-            text: Arc::clone(&text),
-            holders: 0,
-        };
         let id = match self.free.pop() {
             Some(id) => {
-                self.entries[index(id)] = entry;
+                spellings.text[index(id)] = Arc::clone(&text);
                 id
             }
             None => {
-                let next = u32::try_from(self.entries.len()).expect("fewer than 2^32 names");
-                self.entries.push(entry);
+                let next = u32::try_from(self.holders.len()).expect("fewer than 2^32 names");
+                self.holders.push(0);
+                spellings.text.push(Arc::clone(&text));
                 NameId(next)
             }
         };
-        self.ids.insert(text, id);
+        spellings.ids.insert(text, id);
         id
     }
 
     /// Counts one more table entry that has the name.
     pub(super) fn hold(&mut self, id: NameId) {
-        self.entries[index(id)].holders += 1;
+        self.holders[index(id)] += 1;
     }
 
     /// Counts one table entry less, and forgets the name with the last one.
     pub(super) fn release(&mut self, id: NameId) {
-        let entry = &mut self.entries[index(id)];
-        entry.holders -= 1;
-        if entry.holders == 0 {
-            self.ids.remove(&entry.text);
+        let holders = &mut self.holders[index(id)];
+        *holders -= 1;
+        if *holders == 0 {
+            let spellings = Arc::make_mut(&mut self.spellings);
+            spellings.ids.remove(&spellings.text[index(id)]);
             self.free.push(id);
         }
     }
 
     /// The name in upper case.
     pub(super) fn text(&self, id: NameId) -> &[u8] {
-        &self.entries[index(id)].text
+        &self.spellings.text[index(id)]
     }
 
     /// How many table entries have the name.
     pub(super) fn holders(&self, id: NameId) -> usize {
-        self.entries[index(id)].holders
+        self.holders[index(id)]
     }
 }
 
@@ -102,6 +104,30 @@ fn upper(name: &[u8]) -> Cow<'_, [u8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copies_share_spellings_but_count_their_own_holders() {
+        let mut names = Names::default();
+        let id = names.enter(b"ONE");
+        names.hold(id);
+        let references = || Arc::strong_count(&names.spellings.text[index(id)]);
+        let before = references();
+        let mut copy = names.clone();
+        let same = copy.enter(b"one");
+        copy.hold(same);
+        assert_eq!(references(), before, "copy touched an individual spelling");
+        assert_eq!(names.holders(id), 1);
+        assert_eq!(copy.holders(id), 2);
+
+        copy.release(same);
+        copy.release(id);
+        assert_eq!(copy.get(b"ONE"), None);
+        assert_eq!(copy.enter(b"TWO"), id);
+        assert_eq!(copy.text(id), b"TWO");
+        assert_eq!(names.get(b"ONE"), Some(id));
+        assert_eq!(names.text(id), b"ONE");
+        assert_eq!(names.get(b"TWO"), None);
+    }
 
     #[test]
     fn a_name_has_one_number_in_any_case() {
@@ -133,6 +159,7 @@ mod tests {
         let second = names.enter(b"TWO");
         assert_eq!(second, first, "the number is given again");
         assert_eq!(names.text(second), b"TWO");
-        assert_eq!(names.entries.len(), 1);
+        assert_eq!(names.spellings.text.len(), 1);
+        assert_eq!(names.holders.len(), 1);
     }
 }

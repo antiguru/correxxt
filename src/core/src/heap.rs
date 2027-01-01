@@ -226,15 +226,31 @@ impl Heap {
     /// would share or what only one thread may use: an open stream, an address, or an
     /// extension's state.
     pub fn detached(&self) -> Option<Heap> {
+        self.detach_with_local(false)
+    }
+
+    /// The empty-argument, completed bootstrap graph contains three special
+    /// standard streams. They route through their own interpreter and own no
+    /// descriptor; only the exact pristine states may be copied with it.
+    pub fn detached_with_local_streams(&self) -> Option<Heap> {
+        self.detach_with_local(true)
+    }
+
+    fn detach_with_local(&self, local: bool) -> Option<Heap> {
         // Its other fields are checked above, in a build with `--cfg sendable_refs`.
         let mut copy = self.clone();
-        for slot in &mut copy.slots {
-            if let Slot::Live { object, .. } = slot
-                && !object.body.detach()
-            {
-                return None;
+        let mut held_bytes = 0;
+        for (source, slot) in self.slots.iter().zip(&mut copy.slots) {
+            if let (Slot::Live { object: source, .. }, Slot::Live { object, .. }) = (source, slot) {
+                if !object.body.detach(&source.body, local) {
+                    return None;
+                }
+                // Cloning may shrink a body's reserved capacity. Count the
+                // bytes held by the copy, not those held by the source.
+                held_bytes += object.body.held_bytes();
             }
         }
+        copy.held_bytes = held_bytes;
         Some(copy)
     }
 
@@ -1113,11 +1129,103 @@ mod detached_tests {
     }
 
     #[test]
+    fn detached_heaps_account_for_cloned_body_capacity() {
+        let mut slots = Vec::with_capacity(64);
+        slots.push(Some(ObjRef::NIL));
+        let mut heap = Heap::new();
+        let array = heap.alloc_immortal(BehaviourId::ARRAY, Body::array(slots));
+        for mut copy in [
+            heap.detached().unwrap(),
+            heap.detached_with_local_streams().unwrap(),
+        ] {
+            assert_eq!(copy.held_bytes, copy.get(array).unwrap().body.held_bytes());
+            copy.collect(&RootSet::new());
+        }
+    }
+
+    #[test]
     fn a_heap_with_an_address_is_not_detached() {
         let mut heap = Heap::new();
         let address = NativeState::Pointer(std::ptr::null_mut());
         heap.alloc(instance(ScopePools::new(), Some(address)));
         assert!(heap.detached().is_none());
+        assert!(heap.detached_with_local_streams().is_none());
+    }
+
+    fn ready_stdout() -> crate::StreamState {
+        let mut stream = crate::StreamState::new(b"STDOUT".to_vec(), Box::from(&b"STDOUT"[..]));
+        stream.local = true;
+        stream.status = crate::StreamStatus::Ready;
+        stream.standard = Some(crate::StandardStream::Out);
+        stream
+    }
+
+    #[test]
+    fn only_pristine_local_streams_are_detached_for_bootstrap() {
+        use crate::{StandardStream, StreamStatus};
+        fn state(heap: &Heap, reference: ObjRef) -> &crate::StreamState {
+            let Body::Instance { native, .. } = &heap.get(reference).unwrap().body else {
+                panic!("not an instance");
+            };
+            let Some(NativeState::Stream(stream)) = native.as_deref() else {
+                panic!("not a stream");
+            };
+            stream
+        }
+
+        let canonical = ready_stdout();
+        let cloned = canonical.clone();
+        // Ordinary COPY must still be an unopened, nonlocal stream.
+        assert!(!cloned.local);
+        assert_eq!(cloned.status, StreamStatus::Unknown);
+
+        let mut heap = Heap::new();
+        let reference = heap.alloc(instance(
+            ScopePools::new(),
+            Some(NativeState::Stream(Box::new(canonical))),
+        ));
+        assert!(heap.detached().is_none());
+        let mut copy = heap.detached_with_local_streams().unwrap();
+        let held = state(&copy, reference);
+        assert!(held.local);
+        assert_eq!(held.status, StreamStatus::Ready);
+        assert_eq!(held.standard, Some(StandardStream::Out));
+        assert_eq!(held.name, b"STDOUT");
+        assert!(held.open.is_none());
+        let Body::Instance { native, .. } = &mut copy.get_mut(reference).unwrap().body else {
+            panic!();
+        };
+        let Some(NativeState::Stream(stream)) = native.as_deref_mut() else {
+            panic!();
+        };
+        stream.local = false;
+        assert!(state(&heap, reference).local);
+        assert!(copy.detached_with_local_streams().is_none());
+
+        let changes: [fn(&mut crate::StreamState); 9] = [
+            |s| s.handle = Some(StandardStream::Out),
+            |s| s.descriptor = true,
+            |s| s.status = StreamStatus::Unknown,
+            |s| s.name = b"other".to_vec(),
+            |s| s.qualified = Box::from(&b"other"[..]),
+            |s| s.standard = None,
+            |s| s.mode.read_only = true,
+            |s| s.set_append_extent(23),
+            |s| {
+                let file = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
+                s.open = Some(crate::OpenFile::new(file, 0, false, false));
+            },
+        ];
+        for change in changes {
+            let mut bad = ready_stdout();
+            change(&mut bad);
+            let mut heap = Heap::new();
+            heap.alloc(instance(
+                ScopePools::new(),
+                Some(NativeState::Stream(Box::new(bad))),
+            ));
+            assert!(heap.detached_with_local_streams().is_none());
+        }
     }
 }
 

@@ -979,10 +979,7 @@ impl Interp {
         }
 
         let callee_id = self.next_activation_id();
-        let mut spare = self.spare_activation();
-        // The list the last activation in that box was entered with, which this
-        // call's arguments are written into where nothing else holds it.
-        let spare_arguments = spare.as_mut().and_then(|spare| spare.call_arguments.take());
+        let spare = self.spare_activation();
         match entered {
             Entered::Label(target) => {
                 // **D9r's default: a shared pool.** The callee reuses the
@@ -1091,7 +1088,7 @@ impl Interp {
         let saved_base = std::mem::replace(&mut self.activity.activation_indent, callee_indent);
         let saved_line = self.activity.replace_clause_line_override(None);
         let inherited = entered_receiver(entered, self.activity.call_context.receiver);
-        let arguments = self.shared_arguments_over(spare_arguments, &arguments[from..]);
+        let arguments = self.entry_arguments(&arguments[from..]);
         let name = self.activity.invocation_name(name);
         let saved_context = std::mem::replace(
             &mut self.activity.call_context,

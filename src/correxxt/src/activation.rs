@@ -1869,7 +1869,10 @@ impl Interp {
 
     /// Keeps an ended activation's box for the next [`Interp::
     /// push_activation`], instead of returning it to the allocator.
-    pub(crate) fn recycle_activation(&mut self, ended: Box<Activation>) {
+    pub(crate) fn recycle_activation(&mut self, mut ended: Box<Activation>) {
+        if let Some(arguments) = ended.call_arguments.take() {
+            self.activity.spare_arguments.keep(arguments);
+        }
         if self.activity.spare_activations.len() < SPARE_ACTIVATIONS {
             self.activity.spare_activations.push(ended);
         }

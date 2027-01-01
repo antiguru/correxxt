@@ -905,7 +905,7 @@ rule](r:util.sysfilecopy.apart)). So do [SysWait](r:util.syswait.waiting),
 [SysGetKey waiting for a key](r:util.sysgetkey.terminal) and [SysFileCopy from or to a
 named pipe](r:util.sysfilecopy.waiting), and SAY, CHAROUT, LINEOUT and the methods of
 `.OUTPUT` and `.ERROR` that wait for room in the program's own standard output
-or standard error once they have waited 10 to 20 ms ([the SAY
+or standard error once they have waited for a short time ([the SAY
 rule](r:instr.say.halt), [the CHAROUT rule](r:bif.charout.std.halt)), and so do a
 trace line and an error report. A test shows this,
 since the wait needs a writer or a reader outside the program.

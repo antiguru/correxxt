@@ -18,11 +18,16 @@ overlap: procedure
   do until .local~fpstate = 'started'
     call SysSleep 0.01
   end
+  .opener~new~start('go')
   p = .loader~new~go(how, name)
   say how .local~fpstate
-  .local~fpgo = 1
-  say how (p == other~result) .local~fpstate
+  say how (p == other~result)
   return
+
+::class opener
+::method go
+  call SysSleep 0.5
+  .local~fpgo = 1
 
 ::class loader
 ::method go

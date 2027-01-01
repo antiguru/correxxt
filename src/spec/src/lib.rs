@@ -2,8 +2,10 @@
 //!
 //! The checker test and the mdBook preprocessor both read pages through this
 //! crate; it records what pages contain and leaves resolving links and running
-//! examples to its consumers.
+//! examples to its consumers. The preprocessor of the book of `docs/` rewrites
+//! links with it too.
 
+mod docs;
 mod front_matter;
 mod load;
 mod mention;
@@ -12,6 +14,7 @@ mod render;
 
 use std::path::PathBuf;
 
+pub use docs::{DocLink, doc_links, render_doc};
 pub use front_matter::{FrontMatter, Kind};
 pub use load::{load, prefix_for};
 pub use mention::{
