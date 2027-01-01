@@ -268,6 +268,8 @@ Ruled by the owner on 2026-12-03 (#1164). [Compatibility between releases](../co
   build with older toolchains.
 * `unsafe` and macros beyond small mechanical code need the owner's approval
   (`docs/developing.md`).
+  The [January 1 approval](https://github.com/antiguru/correxxt/issues/227#issuecomment-8284001871)
+  covers the optional `correxxt-macros` attribute for session routine registration.
 
 ## Native conversions and system libraries
 
