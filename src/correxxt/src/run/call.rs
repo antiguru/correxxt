@@ -876,7 +876,7 @@ impl Interp {
             if self.exits.is_some()
                 && let Some(handled) = self.scripting_exit(name, call_type, &arguments[from..])?
             {
-                return Ok(Begun::Done(Ended::Returned(handled)));
+                return Ok(library_begun(handled));
             }
             return Err(Raised::routine_not_found(name).into());
         }

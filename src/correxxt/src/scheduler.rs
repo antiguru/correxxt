@@ -220,6 +220,8 @@ pub(crate) enum ParkReason {
     /// A semaphore's wait, until a post or release hands it over or a timed
     /// wait's end.
     Semaphore(crate::semaphores::SemaphoreWait),
+    #[cfg(target_family = "wasm")]
+    Host,
     /// A native call prepared on the baton, until its completion is drained.
     Native,
     /// A blocking operation run off the baton, until it has ended.
@@ -244,6 +246,8 @@ impl ParkReason {
             ParkReason::Sleep { .. } => "a sleep's end",
             ParkReason::Timer { .. } => "a timer's end",
             ParkReason::Semaphore(_) => "a semaphore",
+            #[cfg(target_family = "wasm")]
+            ParkReason::Host => "a host function result",
             ParkReason::Native => "a native call's return",
             ParkReason::Block => "a command's end",
             #[cfg(any(unix, windows))]
@@ -547,6 +551,8 @@ pub(crate) struct Activities {
     free: Vec<u32>,
     /// Woken and spawned activities, in arrival order.
     pub(crate) ready: VecDeque<ActivityId>,
+    #[cfg(target_family = "wasm")]
+    pub(crate) host: crate::session::asynchronous::Waits,
     /// Sleeping activities, earliest deadline first, then in the order they
     /// parked.
     sleepers: BinaryHeap<Reverse<(Instant, u64, ActivityId)>>,
@@ -990,6 +996,8 @@ impl Activities {
             idle: vec![None],
             free: Vec::new(),
             ready: VecDeque::new(),
+            #[cfg(target_family = "wasm")]
+            host: Default::default(),
             sleepers: BinaryHeap::new(),
             next_sleeper: 0,
             timers: FxHashMap::default(),
@@ -1578,6 +1586,8 @@ impl Scheduler for Interp {
                     });
                 }
             }
+            #[cfg(target_family = "wasm")]
+            ParkReason::Host => {}
             ParkReason::Native => {}
             ParkReason::Block => {
                 self.activity.parked_block = self.activity.blocked.innermost_token()
@@ -2538,6 +2548,8 @@ impl Interp {
             .chain(table.queue_waiters.iter().copied())
             .chain(table.input_waiters.iter().copied())
             .chain(table.service_waiters.iter().map(|&(waiter, _)| waiter));
+        #[cfg(target_family = "wasm")]
+        let waiters = waiters.chain(table.host.waiters());
         for activity in sleepers.chain(waiters).chain(table.guards.waiters()) {
             if let Some(mark) = parked.get_mut(activity.index()) {
                 *mark = true;
@@ -2803,6 +2815,8 @@ impl Interp {
         let running = self.activities.running;
         #[cfg(test)]
         self.note_cancelled_wait();
+        #[cfg(target_family = "wasm")]
+        self.activities.host.cancel(running);
         self.activity.when_parked = false;
         #[cfg(windows)]
         {
@@ -5383,6 +5397,13 @@ impl Interp {
                     .into_iter()
                     .chain(self.activities.room_by)
                     .min();
+                // No activity is ready. Wait for a host answer or the next
+                // Rexx timer, whichever comes first.
+                #[cfg(target_family = "wasm")]
+                if self.activities.host.pending() {
+                    self.poll_host(sleeper.map(|due| due.saturating_duration_since(self.now())));
+                    continue;
+                }
                 // While an attached thread's callback runs, a later callback
                 // may end a wait, so a loop with nothing else to run or wait
                 // for idles for posts instead of refusing the wait
@@ -5897,6 +5918,13 @@ impl Interp {
     /// the activity still pinned takes a pinned yield. A call's callback that
     /// is held ends the slice too.
     pub(crate) fn serve_requests(&mut self, yields: bool) -> Result<(), Failure> {
+        // A continuously runnable activity must still let the event loop
+        // settle promises on the Wasm thread.
+        #[cfg(target_family = "wasm")]
+        if self.host_turn_due() {
+            self.poll_host(Some(std::time::Duration::ZERO));
+            self.timer.requests().set(SLICE);
+        }
         if !self.activity.guard_waits.is_empty() {
             self.serve_guard_wait(yields)?;
         }

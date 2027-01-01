@@ -265,6 +265,8 @@ mod counter {
                     crate::semaphores::SemaphoreKey::Object(_) => ParkKind::SemaphoreWait,
                     crate::semaphores::SemaphoreKey::Handle(_) => ParkKind::SysSemWait,
                 },
+                #[cfg(target_family = "wasm")]
+                crate::scheduler::ParkReason::Host => ParkKind::NativeCall,
                 crate::scheduler::ParkReason::Native => ParkKind::NativeCall,
                 crate::scheduler::ParkReason::Block => ParkKind::Command,
             }

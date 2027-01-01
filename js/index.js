@@ -1,3 +1,4 @@
+import { completions } from "./promises.js";
 import { Wasi } from "./wasi.js";
 import { objectTable } from "./objects.js";
 import source from "./classes.js";
@@ -65,7 +66,6 @@ export async function loadCorrexxt({
   const callbacks = new Map();
   let next = 1;
   let reply = null;
-  let cancel;
   const failed = Uint8Array.of(3);
 
   function encodeResult(value) {
@@ -77,28 +77,27 @@ export async function loadCorrexxt({
     return result;
   }
 
-  function cancelPending() {
-    if (!cancel) return false;
-    cancel(failed);
-    cancel = undefined;
-    return true;
-  }
+  const queue = completions(failed);
 
   const device = {
     read() {
       const chunk = reply;
       reply = null;
-      if (!(chunk instanceof Promise)) return chunk;
-      // Cancel this read only. A late completion has no access to the
-      // next request's reply slot.
-      const cancelled = new Promise(resolve => { cancel = resolve; });
-      return Promise.race([chunk, cancelled]).finally(() => { cancel = undefined; });
+      return chunk;
     },
     write(request) {
       reply = failed;
       try {
         const view = new DataView(request.buffer, request.byteOffset, request.length);
-        const callback = callbacks.get(view.getUint32(0, true));
+        const id = view.getUint32(0, true);
+        if (id === 0) {
+          if (!asynchronous || request.length !== 9) return;
+          const value = view.getUint32(5, true);
+          if (request[4] === 1) reply = queue.wait(value);
+          if (request[4] === 2) queue.discard(value);
+          return;
+        }
+        const callback = callbacks.get(id);
         if (!callback) return;
         const args = [];
         for (let i = 4; i < request.length;) {
@@ -117,7 +116,7 @@ export async function loadCorrexxt({
         if (value instanceof Promise) {
           // Observe rejections immediately, even for a synchronous caller.
           const pending = value.then(encodeResult).catch(() => failed);
-          if (asynchronous) reply = pending;
+          if (asynchronous) reply = queue.start(pending);
         } else {
           reply = encodeResult(value);
         }
@@ -342,7 +341,7 @@ export async function loadCorrexxt({
   register("jsMembers", objects.describe);
   register("jsInvoke", objects.invoke);
   return {
-    register, cancelPending,
+    register, cancelPending: queue.cancelPending,
     expose(name, target, members) {
       if (!wasm) throw new Error("closed Rexx session");
       return objects.expose(name, target, members);

@@ -10,6 +10,9 @@
 //! # Ok::<(), correxxt::session::Error>(())
 //! ```
 
+#[cfg(target_family = "wasm")]
+pub mod asynchronous;
+
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -338,7 +341,8 @@ impl Session {
     /// Register a fallback for an unresolved routine. A later registration
     /// under the same name replaces it.
     pub fn register(&mut self, name: &[u8], function: Box<HostFunction>) {
-        self.interp.register_host_function(name, function);
+        self.interp
+            .register_host_function(name, crate::exits::Registered::Sync(function.into()));
     }
 }
 

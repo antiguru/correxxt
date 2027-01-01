@@ -8,5 +8,5 @@ mkdir -p "$out"
 cargo build --locked -p correxxt-browser --lib --profile wasm --target wasm32-wasip1
 cp "$target/wasm32-wasip1/wasm/correxxt_session.wasm" "$out/"
 node js/classes.mjs > "$out/classes.js"
-cp js/objects.js js/index.js js/index.d.ts js/package.json js/README.md tutorial/page/wasi.js LICENSE-* "$out/"
+cp js/objects.js js/promises.js js/index.js js/index.d.ts js/package.json js/README.md tutorial/page/wasi.js LICENSE-* "$out/"
 python3 scripts/third_party_notices.py --target wasm32-wasip1 --out "$out/THIRD-PARTY-NOTICES.txt"

@@ -16,13 +16,21 @@ use crate::activation::{CallType, Entry, TraceEntry};
 use crate::capi::Registry;
 use crate::command::{CommandOutcome, ReturnStatus, Supplied, whole_value};
 use crate::error::Raised;
+use crate::run::Started;
 use crate::session::{HostFunction, Scalar};
 use crate::{Failure, Interp};
 use std::sync::Arc;
 
+#[derive(Clone)]
+pub(crate) enum Registered {
+    Sync(Arc<HostFunction>),
+    #[cfg(target_family = "wasm")]
+    Async(u32),
+}
+
 /// The exits one interpreter has installed, by function code.
 pub(crate) struct Exits {
-    functions: rustc_hash::FxHashMap<Vec<u8>, Arc<HostFunction>>,
+    functions: rustc_hash::FxHashMap<Vec<u8>, Registered>,
     handlers: [Option<ExitHandler>; exit_code::COUNT],
     /// The interpreter is an embedding instance, whose own root program runs no
     /// initialization or termination exit: only the programs it is asked to call do.
@@ -186,7 +194,7 @@ impl Interp {
         Ok(None)
     }
 
-    pub(crate) fn register_host_function(&mut self, name: &[u8], function: Box<HostFunction>) {
+    pub(crate) fn register_host_function(&mut self, name: &[u8], function: Registered) {
         let exits = self.exits.get_or_insert_with(|| {
             Box::new(Exits {
                 handlers: [None; exit_code::COUNT],
@@ -194,17 +202,16 @@ impl Interp {
                 functions: Default::default(),
             })
         });
-        exits
-            .functions
-            .insert(name.to_ascii_uppercase(), Arc::from(function));
+        exits.functions.insert(name.to_ascii_uppercase(), function);
     }
 
     fn call_host_function(
         &mut self,
         name: &[u8],
-        function: &HostFunction,
+        subroutine: bool,
+        function: Registered,
         arguments: &[Option<ObjRef>],
-    ) -> Result<Option<ObjRef>, Failure> {
+    ) -> Result<Started<Option<ObjRef>>, Failure> {
         let mut values = Vec::with_capacity(arguments.len());
         for item in arguments {
             values.push(match item {
@@ -216,11 +223,27 @@ impl Interp {
                 _ => return Err(Raised::routine_failed(name).into()),
             });
         }
-        let value = function(&values).map_err(|_| Raised::routine_failed(name))?;
-        Ok(value.map(|value| match value {
+        let value = match function {
+            Registered::Sync(function) => {
+                function(&values).map_err(|_| Raised::routine_failed(name))?
+            }
+            #[cfg(target_family = "wasm")]
+            Registered::Async(id) => return self.start_host(name, subroutine, id, &values),
+        };
+        self.host_answer(name, subroutine, value).map(Started::Ran)
+    }
+
+    pub(crate) fn host_answer(
+        &mut self,
+        name: &[u8],
+        subroutine: bool,
+        value: Option<Scalar>,
+    ) -> Result<Option<ObjRef>, Failure> {
+        let object = value.map(|value| match value {
             Scalar::Nil => ObjRef::NIL,
             Scalar::Bytes(bytes) => self.text(&bytes),
-        }))
+        });
+        function_answer(name, subroutine, 0, object)
     }
 
     /// The scripting function exit, the last step before 43.1.
@@ -229,7 +252,7 @@ impl Interp {
         name: &[u8],
         call_type: CallType,
         arguments: &[Option<ObjRef>],
-    ) -> Result<Option<Option<ObjRef>>, Failure> {
+    ) -> Result<Option<Started<Option<ObjRef>>>, Failure> {
         let subroutine = call_type != CallType::Function;
         if let Some(function) = self
             .exits
@@ -238,8 +261,9 @@ impl Interp {
             .and_then(|exits| exits.functions.get(&name.to_ascii_uppercase()))
             .cloned()
         {
-            let value = self.call_host_function(name, &*function, arguments)?;
-            return function_answer(name, subroutine, 0, value).map(Some);
+            return self
+                .call_host_function(name, subroutine, function, arguments)
+                .map(Some);
         }
         let request = ExitRequest::ObjectFunction {
             scripting: true,
@@ -248,7 +272,9 @@ impl Interp {
             arguments: arguments.to_vec(),
         };
         match self.exit_call(request)? {
-            Some(reply) => function_answer(name, subroutine, reply.flags, reply.object).map(Some),
+            Some(reply) => function_answer(name, subroutine, reply.flags, reply.object)
+                .map(Started::Ran)
+                .map(Some),
             None => Ok(None),
         }
     }
