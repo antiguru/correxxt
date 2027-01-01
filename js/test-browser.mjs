@@ -186,4 +186,10 @@ await session.runRexx(`
 if (heading.textContent !== "Hello") throw new Error("missing DOM write");
 revoke();
 heading.remove();
+const rows = await session.toRexx([{ heading: "sample" }]);
+await session.runRexx('use arg rows; rows[1]["heading"] = "edited"', rows);
+if ((await rows.toJs({ deep: true }))[0].heading !== "edited") {
+  throw new Error("missing record update");
+}
+rows.destroy();
 await session.destroy();
