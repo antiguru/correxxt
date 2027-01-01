@@ -1129,6 +1129,33 @@ mod detached_tests {
     }
 
     #[test]
+    fn a_detached_hash_keeps_its_header_in_the_slot_and_owns_its_buffers() {
+        use crate::{HashEntry, HashTable, SLOT_EMPTY};
+        let mut heap = Heap::new();
+        let table = HashTable {
+            entries: vec![HashEntry::HOLE; 4].into_boxed_slice(),
+            slots: vec![SLOT_EMPTY; 8].into_boxed_slice(),
+            live: 0,
+            used: 0,
+        };
+        let bytes = table.held_bytes();
+        let store = heap.alloc(Body::Hash(table));
+        let mut copy = heap.detached().unwrap();
+        assert_eq!(copy.held_bytes, bytes);
+        let Body::Hash(original) = &heap.get(store).unwrap().body else {
+            panic!("missing hash store");
+        };
+        let Body::Hash(held) = &mut copy.get_mut(store).unwrap().body else {
+            panic!("missing copied hash store");
+        };
+        assert_eq!(size_of_val(held), size_of::<HashTable>());
+        held.entries[0].index = Some(ObjRef::NIL);
+        held.slots[0] = 1;
+        assert_eq!(original.entries[0], HashEntry::HOLE);
+        assert_eq!(original.slots[0], SLOT_EMPTY);
+    }
+
+    #[test]
     fn detached_heaps_account_for_cloned_body_capacity() {
         let mut slots = Vec::with_capacity(64);
         slots.push(Some(ObjRef::NIL));
