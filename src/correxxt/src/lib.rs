@@ -234,6 +234,9 @@ mod eval;
 // `resolve_call` answered `Resolved::Builtin` for.
 pub(crate) mod builtin;
 
+// Byte packing shared by String, compiled images and PEM.
+mod base64;
+
 // The instruction loop: `Flow`, and `step` and its two
 // callers, together with the borrow discipline `run_activation` is written
 // down to prove.

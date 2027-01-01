@@ -1667,9 +1667,9 @@ fn native_string_encode_base64(
     {
         let source = interp.to_text(receiver);
         answer
-            .try_reserve_exact(convert::encoded_base64_length(source.len()))
+            .try_reserve_exact(crate::base64::encoded_base64_length(source.len()))
             .map_err(|_| Failure::from(Raised::system_resources()))?;
-        convert::encode_base64_into(&source, &mut answer);
+        crate::base64::encode_base64_into(&source, &mut answer);
     }
     Ok(Some(interp.text_built(answer)))
 }
@@ -1686,10 +1686,10 @@ fn native_string_decode_base64(
         let source = interp.to_text(receiver);
         if source.len().is_multiple_of(4) {
             answer
-                .try_reserve_exact(convert::decoded_base64_room(source.len()))
+                .try_reserve_exact(crate::base64::decoded_base64_room(source.len()))
                 .map_err(|_| Failure::from(Raised::system_resources()))?;
         }
-        if convert::decode_base64_into(&source, &mut answer).is_none() {
+        if crate::base64::decode_base64_into(&source, &mut answer).is_none() {
             return Err(Raised::invalid_base64().into());
         }
     }
