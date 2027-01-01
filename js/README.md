@@ -99,7 +99,7 @@ rx.runRexx(`
   c = .js~object("counter")
   say c~call("increment")
   say c~get("count")
-  ::requires "JS.CLS"
+  ::requires "/JS.CLS"
 `);
 revoke();
 ```
@@ -122,7 +122,7 @@ listener = .js~callback(.handler~new, "clicked", 0)
 button~call("addEventListener", "click", listener)
 return listener
 
-::requires "JS.CLS"
+::requires "/JS.CLS"
 ::class handler
 ::method clicked
   say "Clicked"
@@ -159,7 +159,8 @@ try {
 
 Await program execution, routine creation and calls, message sends, `toJs()` and session
 shutdown. Registration, exposure and destruction of individual object handles stay
-synchronous. Registered functions and exposed methods may return Promises. A rejection
+synchronous. Handle destruction during a pending operation invalidates the proxy
+immediately and defers its interpreter release until that operation returns. Registered functions and exposed methods may return Promises or thenables. A rejection
 raises SYNTAX 40.1. Returning a Promise to a synchronous session also fails the call.
 
 A pending host operation suspends the entire instance. Use a second session for independent
@@ -168,3 +169,8 @@ true if it ended a pending host read with a failed routine. A late reply is igno
 Cancel the underlying operation in the host if needed. This does not interrupt CPU-bound
 Rexx code. Async sleeps yield to the event loop. Event listeners return Promises in this
 mode, so arrange for the host to observe failures.
+
+The bridge package is installed at `/JS.CLS`; use the absolute path after changing the
+working directory. A host can explicitly supply that path in the `files` option to
+replace the package. The bridge routine names `jsBind`, `jsUnbind`, `jsReference`, `jsInvoke` are
+reserved (case-insensitively) and cannot be replaced by `register`.
