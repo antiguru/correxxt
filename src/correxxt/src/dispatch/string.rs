@@ -1457,6 +1457,9 @@ fn native_string_x2c(
 ) -> Result<Option<ObjRef>, Failure> {
     let rendered = interp.render(receiver);
     let bytes = rendered.text(interp);
+    if let Some(inline) = crate::builtin::convert::x2c_inline_pair(bytes) {
+        return Ok(Some(inline));
+    }
     let out = crate::builtin::convert::x2c_bytes(bytes)?;
     Ok(Some(interp.text_built(out)))
 }
@@ -2654,6 +2657,25 @@ pub(super) static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
 #[cfg(test)]
 mod tests {
     use super::{BINARY_OPERATORS, NATIVE_METHODS};
+
+    /// An actual native String~x2c send must leave the result scratch
+    /// allocation alone when two hex digits fit in an inline byte.
+    #[test]
+    fn string_x2c_inline_pair_preserves_the_reusable_result_buffer() {
+        let mut interp = crate::Interp::new();
+        interp.bootstrap_library().expect("bootstrap");
+        let receiver = interp.text(b"AB");
+        let scratch = Vec::with_capacity(4096);
+        let capacity = scratch.capacity();
+        interp.give_result_buffer(scratch);
+        let caller = interp.caller();
+        let result = interp
+            .send_message(receiver, b"X2C", None, &[], caller)
+            .expect("String~x2c")
+            .expect("valid hex");
+        assert_eq!(result, correxxt_core::ObjRef::inline_byte(0xab));
+        assert_eq!(interp.take_result_buffer().capacity(), capacity);
+    }
 
     /// **The operator rows' names are the parser's own spellings**, so the
     /// table cannot name an operator the language does not have, and a

@@ -253,8 +253,23 @@ pub(crate) fn x2c(
     args: Args<'_>,
 ) -> Result<ObjRef, Failure> {
     let string = required_render(interp, args, 1);
-    let packed = x2c_bytes(string.text(interp))?;
+    let bytes = string.text(interp);
+    if let Some(inline) = x2c_inline_pair(bytes) {
+        return Ok(inline);
+    }
+    let packed = x2c_bytes(bytes)?;
     Ok(interp.text_built(packed))
+}
+
+/// The two-digit case used in percent decoding; invalid or grouped input follows
+/// x2c_bytes, preserving its exact fault order and diagnostics.
+pub(crate) fn x2c_inline_pair(string: &[u8]) -> Option<ObjRef> {
+    let [high, low] = *string else {
+        return None;
+    };
+    let high = hex_value(high)?;
+    let low = hex_value(low)?;
+    Some(ObjRef::inline_byte((high << 4) | low))
 }
 
 /// `X2C`'s answer for the string `string` (`bif.x2c.*`), shared with `String~x2c`.
