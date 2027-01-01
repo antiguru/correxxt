@@ -753,3 +753,15 @@ fn each_checked_directive_belongs_to_its_own_class() {
     .collect();
     assert_eq!(charged, named, "the classes with checked methods");
 }
+
+#[test]
+fn copies_share_the_spelling_but_resolve_the_class_independently() {
+    let checks =
+        super::LibraryChecks::new(crate::ProgramId::nth(0), &library(), crate::ObjRef::NIL);
+    let mut copy = checks.clone();
+    let original = &checks.classes[0];
+    let class = &mut copy.classes[0];
+    assert!(std::ptr::eq(&*original.name, &*class.name));
+    class.object = Some(crate::ObjRef::heap(1, 0));
+    assert!(original.object.is_none());
+}
