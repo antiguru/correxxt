@@ -378,6 +378,66 @@ mod tests {
     }
 
     #[test]
+    fn scripting_exit_checks_scalars_case_and_function_results() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let mut rx = Session::new().unwrap();
+        let count = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&count);
+        rx.register(
+            b"MiXeD",
+            Box::new(move |args| {
+                seen.fetch_add(1, Ordering::Relaxed);
+                Ok(args.first().cloned().flatten())
+            }),
+        );
+        let result = rx.run(b"return 'mixed'('001')", &[]).unwrap();
+        assert!(matches!(result, Some(Value::Bytes(s)) if s == b"001"));
+        assert_eq!(count.load(Ordering::Relaxed), 1);
+        let error = rx.run(b"return mixed(.array~new)", &[]).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                Error::Condition {
+                    major: 40,
+                    minor: 1,
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+        assert_eq!(count.load(Ordering::Relaxed), 1);
+        for name in [b"a.b", b"a!b", b"a?b"] {
+            rx.register(
+                name,
+                Box::new(|_| Ok(Some(Scalar::Bytes(b"punctuation".to_vec())))),
+            );
+            let mut source = b"return ".to_vec();
+            source.extend_from_slice(name);
+            source.extend_from_slice(b"()");
+            let result = rx.run(&source, &[]).unwrap();
+            assert!(matches!(result, Some(Value::Bytes(s)) if s == b"punctuation"));
+        }
+        rx.register(b"HOSTVOID", Box::new(|_| Ok(None)));
+        let result = rx.run(b"call hostvoid; return 'called'", &[]).unwrap();
+        assert!(matches!(result, Some(Value::Bytes(s)) if s == b"called"));
+        let error = rx.run(b"return hostvoid()", &[]).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                Error::Condition {
+                    major: 44,
+                    minor: 1,
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+        let result = rx.run(b"return 'next'", &[]).unwrap();
+        assert!(matches!(result, Some(Value::Bytes(s)) if s == b"next"));
+    }
+
+    #[test]
     fn retain_across_calls() {
         let mut rx = Session::new().unwrap();
         let Some(Value::Object(array)) = rx.run(b"return .array~of('001')", &[]).unwrap() else {

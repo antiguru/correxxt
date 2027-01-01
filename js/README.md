@@ -2,7 +2,9 @@
 
 The ES module loads a WebAssembly interpreter. Each call to `loadCorrexxt` creates a session
 with its own objects and files. Calls on that session are synchronous. Use a worker for long
-programs or when you need to stop a program from outside.
+programs or when you need to stop a program from outside. Sleeps block in Node and in a worker
+that supports SharedArrayBuffer and Atomics.wait. On a browser main thread, or where shared
+memory is unavailable, synchronous sleeps busy-wait instead.
 
 ```js
 import { loadCorrexxt } from "correxxt";
@@ -14,7 +16,10 @@ try {
   square.destroy();
 
   const names = rx.runRexx("return .array~of('Ada', 'Grace')");
-  names.append("Mary");
+  if (names == null || typeof names === "string" || names instanceof Uint8Array) {
+    throw new TypeError("expected a Rexx object");
+  }
+  names.send("APPEND", "Mary");
   console.log(names.send("AT", 3)); // "Mary"
   console.log(names.toJs()); // ["Ada", "Grace", "Mary"]
   names.destroy();
@@ -36,9 +41,10 @@ In Node, import the installed package. A bundler that moves the Wasm file can pa
   `loadCorrexxt({ files: { "/hello.rex": "say 'Hello'" } })`. The session has an in-memory
   file system. It cannot load native libraries or start host processes.
 - `object.send(name, ...args)` sends a message. JavaScript also turns `object.at(1)` into
-  `object.send("AT", 1)`. Use `send` for operators, setters, or names used by the proxy.
-  Rexx arrays count from one. `toJs()` makes a shallow JavaScript array with holes for absent
-  slots. Objects in the copy still belong to the session.
+  `object.send("AT", 1)`. Use `send` for typed TypeScript calls, operators, setters, or names
+  used by the proxy. Rexx arrays count from one. `toJs()` makes a shallow copy of a
+  one-dimensional array, with holes for absent slots, or `[]` for an undimensioned empty
+  array. Objects in the copy still belong to the session.
 - `destroy()` releases one handle. Destroying the session invalidates all its handles.
 
 Pass strings as UTF-8 or use a `Uint8Array` for arbitrary bytes. Results that are valid UTF-8
@@ -66,10 +72,16 @@ rx.register("greet", name => `Hello, ${name}!`);
 console.log(rx.runRexx("return greet('Ada')")); // "Hello, Ada!"
 ```
 
-Arguments and results cross by value. A handler can receive strings, byte arrays, `null`
-and `undefined`. It can also return a number, bigint or boolean. Returning `undefined`
-works for a subroutine called with `CALL`. A function used in an expression must return a
-value. Throwing an exception fails the routine in Rexx. A handler cannot enter the same
+Register a name beginning with an ASCII letter or one of `_ . ! ?`, followed by those
+characters or ASCII digits. Names are matched without regard to ASCII case. Arguments and
+results cross by value. A handler can receive strings, byte arrays, `null` and `undefined`.
+Other Rexx objects are refused rather than converted. It can also return a number, bigint
+or boolean. Returning `undefined` works for a subroutine called with `CALL`. A function
+used in an expression must return a value (44.1 otherwise).
+
+A thrown JavaScript exception fails the routine in Rexx with SYNTAX 40.1. The original
+JavaScript exception is not retained in the returned Rexx condition. If you need its
+details, record them in the handler before throwing. A handler cannot enter the same
 session again. A later registration under the same name replaces the earlier function.
 
 Only expose functions that the program may call with arbitrary inputs. The in-memory WASI

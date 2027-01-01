@@ -30,7 +30,7 @@ struct State {
 pub extern "C" fn correxxt_input(length: usize) -> usize {
     STATE.with_borrow_mut(|state| {
         state.input.resize(length, 0);
-        state.input.as_mut_ptr().addr()
+        state.input.as_mut_ptr().expose_provenance()
     })
 }
 
@@ -168,7 +168,12 @@ pub extern "C" fn correxxt_detail() -> u32 {
 /// The address and length of an answer buffer, valid until the next invocation.
 #[unsafe(no_mangle)]
 pub extern "C" fn correxxt_buffer(index: usize) -> usize {
-    STATE.with_borrow(|state| state.buffers.get(index).map_or(0, |v| v.as_ptr().addr()))
+    STATE.with_borrow(|state| {
+        state
+            .buffers
+            .get(index)
+            .map_or(0, |v| v.as_ptr().expose_provenance())
+    })
 }
 
 #[unsafe(no_mangle)]
