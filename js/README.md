@@ -99,7 +99,7 @@ rx.runRexx(`
   c = .js~object("counter")
   say c~call("increment")
   say c~get("count")
-  ::requires "JS.CLS"
+  ::requires "/JS.CLS"
 `);
 revoke();
 ```
@@ -110,3 +110,8 @@ same live object until revocation or session shutdown. Expose a returned object 
 before returning it. JavaScript null and undefined results both become `.nil`. A denied
 operation or a JS exception raises SYNTAX 40.1. Expose only operations safe for arbitrary
 guest input. The session keeps exposed objects alive until revoked or closed.
+
+The bridge package is installed at `/JS.CLS`; use the absolute path after changing the
+working directory. A host can explicitly supply that path in the `files` option to
+replace the package. The bridge routine names `jsReference`, `jsInvoke` are
+reserved (case-insensitively) and cannot be replaced by `register`.

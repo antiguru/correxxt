@@ -247,8 +247,15 @@ export async function loadCorrexxt({
   const objects = objectTable(decode);
   register("jsReference", objects.reference);
   register("jsInvoke", objects.invoke);
+  const reserved = new Set(["JSREFERENCE", "JSINVOKE"]);
+  function registerPublic(name, callback) {
+    if (typeof name === "string" && reserved.has(name.toUpperCase())) {
+      throw new TypeError("reserved JS bridge routine");
+    }
+    return register(name, callback);
+  }
   return {
-    register,
+    register: registerPublic,
     expose(name, target, members) {
       if (!wasm) throw new Error("closed Rexx session");
       return objects.expose(name, target, members);
