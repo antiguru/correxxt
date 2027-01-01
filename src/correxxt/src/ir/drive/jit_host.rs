@@ -35,11 +35,9 @@ use crate::jit::{
 use crate::run::FlatStep;
 use crate::run::{QuickKind, QuickTest};
 
-/// Passes a loop runs driven before it is compiled. Compiling a body and the
-/// saving on each pass of it both grow with its length, so the passes that
-/// earn a compile back are about the same for any body; this many bounds what
-/// a loop that ends just after it is compiled pays for it at about the time it
-/// already spent driven.
+/// Passes a loop runs driven before considering compilation. Compiling a
+/// body and the saving on each pass both grow with its length, so estimate
+/// the cost in passes.
 ///
 /// Under `--cfg jit_eager`, a test build's setting, it is one: every loop is
 /// compiled at its first pass boundary, so that programs whose loops never
@@ -47,6 +45,9 @@ use crate::run::{QuickKind, QuickTest};
 /// corpus, run their loops compiled and check that compiled code prints what
 /// the interpreter prints.
 const THRESHOLD: u32 = if cfg!(jit_eager) { 1 } else { 7168 };
+/// Allow even a loop that earns the compile back in a quarter of its
+/// warmup, or whose bound is unknown. Defer only clearly short tails.
+const MIN_REMAINING: u32 = THRESHOLD / 4;
 /// A body is compiled only when it has at least this many steps compiled code
 /// does itself for each op the host runs.
 const HOSTED_SHARE: usize = 8;
@@ -75,6 +76,10 @@ pub(crate) struct Loops {
 type Compiling = (Rc<jit::Compiled>, u64, Rc<[u32]>, Rc<[Option<QuickTest>]>);
 
 impl Loops {
+    pub(crate) fn starts_sample(&self, index: usize) -> bool {
+        self.state.get(index).is_some_and(|count| count.get() == 0)
+    }
+
     /// Keeps every loop of this chunk from being compiled.
     pub(crate) fn refuse_all(&self) {
         for state in &self.state {
@@ -199,6 +204,45 @@ struct Driven<'a, 'c> {
 }
 
 impl Interp {
+    /// A park in a callee without its own loop still sees the caller's
+    /// `flat_top`. Charge only the innermost loop opened by this level.
+    pub(super) fn count_loop_park(&mut self, base: usize) {
+        if let Some(flat) = self.activity.flat_top.as_deref_mut()
+            && let Some(parks) = flat.jit_parks.as_mut()
+            && self
+                .activity
+                .frames
+                .iter()
+                .skip(base)
+                .any(|frame| matches!(frame.kind, FrameKind::Loop))
+        {
+            *parks = parks.saturating_add(1);
+        }
+    }
+
+    /// Price the current invocation only if it supplied the whole sample.
+    /// Repeated short calls can pay for a compile across invocations.
+    /// A body with room for just one host op per pass can spend it on
+    /// the call alone. At half a park per pass or more, wait for a
+    /// cheaper sample before committing to the cost of re-entry.
+    fn defer_compile(&mut self, budget: u64) -> bool {
+        let Some(flat) = self.activity.flat_top.as_deref_mut() else {
+            return false;
+        };
+        let Some(parks) = flat.jit_parks.take() else {
+            return false;
+        };
+        if flat
+            .estimated_passes_left()
+            .is_some_and(|n| n < u64::from(MIN_REMAINING))
+            || (budget == 1 && u32::from(parks) >= THRESHOLD / 2)
+        {
+            flat.jit_parks = Some(0);
+            return true;
+        }
+        false
+    }
+
     /// Runs the passes of the loop whose `Op::LoopNext` is at `pc`, compiled,
     /// or `None` while it is driven: not yet hot, or refused.
     #[expect(
@@ -226,26 +270,30 @@ impl Interp {
             passes if passes < THRESHOLD - 1 => return None,
             passes if passes == THRESHOLD - 1 => {
                 let generation = self.routine_generation;
-                let Some((compiled, budget, loops, tests)) =
-                    pass_of(code, chunk, pc, do_index, generation).and_then(|(pass, budget)| {
-                        let tests: Rc<[Option<QuickTest>]> = pass
-                            .tests
-                            .iter()
-                            .map(|test| match test {
-                                jit::LoopTest::None => Some(QuickTest::None),
-                                jit::LoopTest::Native { until: true, .. } => Some(QuickTest::Until),
-                                jit::LoopTest::Native { until: false, .. } => {
-                                    Some(QuickTest::While)
-                                }
-                                jit::LoopTest::Host => None,
-                            })
-                            .collect();
-                        Some((jit::compile(&pass)?, budget, pass.loops.into(), tests))
-                    })
-                else {
+                let Some((pass, budget)) = pass_of(code, chunk, pc, do_index, generation) else {
                     state.set(REFUSED);
                     return None;
                 };
+                if !cfg!(jit_eager) && self.defer_compile(budget) {
+                    // A changed receiver or a later call can make this pay.
+                    state.set(0);
+                    return None;
+                }
+                let Some(compiled) = jit::compile(&pass) else {
+                    state.set(REFUSED);
+                    return None;
+                };
+                let tests: Rc<[Option<QuickTest>]> = pass
+                    .tests
+                    .iter()
+                    .map(|test| match test {
+                        jit::LoopTest::None => Some(QuickTest::None),
+                        jit::LoopTest::Native { until: true, .. } => Some(QuickTest::Until),
+                        jit::LoopTest::Native { until: false, .. } => Some(QuickTest::While),
+                        jit::LoopTest::Host => None,
+                    })
+                    .collect();
+                let loops: Rc<[u32]> = pass.loops.into();
                 let compiled = Rc::new(compiled);
                 let mut all = chunk.jit.compiled.borrow_mut();
                 state.set(
