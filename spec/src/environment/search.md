@@ -1,7 +1,7 @@
 ---
 element: "Search"
 kind: concept
-deviations: [238, 303]
+deviations: [303]
 rexxref: "Functions > Search Order; Functions > Search Order > Locating External Rexx Files; Directives > ::REQUIRES"
 ---
 
@@ -466,10 +466,9 @@ whether it returned or raised ([the waits](r:conc.activities.waiting)), and then
 answers the package, which is not run again; a subclass of `Package` makes the
 package its instance and sends it `INIT` after the wait. A load of the package from inside its own
 prologue, in the activity that runs it, is answered at once.
-A load of the package that native code makes through the interface's
-`LoadPackage` or `LoadPackageFromData` does not wait either: it answers the
-package at once, while the prologue may still run ([the rule of Deviation
-238](r:env.search.required.deviation.238)).
+A load that native code makes through the interface's `LoadPackage` or
+`LoadPackageFromData` waits in the same way. Where no thread is left for a wait,
+[the rule of Deviation 14](r:conc.locks.deviation.14) says what happens.
 A wait of this kind that would close a ring of waits is refused as [the deadlock
 rule](r:conc.locks.deadlock) says. The macro is installed as the package, and
 the name as it was given, with no ending added, is the name of the package and
@@ -954,16 +953,6 @@ zq4 0
 ```
 
 ## Deviations
-
-r[env.search.required.deviation.238]
-A load of a package that native code makes through the interface's
-`LoadPackage` or `LoadPackageFromData` while another activity runs the
-package's prologue answers the package at once, before the prologue has ended
-(Deviation
-238).
-ooRexx waits until the prologue has ended, as [the required
-rule](r:env.search.required) says of `new` and `loadPackage`. The tests of this
-rule need a native library that loads a package, so they run outside this page.
 
 r[env.search.caller.deviation.303]
 On Windows, both `\` and `/` separate the directory of a caller from its file

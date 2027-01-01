@@ -2104,6 +2104,83 @@ fn inverted_wait(what: &str) -> String {
     )
 }
 
+/// `LoadPackage` and `LoadPackageFromData` of a package whose prologue another activity runs answer
+/// the package once the prologue has ended, whether a library routine's call makes them or an
+/// attached thread, and no prologue runs twice.
+// spec: env.search.required
+#[test]
+fn a_native_load_waits_for_another_activitys_prologue() {
+    let expected: String = ["call-file", "call-data", "thread-file", "thread-data"]
+        .map(|name| format!("{name}.cls starts\n{name}.cls ends\nloaded\nthe same package: 1\n"))
+        .concat();
+    assert_eq!(run("attach-load", "load.rex"), (expected, String::new(), 0));
+}
+
+/// A native load of a package from inside its own prologue, on the activity that runs it, answers
+/// at once. One on an activity whose message's result the prologue waits for would close a ring of
+/// waits, and raises 98.905.
+// spec: env.search.required, conc.locks.deadlock
+#[test]
+fn a_native_load_does_not_wait_for_a_prologue_that_waits_for_it() {
+    assert_eq!(
+        run("attach-loadring", "loadring.rex"),
+        (
+            "prologue loads ring.cls\nmessage raises 98.905\nprologue ends\nloaded ring.cls\n"
+                .to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// The prologue of a package sleeps while native code loads the package: the load answers once the
+/// prologue has ended. With no thread left for the prologue's sleep, a library routine's call still
+/// waits so, on the thread it was given. An attached thread's load stops the prologue instead, so
+/// its wait could not end, and is refused.
+// spec: env.search.required, conc.locks.deviation.14
+#[test]
+fn a_native_load_waits_for_a_prologue_it_stopped_only_where_a_thread_is_left() {
+    let loaded = |answered: &str| {
+        format!(
+            "prologue starts\nprologue ends\nloaded buried.cls\nthe native load answered {answered}\n"
+        )
+    };
+    for (loader, crowd) in [
+        ("call", "0"),
+        ("call", "1"),
+        ("thread", "0"),
+        ("thread", "1"),
+    ] {
+        let asked = if gate_mode() && crowd == "0" {
+            Oracle::Whole
+        } else {
+            Oracle::Not
+        };
+        let environment = [("LOADER", loader), ("CROWD", crowd)];
+        let expected = if (loader, crowd) == ("thread", "1") {
+            (
+                loaded("nothing"),
+                inverted_wait("a package's prologue"),
+                120,
+            )
+        } else {
+            (loaded("buried.cls ended 1"), String::new(), 0)
+        };
+        assert_eq!(
+            run_against(
+                "attach-loadburied",
+                "loadburied.rex",
+                asked,
+                SECONDS,
+                &environment
+            )
+            .0,
+            expected,
+            "LOADER={loader} CROWD={crowd}"
+        );
+    }
+}
+
 /// One thread attaches, sends `TICK` and detaches ten thousand times: every message runs, and
 /// the contexts its attaches answer are no more than two distinct ones, as an attach takes the
 /// context the last detach freed. The oracle answers a new context to each attach, so it is not

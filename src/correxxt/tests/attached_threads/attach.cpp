@@ -109,6 +109,7 @@
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -1186,6 +1187,64 @@ RexxRoutine1(logical_t, AtHaltAfter, positive_wholenumber_t, milliseconds)
     return 1;
 }
 
+// Loads the package `name`, from `source` where it is given, and from the file it names otherwise.
+static RexxPackageObject load(RexxThreadContext *thread, CSTRING name, CSTRING source)
+{
+    return source == NULL ? thread->LoadPackage(name)
+                          : thread->LoadPackageFromData(name, source, strlen(source));
+}
+
+RexxRoutine2(RexxObjectPtr, AtLoad, CSTRING, name, OPTIONAL_CSTRING, source)
+{
+    return (RexxObjectPtr)load(context->threadContext, name, source);
+}
+
+// What the thread `AtLoadSend` starts is given: the instance to attach to, a global reference to
+// the object it sends `LOADED` to, and what to load.
+struct Load
+{
+    RexxInstance *instance;
+    RexxObjectPtr target;
+    char *name;
+    char *source;
+    size_t delay;
+};
+
+static void *load_and_send(void *argument)
+{
+    Load *self = (Load *)argument;
+    RexxThreadContext *thread = NULL;
+    usleep((useconds_t)(self->delay * 1000));
+    if (self->instance->AttachThread(&thread))
+    {
+        RexxPackageObject package = load(thread, self->name, self->source);
+        thread->ClearCondition();
+        thread->SendMessage1(self->target, "LOADED",
+                             package == NULLOBJECT ? thread->Nil() : (RexxObjectPtr)package);
+        thread->ReleaseGlobalReference(self->target);
+        thread->DetachThread();
+    }
+    free(self->name);
+    free(self->source);
+    delete self;
+    finish();
+    return NULL;
+}
+
+// Starts a thread that waits `milliseconds`, attaches, loads the package as `AtLoad` does, and
+// sends it with `LOADED` to `target`, or `.nil` where the load raised.
+RexxRoutine4(logical_t, AtLoadSend, RexxObjectPtr, target, positive_wholenumber_t, milliseconds,
+             CSTRING, name, OPTIONAL_CSTRING, source)
+{
+    Load *self = new Load;
+    self->instance = context->threadContext->instance;
+    self->target = context->RequestGlobalReference(target);
+    self->name = strdup(name);
+    self->source = source == NULL ? NULL : strdup(source);
+    self->delay = milliseconds;
+    return start_detached(load_and_send, self);
+}
+
 // Gets, sets, drops or gets a reference to the object variable `name`, as `how` is 0 to 3.
 static void use_variable(RexxMethodContext *context, CSTRING name, int how)
 {
@@ -1319,6 +1378,8 @@ static RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(AtRaised, AtRaised),
     REXX_TYPED_ROUTINE(AtHaltAfter, AtHaltAfter),
     REXX_TYPED_ROUTINE(AtAttachLater, AtAttachLater),
+    REXX_TYPED_ROUTINE(AtLoad, AtLoad),
+    REXX_TYPED_ROUTINE(AtLoadSend, AtLoadSend),
     REXX_LAST_ROUTINE()
 };
 

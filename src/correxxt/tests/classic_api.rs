@@ -3868,14 +3868,13 @@ fn load_package_from_data_is_found_by_requires() {
     );
 }
 
-/// `LoadPackage` and `LoadPackageFromData` of a package whose prologue another activity runs
-/// answer the package at once, before the prologue has ended (Deviation 238): the prologue
-/// waits for a flag the loading activity sets only after its load has answered, and the
-/// package answered is the one the other activity's load answers. ooRexx waits for the
-/// prologue, which here ends when its wait for the flag gives up.
-// spec: env.search.required, env.search.required.deviation.238
+/// `LoadPackage` and `LoadPackageFromData` of a package whose prologue another activity runs,
+/// called by a library's method, answer once the prologue has ended: a third activity sets the
+/// flag it waits for only after the load has had time to answer. The package answered is the one
+/// the other activity's load answers.
+// spec: env.search.required
 #[test]
-fn load_package_answers_before_another_activitys_prologue_ends() {
+fn load_package_answers_once_another_activitys_prologue_has_ended() {
     let stdout = run_program_within(
         "60",
         "load-package-prologue",
@@ -3884,10 +3883,10 @@ fn load_package_answers_before_another_activitys_prologue_ends() {
     );
     assert_eq!(
         stdout,
-        "TestLoadPackage started\n\
-         TestLoadPackage 1 ended\n\
-         TestLoadPackageFromData started\n\
-         TestLoadPackageFromData 1 ended\n"
+        "TestLoadPackage ended\n\
+         TestLoadPackage 1\n\
+         TestLoadPackageFromData ended\n\
+         TestLoadPackageFromData 1\n"
     );
 }
 

@@ -943,9 +943,10 @@ from outside the interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. One
 wait is refused at once even then: where no thread is left, a wait for a guard
-lock or for a message's completion, in a callback of a library's call or in a
-message an attached thread sends, that only the activity which it stopped can
-end ([rule](r:native.threads.blocking)). A wait that another process may end
+lock, for a message's completion or for the end of a package's prologue, in a
+callback of a library's call or in a message or a load of an attached thread,
+that only the activity which it stopped can end
+([rule](r:native.threads.blocking)). A wait that another process may end
 always goes on: one for a line of a queue that the API service holds, a named
 queue or the session queue once a command has started, as another process may
 add the line; one for a command's end, as another process may do what the
