@@ -348,8 +348,9 @@ export async function loadCorrexxt({
   register("jsBind", objects.bind);
   register("jsUnbind", objects.unbind);
   register("jsReference", objects.reference);
+  register("jsMembers", objects.describe);
   register("jsInvoke", objects.invoke);
-  const reserved = new Set(["JSBIND", "JSUNBIND", "JSREFERENCE", "JSINVOKE"]);
+  const reserved = new Set(["JSBIND", "JSUNBIND", "JSREFERENCE", "JSMEMBERS", "JSINVOKE"]);
   function registerPublic(name, callback) {
     if (typeof name === "string" && reserved.has(name.toUpperCase())) {
       throw new TypeError("reserved JS bridge routine");

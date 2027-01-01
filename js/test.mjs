@@ -256,7 +256,7 @@ const counter = {
 };
 const access = { read: ["total", "broken"], write: ["total"], call: ["add", "echo", "hidden", "check"] };
 const revoke = bridge.expose("counter", counter, access);
-for (const name of ["jsBind", "jsUnbind", "jsReference", "jsInvoke"]) {
+for (const name of ["jsBind", "jsUnbind", "jsReference", "jsMembers", "jsInvoke"]) {
   assert.throws(() => bridge.register(name.toLowerCase(), () => "wrong"), /reserved/);
 }
 assert.throws(() => bridge.expose("counter", {}, {}), /already exposed/);
@@ -373,6 +373,21 @@ const active = events.runRexx(`
 assert.equal(notify(), "27");
 assert.throws(() => notify(), /released/);
 active.destroy();
+const activeUnknown = events.runRexx(`
+  listener = .js~callback(.worker~new, "go")
+  .js~button~on(listener)
+  return listener
+  ::requires "/JS.CLS"
+  ::class worker
+  ::method go
+    m = self~start("work")
+    return m~result
+  ::method work unguarded
+    return .js~b~n
+`);
+assert.equal(notify(), "27");
+activeUnknown.release();
+activeUnknown.destroy();
 subscribe(0);
 events.destroy();
 assert.throws(() => notify(), /released Rexx callback/);
@@ -486,3 +501,39 @@ if (suspending && WebAssembly.promising) {
   await assert.rejects(session.runRexx("nop"), /closed/);
   assert.throws(() => asyncNotify(), /released Rexx callback/);
 }
+
+// JS.CLS translates ordinary messages. Explicit access disambiguates names.
+const page = await loadCorrexxt({ module });
+const title = { textContent: "before", foo: 1, Foo: 2, "a b": "space" };
+const doc = {
+  getElementById(id) { return id === "title" ? title : null; },
+  lookup() { return this === doc; },
+};
+page.expose("document", doc, { call: ["getElementById", "lookup"] });
+page.expose("pageTitle", title, { read: ["textContent", "foo", "Foo", "a b"], write: ["textContent"] });
+const rex = source => page.runRexx(source + "\n::requires '/JS.CLS'");
+assert.equal(rex(`
+  heading = .js~document~getElementById("title")
+  heading~textContent = "after"
+  return .js~pageTitle~textContent
+`), "after");
+assert.equal(title.textContent, "after");
+assert.equal(rex("return .js~document~lookup"), "1");
+assert.equal(rex("return .js~document~getElementById('missing')"), null);
+assert.throws(() => rex("return .js~pageTitle~foo"), /Ambiguous JS name FOO/);
+assert.equal(rex("return .js~pageTitle~get('Foo')"), "2");
+assert.equal(rex("return .js~pageTitle~get('a b')"), "space");
+assert.throws(() => rex("return .js~document~secret"), error =>
+  error instanceof RexxError && error.major === 97 && error.message.includes('Method "SECRET"'));
+assert.throws(() => rex("return .js~unknownName"), RexxError);
+assert.throws(() => rex(".js~pageTitle~foo = 8"), RexxError);
+assert.equal(title.foo, 1);
+assert.throws(() => rex("return .js~pageTitle(1)"), e =>
+  e instanceof RexxError && e.major === 93 && e.minor === 902);
+assert.throws(() => rex("return .js~pageTitle~textContent(1)"), e =>
+  e instanceof RexxError && e.major === 97);
+
+page.expose("Document", { title }, { read: ["title"] });
+assert.throws(() => rex("return .js~document"), /Ambiguous JS name DOCUMENT/);
+assert.equal(rex('return .js~object("Document")~title~textContent'), "after");
+page.destroy();
