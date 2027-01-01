@@ -381,7 +381,7 @@ fn carried(object: ObjRef) -> Option<usize> {
 /// On a narrower target every heap object, and any other `ObjRef` the address
 /// cannot carry (`carried`), is given a number, and its handle is that number
 /// shifted up, so it is even and never null. The numbers are the process's
-/// ([`NUMBERING`]): a number one space holds is held by no other, so a handle
+/// (`NUMBERING`): a number one space holds is held by no other, so a handle
 /// to an object its interpreter holds names nothing in another interpreter.
 /// A number is held by each [`Table`] that registered the `ObjRef`, released
 /// handles included, and by each holder the interpreter keeps beside them
