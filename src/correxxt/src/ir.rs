@@ -20,6 +20,8 @@ mod compile;
 #[cfg(test)]
 mod counters;
 pub(crate) mod drive;
+#[cfg(feature = "adaptive")]
+pub(crate) mod lower;
 pub(crate) mod trace_flow;
 mod valid;
 mod widths;

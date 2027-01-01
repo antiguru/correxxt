@@ -516,6 +516,8 @@ pub(crate) struct Plan {
     /// shared by every later one.
     pub(crate) use_local: std::cell::OnceCell<Rc<UseLocalPlan>>,
     last_chunk: LastChunk,
+    #[cfg(feature = "adaptive")]
+    pub(crate) adaptive: crate::dispatch::adaptive::Site,
     /// The message name this body was last entered under
     /// ([`Plan::invocation_name`]).
     entered_as: std::cell::RefCell<Option<Rc<[u8]>>>,
@@ -696,6 +698,8 @@ impl Plan {
             exposed_names: BySymbol::for_table(symbols),
             use_local: Default::default(),
             last_chunk: Default::default(),
+            #[cfg(feature = "adaptive")]
+            adaptive: Default::default(),
             entered_as: Default::default(),
         }
     }
