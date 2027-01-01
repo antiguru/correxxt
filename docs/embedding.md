@@ -68,6 +68,51 @@ local variables, but the session keeps its objects and installed packages. Dropp
 the last copy of a handle lets the session release its reference on the next entry.
 Call `rx.close()` if you need the final output and diagnostics before the session ends.
 
+### Call a Rust function from Rexx
+
+Use a `Session` when several calls share an interpreter. Add `correxxt` and the optional
+`correxxt-macros` crate to the host program. The `routine` attribute keeps the Rust function
+callable and provides a `register` function under the same name.
+
+```rust
+use correxxt::session::{Session, Value};
+use correxxt_macros as rexx;
+
+#[rexx::routine]
+fn greet(name: String, greeting: Option<String>) -> String {
+    format!("{}, {name}!", greeting.as_deref().unwrap_or("Hello"))
+}
+
+fn main() -> Result<(), correxxt::session::Error> {
+    let mut rx = Session::new()?;
+    greet::register(&mut rx);
+    let answer = rx.run(b"return greet('Ada')", &[])?;
+    assert!(matches!(answer, Some(Value::Bytes(s)) if s == b"Hello, Ada!"));
+    Ok(())
+}
+```
+
+Registration applies to this session. Rexx tries its usual routine search first.
+Use a module-level, synchronous function. Parameters are converted from left to right
+before the function runs.
+
+| Rust parameter | Rexx argument |
+| --- | --- |
+| `Vec<u8>` | A string, including arbitrary bytes |
+| `String` | A UTF-8 string |
+| `Scalar` | A string or `.nil` |
+| `Option<T>` | An omitted argument gives `None`. A supplied argument must convert to `T`. |
+
+Use `Option<Scalar>` to distinguish omission, `.nil` and the empty string. Other Rexx
+objects are refused without calling their methods. A missing required argument raises
+88.901, an incompatible string argument raises 88.909, and extra arguments raise 88.922.
+
+Return a string, bytes or a `Scalar`. Returning `()` drops `RESULT` on `CALL` and raises
+44.1 in an expression. A fallible function can return `Result<T, RoutineError>`.
+The traits `FromRexx` and `IntoRexx` and the error type live in
+`correxxt::session::routine`. For a handwritten adapter, use `Session::register_routine`.
+Use `Session::register` for a callback that takes a slice of scalar arguments.
+
 ## JavaScript
 
 The [JavaScript package](../js/README.md) lets Node or a browser call a Rexx routine

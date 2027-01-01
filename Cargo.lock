@@ -379,6 +379,7 @@ name = "correxxt-doctests"
 version = "0.1.0"
 dependencies = [
  "correxxt",
+ "correxxt-macros",
 ]
 
 [[package]]
@@ -422,6 +423,16 @@ name = "correxxt-lib"
 version = "0.1.0"
 dependencies = [
  "correxxt-parse",
+]
+
+[[package]]
+name = "correxxt-macros"
+version = "0.1.0"
+dependencies = [
+ "correxxt",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
