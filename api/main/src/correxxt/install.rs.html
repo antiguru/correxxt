@@ -627,7 +627,7 @@
 <a href=#627 id=627 data-nosnippet>627</a>    <span class="doccomment">/// Waits on this Rust stack until no other activity runs `package`'s
 <a href=#628 id=628 data-nosnippet>628</a>    /// prologue; 98.905 where the wait would close a ring of waits
 <a href=#629 id=629 data-nosnippet>629</a>    /// (`r[conc.locks.deadlock]`).
-<a href=#630 id=630 data-nosnippet>630</a>    </span><span class="kw">fn </span>await_prologue_pinned(<span class="kw-2">&amp;mut </span><span class="self">self</span>, package: ProgramId) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#630 id=630 data-nosnippet>630</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>await_prologue_pinned(<span class="kw-2">&amp;mut </span><span class="self">self</span>, package: ProgramId) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
 <a href=#631 id=631 data-nosnippet>631</a>        <span class="kw">while let </span><span class="prelude-val">Some</span>(runner) = <span class="self">self</span>.prologue_runner_elsewhere(package) {
 <a href=#632 id=632 data-nosnippet>632</a>            <span class="kw">if </span><span class="self">self</span>.deadlocks(runner) {
 <a href=#633 id=633 data-nosnippet>633</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::deadlock().into());

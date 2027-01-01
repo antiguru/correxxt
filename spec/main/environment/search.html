@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="search"><a class="header" href="#search">Search</a></h1>
 <p class="references">rexxref: Functions &gt; Search Order; Functions &gt; Search Order &gt; Locating External Rexx Files; Directives &gt; ::REQUIRES</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-238">D238</a>, <a href="../deviations.html#deviation-303">D303</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-303">D303</a></p>
 <p>A program names code that lives outside it in four ways: a call of a routine
 that the program does not define, a <code>::REQUIRES</code> directive, a program name on
 the command line, and a library name. This page specifies how each is found:
@@ -597,10 +597,9 @@ whether it returned or raised (<a href="../concurrency/activities.html#r-conc.ac
 answers the package, which is not run again; a subclass of <code>Package</code> makes the
 package its instance and sends it <code>INIT</code> after the wait. A load of the package from inside its own
 prologue, in the activity that runs it, is answered at once.
-A load of the package that native code makes through the interface's
-<code>LoadPackage</code> or <code>LoadPackageFromData</code> does not wait either: it answers the
-package at once, while the prologue may still run (<a href="#r-env.search.required.deviation.238">the rule of Deviation
-238</a>).
+A load that native code makes through the interface's <code>LoadPackage</code> or
+<code>LoadPackageFromData</code> waits in the same way. Where no thread is left for a wait,
+<a href="../concurrency/locks.html#r-conc.locks.deviation.14">the rule of Deviation 14</a> says what happens.
 A wait of this kind that would close a ring of waits is refused as <a href="../concurrency/locks.html#r-conc.locks.deadlock">the deadlock
 rule</a> says. The macro is installed as the package, and
 the name as it was given, with no ending added, is the name of the package and
@@ -1031,15 +1030,6 @@ ZQ4 1
 zq4 0
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-env.search.required.deviation.238"><a href="#r-env.search.required.deviation.238">[env.search.required.deviation.238]</a> <a class="deviation-link" href="../deviations.html#deviation-238">Deviation 238</a></div>
-<p>A load of a package that native code makes through the interface's
-<code>LoadPackage</code> or <code>LoadPackageFromData</code> while another activity runs the
-package's prologue answers the package at once, before the prologue has ended
-(<a href="../deviations.html#deviation-238">Deviation
-238</a>).
-ooRexx waits until the prologue has ended, as <a href="#r-env.search.required">the required
-rule</a> says of <code>new</code> and <code>loadPackage</code>. The tests of this
-rule need a native library that loads a package, so they run outside this page.</p>
 <div class="rule" id="r-env.search.caller.deviation.303"><a href="#r-env.search.caller.deviation.303">[env.search.caller.deviation.303]</a> <a class="deviation-link" href="../deviations.html#deviation-303">Deviation 303</a></div>
 <p>On Windows, both <code>\</code> and <code>/</code> separate the directory of a caller from its file
 name, for <a href="#r-env.search.caller">the caller rule</a> and for <code>findProgram</code>, however

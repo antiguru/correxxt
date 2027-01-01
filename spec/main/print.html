@@ -105651,7 +105651,7 @@ with 0, though the file holds nothing of the image, or only its start
 (<a href="environment/../deviations.html#deviation-277">Deviation 277</a>).</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="search"><a class="header" href="#search">Search</a></h1>
 <p class="references">rexxref: Functions &gt; Search Order; Functions &gt; Search Order &gt; Locating External Rexx Files; Directives &gt; ::REQUIRES</p>
-<p class="deviations">Deviations: <a href="environment/../deviations.html#deviation-238">D238</a>, <a href="environment/../deviations.html#deviation-303">D303</a></p>
+<p class="deviations">Deviations: <a href="environment/../deviations.html#deviation-303">D303</a></p>
 <p>A program names code that lives outside it in four ways: a call of a routine
 that the program does not define, a <code>::REQUIRES</code> directive, a program name on
 the command line, and a library name. This page specifies how each is found:
@@ -106073,10 +106073,9 @@ whether it returned or raised (<a href="environment/../concurrency/activities.ht
 answers the package, which is not run again; a subclass of <code>Package</code> makes the
 package its instance and sends it <code>INIT</code> after the wait. A load of the package from inside its own
 prologue, in the activity that runs it, is answered at once.
-A load of the package that native code makes through the interface's
-<code>LoadPackage</code> or <code>LoadPackageFromData</code> does not wait either: it answers the
-package at once, while the prologue may still run (<a href="environment/search.html#r-env.search.required.deviation.238">the rule of Deviation
-238</a>).
+A load that native code makes through the interface's <code>LoadPackage</code> or
+<code>LoadPackageFromData</code> waits in the same way. Where no thread is left for a wait,
+<a href="environment/../concurrency/locks.html#r-conc.locks.deviation.14">the rule of Deviation 14</a> says what happens.
 A wait of this kind that would close a ring of waits is refused as <a href="environment/../concurrency/locks.html#r-conc.locks.deadlock">the deadlock
 rule</a> says. The macro is installed as the package, and
 the name as it was given, with no ending added, is the name of the package and
@@ -106507,15 +106506,6 @@ ZQ4 1
 zq4 0
 </code></pre>
 <h2 id="deviations-79"><a class="header" href="#deviations-79">Deviations</a></h2>
-<div class="rule" id="r-env.search.required.deviation.238"><a href="environment/search.html#r-env.search.required.deviation.238">[env.search.required.deviation.238]</a> <a class="deviation-link" href="environment/../deviations.html#deviation-238">Deviation 238</a></div>
-<p>A load of a package that native code makes through the interface's
-<code>LoadPackage</code> or <code>LoadPackageFromData</code> while another activity runs the
-package's prologue answers the package at once, before the prologue has ended
-(<a href="environment/../deviations.html#deviation-238">Deviation
-238</a>).
-ooRexx waits until the prologue has ended, as <a href="environment/search.html#r-env.search.required">the required
-rule</a> says of <code>new</code> and <code>loadPackage</code>. The tests of this
-rule need a native library that loads a package, so they run outside this page.</p>
 <div class="rule" id="r-env.search.caller.deviation.303"><a href="environment/search.html#r-env.search.caller.deviation.303">[env.search.caller.deviation.303]</a> <a class="deviation-link" href="environment/../deviations.html#deviation-303">Deviation 303</a></div>
 <p>On Windows, both <code>\</code> and <code>/</code> separate the directory of a caller from its file
 name, for <a href="environment/search.html#r-env.search.caller">the caller rule</a> and for <code>findProgram</code>, however
@@ -114907,9 +114897,10 @@ from outside the interpreter can run, as <a href="concurrency/activities.html#r-
 20</a> defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. One
 wait is refused at once even then: where no thread is left, a wait for a guard
-lock or for a message's completion, in a callback of a library's call or in a
-message an attached thread sends, that only the activity which it stopped can
-end (<a href="concurrency/../native/threads.html#r-native.threads.blocking">rule</a>). A wait that another process may end
+lock, for a message's completion or for the end of a package's prologue, in a
+callback of a library's call or in a message or a load of an attached thread,
+that only the activity which it stopped can end
+(<a href="concurrency/../native/threads.html#r-native.threads.blocking">rule</a>). A wait that another process may end
 always goes on: one for a line of a queue that the API service holds, a named
 queue or the session queue once a command has started, as another process may
 add the line; one for a command's end, as another process may do what the
@@ -165122,9 +165113,9 @@ provably never ends: while no native code from outside the interpreter can run,
 as <a href="concurrency/activities.html#r-conc.activities.deviation.20">the rule of Deviation 20</a> defines such code.
 Once such code is present, a thread it started may still end the wait, so the
 wait goes on. One wait is refused at once even then: where no thread is left, a
-wait for a guard lock or for a message's completion, in a callback of a
-library's call or in a message an attached thread sends, that only the activity
-which it stopped can end (<a href="native/threads.html#r-native.threads.blocking">rule</a>). A wait another
+wait for a guard lock, for a message's completion or for the end of a package's
+prologue, in a callback of a library's call or in a message or a load of an
+attached thread, that only the activity which it stopped can end (<a href="native/threads.html#r-native.threads.blocking">rule</a>). A wait another
 process may end always goes on: for a line of a queue the API service holds, for
 a command's end, or for sockets without a timeout. Once it has waited five
 seconds with nothing else left to run, a line on stderr says so, and the program
@@ -165146,7 +165137,7 @@ about 2,740 beside four, and a start beyond that raises <code>SYNTAX 48.1</code>
 does that ooRexx cannot create a thread for
 (<a href="classes/message.html#r-class.message.start.memory">rule</a>). Ruled by the owner on 2026-12-23
 (#2062).</p>
-<p class="deviation-uses">Stated in <a href="concurrency/locks.html#r-conc.locks.deviation.14"><code>conc.locks.deviation.14</code></a>, <a href="concurrency/locks.html#r-conc.locks.trace.deviation.14"><code>conc.locks.trace.deviation.14</code></a>. Cited in <a href="concurrency/activities.html">Activities</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="native/threads.html">Threads and halting</a>, <a href="rexxutil/sysfork.html">SysFork</a>, <a href="deviations.html#deviation-17">Deviation 17</a>, <a href="deviations.html#deviation-18">Deviation 18</a>, <a href="deviations.html#deviation-178">Deviation 178</a>, <a href="deviations.html#deviation-238">Deviation 238</a>.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/locks.html#r-conc.locks.deviation.14"><code>conc.locks.deviation.14</code></a>, <a href="concurrency/locks.html#r-conc.locks.trace.deviation.14"><code>conc.locks.trace.deviation.14</code></a>. Cited in <a href="environment/search.html">Search</a>, <a href="concurrency/activities.html">Activities</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="native/threads.html">Threads and halting</a>, <a href="rexxutil/sysfork.html">SysFork</a>, <a href="deviations.html#deviation-17">Deviation 17</a>, <a href="deviations.html#deviation-18">Deviation 18</a>, <a href="deviations.html#deviation-178">Deviation 178</a>, <a href="deviations.html#deviation-238">Deviation 238</a>.</p>
 <h2 id="deviation-15"><a class="header" href="#deviation-15">15. Withdrawn</a></h2>
 <p>A REPLY inside a labelled DO group runs as it does in ooRexx.</p>
 <h2 id="deviation-16"><a class="header" href="#deviation-16">16. Blocking operations hold every activity</a></h2>
@@ -166927,17 +166918,12 @@ both
 those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
 on 2026-12-23 (#2106).</p>
 <p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.237"><code>conc.halt.deviation.237</code></a>.</p>
-<h2 id="deviation-238"><a class="header" href="#deviation-238">238. A package native code loads is answered before another activity's prologue ends</a></h2>
-<p>A load of a package by native code through the interface's <code>LoadPackage</code> or
-<code>LoadPackageFromData</code>, while another activity runs that package's prologue,
-answers the package at once, before the prologue has ended
-(<a href="environment/search.html#r-env.search.required.deviation.238">rule</a>). ooRexx waits until the prologue
-has ended. A call into the interface is a callback from native code, so such a
-wait would be made with native code from outside the interpreter present and
-could keep the activity that runs the prologue from running; <a href="deviations.html#deviation-14">Deviation 14</a> does
-not refuse a wait while such code is present, so the load could wait for ever.
-Ruled by the owner on 2026-12-17 (#1788).</p>
-<p class="deviation-uses">Stated in <a href="environment/search.html#r-env.search.required.deviation.238"><code>env.search.required.deviation.238</code></a>.</p>
+<h2 id="deviation-238"><a class="header" href="#deviation-238">238. Withdrawn</a></h2>
+<p>A load of a package that native code makes through the interface answered the
+package before another activity's prologue of it had ended: it now waits for
+that, as in ooRexx (<a href="environment/search.html#r-env.search.required">rule</a>). Withdrawn by the owner on
+2026-12-31 (#2481). Where no thread is left for the wait, <a href="concurrency/locks.html#r-conc.locks.deviation.14">Deviation
+14</a> says what happens.</p>
 <h2 id="deviation-239"><a class="header" href="#deviation-239">239. An answer used as a truth value is read as an IF reads it</a></h2>
 <p>Wherever an instruction or a built-in method uses the answer to a message as a
 truth value, correxxt reads it as the value of an IF is read
