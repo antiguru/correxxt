@@ -243,9 +243,9 @@ fn native_name(name: &syn::Ident) -> syn::Result<syn::LitCStr> {
 /// use correxxt::session::{Session, Value};
 ///
 /// #[rexx::routine(native)]
-/// fn echo(value: Vec<u8>) -> Vec<u8> { value }
+/// fn rxbytesdemo(value: Vec<u8>) -> Vec<u8> { value }
 ///
-/// #[rexx::package(routines(echo))]
+/// #[rexx::package(routines(rxbytesdemo))]
 /// struct Demo;
 ///
 /// # fn main() -> Result<(), correxxt::session::Error> {
@@ -253,7 +253,7 @@ fn native_name(name: &syn::Ident) -> syn::Result<syn::LitCStr> {
 /// for &(name, call) in Demo::ROUTINES {
 ///     rx.register_routine(name.to_bytes(), call);
 /// }
-/// assert!(matches!(rx.run(b"return echo('00ff'x)", &[])?,
+/// assert!(matches!(rx.run(b"return rxbytesdemo('00ff'x)", &[])?,
 ///     Some(Value::Bytes(s)) if s == [0, 255]));
 /// # Ok(())
 /// # }
@@ -261,9 +261,9 @@ fn native_name(name: &syn::Ident) -> syn::Result<syn::LitCStr> {
 ///
 /// ```compile_fail
 /// #[correxxt_macros::routine(native)]
-/// fn echo() {}
-/// use echo as Echo;
-/// #[correxxt_macros::package(routines(echo, Echo))]
+/// fn rxbytesdemo() {}
+/// use rxbytesdemo as RxBytesDemo;
+/// #[correxxt_macros::package(routines(rxbytesdemo, RxBytesDemo))]
 /// struct Demo;
 /// ```
 #[proc_macro_attribute]

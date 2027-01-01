@@ -69,11 +69,11 @@ use correxxt::session::Session;
 use correxxt_macros as rexx;
 
 #[rexx::routine(native)]
-fn echo(value: Vec<u8>) -> Vec<u8> {
+fn rxbytesdemo(value: Vec<u8>) -> Vec<u8> {
     value
 }
 
-#[rexx::package(routines(echo))]
+#[rexx::package(routines(rxbytesdemo))]
 struct Demo;
 
 fn install(rx: &mut Session) {
