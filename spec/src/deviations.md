@@ -820,16 +820,17 @@ its REMOVEALL and ALLAT go on comparing with an object that is no stored index.
 
 ## 85. `.environment` per interpreter
 
-Each interpreter instance has its own `.environment`, and an object passed
-between instances through the native API is refused. ooRexx shares one
+Each interpreter instance has its own `.environment`. ooRexx shares one
 `.environment` between every instance in a process.
 
 Each instance also has its own objects. A reference that native code got from
 one instance names no object in another: passed as an argument there it is
 omitted, a message sent to it answers `NULLOBJECT`, and any other call given
-it answers as for `NULLOBJECT`. A reference that carries its value, an
-integer, a string of at most 7 bytes or `.nil` (Deviation 95), is that same
-value in every instance.
+it answers as for `NULLOBJECT`. On 32-bit targets, a kept handle to a heap
+object currently carries no instance key, so it can name a different object
+in another instance ([#2544](https://github.com/antiguru/correxxt/issues/2544)).
+A reference that carries its value, an integer, a string of at most 7 bytes
+or `.nil` (Deviation 95), is that same value in every instance.
 ooRexx keeps the objects of every instance in a process in one space, so an
 extension that holds an object it got from one instance, as BSF4ooRexx does
 for the objects it hands to Java, can use it from any other

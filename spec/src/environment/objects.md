@@ -1178,11 +1178,12 @@ own `.environment`, as it has its own `.local`: an entry one instance puts in
 its `.environment` is not in another's. Each instance also has its own
 objects. A reference to an object of one instance names nothing in another: a
 message sent to it there answers `NULLOBJECT` and raises nothing, and passed
-there as an argument to a program it is omitted. A reference that carries its
-value, an integer, a string of at most 7 bytes or `.nil`, is that value in
-every instance. ooRexx shares one `.environment` and one space of objects
-between every instance in a process (Deviation
-85).
+there as an argument to a program it is omitted. On 32-bit targets, a kept
+handle to a heap object currently carries no instance key, so it can name a
+different object in another instance ([#2544](https://github.com/antiguru/correxxt/issues/2544)).
+A reference that carries its value, an integer, a string of at most 7 bytes
+or `.nil`, is that value in every instance. ooRexx shares one `.environment`
+and one space of objects between every instance in a process (Deviation 85).
 
 r[env.objects.deviation.144]
 LINES in normal mode answers 1 for every answer of the object it sends `LINES`

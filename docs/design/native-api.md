@@ -28,7 +28,8 @@ The [handle representation](#handles-and-lifetimes) depends on the target's poin
 
 **32-bit limitation.** A 32-bit handle carries no interpreter key. Two interpreters can
 assign the same handle to different objects, so a retained handle from one can resolve
-to an object in the other. This falls short of the isolation required by Deviation 85.
+to an object in the other. [Issue #2544](https://github.com/antiguru/correxxt/issues/2544)
+tracks the fix for this gap in the isolation required by Deviation 85.
 The [test for retained handles](../../src/correxxt/tests/instance_identity.rs) checks
 cross-instance isolation on 64-bit targets only.
 
