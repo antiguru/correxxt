@@ -18,7 +18,7 @@ use crate::command::{CommandOutcome, ReturnStatus, Supplied, whole_value};
 use crate::error::Raised;
 use crate::run::Started;
 use crate::session::Scalar;
-use crate::session::routine::{Adapter, Arguments};
+use crate::session::routine::{self, Adapter, Arguments};
 use crate::{Failure, Interp};
 use std::sync::Arc;
 
@@ -213,10 +213,11 @@ impl Interp {
         function: Registered,
         arguments: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
-        let args = Arguments::new(self, arguments);
+        let mut read = |position: usize| routine::read(self, arguments[position - 1], position);
+        let args = Arguments::new(arguments.len(), &mut read);
         let value = match function {
             Registered::Routine(adapter) => {
-                adapter(args).map_err(|error| error.into_failure(name))?
+                adapter(args).map_err(|error| routine::into_failure(error, name))?
             }
             #[cfg(target_family = "wasm")]
             Registered::Async(id) => {

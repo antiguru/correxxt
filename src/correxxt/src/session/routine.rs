@@ -12,32 +12,35 @@ use crate::Interp;
 use crate::error::{Failure, Raised};
 use crate::exits::Registered;
 
-/// Argument positions start at one. The limit for an excess argument is
-/// the number of parameters declared by the routine.
-#[derive(Debug, PartialEq, Eq)]
-pub enum RoutineError {
-    Missing(usize),
-    ExpectedString(usize),
-    TooMany(usize),
-    Failed,
-}
+pub use correxxt_api::routine::{Answer, Arguments, FromRexx, IntoRexx, RoutineError};
 
-impl RoutineError {
-    pub(crate) fn into_failure(self, name: &[u8]) -> Failure {
-        match self {
-            Self::Missing(position) => Raised::missing_native_argument(position),
-            Self::ExpectedString(position) => {
-                Raised::native_argument_needs_a_string_value(position)
-            }
-            Self::TooMany(limit) => Raised::too_many_external_arguments(limit),
-            Self::Failed => Raised::routine_failed(name),
+pub(crate) fn read(
+    interp: &mut Interp,
+    value: Option<ObjRef>,
+    position: usize,
+) -> Result<Option<Scalar>, RoutineError> {
+    match value {
+        None => Ok(None),
+        Some(ObjRef::NIL) => Ok(Some(Scalar::Nil)),
+        Some(value) if Surface::is_string(interp, value) => {
+            Ok(Some(Scalar::Bytes(interp.to_text(value).into_owned())))
         }
-        .into()
+        Some(_) => Err(RoutineError::ExpectedString(position)),
     }
 }
 
-/// An absent result drops RESULT for CALL and raises 44.1 in an expression.
-pub type Answer = Result<Option<Scalar>, RoutineError>;
+pub(crate) fn into_failure(error: RoutineError, name: &[u8]) -> Failure {
+    match error {
+        RoutineError::Missing(position) => Raised::missing_native_argument(position),
+        RoutineError::ExpectedString(position) => {
+            Raised::native_argument_needs_a_string_value(position)
+        }
+        RoutineError::TooMany(limit) => Raised::too_many_external_arguments(limit),
+        RoutineError::Failed => Raised::routine_failed(name),
+    }
+    .into()
+}
+
 pub(crate) type Adapter = dyn Fn(Arguments<'_>) -> Answer + Send + Sync;
 
 impl Session {
@@ -50,146 +53,6 @@ impl Session {
     ) {
         self.interp
             .register_host_function(name, Registered::Routine(Arc::new(adapter)));
-    }
-}
-
-/// The parameters of one call. Conversion is lazy so a later object cannot
-/// hide an earlier missing or invalid argument. Only scalars cross the exit.
-/// Asking an arbitrary object for its string value could itself run Rexx.
-pub struct Arguments<'a> {
-    interp: &'a mut Interp,
-    values: &'a [Option<ObjRef>],
-    consumed: usize,
-}
-
-impl<'a> Arguments<'a> {
-    pub(crate) fn new(interp: &'a mut Interp, values: &'a [Option<ObjRef>]) -> Self {
-        Self {
-            interp,
-            values,
-            consumed: 0,
-        }
-    }
-
-    /// Read one position, including an omission at the end of the list.
-    pub fn optional(&mut self) -> Result<Option<Scalar>, RoutineError> {
-        let arg = self.values.get(self.consumed).copied().flatten();
-        self.consumed += 1;
-        match arg {
-            None => Ok(None),
-            Some(ObjRef::NIL) => Ok(Some(Scalar::Nil)),
-            Some(value) if Surface::is_string(self.interp, value) => {
-                Ok(Some(Scalar::Bytes(self.interp.to_text(value).into_owned())))
-            }
-            Some(_) => Err(RoutineError::ExpectedString(self.consumed)),
-        }
-    }
-
-    /// Read one required position. A supplied nil counts as present.
-    pub fn required(&mut self) -> Result<Scalar, RoutineError> {
-        self.optional()?.ok_or(RoutineError::Missing(self.consumed))
-    }
-
-    /// Check the arity after converting all declared parameters.
-    pub fn finish(self) -> Result<(), RoutineError> {
-        if self.consumed < self.values.len() {
-            return Err(RoutineError::TooMany(self.consumed));
-        }
-        Ok(())
-    }
-
-    pub(crate) fn all(mut self) -> Result<Vec<Option<Scalar>>, RoutineError> {
-        (0..self.values.len()).map(|_| self.optional()).collect()
-    }
-}
-
-/// Convert one supplied scalar. The default for an omitted position is
-/// 88.901. `Option<T>` changes only that case, so `Some(Scalar::Nil)`
-/// stays distinct from an omitted argument.
-pub trait FromRexx: Sized {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError>;
-
-    fn omitted(position: usize) -> Result<Self, RoutineError> {
-        Err(RoutineError::Missing(position))
-    }
-}
-
-impl FromRexx for Scalar {
-    fn from_rexx(value: Scalar, _: usize) -> Result<Self, RoutineError> {
-        Ok(value)
-    }
-}
-
-impl FromRexx for Vec<u8> {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
-        match value {
-            Scalar::Bytes(bytes) => Ok(bytes),
-            Scalar::Nil => Err(RoutineError::ExpectedString(position)),
-        }
-    }
-}
-
-/// Rust text requires UTF-8. Use `Vec<u8>` for arbitrary Rexx strings.
-impl FromRexx for String {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
-        String::from_utf8(Vec::from_rexx(value, position)?)
-            .map_err(|_| RoutineError::ExpectedString(position))
-    }
-}
-
-impl<T: FromRexx> FromRexx for Option<T> {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
-        T::from_rexx(value, position).map(Some)
-    }
-
-    fn omitted(_: usize) -> Result<Self, RoutineError> {
-        Ok(None)
-    }
-}
-
-impl Arguments<'_> {
-    /// Convert the next parameter, numbering it from one for errors.
-    pub fn take<T: FromRexx>(&mut self) -> Result<T, RoutineError> {
-        match self.optional()? {
-            Some(value) => T::from_rexx(value, self.consumed),
-            None => T::omitted(self.consumed),
-        }
-    }
-}
-
-/// Convert a routine's result. Return `()` for no result and
-/// `Scalar::Nil` for a result of `.nil`.
-pub trait IntoRexx {
-    fn into_rexx(self) -> Answer;
-}
-
-impl IntoRexx for () {
-    fn into_rexx(self) -> Answer {
-        Ok(None)
-    }
-}
-
-impl IntoRexx for Scalar {
-    fn into_rexx(self) -> Answer {
-        Ok(Some(self))
-    }
-}
-
-impl IntoRexx for Vec<u8> {
-    fn into_rexx(self) -> Answer {
-        Scalar::Bytes(self).into_rexx()
-    }
-}
-
-impl IntoRexx for String {
-    fn into_rexx(self) -> Answer {
-        self.into_bytes().into_rexx()
-    }
-}
-
-impl<T: IntoRexx> IntoRexx for Result<T, RoutineError> {
-    fn into_rexx(self) -> Answer {
-        self?.into_rexx()
     }
 }
 
