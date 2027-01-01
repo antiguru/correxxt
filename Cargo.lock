@@ -357,6 +357,7 @@ name = "correxxt-classes"
 version = "0.1.0"
 dependencies = [
  "correxxt-core",
+ "smallvec",
 ]
 
 [[package]]

@@ -1006,3 +1006,23 @@ fn a_copy_keeps_search_places_until_its_own_ancestry_changes() {
     copy.uninherit(base, mixin).unwrap();
     assert_eq!(copy.order(class_view), original);
 }
+
+#[test]
+fn a_copy_keeps_short_superclass_lists_in_the_class_record() {
+    let mut w = World::new();
+    let base = w.sub(w.object);
+    let class = w.sub(base);
+    let first = w.mixin(base);
+    let second = w.mixin(base);
+    w.tables.inherit(class, first, NONE).unwrap();
+
+    let mut copy = w.tables.clone();
+    assert!(!copy.get(base).superclasses.spilled());
+    assert!(!copy.get(class).superclasses.spilled());
+
+    copy.inherit(class, second, Some(first)).unwrap();
+    assert_eq!(copy.superclasses(class), [base, second, first]);
+    copy.uninherit(class, first).unwrap();
+    assert_eq!(copy.superclasses(class), [base, second]);
+    assert_eq!(w.tables.superclasses(class), [base, first]);
+}

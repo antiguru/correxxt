@@ -12,5 +12,8 @@ description = "Class and method-dictionary model for correxxt"
 # heap, `Object` or dispatch, only the identity type a class is keyed by.
 correxxt-core.workspace = true
 
+# Two superclasses fit in the space of a Vec on 64-bit targets with the union layout.
+smallvec = { version = "1.16.7", features = ["union"] }
+
 [lints]
 workspace = true
