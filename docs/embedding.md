@@ -339,7 +339,7 @@ host.exe
 ## Debian SDK
 
 Download `correxxt` and `correxxt-dev` from the same release and follow the
-[checksum and installation instructions](../README.md#debian-package-download).
+[checksum and installation instructions](downloads.md#debian-package-download).
 The runtime **replaces the `oorexx` package**, which includes its own SDK.
 The development package requires the exact Debian version of the runtime, including its
 package revision. If you built an older, unsplit package locally, first reinstall the new

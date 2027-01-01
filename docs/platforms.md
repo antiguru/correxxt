@@ -1,6 +1,6 @@
 # Platforms and packages
 
-The [download list](../README.md#from-a-release-download) names the archive for each
+The [download list](downloads.md) names the archive for each
 operating system and processor. Pick the build that matches the machine where you will run
 the program. Then check the dependencies below, especially if you use packages that came
 with an ooRexx installation. A program can depend on a file even when it never calls a
@@ -19,7 +19,7 @@ The [release workflow](../.github/workflows/release.yml) builds the Linux binari
 Ubuntu 24.04 and checks that they require at most glibc 2.39. Ubuntu 24.04 and Debian 13
 or newer meet that requirement. Debian 12 falls outside the supported range.
 The 32-bit archive needs a 32-bit user space or compatible libraries.
-On macOS, read the [download notes](../README.md#linux-and-macos-archives) on Gatekeeper
+On macOS, read the [download notes](downloads.md#linux-and-macos-archives) on Gatekeeper
 before running the unsigned archive.
 
 The [conformance summary](https://antiguru.github.io/correxxt/conformance/) reports results

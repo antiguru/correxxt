@@ -1,295 +1,76 @@
 # correxxt
 
-An interpreter for Open Object Rexx (ooRexx) programs, written in Rust. The
-[language specification](https://antiguru.github.io/correxxt/spec/main/) defines
-its behaviour. The goal is that a program's output and exit status match the
-C++ ooRexx interpreter's byte for byte, except where the specification lists a
-Deviation ([`spec/src/deviations.md`](spec/src/deviations.md)) or leaves the
-difference unspecified, as it does for the text of error messages.
+correxxt is an interpreter for Open Object Rexx (ooRexx) programs, written in Rust.
+You can run a script from the command line, call a Rexx routine from another language
+or run it in a browser. [Try this program in the playground](https://antiguru.github.io/correxxt/playground/#program=name%20%3D%20%27Ada%27%0Asay%20%27Hello%2C%27%20name).
+Press **Run** to see `Hello, Ada`, then change the name and run it again.
 
-That is a goal, not a measured result. The reference is ooRexx at SVN revision
-14476 of its 5.3.0 release branch, run on Linux. How far correxxt reaches it is measured
-nightly against that revision on Linux x86-64, with the ooTest suite and a
-corpus of programs run by both interpreters, and the
-[conformance summary](https://antiguru.github.io/correxxt/conformance/) shows
-the result: what passes, what does not yet, and what is left out and why. The
-other platforms are tested less deeply, as the
-[user guide](docs/platforms.md) says, and a program that uses
-what no test covers may still differ from ooRexx.
+```rexx
+name = 'Ada'
+say 'Hello,' name
+```
 
-It keeps ooRexx's dynamic object model and replaces the execution model: a register IR, stackless activities under a scheduler, and value representations a program cannot observe.
+## Run a script
 
-This is an independent project, not affiliated with the Rexx Language Association or the ooRexx project.
+[Download a release](https://github.com/antiguru/correxxt/releases) and follow the
+[installation instructions](https://antiguru.github.io/correxxt/docs/main/downloads.html)
+for your system. If a release is unavailable, [build from source](https://antiguru.github.io/correxxt/docs/main/running.html#from-source).
+Keep the executable with its libraries. Use an archive to try correxxt alongside
+ooRexx, since the Debian package replaces an installed `oorexx` package.
 
-## Install
-
-### From a release download
-
-When a stable version is published, start at [Releases](https://github.com/antiguru/correxxt/releases).
-No Rust toolchain is needed for the downloads. If there is no published release
-yet, use [the source build](#build-from-source) below. Choose the package for
-your operating system and architecture; the following are the release build
-targets (`vX.Y.Z` stands for the release tag).
-
-| System | File to download |
-| --- | --- |
-| Linux x86-64 | `correxxt-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz` |
-| Linux 32-bit x86 | `correxxt-vX.Y.Z-i686-unknown-linux-gnu.tar.gz` |
-| macOS on Apple silicon (tested on macOS 15) | `correxxt-vX.Y.Z-aarch64-apple-darwin.tar.gz` |
-| Windows x64 | `correxxt-vX.Y.Z-x86_64-pc-windows-msvc.zip` |
-| Debian/Ubuntu x86-64 (system install) | `correxxt_*_amd64.deb` |
-| Debian/Ubuntu x86-64 (optional C/C++ SDK) | `correxxt-dev_*_amd64.deb` (in addition to the runtime above) |
-
-The Linux archives and Debian package target glibc 2.39 or newer (Ubuntu 24.04,
-Debian 13 or newer); the 32-bit archive needs a 32-bit userspace or compatible
-32-bit libraries. The release acceptance test on Apple silicon runs on macOS 15;
-older macOS versions are not tested. Intel macOS and 32-bit Windows are not
-release targets.
-See the [user guide](docs/platforms.md) for the extent of testing
-on each platform.
-
-The archives keep their files together and can coexist with an ooRexx installation.
-Keep the entire extracted directory, including its libraries; do not copy just
-`rexx` into a directory on `PATH`. Invoke its executable by full path to avoid
-running a different interpreter. The Debian package installs into system
-directories and **replaces** an installed `oorexx` package; it does not coexist
-with it. Choose the archive for side-by-side use.
-
-| Download | Included commands | Native SDK |
-| --- | --- | --- |
-| Linux/macOS archive | `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue`, `rxsubcom` | Headers in `include/`, shared libraries in `lib/` |
-| Windows ZIP | `rexx.exe`, `rxapi.exe`, `rxqueue.exe`, `rxsubcom.exe` | Headers in `include/`, DLLs in `bin/`, MSVC import libraries in `lib/` |
-| Debian runtime package | `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue`, `rxsubcom` | Runtime libraries only; no headers |
-| Debian development package (`correxxt-dev`) | None; requires the matching runtime | Headers in `/usr/include`, unversioned linker symlinks in `/usr/lib` |
-
-The separate Debian `correxxt-dbgsym_*.ddeb` contains debugging symbols and is
-not needed to run a program. Stable release builds have the JIT off and do not
-ship the experimental `oosockets.cls` package; `rxsock` and `rxftp.cls` are
-included.
-
-The downloaded packages include this README but not the source documentation
-tree, so its relative links to repository files do not resolve in an extracted
-archive or installed package. For the guide matching your installed version,
-open the [Releases page](https://github.com/antiguru/correxxt/releases), select
-that release and follow its tag link to the tagged source tree; open
-`docs/user-guide.md` there. Its versioned URL has the form
-`https://github.com/antiguru/correxxt/blob/<tag>/docs/user-guide.md` (replace
-`<tag>` with the published tag). The guide's relative links then work against
-that release's source, specification and deviation list. For development builds, see
-the [current user guide on main](https://github.com/antiguru/correxxt/blob/main/docs/user-guide.md)
-instead; it may describe changes not in a release.
-
-**Run trusted programs only.** Correxxt provides no sandbox; a program runs with
-the interpreter process's operating-system permissions. Use OS isolation for
-untrusted code. For separate shared queue and registration services, set
-`REXX_API_DIR` to a private directory per installation; see
-[Output, memory and the shared service](docs/runtime.md).
-
-#### Linux and macOS archives
-
-Download the chosen archive and `SHA256SUMS` from the same release into a new
-directory. Verify the selected file before extracting it. Here the example is
-the Linux x86-64 archive for tag `v0.1.0`; substitute the tag and
-target of the file you actually downloaded.
+Save the program as `hello.rex`. Use the full path to `rexx` if you have several
+interpreters installed. Check that the banner starts with `correxxt` before you
+run the file. Local scripts have the permissions of the interpreter process, so
+run only programs you trust.
 
 ```sh
-name=correxxt-v0.1.0-x86_64-unknown-linux-gnu
-asset="$name.tar.gz"
-# Linux:
-grep -F "  $asset" SHA256SUMS | sha256sum -c -
-# On macOS use this instead:
-# grep -F "  $asset" SHA256SUMS | shasum -a 256 -c -
-```
-
-If the command does not report that the chosen file is OK, stop.
-
-The macOS release workflow does not Developer ID-sign or notarize the archive's
-executables and libraries. A browser download may carry a quarantine mark, so
-Gatekeeper may refuse to run `bin/rexx` or load its libraries. Only if you trust
-the release's source and the archive passed the checksum check, and the alert
-is about an unidentified developer or unavailable notarization, you can choose
-to approve that specific executable following
-[Apple's instructions](https://support.apple.com/en-us/102445): after trying to
-run it, use **System Settings → Privacy & Security → Open Anyway** if offered,
-confirm the exception, and retry. A checksum does not establish that the
-software is safe. Do not override warnings that files are damaged or malicious,
-remove quarantine marks, or disable Gatekeeper. If the exception is unavailable
-or the libraries still cannot be loaded, use the source build instead.
-
-The macOS release acceptance job exercises an Actions artifact, not a
-browser-downloaded archive; the quarantine and approval path has not yet been
-tested on a real Mac.
-
-Otherwise extract and try the executable:
-
-```sh
-tar -xzf "$asset"
-rexx="$(pwd)/$name/bin/rexx"
-"$rexx" -v
-"$rexx" -e "say 2 + 2"
-printf '%s\n' 'parse arg name' "say 'Hello,' name" > hello.rex
-"$rexx" hello.rex Ada
-```
-
-The first line of the banner starts with `correxxt 0.1.0` for tag `v0.1.0`
-(the version should match your tag). The expression prints `4`, and the saved
-program prints `Hello, Ada`.
-
-#### Windows archive (PowerShell)
-
-Download the ZIP and `SHA256SUMS` from the same release into a new directory.
-Substitute the tag of your download if it differs from this example.
-
-```powershell
-$name = 'correxxt-v0.1.0-x86_64-pc-windows-msvc'
-$asset = "$name.zip"
-$lines = @(Get-Content SHA256SUMS | Where-Object { $_.EndsWith("  $asset") })
-$actual = (Get-FileHash -Algorithm SHA256 $asset).Hash
-if ($lines.Count -ne 1 -or $actual -ne ($lines[0] -split ' +', 2)[0]) {
-    throw 'SHA-256 verification failed'
-}
-Expand-Archive -Path $asset -DestinationPath .
-$rexx = (Resolve-Path ".\$name\bin\rexx.exe").Path
-& $rexx -v
-& $rexx -e 'say 2 + 2'
-Set-Content -Encoding ascii hello.rex -Value 'parse arg name', "say 'Hello,' name"
-& $rexx hello.rex Ada
-```
-
-Check the same banner and output as on Unix. The Windows ZIP does not include
-`rexxc.exe` or `rexx-ir.exe`; use source programs with this bundle.
-
-#### Debian package download
-
-In a new directory containing only the chosen `correxxt_*_amd64.deb` and its
-release's `SHA256SUMS`, verify the download and install the main package
-(replacing ooRexx if installed):
-
-```sh
-sha256sum --ignore-missing -c SHA256SUMS && sudo apt install ./correxxt_*_amd64.deb
-```
-
-For native C or C++ development, also download `correxxt-dev_*_amd64.deb` from
-the same release. The main package is sufficient to run Rexx programs; the
-development package supplies the SDK and depends on the exact Debian package
-version of the runtime. In a new directory containing both packages and the
-release's `SHA256SUMS`, verify each file and install them together. Substitute
-the full Debian package version from the filenames (including the package
-revision, such as `-1`):
-
-```sh
-version=0.1.0-1
-runtime="correxxt_${version}_amd64.deb"
-dev="correxxt-dev_${version}_amd64.deb"
-grep -F "  $runtime" SHA256SUMS | sha256sum -c - &&
-    grep -F "  $dev" SHA256SUMS | sha256sum -c - &&
-    sudo apt install "./$runtime" "./$dev"
-```
-
-See the [Debian SDK quickstart](docs/embedding.md#debian-sdk) for a native host
-example. You do not need the debug symbols package for the SDK.
-
-After a successful runtime-only or SDK install:
-
-```sh
-/usr/bin/rexx -v
-/usr/bin/rexx -e "say 2 + 2"
-printf '%s\n' 'parse arg name' "say 'Hello,' name" > hello.rex
-/usr/bin/rexx hello.rex Ada
-```
-
-### Build from source
-
-On Linux and macOS, build the workspace with Cargo and Rust 1.95 or later. The
-Windows command is below.
-
-```sh
-git clone https://github.com/antiguru/correxxt
-cd correxxt
-cargo build --release --locked
-```
-
-The build needs no submodule. The commands are in `target/release`: `rexx`,
-`rexxc`, `rexx-ir`, and the `rxapi` service with its `rxqueue` and `rxsubcom`
-clients. Beside them are the `librexx` and `librexxapi` libraries. `rexx` loads
-`librexx` from its own directory when it starts and runs nothing without it, so
-copy the commands and the libraries together; building only the `rexx` binary,
-or `cargo install correxxt`, gives a `rexx` that does not run.
-
-#### Windows and macOS source installs
-
-On Windows, build the launcher, SDK DLLs, and RXAPI daemon from the repository root.
-
-```powershell
-cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi
-```
-
-Keep `rexx.exe`, `rexx.dll`, `rexxapi.dll`, and `rxapi.exe` together from
-`target/release/`.
-
-On macOS, use the workspace build above. Put `rexx` and `rxapi` in the installation's
-`bin/` directory. Copy `librexx.dylib` and `librexxapi.dylib` into its `lib/` directory
-under the names `librexx.4.dylib` and `librexxapi.4.dylib`.
-
-For native extension development on macOS, add the install-name aliases in Cargo's
-output directory. Use `target/debug` for a debug build.
-
-```sh
-cd target/release
-ln -sf librexx.dylib librexx.4.dylib
-ln -sf librexxapi.dylib librexxapi.4.dylib
-```
-
-#### Debian package
-
-[cargo-deb](https://github.com/kornelski/cargo-deb) builds a `.deb`. From the repository root:
-
-```sh
-cargo install cargo-deb --locked
-python3 scripts/third_party_notices.py
-cargo deb -p correxxt
-scripts/split-debian-package.sh target/debian/correxxt_*.deb target/debian
-sudo apt install ./target/debian/correxxt_*.deb
-```
-
-The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and the ABI-versioned libraries `librexx.so.4` and `librexxapi.so.4` into `/usr/lib`. Debug symbols go into a separate `correxxt-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `src/correxxt/Cargo.toml` lists the build's assets; the split script moves the stripped libraries to their SONAMEs and creates the optional `correxxt-dev_*_amd64.deb` with headers and unversioned linker symlinks. Native C and C++ users install that package as well, at the same Debian package version as the runtime. See the [Debian SDK quickstart](docs/embedding.md#debian-sdk).
-
-## Run a program
-
-With the commands on your `PATH`:
-
-```sh
-rexx -e "say 2 + 2"
+rexx -v
 rexx hello.rex
 ```
 
-The [user guide](docs/user-guide.md) covers running and compiling programs, the
-differences to check when moving from ooRexx, what stays the same between
-releases, and the known limits, supported platforms among them.
+## Call Rexx from an application
 
-## Documentation
+A host can supply the name and use the greeting as a value. This Rust example
+passes `Ada` as the argument to a fresh interpreter. The script uses `RETURN` so
+the application can read the result without capturing printed output.
 
-- [User guide](docs/user-guide.md): installing and running correxxt. The
-  [site](https://antiguru.github.io/correxxt/docs/) has it for each version,
-  with the pages for developers.
-- [Tutorial](https://antiguru.github.io/correxxt/tutorial/): Rexx in 27 short
-  lessons, which run in the browser.
-- [Playground](https://antiguru.github.io/correxxt/playground/): any Rexx
-  program, run in the browser.
-- [Language specification](https://antiguru.github.io/correxxt/spec/main/)
-  (source in [`spec/src`](spec/src/introduction.md)), with its
-  [deviation list](spec/src/deviations.md).
-- [Conformance summary](https://antiguru.github.io/correxxt/conformance/)
-  against the pinned ooRexx: the ooTest results by area, the differential
-  corpus results, and the recorded exclusions with their reasons, generated
-  by the nightly gate.
-- [API documentation](https://antiguru.github.io/correxxt/api/main/) for
-  embedding correxxt from Rust. C and C++ hosts and native extensions use the
-  ooRexx API, whose headers are in [`include/`](include).
-- [Developing correxxt](docs/developing.md) for setup, tests, checks and releases,
-  [Contributing](CONTRIBUTING.md) for a first test run that needs no setup and
-  for pull requests, and
-  [`docs/design/`](docs/design) for how it is built and why.
+```rust
+use correxxt::{Invocation, run_program};
+
+let source = b"parse arg name\nreturn 'Hello,' name".to_vec();
+let input = Invocation::with_argument(b"Ada".to_vec());
+let run = run_program("hello.rex", source, input);
+assert_eq!(run.error, None);
+assert_eq!(run.result.as_deref(), Some(&b"Hello, Ada"[..]));
+assert!(run.stdout.is_empty());
+```
+
+For repeated calls, keep a session and send messages to the objects it returns.
+The [embedding guide](https://antiguru.github.io/correxxt/docs/main/embedding.html)
+shows how Rust, JavaScript and C++ hosts supply a function that Rexx can call.
+It also shows how a C application can run a file with `RexxStart`.
+
+## Will my ooRexx program work?
+
+The goal is to match ooRexx's output and exit status byte for byte wherever the
+[language specification](https://antiguru.github.io/correxxt/spec/main/) defines
+the behaviour, subject to [documented differences](https://antiguru.github.io/correxxt/spec/main/deviations.html).
+The [nightly comparison](https://antiguru.github.io/correxxt/conformance/) runs
+ooTest and a corpus of programs on Linux x86-64 and reports failures and exclusions.
+[Coverage varies by platform](https://antiguru.github.io/correxxt/docs/main/platforms.html).
+Before switching, [compare your own program](https://antiguru.github.io/correxxt/docs/main/migration.html)
+on both interpreters.
+
+## Where to start
+
+* [Learn Rexx in the browser](https://antiguru.github.io/correxxt/tutorial/).
+* [Read the guide](https://antiguru.github.io/correxxt/docs/). For a specific release,
+  replace `<tag>` in `https://antiguru.github.io/correxxt/docs/<tag>/` with its tag, including the `v`.
+* [Explore the interpreter](https://antiguru.github.io/correxxt/docs/main/design/architecture.html)
+  or [contribute a change](https://github.com/antiguru/correxxt/blob/main/CONTRIBUTING.md).
+
+correxxt is an independent project unaffiliated with the Rexx Language Association
+or the ooRexx project.
 
 ## License
 
