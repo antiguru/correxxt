@@ -999,7 +999,7 @@ fn a_stream_builtins_values_survive_a_pinned_yield() {
         program.as_bytes().to_vec(),
         correxxt::Invocation::none()
             .with_deadline(support::oracle::RUN_DEADLINE * 10)
-            .with_switch_mode(correxxt::SwitchMode::EveryOpportunity),
+            .with_switch_mode(correxxt::sim::SwitchMode::EveryOpportunity),
     );
     assert_eq!(
         stress.exit_code,

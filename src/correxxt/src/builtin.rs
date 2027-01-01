@@ -674,38 +674,20 @@ const IMPLEMENTED: &[Builtin] = &[
     },
 ];
 
-/// The builtin names this crate dispatches, as a set built once.
-fn in_scope() -> &'static FxHashSet<&'static str> {
+/// The independent builtin catalogue, as a set built once.
+fn catalogue_names() -> &'static FxHashSet<&'static str> {
     static NAMES: OnceLock<FxHashSet<&'static str>> = OnceLock::new();
     NAMES.get_or_init(|| {
-        correxxt_inventory::builtins::in_scope()
-            .into_iter()
+        correxxt_inventory::builtins::NAMES
+            .iter()
+            .copied()
             .collect()
     })
 }
 
 /// Whether `name` is a builtin function name.
 pub(crate) fn is_builtin(name: &[u8]) -> bool {
-    std::str::from_utf8(name).is_ok_and(|name| in_scope().contains(name))
-}
-
-/// The builtin names excluded **outright**, as a set built once --
-/// the same derivation [`in_scope`] uses, from the complement
-/// `correxxt_inventory::builtins::wholly_excluded()`. A *partially* excluded name
-/// is not here: its in-scope form still dispatches, and its excluded form is
-/// loud from inside the builtin's own code.
-fn wholly_excluded() -> &'static FxHashSet<&'static str> {
-    static NAMES: OnceLock<FxHashSet<&'static str>> = OnceLock::new();
-    NAMES.get_or_init(|| {
-        correxxt_inventory::builtins::wholly_excluded()
-            .into_iter()
-            .collect()
-    })
-}
-
-/// Whether `name` is a builtin function name this crate runs nothing for.
-pub(crate) fn is_excluded_builtin(name: &[u8]) -> bool {
-    std::str::from_utf8(name).is_ok_and(|name| wholly_excluded().contains(name))
+    std::str::from_utf8(name).is_ok_and(|name| catalogue_names().contains(name))
 }
 
 /// [`resolve`] composed with [`run`], for the unit tests in this module's
@@ -726,7 +708,7 @@ pub(crate) fn dispatch(
 pub(crate) enum BuiltinTarget {
     /// The row of [`IMPLEMENTED`] that runs this name.
     Row(u16),
-    /// A name this crate declares in scope and runs nothing for.
+    /// A catalogued builtin name this crate runs nothing for.
     Gap,
 }
 
@@ -826,15 +808,15 @@ fn rows() -> &'static FxHashMap<&'static [u8], u16> {
 /// all and resolution should carry on to a `::ROUTINE`.
 pub(crate) fn resolve(name: &[u8]) -> Option<BuiltinTarget> {
     // **The row map is asked first, and that ordering is the second half of
-    // the saving.** Every row's name is in scope -- asserted by
-    // `every_implemented_row_names_an_in_scope_builtin`, which is what makes a hit
+    // the saving.** Every row's name is in the catalogue -- asserted by
+    // `every_implemented_row_names_a_catalogued_builtin`, which is what makes a hit
     // here conclusive without asking the set as well. So a call to a builtin this
     // crate runs, which is every call any benchmark here makes, hashes the
     // name once rather than twice.
     if let Some(row) = rows().get(name) {
         return Some(BuiltinTarget::Row(*row));
     }
-    // A miss is not yet an answer: the name may still be in scope with no row
+    // A miss is not yet an answer: the name may still be in the catalogue with no row
     // here, and that difference is `Gap`. This is the cold half.
     is_builtin(name).then_some(BuiltinTarget::Gap)
 }

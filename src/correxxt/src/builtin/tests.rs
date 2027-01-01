@@ -1,34 +1,21 @@
 use super::*;
 
-/// The three partial rows are builtin names, and the whole exclusions are
-/// not.
+/// The catalogue uses exact byte spellings; callers perform case folding.
 #[test]
-fn the_partial_exclusions_are_builtin_names_and_the_whole_ones_are_not() {
-    for name in correxxt_inventory::builtins::PARTIALLY_EXCLUDED {
-        assert!(
-            is_builtin(name.as_bytes()),
-            "{name} is excluded only in part, so its in-scope form must dispatch"
-        );
-    }
-    for name in correxxt_inventory::builtins::wholly_excluded() {
-        assert!(
-            !is_builtin(name.as_bytes()),
-            "{name} is excluded outright, so nothing here may claim it"
-        );
-    }
+fn builtin_names_are_exact_and_case_sensitive() {
     assert!(is_builtin(b"LENGTH"));
     assert!(!is_builtin(b"length"), "the table is not case-folded");
     assert!(!is_builtin(b"ZORKOLO"));
     assert!(!is_builtin(&[0xff, 0xfe]), "and does not need valid UTF-8");
 }
 
-/// [`resolve`] partitions the in-scope set exactly, and answers `None`
+/// [`resolve`] partitions the catalogue exactly, and answers `None`
 /// for everything outside it.
 #[test]
-fn resolve_partitions_the_in_scope_set_into_rows_and_gaps() {
+fn resolve_partitions_the_catalogue_into_rows_and_gaps() {
     let mut rows_seen = 0;
     let mut gaps_seen = 0;
-    for name in in_scope() {
+    for name in correxxt_inventory::builtins::NAMES {
         let bytes = name.as_bytes();
         match (rows().get(bytes), resolve(bytes)) {
             (Some(row), Some(BuiltinTarget::Row(answered))) => {
@@ -48,13 +35,13 @@ fn resolve_partitions_the_in_scope_set_into_rows_and_gaps() {
     );
 
     // **`BuiltinTarget::Gap` is unreachable today, and this is where that
-    // is written down.** The in-scope set and this crate's table are the
+    // is written down.** The independent catalogue and this crate's table are the
     // same names, so no call can produce it.
     assert_eq!(
         gaps_seen,
         0,
-        "an in-scope builtin has no row: {} in scope against {} rows",
-        in_scope().len(),
+        "a catalogued builtin has no row: {} names against {} rows",
+        correxxt_inventory::builtins::NAMES.len(),
         IMPLEMENTED.len()
     );
 
@@ -67,14 +54,14 @@ fn resolve_partitions_the_in_scope_set_into_rows_and_gaps() {
     );
 }
 
-/// Every implemented row names a real in-scope builtin.
+/// Every implemented row names a real catalogued builtin.
 #[test]
-fn every_implemented_row_names_an_in_scope_builtin() {
+fn every_implemented_row_names_a_catalogued_builtin() {
     for builtin in IMPLEMENTED {
         let name = std::str::from_utf8(builtin.name).expect("a builtin name is ASCII");
         assert!(
             is_builtin(builtin.name),
-            "{name} has an implementation but is not an in-scope builtin name"
+            "{name} has an implementation but is not a catalogued builtin name"
         );
         assert!(
             builtin.max.is_none_or(|max| max >= builtin.min),
@@ -89,6 +76,18 @@ fn every_implemented_row_names_an_in_scope_builtin() {
 fn dispatch_declines_a_name_that_is_not_a_builtin() {
     let mut interp = Interp::new();
     assert!(dispatch(&mut interp, b"ZORKOLO", &[]).is_none());
+}
+
+/// A catalogued name with a missing row stays a loud gap, rather than
+/// behaving as an unrecognised name for the subsequent routine search.
+#[test]
+fn the_gap_answer_is_a_loud_refusal() {
+    let mut interp = Interp::new();
+    let failure = run(&mut interp, b"LENGTH", BuiltinTarget::Gap, &[]).unwrap_err();
+    let Failure::Loud(loud) = failure else {
+        panic!("expected Loud, got {failure:?}");
+    };
+    assert_eq!(loud.message, "routine \"LENGTH\" is not implemented");
 }
 
 fn never_run(_: &mut Interp, _: &'static [u8], _: Args<'_>) -> Result<ObjRef, Failure> {

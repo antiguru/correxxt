@@ -190,14 +190,8 @@ pub use regexp::exercise as exercise_regexp;
 pub use builtin::oosockets::tls::exercise::{
     exercise_der, exercise_pem, exercise_pkcs12, exercise_x509,
 };
-// The simulation mode's types, documented in `sim`; these paths stay for the
-// code written against them.
-#[doc(hidden)]
-pub use invocation::SwitchMode;
-#[doc(hidden)]
-pub use sim::{
-    ClockOrigin, Decision, Knobs, Order, Policy, Replay, SIM_CHILD_ENV, SimConfig, SimReport,
-};
+// Simulation types used by the executor, not compatibility re-exports.
+use sim::{SimConfig, SimReport, SwitchMode};
 
 // `.input`: one line position, shared by every construct that reads a line,
 // and the queue-first rule `PULL` follows on top of it.

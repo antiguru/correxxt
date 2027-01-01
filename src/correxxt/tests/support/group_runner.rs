@@ -83,7 +83,7 @@ pub fn opens_detail(line: &str) -> bool {
 pub enum SwitchMode {
     /// The scheduler as it ships.
     None,
-    /// A switch at every clause boundary, as `correxxt::SwitchMode` names it.
+    /// A switch at every clause boundary, as `correxxt::sim::SwitchMode` names it.
     EveryOpportunity,
     /// The simulation mode, its `REXX_SWITCH_MODE` value (`sim:SEED,...`): the
     /// run is a `rexx` process of its own, see [`run_crate_process`].
@@ -544,7 +544,7 @@ pub fn run_crate_within(
     let invocation = match mode {
         SwitchMode::None | SwitchMode::Sim(_) => invocation,
         SwitchMode::EveryOpportunity => {
-            invocation.with_switch_mode(correxxt::SwitchMode::EveryOpportunity)
+            invocation.with_switch_mode(correxxt::sim::SwitchMode::EveryOpportunity)
         }
     }
     .with_directory(run.to_path_buf())

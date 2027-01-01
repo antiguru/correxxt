@@ -15,11 +15,7 @@
 # and copy the measured table the failure names. Editing a row on its own only
 # moves the failure.
 #
-# THE FOUR STATUSES.
-#
-#   excluded     Excluded outright by `correxxt_inventory::builtins`. No probe,
-#                and nothing is run. A name excluded only partially is not
-#                here: it is in scope in its other form and is probed on it.
+# THE THREE STATUSES.
 #
 #   loud         The executor exited NOT_IMPLEMENTED_EXIT. The gap is
 #                declared, with a message naming the construct -- the

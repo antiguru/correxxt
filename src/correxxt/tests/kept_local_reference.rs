@@ -53,7 +53,7 @@ fn run_with(
     dir: &Path,
     body: &str,
     stress: bool,
-    mode: Option<correxxt::SwitchMode>,
+    mode: Option<correxxt::sim::SwitchMode>,
 ) -> (String, String, i32) {
     run_with_argument(dir, body, stress, mode, None)
 }
@@ -63,7 +63,7 @@ fn run_with_argument(
     dir: &Path,
     body: &str,
     stress: bool,
-    mode: Option<correxxt::SwitchMode>,
+    mode: Option<correxxt::sim::SwitchMode>,
     argument: Option<&str>,
 ) -> (String, String, i32) {
     let program = format!(
@@ -219,8 +219,8 @@ fn the_same_simulation_seed_hands_out_the_same_handles() {
     let dir = fresh_dir("kept-sim");
     build_library(&dir);
     let sim = || {
-        Some(correxxt::SwitchMode::Sim(
-            correxxt::SimConfig::parse("sim:7").expect("a simulation mode"),
+        Some(correxxt::sim::SwitchMode::Sim(
+            correxxt::sim::SimConfig::parse("sim:7").expect("a simulation mode"),
         ))
     };
     let first = run_with(&dir, "say k~address\n", false, sim());
@@ -245,8 +245,8 @@ fn simulated_interpreters_running_at_once_share_no_objects() {
     let dir = fresh_dir("kept-sim-at-once");
     build_library(&dir);
     let sim = || {
-        Some(correxxt::SwitchMode::Sim(
-            correxxt::SimConfig::parse("sim:7").expect("a simulation mode"),
+        Some(correxxt::sim::SwitchMode::Sim(
+            correxxt::sim::SimConfig::parse("sim:7").expect("a simulation mode"),
         ))
     };
     // One program for both, so that their heaps match up to the lend: the
@@ -307,8 +307,8 @@ fn a_replay_hands_out_its_recordings_handles_whatever_ran_beside_it() {
     let dir = fresh_dir("kept-sim-replay");
     build_library(&dir);
     let mode = |text: String| {
-        Some(correxxt::SwitchMode::Sim(
-            correxxt::SimConfig::parse(&text).expect("a simulation mode"),
+        Some(correxxt::sim::SwitchMode::Sim(
+            correxxt::sim::SimConfig::parse(&text).expect("a simulation mode"),
         ))
     };
     // A signals and waits for B, so the two are live at once; in a replay
@@ -373,8 +373,8 @@ fn a_replay_whose_key_is_held_is_refused_until_it_is_free() {
     let dir = fresh_dir("kept-sim-replay-held");
     build_library(&dir);
     let mode = |text: String| {
-        Some(correxxt::SwitchMode::Sim(
-            correxxt::SimConfig::parse(&text).expect("a simulation mode"),
+        Some(correxxt::sim::SwitchMode::Sim(
+            correxxt::sim::SimConfig::parse(&text).expect("a simulation mode"),
         ))
     };
     let trace = dir.join("alone.trace");

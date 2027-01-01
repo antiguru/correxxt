@@ -432,8 +432,8 @@ fn second_load(name: &str, prologue: &str, load: &str, extra: &str) -> correxxt:
     .replace("PATH_T", &format!("'{}'", file.display()));
     let invocation = correxxt::Invocation::none()
         .with_deadline(std::time::Duration::from_secs(60))
-        .with_switch_mode(correxxt::SwitchMode::Sim(
-            correxxt::SimConfig::parse("sim:1").expect("a sim spec"),
+        .with_switch_mode(correxxt::sim::SwitchMode::Sim(
+            correxxt::sim::SimConfig::parse("sim:1").expect("a sim spec"),
         ));
     let program = dir.join("main.rex");
     correxxt::run_program(&program.to_string_lossy(), source.into_bytes(), invocation)
@@ -584,8 +584,8 @@ fn ring_output(name: &str, w_load: &str) -> String {
         .replace("PATH", &format!("'{}'", file.display()));
     let invocation = correxxt::Invocation::none()
         .with_deadline(std::time::Duration::from_secs(60))
-        .with_switch_mode(correxxt::SwitchMode::Sim(
-            correxxt::SimConfig::parse("sim:1").expect("a sim spec"),
+        .with_switch_mode(correxxt::sim::SwitchMode::Sim(
+            correxxt::sim::SimConfig::parse("sim:1").expect("a sim spec"),
         ));
     let program = dir.join("main.rex");
     let run = correxxt::run_program(&program.to_string_lossy(), source.into_bytes(), invocation);
