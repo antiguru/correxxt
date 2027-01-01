@@ -488,6 +488,8 @@ fn compile_attempt(
     // which is where the kind and the `END`'s position are both known, and read
     // when the walk reaches the `END` itself.
     let mut loop_of_end: Vec<Option<u32>> = vec![None; len];
+    #[cfg(feature = "jit")]
+    let mut loop_slots = 0;
 
     // Indexed by instruction: the instruction's own first op, which is
     // `op_of`'s entry except where a `Before` op sits in front of it.
@@ -804,6 +806,12 @@ fn compile_attempt(
                         && !matches!(body_node.kind, LoopKind::Simple)
                     {
                         loop_of_end[end] = Some(instruction_index(index)?);
+                        // Headers arrive in instruction order, even for nested
+                        // loops whose pass boundaries arrive in reverse.
+                        #[cfg(feature = "jit")]
+                        {
+                            loop_slots = index + 1;
+                        }
                     }
                     // A labelled block's `END` closes the frame the driver opened
                     // over its body.
@@ -2340,6 +2348,8 @@ fn compile_attempt(
             settled,
             #[cfg(debug_assertions)]
             settings: settings.into(),
+            #[cfg(feature = "jit")]
+            loop_slots,
             ops,
             op_of,
             registers,
@@ -2365,6 +2375,8 @@ fn compile_attempt(
 struct Finished<'a> {
     trace: ChunkTrace,
     settled: bool,
+    #[cfg(feature = "jit")]
+    loop_slots: usize,
     #[cfg(debug_assertions)]
     settings: Box<[super::trace_flow::Setting]>,
     ops: Vec<Op>,
@@ -2398,6 +2410,8 @@ fn finish_chunk(
     let Finished {
         trace,
         settled,
+        #[cfg(feature = "jit")]
+        loop_slots,
         #[cfg(debug_assertions)]
         settings,
         ops,
@@ -2465,6 +2479,8 @@ fn finish_chunk(
     Ok(Chunk::from_code(std::sync::Arc::new(ChunkCode {
         trace,
         settled,
+        #[cfg(feature = "jit")]
+        loop_slots,
         #[cfg(debug_assertions)]
         settings,
         ops: super::valid::ValidOps::new(ops, registers)?,
@@ -2591,6 +2607,8 @@ pub(crate) fn compile_value(
             settled,
             #[cfg(debug_assertions)]
             settings: Box::new([]),
+            #[cfg(feature = "jit")]
+            loop_slots: 0,
             ops,
             // The body's end, which a region lies past: the stream holds no
             // clause before it.

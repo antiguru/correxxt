@@ -1496,7 +1496,11 @@ impl Interp {
         *counter = LoopCounter::of(code, body);
         #[cfg(feature = "jit")]
         {
-            *jit_parks = chunk.jit.starts_sample(index).then_some(0);
+            *jit_parks = chunk
+                .jit
+                .as_ref()
+                .is_some_and(|jit| jit.starts_sample(index))
+                .then_some(0);
         }
         *escape_pause = None;
         if streamed {

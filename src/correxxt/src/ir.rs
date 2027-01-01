@@ -971,6 +971,10 @@ pub(crate) struct ChunkCode {
     /// left out the echoes it found would not print (`compile`), rather than
     /// keeping every echo behind its run-time gate (`compile_unsettled`).
     settled: bool,
+    /// Width of the pass counters indexed by repeating loop header, zero
+    /// when no instruction has a pass boundary.
+    #[cfg(feature = "jit")]
+    loop_slots: usize,
     /// One entry per instruction, in instruction order: every instruction
     /// compiles, so an instruction no specialised op covers still gets one.
     ops: valid::ValidOps,
@@ -1051,12 +1055,10 @@ pub(crate) struct Chunk {
     plain: Box<[Cell<drive::plain::Plain>]>,
     hints: Hints,
     calls: Calls,
-    /// Which of this chunk's loops run compiled (`crate::jit`). Boxed: held
-    /// in place it makes the chunk two words wider than the build without
-    /// the feature, and the driver's loop compiles worse around a chunk of
-    /// that shape (#849).
+    /// Present only for chunks with pass boundaries. The box keeps the
+    /// field one word wide in the driver's hot loop.
     #[cfg(feature = "jit")]
-    pub(crate) jit: Box<drive::jit_host::Loops>,
+    pub(crate) jit: Option<Box<drive::jit_host::Loops>>,
 }
 
 impl std::ops::Deref for Chunk {
@@ -1127,7 +1129,8 @@ impl Chunk {
             hints: Hints::from_layout(&code.hint_layout),
             calls: Calls::from_layout(&code.call_layout),
             #[cfg(feature = "jit")]
-            jit: Box::new(drive::jit_host::Loops::new(code.op_of.len())),
+            jit: (code.loop_slots != 0)
+                .then(|| Box::new(drive::jit_host::Loops::new(code.loop_slots))),
             code,
         }
     }

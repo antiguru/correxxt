@@ -15,6 +15,30 @@ use super::{
 };
 
 #[test]
+fn loop_tables_stop_at_the_last_repeating_header() {
+    use crate::ir::Chunk;
+    use crate::ir::golden_tests::compile_for_test;
+
+    let block = compile_for_test(b"do\n  x = 1\nend\nsay x\n").unwrap();
+    assert!(block.jit.is_none());
+    assert!(Chunk::from_code(block.immutable_code()).jit.is_none());
+
+    // A gap between headers distinguishes the instruction index from the
+    // number of loops. The innermost pass boundary is emitted first.
+    let nested = compile_for_test(b"do 2\n  nop\n  do 3\n    nop\n  end\nend\nsay 1\n").unwrap();
+    let other = Chunk::from_code(nested.immutable_code());
+    let original = nested.jit.as_ref().unwrap();
+    let fresh = other.jit.as_ref().unwrap();
+    assert_eq!(original.state.len(), 3);
+    assert_eq!(fresh.state.len(), 3);
+    nested.retire_loop(2);
+    assert_eq!(original.state[2].get(), super::REFUSED);
+    assert_eq!(original.state[0].get(), 0);
+    assert_eq!(fresh.state[2].get(), 0);
+    assert!(other.without_jit().jit.is_none());
+}
+
+#[test]
 fn compiled_loops_print_what_the_interpreter_prints() {
     datadriven::walk("src/ir/drive/jit_cases", |file| {
         file.run(|case| {
