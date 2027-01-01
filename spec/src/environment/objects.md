@@ -1176,12 +1176,13 @@ r[env.objects.deviation.85]
 Each interpreter instance that a host creates through the native API has its
 own `.environment`, as it has its own `.local`: an entry one instance puts in
 its `.environment` is not in another's. Each instance also has its own
-objects. A handle to a heap object still held by its issuing instance names
-nothing in another: a message sent to it there answers `NULLOBJECT` and raises
-nothing, and passed there as an argument to a program it is omitted.
-On 32-bit targets, once the issuer gives back the handle's
-number (for example, on collection of the object or termination of the
-interpreter), another instance can acquire that number. Using such a stale
+objects. A reference to an object of one instance names nothing in another: a
+message sent to it there answers `NULLOBJECT` and raises nothing, and passed
+there as an argument to a program it is omitted.
+For a numbered handle on a 32-bit target, this guarantee applies while the
+issuing instance holds the handle's number. Once the issuer gives back the number (for example,
+on collection of the object or termination of the interpreter), another
+instance can acquire that number. Using such a stale
 handle is outside the native API contract; it can name a different object.
 A reference that carries its value, an integer, a string of at most 7 bytes
 or `.nil`, is that value in every instance. ooRexx shares one `.environment`

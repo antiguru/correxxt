@@ -19,16 +19,17 @@ public API. A `RexxObjectPtr` is an opaque handle. The interpreter must keep the
 reachable while a native reference table holds it. Keeping a copy of the handle alone
 does not keep the object alive after the table releases it.
 
-A handle to a live heap object must resolve only to that object in the issuing interpreter.
-Reusing a heap slot must not itself make the handle name a different object
+A heap reference must resolve only to its original live object in the issuing interpreter.
+Reusing a slot must not make the reference name a different object
 ([Deviation 95](../../spec/src/deviations.md#95-a-native-handle-used-after-its-object-is-collected)).
 A handle that encodes a value directly carries that value across instances
 ([Deviation 85](../../spec/src/deviations.md#85-environment-per-interpreter)).
 The [handle representation](#handles-and-lifetimes) depends on the target's pointer width.
 
-**32-bit stale handles.** The process reserves each numbered handle to one interpreter
-while that interpreter holds it. A retained handle to a live heap object therefore
-cannot name an object in another interpreter, as checked by
+**32-bit stale handles.** For a numbered handle on a 32-bit target, the isolation guarantees
+apply while the issuing interpreter holds the handle's number. The process reserves each such number to one
+interpreter at a time. A retained handle whose number is still held therefore cannot name
+an object in another interpreter, as checked by
 [`kept_alike.cpp`](../../src/correxxt/tests/classic_api/kept_alike.cpp) on both pointer widths.
 After the issuer returns the number, for example on collection or interpreter termination,
 another interpreter may acquire it. A stale handle can then name a different object.

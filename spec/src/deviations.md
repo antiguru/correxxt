@@ -823,11 +823,12 @@ its REMOVEALL and ALLAT go on comparing with an object that is no stored index.
 Each interpreter instance has its own `.environment`. ooRexx shares one
 `.environment` between every instance in a process.
 
-Each instance also has its own objects. A handle to a heap object still held
-by its issuing instance names no object in another: passed as an argument there
-it is omitted, a message sent to it answers `NULLOBJECT`, and any other call
-given it answers as for `NULLOBJECT`.
-On 32-bit targets, once the issuer gives back the handle's number (for example,
+Each instance also has its own objects. A reference that native code got from
+one instance names no object in another: passed as an argument there it is
+omitted, a message sent to it answers `NULLOBJECT`, and any other call given
+it answers as for `NULLOBJECT`.
+For a numbered handle on a 32-bit target, this guarantee applies while the
+issuing instance holds the handle's number. Once the issuer gives back the number (for example,
 on collection of the object or termination of the interpreter), another instance
 may acquire that number. Using such a stale handle is outside the native API
 contract; it can name a different object.
