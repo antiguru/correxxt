@@ -441,7 +441,14 @@ documented behaviour is not an issue.</li>
 <li><strong>A toolchain migration also builds on Rust 1.98</strong> (2026-11-12). CI follows stable, and people
 build with older toolchains.</li>
 <li><code>unsafe</code> and macros beyond small mechanical code need the owner's approval
-(<code>docs/developing.md</code>).</li>
+(<code>docs/developing.md</code>).
+The <a href="https://github.com/antiguru/correxxt/issues/227#issuecomment-8284001871">January 1 approval</a>
+covers the optional <code>correxxt-macros</code> attribute for session routine registration.
+For native packages (<a href="https://github.com/antiguru/correxxt/issues/227">#227</a>), the owner
+approved the <a href="https://github.com/antiguru/correxxt/blob/main/src/api/src/extension.rs">extension module</a> under D-U1. It owns the
+<code>RexxGetPackage</code> export, the immutable tables it returns and the two types of callbacks.
+Handles, descriptor pointers and context calls stay inside the module. The Rust routines
+and methods receive owned values.</li>
 </ul>
 <h2 id="native-conversions-and-system-libraries"><a class="header" href="#native-conversions-and-system-libraries">Native conversions and system libraries</a></h2>
 <h3 id="d-u6-pointer-strings"><a class="header" href="#d-u6-pointer-strings">D-U6. Pointer strings</a></h3>

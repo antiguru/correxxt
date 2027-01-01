@@ -481,13 +481,14 @@ mdbook build docs -d "$PWD/target/site/docs/main"
 <p>Open <code>target/site/docs/main/index.html</code> and follow the links you changed.
 The first test checks the chapter list, files and headings. The second checks the
 <a href="embedding.html#the-sdk-example">C host</a> against the files the release workflow builds.
-The unpublished <code>correxxt-doctests</code> crate tests Rust examples in the README and every
+The C++ host test compiles the guide's host against the libraries from the
+<a href="#run-the-regular-tests">workspace build</a> and checks its output.</p>
+<p>The unpublished <code>correxxt-doctests</code> crate tests Rust examples in the README and every
 chapter under <code>docs/</code> against the public host API. It generates one private module per
 page, with a name derived from the page path for diagnostics. New chapters are included
 automatically. Mark illustrative, incomplete Rust snippets with <code>rust,ignore</code>, and
 label non-Rust fences with their language (or <code>text</code>). The workspace doc-test job in CI
-also runs these tests. The last test compiles the guide's C++ host against the libraries
-from the <a href="#run-the-regular-tests">workspace build</a> and checks its output.</p>
+also runs these tests.</p>
 <p>For a runnable Rexx example, use <strong>Copy link</strong> in the
 <a href="../../tutorial/main/playground.html">playground</a>. Add its expected output
 in page order to the guide examples in <a href="https://github.com/antiguru/correxxt/blob/main/tutorial/test-page.mjs">the Chrome test</a>.

@@ -1,2 +1,2 @@
-window.ALL_CRATES = ["correxxt","correxxt_api","correxxt_cast","correxxt_classes","correxxt_core","correxxt_forks","correxxt_held","correxxt_inventory","correxxt_lib","correxxt_names","correxxt_num","correxxt_parse","correxxt_rxapi","correxxt_upstream","rexx","rexxapi"];
-//{"start":21,"fragment_lengths":[10,15,16,19,16,17,16,21,15,17,15,17,17,20,7,10]}
+window.ALL_CRATES = ["correxxt","correxxt_api","correxxt_cast","correxxt_classes","correxxt_core","correxxt_forks","correxxt_held","correxxt_inventory","correxxt_lib","correxxt_macros","correxxt_names","correxxt_num","correxxt_parse","correxxt_rxapi","correxxt_upstream","rexx","rexxapi"];
+//{"start":21,"fragment_lengths":[10,15,16,19,16,17,16,21,15,18,17,15,17,17,20,7,10]}

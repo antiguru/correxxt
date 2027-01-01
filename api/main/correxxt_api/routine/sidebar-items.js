@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["RoutineError","Scalar"],"struct":["Arguments"],"trait":["FromRexx","IntoRexx","Routine"],"type":["Answer","Call"]};

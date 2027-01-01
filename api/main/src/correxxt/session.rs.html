@@ -327,210 +327,206 @@
 <a href=#327 id=327 data-nosnippet>327</a></span><span class="kw">pub type </span>HostFunction =
 <a href=#328 id=328 data-nosnippet>328</a>    <span class="kw">dyn </span>Fn(<span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;Scalar&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;Scalar&gt;, HostError&gt; + Send + Sync;
 <a href=#329 id=329 data-nosnippet>329</a>
-<a href=#330 id=330 data-nosnippet>330</a><span class="attr">#[derive(Debug, Clone, PartialEq, Eq)]
-<a href=#331 id=331 data-nosnippet>331</a></span><span class="kw">pub enum </span>Scalar {
-<a href=#332 id=332 data-nosnippet>332</a>    Nil,
-<a href=#333 id=333 data-nosnippet>333</a>    Bytes(Vec&lt;u8&gt;),
-<a href=#334 id=334 data-nosnippet>334</a>}
-<a href=#335 id=335 data-nosnippet>335</a>
-<a href=#336 id=336 data-nosnippet>336</a><span class="doccomment">/// The handler failed. Rexx sees the same condition as for a failing
-<a href=#337 id=337 data-nosnippet>337</a>/// external routine.
-<a href=#338 id=338 data-nosnippet>338</a></span><span class="attr">#[derive(Debug)]
-<a href=#339 id=339 data-nosnippet>339</a></span><span class="kw">pub struct </span>HostError;
-<a href=#340 id=340 data-nosnippet>340</a>
-<a href=#341 id=341 data-nosnippet>341</a><span class="kw">impl </span>Session {
-<a href=#342 id=342 data-nosnippet>342</a>    <span class="doccomment">/// Register a fallback for an unresolved routine. A later registration
-<a href=#343 id=343 data-nosnippet>343</a>    /// under the same name replaces it.
-<a href=#344 id=344 data-nosnippet>344</a>    </span><span class="kw">pub fn </span>register(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8], function: Box&lt;HostFunction&gt;) {
-<a href=#345 id=345 data-nosnippet>345</a>        <span class="self">self</span>.register_routine(name, <span class="kw">move </span>|args| {
-<a href=#346 id=346 data-nosnippet>346</a>            <span class="kw">let </span>values = args.all().map_err(|<span class="kw">_</span>| routine::RoutineError::Failed)<span class="question-mark">?</span>;
-<a href=#347 id=347 data-nosnippet>347</a>            function(<span class="kw-2">&amp;</span>values).map_err(|<span class="kw">_</span>| routine::RoutineError::Failed)
-<a href=#348 id=348 data-nosnippet>348</a>        });
-<a href=#349 id=349 data-nosnippet>349</a>    }
-<a href=#350 id=350 data-nosnippet>350</a>}
+<a href=#330 id=330 data-nosnippet>330</a><span class="kw">pub use </span>correxxt_api::routine::Scalar;
+<a href=#331 id=331 data-nosnippet>331</a>
+<a href=#332 id=332 data-nosnippet>332</a><span class="doccomment">/// The handler failed. Rexx sees the same condition as for a failing
+<a href=#333 id=333 data-nosnippet>333</a>/// external routine.
+<a href=#334 id=334 data-nosnippet>334</a></span><span class="attr">#[derive(Debug)]
+<a href=#335 id=335 data-nosnippet>335</a></span><span class="kw">pub struct </span>HostError;
+<a href=#336 id=336 data-nosnippet>336</a>
+<a href=#337 id=337 data-nosnippet>337</a><span class="kw">impl </span>Session {
+<a href=#338 id=338 data-nosnippet>338</a>    <span class="doccomment">/// Register a fallback for an unresolved routine. A later registration
+<a href=#339 id=339 data-nosnippet>339</a>    /// under the same name replaces it.
+<a href=#340 id=340 data-nosnippet>340</a>    </span><span class="kw">pub fn </span>register(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8], function: Box&lt;HostFunction&gt;) {
+<a href=#341 id=341 data-nosnippet>341</a>        <span class="self">self</span>.register_routine(name, <span class="kw">move </span>|args| {
+<a href=#342 id=342 data-nosnippet>342</a>            <span class="kw">let </span>values = args.all().map_err(|<span class="kw">_</span>| routine::RoutineError::Failed)<span class="question-mark">?</span>;
+<a href=#343 id=343 data-nosnippet>343</a>            function(<span class="kw-2">&amp;</span>values).map_err(|<span class="kw">_</span>| routine::RoutineError::Failed)
+<a href=#344 id=344 data-nosnippet>344</a>        });
+<a href=#345 id=345 data-nosnippet>345</a>    }
+<a href=#346 id=346 data-nosnippet>346</a>}
+<a href=#347 id=347 data-nosnippet>347</a>
+<a href=#348 id=348 data-nosnippet>348</a><span class="attr">#[cfg(test)]
+<a href=#349 id=349 data-nosnippet>349</a></span><span class="kw">mod </span>tests {
+<a href=#350 id=350 data-nosnippet>350</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
 <a href=#351 id=351 data-nosnippet>351</a>
-<a href=#352 id=352 data-nosnippet>352</a><span class="attr">#[cfg(test)]
-<a href=#353 id=353 data-nosnippet>353</a></span><span class="kw">mod </span>tests {
-<a href=#354 id=354 data-nosnippet>354</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#355 id=355 data-nosnippet>355</a>
-<a href=#356 id=356 data-nosnippet>356</a>    <span class="attr">#[test]
-<a href=#357 id=357 data-nosnippet>357</a>    </span><span class="kw">fn </span>scripting_exit_calls_the_host_only_after_rexx_lookup() {
-<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">use </span>std::sync::Arc;
-<a href=#359 id=359 data-nosnippet>359</a>        <span class="kw">use </span>std::sync::atomic::{AtomicUsize, Ordering};
-<a href=#360 id=360 data-nosnippet>360</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
-<a href=#361 id=361 data-nosnippet>361</a>        <span class="kw">let </span>count = Arc::new(AtomicUsize::new(<span class="number">0</span>));
-<a href=#362 id=362 data-nosnippet>362</a>        <span class="kw">let </span>seen = Arc::clone(<span class="kw-2">&amp;</span>count);
-<a href=#363 id=363 data-nosnippet>363</a>        rx.register(
-<a href=#364 id=364 data-nosnippet>364</a>            <span class="string">b"localHost"</span>,
-<a href=#365 id=365 data-nosnippet>365</a>            Box::new(<span class="kw">move </span>|args| {
-<a href=#366 id=366 data-nosnippet>366</a>                seen.fetch_add(<span class="number">1</span>, Ordering::Relaxed);
-<a href=#367 id=367 data-nosnippet>367</a>                <span class="macro">assert_eq!</span>(
-<a href=#368 id=368 data-nosnippet>368</a>                    args,
-<a href=#369 id=369 data-nosnippet>369</a>                    <span class="kw-2">&amp;</span>[<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(Scalar::Nil), <span class="prelude-val">Some</span>(Scalar::Bytes(<span class="macro">vec!</span>[<span class="number">0</span>, <span class="number">255</span>]))]
-<a href=#370 id=370 data-nosnippet>370</a>                );
-<a href=#371 id=371 data-nosnippet>371</a>                <span class="prelude-val">Ok</span>(args[<span class="number">2</span>].clone())
-<a href=#372 id=372 data-nosnippet>372</a>            }),
-<a href=#373 id=373 data-nosnippet>373</a>        );
-<a href=#374 id=374 data-nosnippet>374</a>        rx.run(<span class="string">b"call localhost; exit; localhost: return"</span>, <span class="kw-2">&amp;</span>[])
-<a href=#375 id=375 data-nosnippet>375</a>            .unwrap();
-<a href=#376 id=376 data-nosnippet>376</a>        <span class="macro">assert_eq!</span>(count.load(Ordering::Relaxed), <span class="number">0</span>);
-<a href=#377 id=377 data-nosnippet>377</a>        <span class="kw">let </span>returned = rx.run(<span class="string">b"return localhost(,.nil,'00ff'x)"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
-<a href=#378 id=378 data-nosnippet>378</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(returned, <span class="prelude-val">Some</span>(Value::Bytes(bytes)) <span class="kw">if </span>bytes == [<span class="number">0</span>,<span class="number">255</span>]));
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="macro">assert_eq!</span>(count.load(Ordering::Relaxed), <span class="number">1</span>);
-<a href=#380 id=380 data-nosnippet>380</a>        rx.register(<span class="string">b"LOCALHOST"</span>, Box::new(|<span class="kw">_</span>| <span class="prelude-val">Err</span>(HostError)));
-<a href=#381 id=381 data-nosnippet>381</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
-<a href=#382 id=382 data-nosnippet>382</a>            rx.run(<span class="string">b"call localhost"</span>, <span class="kw-2">&amp;</span>[]),
-<a href=#383 id=383 data-nosnippet>383</a>            <span class="prelude-val">Err</span>(Error::Condition { .. })
-<a href=#384 id=384 data-nosnippet>384</a>        ));
-<a href=#385 id=385 data-nosnippet>385</a>    }
-<a href=#386 id=386 data-nosnippet>386</a>
-<a href=#387 id=387 data-nosnippet>387</a>    <span class="attr">#[test]
-<a href=#388 id=388 data-nosnippet>388</a>    </span><span class="kw">fn </span>scripting_exit_checks_scalars_case_and_function_results() {
-<a href=#389 id=389 data-nosnippet>389</a>        <span class="kw">use </span>std::sync::Arc;
-<a href=#390 id=390 data-nosnippet>390</a>        <span class="kw">use </span>std::sync::atomic::{AtomicUsize, Ordering};
-<a href=#391 id=391 data-nosnippet>391</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
-<a href=#392 id=392 data-nosnippet>392</a>        <span class="kw">let </span>count = Arc::new(AtomicUsize::new(<span class="number">0</span>));
-<a href=#393 id=393 data-nosnippet>393</a>        <span class="kw">let </span>seen = Arc::clone(<span class="kw-2">&amp;</span>count);
-<a href=#394 id=394 data-nosnippet>394</a>        rx.register(
-<a href=#395 id=395 data-nosnippet>395</a>            <span class="string">b"MiXeD"</span>,
-<a href=#396 id=396 data-nosnippet>396</a>            Box::new(<span class="kw">move </span>|args| {
-<a href=#397 id=397 data-nosnippet>397</a>                seen.fetch_add(<span class="number">1</span>, Ordering::Relaxed);
-<a href=#398 id=398 data-nosnippet>398</a>                <span class="prelude-val">Ok</span>(args.first().cloned().flatten())
-<a href=#399 id=399 data-nosnippet>399</a>            }),
-<a href=#400 id=400 data-nosnippet>400</a>        );
-<a href=#401 id=401 data-nosnippet>401</a>        <span class="kw">let </span>result = rx.run(<span class="string">b"return 'mixed'('001')"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
-<a href=#402 id=402 data-nosnippet>402</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"001"</span>));
-<a href=#403 id=403 data-nosnippet>403</a>        <span class="macro">assert_eq!</span>(count.load(Ordering::Relaxed), <span class="number">1</span>);
-<a href=#404 id=404 data-nosnippet>404</a>        <span class="kw">let </span>error = rx.run(<span class="string">b"return mixed(.array~new)"</span>, <span class="kw-2">&amp;</span>[]).unwrap_err();
-<a href=#405 id=405 data-nosnippet>405</a>        <span class="macro">assert!</span>(
-<a href=#406 id=406 data-nosnippet>406</a>            <span class="macro">matches!</span>(
-<a href=#407 id=407 data-nosnippet>407</a>                error,
-<a href=#408 id=408 data-nosnippet>408</a>                Error::Condition {
-<a href=#409 id=409 data-nosnippet>409</a>                    major: <span class="number">40</span>,
-<a href=#410 id=410 data-nosnippet>410</a>                    minor: <span class="number">1</span>,
-<a href=#411 id=411 data-nosnippet>411</a>                    ..
-<a href=#412 id=412 data-nosnippet>412</a>                }
-<a href=#413 id=413 data-nosnippet>413</a>            ),
-<a href=#414 id=414 data-nosnippet>414</a>            <span class="string">"{error:?}"
-<a href=#415 id=415 data-nosnippet>415</a>        </span>);
-<a href=#416 id=416 data-nosnippet>416</a>        <span class="macro">assert_eq!</span>(count.load(Ordering::Relaxed), <span class="number">1</span>);
-<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">for </span>name <span class="kw">in </span>[<span class="string">b"a.b"</span>, <span class="string">b"a!b"</span>, <span class="string">b"a?b"</span>] {
-<a href=#418 id=418 data-nosnippet>418</a>            rx.register(
-<a href=#419 id=419 data-nosnippet>419</a>                name,
-<a href=#420 id=420 data-nosnippet>420</a>                Box::new(|<span class="kw">_</span>| <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(Scalar::Bytes(<span class="string">b"punctuation"</span>.to_vec())))),
-<a href=#421 id=421 data-nosnippet>421</a>            );
-<a href=#422 id=422 data-nosnippet>422</a>            <span class="kw">let </span><span class="kw-2">mut </span>source = <span class="string">b"return "</span>.to_vec();
-<a href=#423 id=423 data-nosnippet>423</a>            source.extend_from_slice(name);
-<a href=#424 id=424 data-nosnippet>424</a>            source.extend_from_slice(<span class="string">b"()"</span>);
-<a href=#425 id=425 data-nosnippet>425</a>            <span class="kw">let </span>result = rx.run(<span class="kw-2">&amp;</span>source, <span class="kw-2">&amp;</span>[]).unwrap();
-<a href=#426 id=426 data-nosnippet>426</a>            <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"punctuation"</span>));
-<a href=#427 id=427 data-nosnippet>427</a>        }
-<a href=#428 id=428 data-nosnippet>428</a>        rx.register(<span class="string">b"HOSTVOID"</span>, Box::new(|<span class="kw">_</span>| <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)));
-<a href=#429 id=429 data-nosnippet>429</a>        <span class="kw">let </span>result = rx.run(<span class="string">b"call hostvoid; return 'called'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
-<a href=#430 id=430 data-nosnippet>430</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"called"</span>));
-<a href=#431 id=431 data-nosnippet>431</a>        <span class="kw">let </span>error = rx.run(<span class="string">b"return hostvoid()"</span>, <span class="kw-2">&amp;</span>[]).unwrap_err();
-<a href=#432 id=432 data-nosnippet>432</a>        <span class="macro">assert!</span>(
-<a href=#433 id=433 data-nosnippet>433</a>            <span class="macro">matches!</span>(
-<a href=#434 id=434 data-nosnippet>434</a>                error,
-<a href=#435 id=435 data-nosnippet>435</a>                Error::Condition {
-<a href=#436 id=436 data-nosnippet>436</a>                    major: <span class="number">44</span>,
-<a href=#437 id=437 data-nosnippet>437</a>                    minor: <span class="number">1</span>,
-<a href=#438 id=438 data-nosnippet>438</a>                    ..
-<a href=#439 id=439 data-nosnippet>439</a>                }
-<a href=#440 id=440 data-nosnippet>440</a>            ),
-<a href=#441 id=441 data-nosnippet>441</a>            <span class="string">"{error:?}"
-<a href=#442 id=442 data-nosnippet>442</a>        </span>);
-<a href=#443 id=443 data-nosnippet>443</a>        <span class="kw">let </span>result = rx.run(<span class="string">b"return 'next'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
-<a href=#444 id=444 data-nosnippet>444</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"next"</span>));
-<a href=#445 id=445 data-nosnippet>445</a>    }
-<a href=#446 id=446 data-nosnippet>446</a>
-<a href=#447 id=447 data-nosnippet>447</a>    <span class="attr">#[test]
-<a href=#448 id=448 data-nosnippet>448</a>    </span><span class="kw">fn </span>retain_across_calls() {
-<a href=#449 id=449 data-nosnippet>449</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
-<a href=#450 id=450 data-nosnippet>450</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(Value::Object(array)) = rx.run(<span class="string">b"return .array~of('001')"</span>, <span class="kw-2">&amp;</span>[]).unwrap() <span class="kw">else </span>{
-<a href=#451 id=451 data-nosnippet>451</a>            <span class="macro">panic!</span>(<span class="string">"expected an array"</span>)
-<a href=#452 id=452 data-nosnippet>452</a>        };
-<a href=#453 id=453 data-nosnippet>453</a>        <span class="kw">let </span>held = array.<span class="number">0</span>.object;
-<a href=#454 id=454 data-nosnippet>454</a>        rx.interp.collect_now();
-<a href=#455 id=455 data-nosnippet>455</a>        rx.send(<span class="kw-2">&amp;</span>array, <span class="string">b"append"</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(Value::from(<span class="string">"two"</span>))])
-<a href=#456 id=456 data-nosnippet>456</a>            .unwrap();
-<a href=#457 id=457 data-nosnippet>457</a>        <span class="kw">let </span>get = rx
-<a href=#458 id=458 data-nosnippet>458</a>            .new_routine(<span class="string">b"get"</span>, <span class="string">b"use arg a,i; say a[1]; return a[i]"</span>)
-<a href=#459 id=459 data-nosnippet>459</a>            .unwrap();
-<a href=#460 id=460 data-nosnippet>460</a>        <span class="kw">let </span>args = [<span class="prelude-val">Some</span>(Value::Object(array.clone())), <span class="prelude-val">Some</span>(Value::from(<span class="string">"2"</span>))];
-<a href=#461 id=461 data-nosnippet>461</a>        drop(array);
-<a href=#462 id=462 data-nosnippet>462</a>        <span class="kw">for _ in </span><span class="number">0</span>..<span class="number">2 </span>{
-<a href=#463 id=463 data-nosnippet>463</a>            <span class="kw">let </span>result = rx.call(<span class="kw-2">&amp;</span>get, <span class="kw-2">&amp;</span>args).unwrap();
-<a href=#464 id=464 data-nosnippet>464</a>            <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"two"</span>));
-<a href=#465 id=465 data-nosnippet>465</a>        }
-<a href=#466 id=466 data-nosnippet>466</a>        <span class="macro">assert_eq!</span>(
-<a href=#467 id=467 data-nosnippet>467</a>            String::from_utf8(rx.take_output().<span class="number">0</span>)
-<a href=#468 id=468 data-nosnippet>468</a>                .unwrap()
-<a href=#469 id=469 data-nosnippet>469</a>                .lines()
-<a href=#470 id=470 data-nosnippet>470</a>                .collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;(),
-<a href=#471 id=471 data-nosnippet>471</a>            [<span class="string">"001"</span>, <span class="string">"001"</span>]
-<a href=#472 id=472 data-nosnippet>472</a>        );
-<a href=#473 id=473 data-nosnippet>473</a>        drop(args);
-<a href=#474 id=474 data-nosnippet>474</a>        rx.run(<span class="string">b"nop"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
-<a href=#475 id=475 data-nosnippet>475</a>        <span class="macro">assert!</span>(!rx.interp.global_references.holds(held));
-<a href=#476 id=476 data-nosnippet>476</a>    }
-<a href=#477 id=477 data-nosnippet>477</a>
-<a href=#478 id=478 data-nosnippet>478</a>    <span class="attr">#[test]
-<a href=#479 id=479 data-nosnippet>479</a>    </span><span class="kw">fn </span>conditions_and_argument_kinds() {
-<a href=#480 id=480 data-nosnippet>480</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
-<a href=#481 id=481 data-nosnippet>481</a>        <span class="kw">let </span>err = rx.run(<span class="string">b"return 1/0"</span>, <span class="kw-2">&amp;</span>[]).unwrap_err();
-<a href=#482 id=482 data-nosnippet>482</a>        <span class="macro">assert!</span>(
-<a href=#483 id=483 data-nosnippet>483</a>            <span class="macro">matches!</span>(<span class="kw-2">&amp;</span>err, Error::Condition { major: <span class="number">42</span>, .. }),
-<a href=#484 id=484 data-nosnippet>484</a>            <span class="string">"{err:?}"
-<a href=#485 id=485 data-nosnippet>485</a>        </span>);
-<a href=#486 id=486 data-nosnippet>486</a>        <span class="kw">let </span>args = [<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(Value::Nil), <span class="prelude-val">Some</span>(Value::Bytes(Vec::new()))];
-<a href=#487 id=487 data-nosnippet>487</a>        <span class="kw">let </span>result = rx
-<a href=#488 id=488 data-nosnippet>488</a>            .run(<span class="string">b"return arg(1,'O') arg(2)~isNil arg(3,'E')"</span>, <span class="kw-2">&amp;</span>args)
-<a href=#489 id=489 data-nosnippet>489</a>            .unwrap();
-<a href=#490 id=490 data-nosnippet>490</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"1 1 1"</span>));
-<a href=#491 id=491 data-nosnippet>491</a>        <span class="kw">let </span><span class="kw-2">mut </span>other = Session::new().unwrap();
-<a href=#492 id=492 data-nosnippet>492</a>        <span class="kw">let </span>target = other.new_routine(<span class="string">b"foreign"</span>, <span class="string">b"return 0"</span>).unwrap();
-<a href=#493 id=493 data-nosnippet>493</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(rx.call(<span class="kw-2">&amp;</span>target, <span class="kw-2">&amp;</span>[]), <span class="prelude-val">Err</span>(Error::ForeignObject)));
-<a href=#494 id=494 data-nosnippet>494</a>    }
-<a href=#495 id=495 data-nosnippet>495</a>
-<a href=#496 id=496 data-nosnippet>496</a>    <span class="attr">#[test]
-<a href=#497 id=497 data-nosnippet>497</a>    </span><span class="kw">fn </span>a_session_resumes_after_sleep() {
-<a href=#498 id=498 data-nosnippet>498</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
-<a href=#499 id=499 data-nosnippet>499</a>        <span class="kw">let </span>slept = rx.run(<span class="string">b"call SysSleep 0.001; return 'slept'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
-<a href=#500 id=500 data-nosnippet>500</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(slept, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"slept"</span>));
-<a href=#501 id=501 data-nosnippet>501</a>    }
-<a href=#502 id=502 data-nosnippet>502</a>
-<a href=#503 id=503 data-nosnippet>503</a>    <span class="attr">#[test]
-<a href=#504 id=504 data-nosnippet>504</a>    </span><span class="kw">fn </span>wait_for_a_started_method_then_call_again() {
-<a href=#505 id=505 data-nosnippet>505</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
-<a href=#506 id=506 data-nosnippet>506</a>        <span class="kw">let </span>result = rx
-<a href=#507 id=507 data-nosnippet>507</a>            .run(
-<a href=#508 id=508 data-nosnippet>508</a>                <span class="string">b"return .w~new~start('go')~result\n::class w\n::method go\nreturn 'done'"</span>,
-<a href=#509 id=509 data-nosnippet>509</a>                <span class="kw-2">&amp;</span>[],
-<a href=#510 id=510 data-nosnippet>510</a>            )
-<a href=#511 id=511 data-nosnippet>511</a>            .unwrap();
-<a href=#512 id=512 data-nosnippet>512</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"done"</span>));
-<a href=#513 id=513 data-nosnippet>513</a>        rx.run(<span class="string">b"say 'again'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
-<a href=#514 id=514 data-nosnippet>514</a>        <span class="macro">assert_eq!</span>(
-<a href=#515 id=515 data-nosnippet>515</a>            String::from_utf8(rx.take_output().<span class="number">0</span>).unwrap().trim(),
-<a href=#516 id=516 data-nosnippet>516</a>            <span class="string">"again"
-<a href=#517 id=517 data-nosnippet>517</a>        </span>);
-<a href=#518 id=518 data-nosnippet>518</a>    }
-<a href=#519 id=519 data-nosnippet>519</a>
-<a href=#520 id=520 data-nosnippet>520</a>    <span class="attr">#[test]
-<a href=#521 id=521 data-nosnippet>521</a>    </span><span class="kw">fn </span>a_reply_leaves_the_session_callable() {
-<a href=#522 id=522 data-nosnippet>522</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
-<a href=#523 id=523 data-nosnippet>523</a>        <span class="kw">let </span>result = rx
-<a href=#524 id=524 data-nosnippet>524</a>            .run(
-<a href=#525 id=525 data-nosnippet>525</a>                <span class="string">b"return .w~new~go\n::class w\n::method go\nreply 'replied'\nsay 'continued'"</span>,
-<a href=#526 id=526 data-nosnippet>526</a>                <span class="kw-2">&amp;</span>[],
-<a href=#527 id=527 data-nosnippet>527</a>            )
-<a href=#528 id=528 data-nosnippet>528</a>            .unwrap();
-<a href=#529 id=529 data-nosnippet>529</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"replied"</span>));
-<a href=#530 id=530 data-nosnippet>530</a>        <span class="kw">let </span>next = rx.run(<span class="string">b"return 'again'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
-<a href=#531 id=531 data-nosnippet>531</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(next, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"again"</span>));
-<a href=#532 id=532 data-nosnippet>532</a>        <span class="kw">let </span>end = rx.close().unwrap();
-<a href=#533 id=533 data-nosnippet>533</a>        <span class="macro">assert_eq!</span>(String::from_utf8(end.stdout).unwrap().trim(), <span class="string">"continued"</span>);
-<a href=#534 id=534 data-nosnippet>534</a>    }
-<a href=#535 id=535 data-nosnippet>535</a>}
+<a href=#352 id=352 data-nosnippet>352</a>    <span class="attr">#[test]
+<a href=#353 id=353 data-nosnippet>353</a>    </span><span class="kw">fn </span>scripting_exit_calls_the_host_only_after_rexx_lookup() {
+<a href=#354 id=354 data-nosnippet>354</a>        <span class="kw">use </span>std::sync::Arc;
+<a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">use </span>std::sync::atomic::{AtomicUsize, Ordering};
+<a href=#356 id=356 data-nosnippet>356</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
+<a href=#357 id=357 data-nosnippet>357</a>        <span class="kw">let </span>count = Arc::new(AtomicUsize::new(<span class="number">0</span>));
+<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">let </span>seen = Arc::clone(<span class="kw-2">&amp;</span>count);
+<a href=#359 id=359 data-nosnippet>359</a>        rx.register(
+<a href=#360 id=360 data-nosnippet>360</a>            <span class="string">b"localHost"</span>,
+<a href=#361 id=361 data-nosnippet>361</a>            Box::new(<span class="kw">move </span>|args| {
+<a href=#362 id=362 data-nosnippet>362</a>                seen.fetch_add(<span class="number">1</span>, Ordering::Relaxed);
+<a href=#363 id=363 data-nosnippet>363</a>                <span class="macro">assert_eq!</span>(
+<a href=#364 id=364 data-nosnippet>364</a>                    args,
+<a href=#365 id=365 data-nosnippet>365</a>                    <span class="kw-2">&amp;</span>[<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(Scalar::Nil), <span class="prelude-val">Some</span>(Scalar::Bytes(<span class="macro">vec!</span>[<span class="number">0</span>, <span class="number">255</span>]))]
+<a href=#366 id=366 data-nosnippet>366</a>                );
+<a href=#367 id=367 data-nosnippet>367</a>                <span class="prelude-val">Ok</span>(args[<span class="number">2</span>].clone())
+<a href=#368 id=368 data-nosnippet>368</a>            }),
+<a href=#369 id=369 data-nosnippet>369</a>        );
+<a href=#370 id=370 data-nosnippet>370</a>        rx.run(<span class="string">b"call localhost; exit; localhost: return"</span>, <span class="kw-2">&amp;</span>[])
+<a href=#371 id=371 data-nosnippet>371</a>            .unwrap();
+<a href=#372 id=372 data-nosnippet>372</a>        <span class="macro">assert_eq!</span>(count.load(Ordering::Relaxed), <span class="number">0</span>);
+<a href=#373 id=373 data-nosnippet>373</a>        <span class="kw">let </span>returned = rx.run(<span class="string">b"return localhost(,.nil,'00ff'x)"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
+<a href=#374 id=374 data-nosnippet>374</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(returned, <span class="prelude-val">Some</span>(Value::Bytes(bytes)) <span class="kw">if </span>bytes == [<span class="number">0</span>,<span class="number">255</span>]));
+<a href=#375 id=375 data-nosnippet>375</a>        <span class="macro">assert_eq!</span>(count.load(Ordering::Relaxed), <span class="number">1</span>);
+<a href=#376 id=376 data-nosnippet>376</a>        rx.register(<span class="string">b"LOCALHOST"</span>, Box::new(|<span class="kw">_</span>| <span class="prelude-val">Err</span>(HostError)));
+<a href=#377 id=377 data-nosnippet>377</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
+<a href=#378 id=378 data-nosnippet>378</a>            rx.run(<span class="string">b"call localhost"</span>, <span class="kw-2">&amp;</span>[]),
+<a href=#379 id=379 data-nosnippet>379</a>            <span class="prelude-val">Err</span>(Error::Condition { .. })
+<a href=#380 id=380 data-nosnippet>380</a>        ));
+<a href=#381 id=381 data-nosnippet>381</a>    }
+<a href=#382 id=382 data-nosnippet>382</a>
+<a href=#383 id=383 data-nosnippet>383</a>    <span class="attr">#[test]
+<a href=#384 id=384 data-nosnippet>384</a>    </span><span class="kw">fn </span>scripting_exit_checks_scalars_case_and_function_results() {
+<a href=#385 id=385 data-nosnippet>385</a>        <span class="kw">use </span>std::sync::Arc;
+<a href=#386 id=386 data-nosnippet>386</a>        <span class="kw">use </span>std::sync::atomic::{AtomicUsize, Ordering};
+<a href=#387 id=387 data-nosnippet>387</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="kw">let </span>count = Arc::new(AtomicUsize::new(<span class="number">0</span>));
+<a href=#389 id=389 data-nosnippet>389</a>        <span class="kw">let </span>seen = Arc::clone(<span class="kw-2">&amp;</span>count);
+<a href=#390 id=390 data-nosnippet>390</a>        rx.register(
+<a href=#391 id=391 data-nosnippet>391</a>            <span class="string">b"MiXeD"</span>,
+<a href=#392 id=392 data-nosnippet>392</a>            Box::new(<span class="kw">move </span>|args| {
+<a href=#393 id=393 data-nosnippet>393</a>                seen.fetch_add(<span class="number">1</span>, Ordering::Relaxed);
+<a href=#394 id=394 data-nosnippet>394</a>                <span class="prelude-val">Ok</span>(args.first().cloned().flatten())
+<a href=#395 id=395 data-nosnippet>395</a>            }),
+<a href=#396 id=396 data-nosnippet>396</a>        );
+<a href=#397 id=397 data-nosnippet>397</a>        <span class="kw">let </span>result = rx.run(<span class="string">b"return 'mixed'('001')"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
+<a href=#398 id=398 data-nosnippet>398</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"001"</span>));
+<a href=#399 id=399 data-nosnippet>399</a>        <span class="macro">assert_eq!</span>(count.load(Ordering::Relaxed), <span class="number">1</span>);
+<a href=#400 id=400 data-nosnippet>400</a>        <span class="kw">let </span>error = rx.run(<span class="string">b"return mixed(.array~new)"</span>, <span class="kw-2">&amp;</span>[]).unwrap_err();
+<a href=#401 id=401 data-nosnippet>401</a>        <span class="macro">assert!</span>(
+<a href=#402 id=402 data-nosnippet>402</a>            <span class="macro">matches!</span>(
+<a href=#403 id=403 data-nosnippet>403</a>                error,
+<a href=#404 id=404 data-nosnippet>404</a>                Error::Condition {
+<a href=#405 id=405 data-nosnippet>405</a>                    major: <span class="number">40</span>,
+<a href=#406 id=406 data-nosnippet>406</a>                    minor: <span class="number">1</span>,
+<a href=#407 id=407 data-nosnippet>407</a>                    ..
+<a href=#408 id=408 data-nosnippet>408</a>                }
+<a href=#409 id=409 data-nosnippet>409</a>            ),
+<a href=#410 id=410 data-nosnippet>410</a>            <span class="string">"{error:?}"
+<a href=#411 id=411 data-nosnippet>411</a>        </span>);
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="macro">assert_eq!</span>(count.load(Ordering::Relaxed), <span class="number">1</span>);
+<a href=#413 id=413 data-nosnippet>413</a>        <span class="kw">for </span>name <span class="kw">in </span>[<span class="string">b"a.b"</span>, <span class="string">b"a!b"</span>, <span class="string">b"a?b"</span>] {
+<a href=#414 id=414 data-nosnippet>414</a>            rx.register(
+<a href=#415 id=415 data-nosnippet>415</a>                name,
+<a href=#416 id=416 data-nosnippet>416</a>                Box::new(|<span class="kw">_</span>| <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(Scalar::Bytes(<span class="string">b"punctuation"</span>.to_vec())))),
+<a href=#417 id=417 data-nosnippet>417</a>            );
+<a href=#418 id=418 data-nosnippet>418</a>            <span class="kw">let </span><span class="kw-2">mut </span>source = <span class="string">b"return "</span>.to_vec();
+<a href=#419 id=419 data-nosnippet>419</a>            source.extend_from_slice(name);
+<a href=#420 id=420 data-nosnippet>420</a>            source.extend_from_slice(<span class="string">b"()"</span>);
+<a href=#421 id=421 data-nosnippet>421</a>            <span class="kw">let </span>result = rx.run(<span class="kw-2">&amp;</span>source, <span class="kw-2">&amp;</span>[]).unwrap();
+<a href=#422 id=422 data-nosnippet>422</a>            <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"punctuation"</span>));
+<a href=#423 id=423 data-nosnippet>423</a>        }
+<a href=#424 id=424 data-nosnippet>424</a>        rx.register(<span class="string">b"HOSTVOID"</span>, Box::new(|<span class="kw">_</span>| <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)));
+<a href=#425 id=425 data-nosnippet>425</a>        <span class="kw">let </span>result = rx.run(<span class="string">b"call hostvoid; return 'called'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
+<a href=#426 id=426 data-nosnippet>426</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"called"</span>));
+<a href=#427 id=427 data-nosnippet>427</a>        <span class="kw">let </span>error = rx.run(<span class="string">b"return hostvoid()"</span>, <span class="kw-2">&amp;</span>[]).unwrap_err();
+<a href=#428 id=428 data-nosnippet>428</a>        <span class="macro">assert!</span>(
+<a href=#429 id=429 data-nosnippet>429</a>            <span class="macro">matches!</span>(
+<a href=#430 id=430 data-nosnippet>430</a>                error,
+<a href=#431 id=431 data-nosnippet>431</a>                Error::Condition {
+<a href=#432 id=432 data-nosnippet>432</a>                    major: <span class="number">44</span>,
+<a href=#433 id=433 data-nosnippet>433</a>                    minor: <span class="number">1</span>,
+<a href=#434 id=434 data-nosnippet>434</a>                    ..
+<a href=#435 id=435 data-nosnippet>435</a>                }
+<a href=#436 id=436 data-nosnippet>436</a>            ),
+<a href=#437 id=437 data-nosnippet>437</a>            <span class="string">"{error:?}"
+<a href=#438 id=438 data-nosnippet>438</a>        </span>);
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">let </span>result = rx.run(<span class="string">b"return 'next'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
+<a href=#440 id=440 data-nosnippet>440</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"next"</span>));
+<a href=#441 id=441 data-nosnippet>441</a>    }
+<a href=#442 id=442 data-nosnippet>442</a>
+<a href=#443 id=443 data-nosnippet>443</a>    <span class="attr">#[test]
+<a href=#444 id=444 data-nosnippet>444</a>    </span><span class="kw">fn </span>retain_across_calls() {
+<a href=#445 id=445 data-nosnippet>445</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
+<a href=#446 id=446 data-nosnippet>446</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(Value::Object(array)) = rx.run(<span class="string">b"return .array~of('001')"</span>, <span class="kw-2">&amp;</span>[]).unwrap() <span class="kw">else </span>{
+<a href=#447 id=447 data-nosnippet>447</a>            <span class="macro">panic!</span>(<span class="string">"expected an array"</span>)
+<a href=#448 id=448 data-nosnippet>448</a>        };
+<a href=#449 id=449 data-nosnippet>449</a>        <span class="kw">let </span>held = array.<span class="number">0</span>.object;
+<a href=#450 id=450 data-nosnippet>450</a>        rx.interp.collect_now();
+<a href=#451 id=451 data-nosnippet>451</a>        rx.send(<span class="kw-2">&amp;</span>array, <span class="string">b"append"</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(Value::from(<span class="string">"two"</span>))])
+<a href=#452 id=452 data-nosnippet>452</a>            .unwrap();
+<a href=#453 id=453 data-nosnippet>453</a>        <span class="kw">let </span>get = rx
+<a href=#454 id=454 data-nosnippet>454</a>            .new_routine(<span class="string">b"get"</span>, <span class="string">b"use arg a,i; say a[1]; return a[i]"</span>)
+<a href=#455 id=455 data-nosnippet>455</a>            .unwrap();
+<a href=#456 id=456 data-nosnippet>456</a>        <span class="kw">let </span>args = [<span class="prelude-val">Some</span>(Value::Object(array.clone())), <span class="prelude-val">Some</span>(Value::from(<span class="string">"2"</span>))];
+<a href=#457 id=457 data-nosnippet>457</a>        drop(array);
+<a href=#458 id=458 data-nosnippet>458</a>        <span class="kw">for _ in </span><span class="number">0</span>..<span class="number">2 </span>{
+<a href=#459 id=459 data-nosnippet>459</a>            <span class="kw">let </span>result = rx.call(<span class="kw-2">&amp;</span>get, <span class="kw-2">&amp;</span>args).unwrap();
+<a href=#460 id=460 data-nosnippet>460</a>            <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"two"</span>));
+<a href=#461 id=461 data-nosnippet>461</a>        }
+<a href=#462 id=462 data-nosnippet>462</a>        <span class="macro">assert_eq!</span>(
+<a href=#463 id=463 data-nosnippet>463</a>            String::from_utf8(rx.take_output().<span class="number">0</span>)
+<a href=#464 id=464 data-nosnippet>464</a>                .unwrap()
+<a href=#465 id=465 data-nosnippet>465</a>                .lines()
+<a href=#466 id=466 data-nosnippet>466</a>                .collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;(),
+<a href=#467 id=467 data-nosnippet>467</a>            [<span class="string">"001"</span>, <span class="string">"001"</span>]
+<a href=#468 id=468 data-nosnippet>468</a>        );
+<a href=#469 id=469 data-nosnippet>469</a>        drop(args);
+<a href=#470 id=470 data-nosnippet>470</a>        rx.run(<span class="string">b"nop"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
+<a href=#471 id=471 data-nosnippet>471</a>        <span class="macro">assert!</span>(!rx.interp.global_references.holds(held));
+<a href=#472 id=472 data-nosnippet>472</a>    }
+<a href=#473 id=473 data-nosnippet>473</a>
+<a href=#474 id=474 data-nosnippet>474</a>    <span class="attr">#[test]
+<a href=#475 id=475 data-nosnippet>475</a>    </span><span class="kw">fn </span>conditions_and_argument_kinds() {
+<a href=#476 id=476 data-nosnippet>476</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
+<a href=#477 id=477 data-nosnippet>477</a>        <span class="kw">let </span>err = rx.run(<span class="string">b"return 1/0"</span>, <span class="kw-2">&amp;</span>[]).unwrap_err();
+<a href=#478 id=478 data-nosnippet>478</a>        <span class="macro">assert!</span>(
+<a href=#479 id=479 data-nosnippet>479</a>            <span class="macro">matches!</span>(<span class="kw-2">&amp;</span>err, Error::Condition { major: <span class="number">42</span>, .. }),
+<a href=#480 id=480 data-nosnippet>480</a>            <span class="string">"{err:?}"
+<a href=#481 id=481 data-nosnippet>481</a>        </span>);
+<a href=#482 id=482 data-nosnippet>482</a>        <span class="kw">let </span>args = [<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(Value::Nil), <span class="prelude-val">Some</span>(Value::Bytes(Vec::new()))];
+<a href=#483 id=483 data-nosnippet>483</a>        <span class="kw">let </span>result = rx
+<a href=#484 id=484 data-nosnippet>484</a>            .run(<span class="string">b"return arg(1,'O') arg(2)~isNil arg(3,'E')"</span>, <span class="kw-2">&amp;</span>args)
+<a href=#485 id=485 data-nosnippet>485</a>            .unwrap();
+<a href=#486 id=486 data-nosnippet>486</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"1 1 1"</span>));
+<a href=#487 id=487 data-nosnippet>487</a>        <span class="kw">let </span><span class="kw-2">mut </span>other = Session::new().unwrap();
+<a href=#488 id=488 data-nosnippet>488</a>        <span class="kw">let </span>target = other.new_routine(<span class="string">b"foreign"</span>, <span class="string">b"return 0"</span>).unwrap();
+<a href=#489 id=489 data-nosnippet>489</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(rx.call(<span class="kw-2">&amp;</span>target, <span class="kw-2">&amp;</span>[]), <span class="prelude-val">Err</span>(Error::ForeignObject)));
+<a href=#490 id=490 data-nosnippet>490</a>    }
+<a href=#491 id=491 data-nosnippet>491</a>
+<a href=#492 id=492 data-nosnippet>492</a>    <span class="attr">#[test]
+<a href=#493 id=493 data-nosnippet>493</a>    </span><span class="kw">fn </span>a_session_resumes_after_sleep() {
+<a href=#494 id=494 data-nosnippet>494</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
+<a href=#495 id=495 data-nosnippet>495</a>        <span class="kw">let </span>slept = rx.run(<span class="string">b"call SysSleep 0.001; return 'slept'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
+<a href=#496 id=496 data-nosnippet>496</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(slept, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"slept"</span>));
+<a href=#497 id=497 data-nosnippet>497</a>    }
+<a href=#498 id=498 data-nosnippet>498</a>
+<a href=#499 id=499 data-nosnippet>499</a>    <span class="attr">#[test]
+<a href=#500 id=500 data-nosnippet>500</a>    </span><span class="kw">fn </span>wait_for_a_started_method_then_call_again() {
+<a href=#501 id=501 data-nosnippet>501</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
+<a href=#502 id=502 data-nosnippet>502</a>        <span class="kw">let </span>result = rx
+<a href=#503 id=503 data-nosnippet>503</a>            .run(
+<a href=#504 id=504 data-nosnippet>504</a>                <span class="string">b"return .w~new~start('go')~result\n::class w\n::method go\nreturn 'done'"</span>,
+<a href=#505 id=505 data-nosnippet>505</a>                <span class="kw-2">&amp;</span>[],
+<a href=#506 id=506 data-nosnippet>506</a>            )
+<a href=#507 id=507 data-nosnippet>507</a>            .unwrap();
+<a href=#508 id=508 data-nosnippet>508</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"done"</span>));
+<a href=#509 id=509 data-nosnippet>509</a>        rx.run(<span class="string">b"say 'again'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
+<a href=#510 id=510 data-nosnippet>510</a>        <span class="macro">assert_eq!</span>(
+<a href=#511 id=511 data-nosnippet>511</a>            String::from_utf8(rx.take_output().<span class="number">0</span>).unwrap().trim(),
+<a href=#512 id=512 data-nosnippet>512</a>            <span class="string">"again"
+<a href=#513 id=513 data-nosnippet>513</a>        </span>);
+<a href=#514 id=514 data-nosnippet>514</a>    }
+<a href=#515 id=515 data-nosnippet>515</a>
+<a href=#516 id=516 data-nosnippet>516</a>    <span class="attr">#[test]
+<a href=#517 id=517 data-nosnippet>517</a>    </span><span class="kw">fn </span>a_reply_leaves_the_session_callable() {
+<a href=#518 id=518 data-nosnippet>518</a>        <span class="kw">let </span><span class="kw-2">mut </span>rx = Session::new().unwrap();
+<a href=#519 id=519 data-nosnippet>519</a>        <span class="kw">let </span>result = rx
+<a href=#520 id=520 data-nosnippet>520</a>            .run(
+<a href=#521 id=521 data-nosnippet>521</a>                <span class="string">b"return .w~new~go\n::class w\n::method go\nreply 'replied'\nsay 'continued'"</span>,
+<a href=#522 id=522 data-nosnippet>522</a>                <span class="kw-2">&amp;</span>[],
+<a href=#523 id=523 data-nosnippet>523</a>            )
+<a href=#524 id=524 data-nosnippet>524</a>            .unwrap();
+<a href=#525 id=525 data-nosnippet>525</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"replied"</span>));
+<a href=#526 id=526 data-nosnippet>526</a>        <span class="kw">let </span>next = rx.run(<span class="string">b"return 'again'"</span>, <span class="kw-2">&amp;</span>[]).unwrap();
+<a href=#527 id=527 data-nosnippet>527</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(next, <span class="prelude-val">Some</span>(Value::Bytes(s)) <span class="kw">if </span>s == <span class="string">b"again"</span>));
+<a href=#528 id=528 data-nosnippet>528</a>        <span class="kw">let </span>end = rx.close().unwrap();
+<a href=#529 id=529 data-nosnippet>529</a>        <span class="macro">assert_eq!</span>(String::from_utf8(end.stdout).unwrap().trim(), <span class="string">"continued"</span>);
+<a href=#530 id=530 data-nosnippet>530</a>    }
+<a href=#531 id=531 data-nosnippet>531</a>}
 </code></pre></div></section></main></body></html>

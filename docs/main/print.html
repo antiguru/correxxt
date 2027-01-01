@@ -612,6 +612,113 @@ fn main() -&gt; Result&lt;(), Error&gt; {
 local variables, but the session keeps its objects and installed packages. Dropping
 the last copy of a handle lets the session release its reference on the next entry.
 Call <code>rx.close()</code> if you need the final output and diagnostics before the session ends.</p>
+<h3 id="call-a-rust-function-from-rexx"><a class="header" href="#call-a-rust-function-from-rexx">Call a Rust function from Rexx</a></h3>
+<p>Use a <code>Session</code> when several calls share an interpreter. Add <code>correxxt</code> and the optional
+<code>correxxt-macros</code> crate to the host program. The <code>routine</code> attribute keeps the Rust function
+callable and provides a <code>register</code> function under the same name.</p>
+<pre><pre class="playground"><code class="language-rust">use correxxt::session::{Session, Value};
+use correxxt_macros as rexx;
+
+#[rexx::routine]
+fn greet(name: String, greeting: Option&lt;String&gt;) -&gt; String {
+    format!("{}, {name}!", greeting.as_deref().unwrap_or("Hello"))
+}
+
+fn main() -&gt; Result&lt;(), correxxt::session::Error&gt; {
+    let mut rx = Session::new()?;
+    greet::register(&amp;mut rx);
+    let answer = rx.run(b"return greet('Ada')", &amp;[])?;
+    assert!(matches!(answer, Some(Value::Bytes(s)) if s == b"Hello, Ada!"));
+    Ok(())
+}</code></pre></pre>
+<p>Registration applies to this session. Rexx tries its usual routine search first.
+Use a module-level, synchronous function. Parameters are converted from left to right
+before the function runs.</p>
+<div class="table-wrapper"><table><thead><tr><th>Rust parameter</th><th>Rexx argument</th></tr></thead><tbody>
+<tr><td><code>Vec&lt;u8&gt;</code></td><td>A string, including arbitrary bytes</td></tr>
+<tr><td><code>String</code></td><td>A UTF-8 string</td></tr>
+<tr><td><code>Scalar</code></td><td>A string or <code>.nil</code></td></tr>
+<tr><td><code>Option&lt;T&gt;</code></td><td>An omitted argument gives <code>None</code>. A supplied argument must convert to <code>T</code>.</td></tr>
+</tbody></table>
+</div>
+<p>Use <code>Option&lt;Scalar&gt;</code> to distinguish omission, <code>.nil</code> and the empty string. Other Rexx
+objects are refused without calling their methods. A missing required argument raises
+88.901, an incompatible string argument raises 88.909, and extra arguments raise 88.922.</p>
+<p>Return a string, bytes or a <code>Scalar</code>. Returning <code>()</code> drops <code>RESULT</code> on <code>CALL</code> and raises
+44.1 in an expression. A fallible function can return <code>Result&lt;T, RoutineError&gt;</code>.
+The traits <code>FromRexx</code> and <code>IntoRexx</code> and the error type live in
+<code>correxxt::session::routine</code>. For a handwritten adapter, use <code>Session::register_routine</code>.
+Use <code>Session::register</code> for a callback that takes a slice of scalar arguments.</p>
+<h3 id="group-rust-routines-and-methods"><a class="header" href="#group-rust-routines-and-methods">Group Rust routines and methods</a></h3>
+<p>A host can keep a table of routines and install them together in a session.
+Use <code>correxxt-api</code> and <code>correxxt-macros</code> for the table. Only the host needs
+the <code>correxxt</code> crate.</p>
+<pre><pre class="playground"><code class="language-rust">use correxxt::session::{Session, Value};
+use correxxt_macros as rexx;
+
+#[rexx::routine(native)]
+fn rxbytesdemo(value: Vec&lt;u8&gt;) -&gt; Vec&lt;u8&gt; {
+    value
+}
+
+#[rexx::package(routines(rxbytesdemo))]
+struct Demo;
+
+fn install(rx: &amp;mut Session) {
+    for &amp;(name, call) in Demo::ROUTINES {
+        rx.register_routine(name.to_bytes(), call);
+    }
+}
+
+fn main() -&gt; Result&lt;(), correxxt::session::Error&gt; {
+    let mut rx = Session::new()?;
+    install(&amp;mut rx);
+    let answer = rx.run(b"return rxbytesdemo('00ff'x)", &amp;[])?;
+    assert!(matches!(answer, Some(Value::Bytes(s)) if s == [0, 255]));
+    Ok(())
+}</code></pre></pre>
+<p><code>#[rexx::method(init)]</code> adapts a function that constructs a Rust value.
+<code>#[rexx::method]</code> passes a mutable reference to that value as the first
+parameter. List these functions in <code>methods(...)</code> alongside <code>routines(...)</code>
+to populate <code>Demo::METHODS</code>. Each method adapter takes a separate state
+slot and an argument cursor. The caller supplies the slot for that receiver.</p>
+<p>The <a href="https://github.com/antiguru/correxxt/blob/main/src/macros/tests/method.rs">counter example</a> stores four bytes in
+a Rexx instance variable. The Rust type implements <code>correxxt_api::method::State</code>
+to decode and encode them. Decode checks the input because other methods
+can replace the bytes. A failed call leaves the old state intact and a copy
+of the receiver can change independently. Use this approach for values
+that can be reconstructed on each call.</p>
+<h3 id="load-a-rust-package-from-rexx"><a class="header" href="#load-a-rust-package-from-rexx">Load a Rust package from Rexx</a></h3>
+<p>Build a native Rust library with <code>crate-type = ["cdylib"]</code> in the <code>[lib]</code>
+section of Cargo.toml. Add <code>correxxt-api</code> and <code>correxxt-macros</code> as dependencies.
+Use <code>library</code> on one package in the crate. For example, change the attribute
+on <code>Demo</code> above to <code>#[rexx::package(library, routines(rxbytesdemo))]</code>.
+The library exports <code>RexxGetPackage</code> and uses the interpreter's context tables.
+It can run under either correxxt or ooRexx.</p>
+<p>The <a href="https://github.com/antiguru/correxxt/blob/main/src/macros/examples/rxcounter.rs">Rust example</a> exports routines
+and a counter's methods. The <a href="https://github.com/antiguru/correxxt/blob/main/src/macros/examples/rxcounter.rex">Rexx program</a>
+declares the class and binds the methods. From a Linux checkout with a built
+interpreter, run the example under the <a href="developing.html#memory-cap">memory cap</a>.</p>
+<pre><code class="language-sh">cargo build --locked -p correxxt-macros --example rxcounter
+LD_LIBRARY_PATH="$PWD/target/debug/examples:$PWD/target/debug" \
+    target/debug/rexx src/macros/examples/rxcounter.rex
+</code></pre>
+<p>Rexx resolves <code>rxcounter</code> to <code>librxcounter.so</code> on Linux.</p>
+<pre><code class="language-rexx">counter = .Counter~new
+say counter~add(2)
+::requires 'rxcounter' library
+::class Counter
+::method init external 'LIBRARY rxcounter counter_init'
+::method add external 'LIBRARY rxcounter counter_add'
+</code></pre>
+<p>The native adapter reserves <code>RXSTATE</code> in the receiver's class scope.
+It holds the scope guard while it decodes the old bytes, calls the method
+and saves the new bytes. A failed conversion, a returned error or an
+unwinding panic leaves the old bytes in place. An unwinding panic raises
+40.1. The default Rust panic hook still writes to standard error. With
+<code>panic = "abort"</code> the process exits instead.</p>
+<p>Load only trusted libraries. They run in the interpreter's process.
+The WebAssembly build does not load native libraries.</p>
 <h2 id="javascript"><a class="header" href="#javascript">JavaScript</a></h2>
 <p>The <a href="https://github.com/antiguru/correxxt/blob/main/js/README.md">JavaScript package</a> lets Node or a browser call a Rexx routine
 and send messages to its result. It loads <code>correxxt_session.wasm</code> and creates an
@@ -1347,13 +1454,14 @@ mdbook build docs -d "$PWD/target/site/docs/main"
 <p>Open <code>target/site/docs/main/index.html</code> and follow the links you changed.
 The first test checks the chapter list, files and headings. The second checks the
 <a href="embedding.html#the-sdk-example">C host</a> against the files the release workflow builds.
-The unpublished <code>correxxt-doctests</code> crate tests Rust examples in the README and every
+The C++ host test compiles the guide's host against the libraries from the
+<a href="developing.html#run-the-regular-tests">workspace build</a> and checks its output.</p>
+<p>The unpublished <code>correxxt-doctests</code> crate tests Rust examples in the README and every
 chapter under <code>docs/</code> against the public host API. It generates one private module per
 page, with a name derived from the page path for diagnostics. New chapters are included
 automatically. Mark illustrative, incomplete Rust snippets with <code>rust,ignore</code>, and
 label non-Rust fences with their language (or <code>text</code>). The workspace doc-test job in CI
-also runs these tests. The last test compiles the guide's C++ host against the libraries
-from the <a href="developing.html#run-the-regular-tests">workspace build</a> and checks its output.</p>
+also runs these tests.</p>
 <p>For a runnable Rexx example, use <strong>Copy link</strong> in the
 <a href="../../tutorial/main/playground.html">playground</a>. Add its expected output
 in page order to the guide examples in <a href="https://github.com/antiguru/correxxt/blob/main/tutorial/test-page.mjs">the Chrome test</a>.
@@ -2185,7 +2293,7 @@ suite</a> the <code>bsf4oorexx</code> job.</p>
 <tr><td><code>upstream-interface</code></td><td>the <a href="generated-files.html">generated tables</a> and <code>include/</code> against the pinned sources</td></tr>
 <tr><td><code>doctest</code></td><td>the doc tests, and the Rust and C API documentation</td></tr>
 <tr><td><code>clippy</code></td><td>clippy on every target, and the build with <code>--cfg sendable_refs</code>, which fails where <a href="design/architecture.html#concurrency">the copy that interpreters start from</a> holds an <code>Rc</code>; also checks that <code>fuzz/Cargo.lock</code> is current</td></tr>
-<tr><td><code>msrv-standalone</code></td><td>every target's build, the <code>standalone</code> profile's unit tests (<code>--lib</code>) and the doc tests, on the toolchain that <code>rust-version</code> declares</td></tr>
+<tr><td><code>msrv-standalone</code></td><td>every target's build, the <code>standalone</code> profile's unit tests (<code>--lib</code>), the native Rust package smoke test and the doc tests, on the toolchain that <code>rust-version</code> declares</td></tr>
 <tr><td><code>i686-check</code></td><td><code>cargo check</code> of every target for 32-bit x86</td></tr>
 <tr><td><code>i686</code></td><td>the <code>standalone</code> profile with Rust's i686 Linux toolchain as the host: on a pull request the unit tests and the native API and integration binaries its filter names, on <code>main</code> and by hand the whole profile; the ordinary suite retains the shipped non-JIT layout; a separate feature-on library test checks the 32-bit JIT fallback</td></tr>
 <tr><td><code>wasm</code></td><td>the specification's highlighter and <a href="developing.html#webassembly">the interpreter's module</a>, built for WebAssembly, linted and tried in Node, the <a href="https://github.com/antiguru/correxxt/blob/main/js/README.md">JavaScript package</a> checked in Node and Chrome, and <a href="design/tutorial.html">the tutorial</a></td></tr>
@@ -2878,6 +2986,7 @@ only, with the reason beside its <code>cfg</code>.</p>
 <tr><td><code>correxxt-parse</code></td><td>source retention, scanner, clause splitter, grammar; produces the AST</td></tr>
 <tr><td><code>correxxt-classes</code></td><td>the class and method-dictionary model, and the native class table</td></tr>
 <tr><td><code>correxxt-lib</code></td><td>correxxt's own Rexx-written class library (<code>rexx/</code>), embedded at build time as one program</td></tr>
+<tr><td><code>correxxt-macros</code></td><td>optional Rust attributes for session routines, method adapters and package tables</td></tr>
 <tr><td><code>correxxt-inventory</code></td><td>tables derived mechanically from the ooRexx tree (builtins, error messages)</td></tr>
 <tr><td><code>correxxt</code></td><td>the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the <code>rexx</code>, <code>rexxc</code> and <code>rexx-ir</code> binaries</td></tr>
 <tr><td><code>correxxt-api</code></td><td>the C ABI boundary: context interface tables, value conversion, library loading</td></tr>
@@ -2889,6 +2998,7 @@ only, with the reason beside its <code>cfg</code>.</p>
 <tr><td><code>correxxt-extract</code></td><td>lifts ooTest test methods into standalone programs</td></tr>
 <tr><td><code>correxxt-bench</code></td><td>the benchmark harness and suite tools</td></tr>
 <tr><td><code>correxxt-spec</code></td><td>parser and checker for the language specification under <code>spec/</code></td></tr>
+<tr><td><code>correxxt-doctests</code></td><td>unpublished crate that runs Rust examples in the README and guide</td></tr>
 </tbody></table>
 </div><div style="break-before: page; page-break-before: always;"></div><h1 id="expressions-as-a-term-graph"><a class="header" href="#expressions-as-a-term-graph">Expressions as a term graph</a></h1>
 <p>Each code body holds its expressions in one flat arena of nodes in post-order (<code>Exprs</code>, in
@@ -4561,7 +4671,14 @@ documented behaviour is not an issue.</li>
 <li><strong>A toolchain migration also builds on Rust 1.98</strong> (2026-11-12). CI follows stable, and people
 build with older toolchains.</li>
 <li><code>unsafe</code> and macros beyond small mechanical code need the owner's approval
-(<code>docs/developing.md</code>).</li>
+(<code>docs/developing.md</code>).
+The <a href="https://github.com/antiguru/correxxt/issues/227#issuecomment-8284001871">January 1 approval</a>
+covers the optional <code>correxxt-macros</code> attribute for session routine registration.
+For native packages (<a href="https://github.com/antiguru/correxxt/issues/227">#227</a>), the owner
+approved the <a href="https://github.com/antiguru/correxxt/blob/main/src/api/src/extension.rs">extension module</a> under D-U1. It owns the
+<code>RexxGetPackage</code> export, the immutable tables it returns and the two types of callbacks.
+Handles, descriptor pointers and context calls stay inside the module. The Rust routines
+and methods receive owned values.</li>
 </ul>
 <h2 id="native-conversions-and-system-libraries"><a class="header" href="#native-conversions-and-system-libraries">Native conversions and system libraries</a></h2>
 <h3 id="d-u6-pointer-strings"><a class="header" href="#d-u6-pointer-strings">D-U6. Pointer strings</a></h3>
