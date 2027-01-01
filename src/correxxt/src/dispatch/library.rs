@@ -728,8 +728,8 @@ impl Interp {
     }
 
     /// Embedding root lifecycle without a Rexx activation or a library stub.
-    /// Keep the existing vacancy and API entry alive until Terminate, so the
-    /// difference from the ordinary root is just its explicit native frame.
+    /// Keep the explicit native base and its physical vacancy until Terminate;
+    /// each root API member opens its own lexical Room.
     pub(crate) fn wait_explicit_embedding_root(
         &mut self,
         thread: &correxxt_api::ffi::ThreadContext,
@@ -742,33 +742,28 @@ impl Interp {
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let frame = self.native_token();
         self.note_root_call(frame);
+        let root = thread.make_explicit_root(frame);
         let _reachable = self.enter_native();
         let vacated = self.vacated(frame);
-        let mut strings = CStringPool::new();
-        let activation = Activation::new(Conversion {
-            host: HostRef::through(&vacated),
-            strings: &mut strings,
+        // The native base has no permanent FFI activation. Its owning
+        // host's callbacks each open a Room under the baton, keeping the
+        // same admission and string pool until Terminate.
+        let answered = vacated.around(|| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    crate::embedding::wait_in_root(thread.address())
+                }));
+                root.close();
+                match waited {
+                    Ok(waited) => waited,
+                    Err(payload) => std::panic::resume_unwind(payload),
+                }
+            }))
         });
-        activation.set_frame(frame);
-        let answered = thread.enter(&activation, |_| {
-            // Catch the complete off-baton operation, including any panic
-            // during closure, so the vacancy is always reclaimed before the
-            // root entry is unlinked. Close admission even when WAIT panics.
-            vacated.around(|| {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        crate::embedding::wait_in_root(thread.address())
-                    }));
-                    thread.close_embedding_root();
-                    match waited {
-                        Ok(waited) => waited,
-                        Err(payload) => std::panic::resume_unwind(payload),
-                    }
-                }))
-            })
-        });
-        drop(activation);
         drop(vacated);
+        // Retain native-base pointer copies until the same reclamation
+        // point as the old permanent FFI activation.
+        root.clear();
         self.pop_vacancy(frame);
         self.end_root_call(frame);
         pin_leave!(self);
