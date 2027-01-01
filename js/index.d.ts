@@ -3,7 +3,7 @@ export type Argument = Text | number | bigint | boolean | null | undefined | Rex
 export type Value = Text | null | undefined | RexxObject | Routine;
 export interface RexxObject {
   send(message: string, ...args: Argument[]): Value;
-  /** Shallow copy of a one-dimensional Array. Indices start at zero in the copy. */
+  /** Shallow copy of a one-dimensional or empty undimensioned Array. Indices start at zero. */
   toJs(): Value[];
   destroy(): void;
 }

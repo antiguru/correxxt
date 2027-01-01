@@ -5,15 +5,56 @@ import { pathToFileURL } from "node:url";
 
 const path = resolve(process.argv[2]);
 const { loadCorrexxt, RexxError } = await import(pathToFileURL(resolve(path, "index.js")));
-const module = await WebAssembly.compile(await readFile(resolve(path, "correxxt_session.wasm")));
+const wasmBytes = await readFile(resolve(path, "correxxt_session.wasm"));
+
+// The reactor relies on wasm-ld's stack-first layout. Its first global is
+// the mutable i32 stack pointer, initialized to the reserved stack size.
+// A recoverable 11.1 alone would not distinguish a smaller linker stack.
+function initialStackPointer(data) {
+  let at = 8; // Wasm magic and version.
+  function leb() {
+    let value = 0, shift = 0;
+    for (;;) {
+      assert.ok(at < data.length && shift < 35, "complete LEB128");
+      const byte = data[at++];
+      value += (byte & 127) * 2 ** shift;
+      if (byte < 128) return value;
+      shift += 7;
+    }
+  }
+  while (at < data.length) {
+    const section = data[at++];
+    const length = leb();
+    const end = at + length;
+    if (section === 6) { // Global section.
+      assert.ok(leb() > 0, "the reactor has a stack-pointer global");
+      assert.deepEqual([...data.subarray(at, at + 3)], [0x7f, 1, 0x41]);
+      at += 3; // i32, mutable, i32.const.
+      const pointer = leb();
+      assert.equal(data[at], 0x0b); // End of the initializer.
+      return pointer;
+    }
+    at = end;
+  }
+  assert.fail("the reactor has no global section");
+}
+assert.equal(initialStackPointer(wasmBytes), 1280 * 1024, "reserved reactor stack");
+const module = await WebAssembly.compile(wasmBytes);
 const output = [];
+const diagnostics = [];
 const rx = await loadCorrexxt({
   stdin: "typed line\n",
+  env: { CORREXXT_JS_TEST_VALUE: "from-js" },
   files: { "/answer.rex": "use arg x; return x + 1" },
   stdout: text => output.push(text),
+  stderr: text => diagnostics.push(text),
 });
 const other = await loadCorrexxt({ module });
 assert.equal(rx.runRexx("parse pull line; return line"), "typed line");
+assert.equal(rx.runRexx("return value('CORREXXT_JS_TEST_VALUE',,'ENVIRONMENT')"), "from-js");
+assert.equal(other.runRexx("return value('CORREXXT_JS_TEST_VALUE',,'ENVIRONMENT')"), "");
+assert.equal(rx.runRexx("call value 'CORREXXT_JS_TEST_VALUE','changed','ENVIRONMENT'; return value('CORREXXT_JS_TEST_VALUE',,'ENVIRONMENT')"), "changed");
+assert.equal(other.runRexx("return value('CORREXXT_JS_TEST_VALUE',,'ENVIRONMENT')"), "");
 const square = rx.newRoutine("square", "use arg n; return n*n");
 assert.equal(square(12), "144");
 assert.equal(square(9), "81");
@@ -24,23 +65,56 @@ assert.equal(names.at(3), "Mary");
 assert.equal(await names, names);
 assert.equal(rx.runRexx("use arg a; return a[2]", names), "Grace");
 assert.deepEqual(names.toJs(), ["Ada", "Grace", "Mary"]);
+assert.throws(() => { names.at = "bad"; }, /use send/);
+assert.equal(names.at(3), "Mary");
+const empty = rx.runRexx("return .array~new");
+assert.equal(empty.send("DIMENSION"), "0");
+assert.deepEqual(empty.toJs(), []);
+empty.send("APPEND", "first");
+assert.equal(empty.send("DIMENSION"), "1");
+assert.deepEqual(empty.toJs(), ["first"]);
+empty.destroy();
+const emptyOf = rx.runRexx("return .array~of()");
+assert.deepEqual(emptyOf.toJs(), []);
+emptyOf.destroy();
+const matrix = rx.runRexx("return .array~new(2,3)");
+assert.equal(matrix.send("DIMENSION"), "2");
+assert.throws(() => matrix.toJs(), /one-dimensional Array/);
+matrix.destroy();
 names.send("REMOVE", 2);
 assert.deepEqual(names.toJs(), ["Ada", , "Mary"]);
 const echo = rx.newRoutine("echo", "use arg x; return x");
 assert.equal(echo(null), null);
+assert.equal(echo(true), "1");
+assert.equal(echo(false), "0");
 assert.equal(echo("001\0ü"), "001\0ü");
 assert.deepEqual(echo(Uint8Array.of(255, 0)), Uint8Array.of(255, 0));
 assert.equal(echo("a".repeat(200000)), "a".repeat(200000));
 assert.equal(rx.runRexx("return arg(1,'O') arg(2,'E')", undefined, ""), "1 1");
 assert.equal(rx.runRexx("say 'hello'"), undefined);
 assert.deepEqual(output, ["hello\n"]);
+rx.runRexx(".error~lineout('diagnostic')");
+assert.equal(diagnostics.join(""), "diagnostic\n");
 assert.throws(() => other.runRexx("nop", "staged", names), /foreign/);
 assert.equal(other.runRexx("return arg()"), "0");
 assert.throws(() => rx.runRexx("return 1/0"), error =>
-  error instanceof RexxError && error.major === 42 && error.message.includes("42"));
+  error instanceof RexxError && error.condition === "SYNTAX" && error.major === 42 &&
+  error.minor === 3 && error.message.includes("42.3"));
 assert.throws(() => rx.runRexx("if"), RexxError);
 assert.throws(() => names.send("NO_SUCH_METHOD"), RexxError);
 assert.equal(square(7), "49");
+// Both existing command-module stack-margin witnesses must also recover
+// under the reactor's host entry on its separately linked stack.
+const stackError = error => error instanceof RexxError &&
+  error.condition === "SYNTAX" && error.major === 11 && error.minor === 1;
+assert.throws(() => rx.runRexx(`call down
+return 'unreached'
+down: interpret "call down"`), stackError);
+assert.throws(() => rx.runRexx(`table = .directory~new
+table~a = 1
+table~setMethod("ALL", .table~method("SUPPLIER"))
+return table~all`), stackError);
+assert.equal(square(8), "64");
 const alias = echo(names);
 names.destroy();
 names.destroy();
@@ -52,3 +126,76 @@ assert.throws(() => square(3), /released/);
 assert.throws(() => rx.runRexx("nop"), /closed/);
 assert.equal(other.runRexx("return 3"), "3");
 other.destroy();
+
+// Explicit disposal covers both handles and sessions. The fallback name is
+// the same one the package uses on hosts without the well-known symbol.
+const dispose = Symbol.dispose ?? Symbol.for("Symbol.dispose");
+const disposed = await loadCorrexxt({ module });
+const object = disposed.runRexx("return .array~of(1)");
+object[dispose]();
+assert.throws(() => object.send("AT", 1), /released/);
+disposed[dispose]();
+assert.throws(() => disposed.runRexx("nop"), /closed/);
+
+// Exercise registration and unregister deterministically instead of relying
+// on when the host decides to collect an unreachable JavaScript object.
+const originalRegistry = globalThis.FinalizationRegistry;
+const registries = [];
+class TestFinalizationRegistry {
+  constructor(callback) {
+    this.callback = callback;
+    this.tokens = new Map();
+    registries.push(this);
+  }
+  register(_target, id, token) { this.tokens.set(token, id); }
+  unregister(token) { return this.tokens.delete(token); }
+  collectOne() {
+    const [[token, id]] = this.tokens;
+    this.tokens.delete(token);
+    this.callback(id);
+  }
+}
+globalThis.FinalizationRegistry = TestFinalizationRegistry;
+try {
+  const session = await loadCorrexxt({ module });
+  const registry = registries.at(-1);
+  const explicit = session.runRexx("return .array~new");
+  assert.equal(registry.tokens.size, 1);
+  explicit.destroy();
+  assert.equal(registry.tokens.size, 0);
+  const collected = session.runRexx("return .array~new");
+  assert.equal(registry.tokens.size, 1);
+  // The fake collector keeps the test's proxy alive solely to inspect the
+  // release; a real collector invokes this callback only once it is gone.
+  registry.collectOne();
+  assert.throws(() => collected.send("SIZE"), RexxError);
+  session.destroy();
+} finally {
+  globalThis.FinalizationRegistry = originalRegistry;
+}
+
+// Observe the actual positive-duration blocking wait, not a wall-clock
+// speed threshold that depends on runner load. Also test the fallback for
+// a host that exposes SharedArrayBuffer but declines blocking waits.
+const originalWait = Atomics.wait;
+const waits = [];
+Atomics.wait = (...args) => {
+  waits.push(args[3]);
+  return originalWait(...args);
+};
+try {
+  const session = await loadCorrexxt({ module });
+  assert.equal(session.runRexx("call syssleep 0.01; return 'slept'"), "slept");
+  assert.ok(waits.some(milliseconds => milliseconds > 0), "WASI sleep must block");
+  session.destroy();
+} finally {
+  Atomics.wait = originalWait;
+}
+Atomics.wait = () => { throw new TypeError("blocking is unavailable"); };
+try {
+  const session = await loadCorrexxt({ module });
+  assert.equal(session.runRexx("call syssleep 0.001; return 'slept'"), "slept");
+  session.destroy();
+} finally {
+  Atomics.wait = originalWait;
+}

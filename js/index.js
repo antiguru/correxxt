@@ -37,6 +37,19 @@ async function loadModule(url) {
   return WebAssembly.compile(await response.arrayBuffer());
 }
 
+// A synchronous reactor may block only where the host permits Atomics.wait.
+// The browser main thread (and pages without SharedArrayBuffer) still uses
+// Wasi's immediate-return fallback.
+function blockingSleep() {
+  try {
+    const word = new Int32Array(new SharedArrayBuffer(4));
+    Atomics.wait(word, 0, 0, 0); // Probe permission without sleeping.
+    return milliseconds => { Atomics.wait(word, 0, 0, milliseconds); };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Instantiate an independent interpreter. The compiled module can be shared. */
 export async function loadCorrexxt({
   module, files, env, stdin = "", stdout = text => console.log(text),
@@ -47,6 +60,7 @@ export async function loadCorrexxt({
   const streams = [null, stdout, stderr];
   const wasi = new Wasi({
     args: ["correxxt"], env, files,
+    sleep: blockingSleep(),
     readInput() {
       const chunk = input;
       input = null;
@@ -130,7 +144,10 @@ export async function loadCorrexxt({
     const ref = { id, owner };
     const send = (name, ...args) => invoke(4, check(ref), name, args);
     function toJs() {
-      if (send("DIMENSION") !== "1") throw new TypeError("expected a one-dimensional Array");
+      const dimension = send("DIMENSION");
+      // ARRAY~new has no dimension until its first assignment.
+      if (dimension === "0") return [];
+      if (dimension !== "1") throw new TypeError("expected a one-dimensional Array");
       const result = new Array(Number(send("SIZE")));
       for (let i = 1; i <= result.length; i++) {
         if (send("HASINDEX", i) === "1") result[i - 1] = send("AT", i);

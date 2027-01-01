@@ -2,7 +2,9 @@
 
 The ES module loads a WebAssembly interpreter. Each call to `loadCorrexxt` creates a session
 with its own objects and files. Calls on that session are synchronous. Use a worker for long
-programs or when you need to stop a program from outside.
+programs or when you need to stop a program from outside. Sleeps block in Node and in a worker
+that supports SharedArrayBuffer and Atomics.wait. On a browser main thread, or where shared
+memory is unavailable, synchronous sleeps busy-wait instead.
 
 ```js
 import { loadCorrexxt } from "correxxt";
@@ -14,7 +16,10 @@ try {
   square.destroy();
 
   const names = rx.runRexx("return .array~of('Ada', 'Grace')");
-  names.append("Mary");
+  if (names == null || typeof names === "string" || names instanceof Uint8Array) {
+    throw new TypeError("expected a Rexx object");
+  }
+  names.send("APPEND", "Mary");
   console.log(names.send("AT", 3)); // "Mary"
   console.log(names.toJs()); // ["Ada", "Grace", "Mary"]
   names.destroy();
@@ -36,9 +41,10 @@ In Node, import the installed package. A bundler that moves the Wasm file can pa
   `loadCorrexxt({ files: { "/hello.rex": "say 'Hello'" } })`. The session has an in-memory
   file system. It cannot load native libraries or start host processes.
 - `object.send(name, ...args)` sends a message. JavaScript also turns `object.at(1)` into
-  `object.send("AT", 1)`. Use `send` for operators, setters, or names used by the proxy.
-  Rexx arrays count from one. `toJs()` makes a shallow JavaScript array with holes for absent
-  slots. Objects in the copy still belong to the session.
+  `object.send("AT", 1)`. Use `send` for typed TypeScript calls, operators, setters, or names
+  used by the proxy. Rexx arrays count from one. `toJs()` makes a shallow copy of a
+  one-dimensional array, with holes for absent slots, or `[]` for an undimensioned empty
+  array. Objects in the copy still belong to the session.
 - `destroy()` releases one handle. Destroying the session invalidates all its handles.
 
 Pass strings as UTF-8 or use a `Uint8Array` for arbitrary bytes. Results that are valid UTF-8
