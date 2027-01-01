@@ -188,15 +188,17 @@ correxxt-macros = { path = "../correxxt/src/macros" }
 Save this code as `src/lib.rs`.
 
 ```rust
-use correxxt_macros as rexx;
+pub mod greetings {
+    use correxxt_macros as rexx;
 
-#[rexx::routine(native)]
-fn rxgreet(name: String) -> String {
-    format!("Hello, {name}")
+    #[rexx::routine(native)]
+    fn rxgreet(name: String) -> String {
+        format!("Hello, {name}")
+    }
+
+    #[rexx::package(library, routines(rxgreet))]
+    pub struct Package;
 }
-
-#[rexx::package(library, routines(rxgreet))]
-pub struct Greetings;
 ```
 
 `routine(native)` adapts the function for a package table. The `library` option
