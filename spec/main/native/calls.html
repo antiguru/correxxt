@@ -536,9 +536,18 @@ no trap of the Rexx code that called that native code takes such a condition.
 The native code that made the call holds a <code>HALT</code> or a <code>NOMETHOD</code> as the error
 that an untrapped one is, a <code>SYNTAX</code> of error 4 or 97. Any other condition is
 dropped, and the call answers the result that the condition was raised with,
-or else the routine's own. A host that calls a routine with no Rexx code
-running is such native code. The tests that witness this rule and the next do
-so outside this page.</p>
+or else the routine's own. A host that calls a native routine with no Rexx
+code running is such native code. When the host instead calls a Rexx routine
+or program through <code>CallRoutine</code> or <code>CallProgram</code>, an untrapped <code>RAISE</code>
+offered to the host is held on its native context, whether the context
+created the instance or attached to it. <code>HALT</code> and <code>NOMETHOD</code> are held as
+the <code>SYNTAX</code> errors they become (4.1 and an error in 97), and <code>SYNTAX</code>
+keeps its own error code. <code>USER</code>, <code>ERROR</code>, <code>FAILURE</code>, <code>NOTREADY</code>,
+<code>NOVALUE</code>, <code>LOSTDIGITS</code> and <code>NOSTRING</code> are held by name, and the call
+answers the result of the raise. <code>CheckCondition</code> answers 1 and
+<code>GetConditionInfo</code> the condition object. The host can clear the condition
+with <code>ClearCondition</code>. The tests that witness this rule and the next do so
+outside this page.</p>
 <div class="rule" id="r-native.calls.condition.deviation.297"><a href="#r-native.calls.condition.deviation.297">[native.calls.condition.deviation.297]</a> <a class="deviation-link" href="../deviations.html#deviation-297">Deviation 297</a></div>
 <p>A host that raises a condition by name itself, with no Rexx code and no native
 routine running, holds the condition until it clears it (<a href="../deviations.html#deviation-297">Deviation

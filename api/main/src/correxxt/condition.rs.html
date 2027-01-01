@@ -221,7 +221,7 @@
 <a href=#221 id=221 data-nosnippet>221</a>        origin: <span class="prelude-ty">Option</span>&lt;(Package, <span class="prelude-ty">Option</span>&lt;usize&gt;)&gt;,
 <a href=#222 id=222 data-nosnippet>222</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
 <a href=#223 id=223 data-nosnippet>223</a>        <span class="self">self</span>.roots.activity_mut().push_temp(object);
-<a href=#224 id=224 data-nosnippet>224</a>        <span class="kw">if </span>origin.is_none() &amp;&amp; <span class="self">self</span>.running_code().is_none() {
+<a href=#224 id=224 data-nosnippet>224</a>        <span class="kw">if </span>origin.is_none() &amp;&amp; <span class="self">self</span>.running_program().is_none() {
 <a href=#225 id=225 data-nosnippet>225</a>            <span class="kw">let </span>program = <span class="self">self</span>.text(<span class="string">b""</span>);
 <a href=#226 id=226 data-nosnippet>226</a>            <span class="self">self</span>.condition_put(object, Key::Program.name(), program)<span class="question-mark">?</span>;
 <a href=#227 id=227 data-nosnippet>227</a>            <span class="kw">for </span>key <span class="kw">in </span>[Key::Position, Key::Package] {
@@ -799,7 +799,7 @@
 <a href=#799 id=799 data-nosnippet>799</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
 <a href=#800 id=800 data-nosnippet>800</a>        <span class="kw">let </span>(running, line) = <span class="kw">match </span>stack {
 <a href=#801 id=801 data-nosnippet>801</a>            <span class="prelude-val">Some</span>(stack) =&gt; (stack.program, stack.line),
-<a href=#802 id=802 data-nosnippet>802</a>            <span class="prelude-val">None </span>=&gt; (<span class="self">self</span>.running_code(), <span class="self">self</span>.activity.clause_state.line()),
+<a href=#802 id=802 data-nosnippet>802</a>            <span class="prelude-val">None </span>=&gt; (<span class="self">self</span>.running_program(), <span class="self">self</span>.activity.clause_state.line()),
 <a href=#803 id=803 data-nosnippet>803</a>        };
 <a href=#804 id=804 data-nosnippet>804</a>        <span class="kw">let </span>frame = <span class="self">self</span>.roots.activity_mut().push_frame();
 <a href=#805 id=805 data-nosnippet>805</a>        <span class="kw">let </span>supplied = <span class="self">self</span>.activity.pending_entries.take();

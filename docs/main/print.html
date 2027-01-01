@@ -3692,6 +3692,20 @@ do: on 8 MiB, a sort called again from its own compare method raises 11.1 after 
 Other threads can halt or trace the run. <code>RexxCreateInterpreter</code> makes an instance; several may
 exist in one process, each isolated. <code>AttachThread</code> joins a foreign thread to an instance (see
 Attached threads), and <code>AddCommandEnvironment</code> registers a command handler for it.</li>
+<li>An embedding instance's root owns a native base frame, not a Rexx program or activation.
+The context and its local references remain valid between the host's callbacks; a guest
+routine/program runs above that frame and owns its own outermost stream table. The root has
+no clause to halt or trace and contributes no Rexx level to a condition's traceback.
+On the instance's waiting thread, that native frame's vacancy remains in flight until
+Terminate. Each host API member opens a lexical native entry (a Room) for the base. An
+independently owned root admission token retains its C string and buffer copies and its
+recorded conditions between those entries. The room borrows those fields under the baton;
+its entry, activation and pool borrow end before its baton and admission count are given up.
+A lone recall of the idle root can claim the vacancy on the host's thread; other recalls and
+started activities use the existing vacancy server. Terminate closes callback admission,
+waits for the last full Room to leave, then takes back the vacancy and clears the root's
+copies once. It ends the native base and reports any outstanding refusal. Neither references
+nor copies of this frame are released before the admitted callbacks have finished.</li>
 <li>A program run through <code>RexxStart</code> or <code>RexxCreateInterpreter</code> is marked as run by an outside host,
 which turns off the refusal of waits nothing can end (see <code>architecture.md</code>, Concurrency). The
 <code>rexx</code> executable and the in-process test harnesses do not set the mark.</li>
