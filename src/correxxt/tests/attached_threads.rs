@@ -2638,6 +2638,25 @@ fn an_embedding_hosts_instances_find_nothing_of_earlier_ones() {
     );
 }
 
+/// The copy of the built-in library with a complete canonical .local graph
+/// leaves fresh stream, monitor, queue wrapper and argument objects in every
+/// instance, even beside other instances and when one is terminated first.
+// spec: env.objects.deviation.85
+#[test]
+fn embedding_hosts_have_independent_canonical_local_objects() {
+    assert_eq!(
+        run_driver(
+            "hostlocal",
+            &[&fixture("local-isolation.rex").display().to_string()]
+        ),
+        (
+            "independent canonical local objects: 18 pairs passed\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
 /// A program runs with the rights of the thread that calls `RexxStart`, not with those of a thread
 /// that ran one before: a thread that may not gain rights, and as root one that gave its user up.
 #[test]

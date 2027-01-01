@@ -3293,10 +3293,13 @@ impl Interp {
             "the library bootstrap must build the object model, so nothing may have forced \
              the shipped one before it runs"
         );
-        if template::adopt(self) {
+        let local = template::local_candidate(self);
+        if template::adopt(self, local) {
             #[cfg(test)]
             ir::drive::suspend_counters();
-            self.mint_local_directory();
+            if !local {
+                self.mint_local_directory();
+            }
             self.collections_before_program = self.heap.collections_performed();
             #[cfg(test)]
             ir::drive::resume_counters();
@@ -3317,8 +3320,14 @@ impl Interp {
         self.executable_objects.seal();
         self.classes().forget_dropped_methods();
         if outcome.is_ok() {
-            template::offer(self);
-            self.mint_local_directory();
+            if local {
+                if self.mint_local_directory() {
+                    template::offer(self, true);
+                }
+            } else {
+                template::offer(self, false);
+                self.mint_local_directory();
+            }
         }
         // **Every per-run instrument reads from here, not from process
         // start.** `Outcome::collections` and `Outcome::chunks_refused`

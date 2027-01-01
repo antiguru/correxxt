@@ -1,8 +1,10 @@
 //! A copy of an interpreter whose library is installed, which every later interpreter of the process
 //! starts from instead of installing the library again.
 //!
-//! The process has one copy, and whichever thread starts an interpreter reads it, one at a time,
-//! under [`STATE`]'s lock. The copy shares no `Rc` with any interpreter, neither with the one it
+//! The process can keep a copy before minting .local, and another with the
+//! complete empty-argument .local graph. Each is made only for its own kind
+//! of fresh interpreter and read one at a time under its own lock.
+//! The copy shares no `Rc` with any interpreter, neither with the one it
 //! was made from nor with those made from it, so nothing that an interpreter does or keeps
 //! concerns another thread's use of it.
 //!
@@ -60,14 +62,37 @@ pub(crate) enum State {
 }
 
 static STATE: Mutex<State> = Mutex::new(Order::Template, State::Unseen);
+static LOCAL_STATE: Mutex<State> = Mutex::new(Order::Template, State::Unseen);
+
+/// Only the unbounded, canonical empty arguments can adopt the complete
+/// .local graph. Other argument shapes or limits retain the old order and
+/// fresh mint, including its early-refusal semantics. No host argv bytes
+/// are retained in either template.
+pub(crate) fn local_candidate(interp: &Interp) -> bool {
+    interp.heap_limit.is_none()
+        && interp.command_words_base == Some(1)
+        && interp.command_words.is_empty()
+}
+
+fn state_for(local: bool) -> &'static Mutex<State> {
+    if local { &LOCAL_STATE } else { &STATE }
+}
+
+fn detached(heap: &Heap, local: bool) -> Option<Heap> {
+    if local {
+        heap.detached_with_local_streams()
+    } else {
+        heap.detached()
+    }
+}
 
 /// Makes `interp`, a new one, what the copy holds, where there is one. One that starts meanwhile
 /// waits.
-pub(crate) fn adopt(interp: &mut Interp) -> bool {
+pub(crate) fn adopt(interp: &mut Interp, local: bool) -> bool {
     if interp.sim.is_some() || interp.stress_collect || interp.hash_seed_named {
         return false;
     }
-    let mut state = STATE.lock();
+    let mut state = state_for(local).lock();
     let kept = match std::mem::replace(&mut *state, State::Once) {
         State::Made(kept) => kept.take(&interp.baton),
         other => {
@@ -137,7 +162,7 @@ pub(crate) fn adopt(interp: &mut Interp) -> bool {
     interp.executable_objects.clone_from(executable_objects);
     interp.special_methods.clone_from(special_methods);
     interp.hash_kinds.clone_from(hash_kinds);
-    interp.heap = heap.detached().expect("a copy of a copy");
+    interp.heap = detached(heap, local).expect("a copy of a copy");
     interp.roots.adopt(roots.clone());
     for &object in borrowed {
         interp.borrow_native_handle(object);
@@ -150,7 +175,7 @@ pub(crate) fn adopt(interp: &mut Interp) -> bool {
 
 /// Keeps a copy of `interp`, whose library was just installed, if it is the second such one of the
 /// process.
-pub(crate) fn offer(interp: &Interp) {
+pub(crate) fn offer(interp: &Interp, local: bool) {
     // Each field is named, so that a new one is decided on here: kept in the copy, or left as
     // `Interp::new` makes it.
     let Interp {
@@ -374,12 +399,12 @@ pub(crate) fn offer(interp: &Interp) {
     if sim.is_some() || *stress_collect || *hash_seed_named {
         return;
     }
-    let mut state = STATE.lock();
+    let mut state = state_for(local).lock();
     match &mut *state {
         State::Unseen => *state = State::Once,
         State::Made(_) => {}
         State::Once => {
-            let Some(heap) = heap.detached() else {
+            let Some(heap) = detached(heap, local) else {
                 return;
             };
             *state = State::Made(Islanded::new(
@@ -522,6 +547,78 @@ mod tests {
         });
         crate::on_interpreter_thread(|| {
             assert!(started().1, "one on another thread");
+            ((), None)
+        });
+    }
+    /// The post-local copy holds the complete graph before any mint runs
+    /// in its adopter, and the copied mutable objects belong to that adopter.
+    #[test]
+    fn a_canonical_template_copies_pristine_local_objects() {
+        crate::on_interpreter_thread(|| {
+            let _first = started();
+            let _second = started();
+            let mut a = Interp::new();
+            let mut b = Interp::new();
+            assert!(local_candidate(&a));
+            assert!(adopt(&mut a, true));
+            assert!(adopt(&mut b, true));
+            // Check before route lookup can lazily mint an owed entry.
+            assert!(a.bootstrap_stdout.is_some());
+            assert!(a.bootstrap_stderr.is_some());
+            assert!(b.bootstrap_stdout.is_some());
+            assert!(b.bootstrap_stderr.is_some());
+            // Exercise the first sweep with every adopted root in place.
+            a.collect_now();
+            b.collect_now();
+            let names: &[&[u8]] = &[
+                b"SYSCARGS",
+                b"STDIN",
+                b"STDOUT",
+                b"STDERR",
+                b"INPUT",
+                b"DEBUGINPUT",
+                b"OUTPUT",
+                b"ERROR",
+                b"TRACEOUTPUT",
+                b"STDQUE",
+            ];
+            for name in names {
+                assert!(a.local_route(name).unwrap().is_some());
+                assert!(b.local_route(name).unwrap().is_some());
+            }
+            let out_a = a.local_route(b"STDOUT").unwrap().unwrap();
+            let out_b = b.local_route(b"STDOUT").unwrap().unwrap();
+            let correxxt_core::Body::Instance { native, .. } =
+                &mut a.heap.get_mut(out_a).unwrap().body
+            else {
+                panic!("not an instance");
+            };
+            let Some(correxxt_core::NativeState::Stream(stream)) = native.as_deref_mut() else {
+                panic!("not a stream");
+            };
+            assert!(stream.local);
+            assert_eq!(stream.status, correxxt_core::StreamStatus::Ready);
+            stream.local = false;
+
+            let correxxt_core::Body::Instance { native, .. } = &b.heap.get(out_b).unwrap().body
+            else {
+                panic!("not an instance");
+            };
+            let Some(correxxt_core::NativeState::Stream(stream)) = native.as_deref() else {
+                panic!("not a stream");
+            };
+            assert!(stream.local);
+            assert_eq!(stream.status, correxxt_core::StreamStatus::Ready);
+
+            let mut limited = Interp::new();
+            limited.heap_limit = Some(1024);
+            assert!(!local_candidate(&limited));
+            limited.heap_limit = None;
+            limited.command_words.push(b"nondefault".to_vec());
+            assert!(!local_candidate(&limited));
+            limited.command_words.clear();
+            limited.command_words_base = None;
+            assert!(!local_candidate(&limited));
             ((), None)
         });
     }

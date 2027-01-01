@@ -1014,14 +1014,16 @@ impl Interp {
     ///
     /// **No panic on a miss, at any step.** A step that cannot build its
     /// entry leaves that entry and every later one owed.
-    pub(crate) fn mint_local_directory(&mut self) {
+    pub(crate) fn mint_local_directory(&mut self) -> bool {
         let frame = self.roots.activity_mut().push_frame();
-        self.mint_local_entries();
+        let complete = self.mint_local_entries();
         self.roots.activity_mut().pop_frame(frame);
+        complete
     }
 
     /// [`Interp::mint_local_directory`]'s steps, inside its root frame.
-    fn mint_local_entries(&mut self) {
+    /// Answers false when a step leaves that and later entries owed.
+    fn mint_local_entries(&mut self) -> bool {
         // **`Body::array`, not `.Array~of`'s shape** -- measured, a
         // `.SYSCARGS` built from no words answers `~dimension` `0` as
         // `.array~new` does, where `.array~of()` answers `1`.
@@ -1045,10 +1047,10 @@ impl Interp {
             None => self.remove_directory_entry(EnvScope::Local, b"SYSCARGS"),
         };
         if stored.is_err() {
-            return;
+            return false;
         }
         let Some(stream_class) = self.rexx_package_class(b"STREAM") else {
-            return;
+            return false;
         };
         for (name, which) in [
             (b"STDIN".as_slice(), correxxt_core::StandardStream::In),
@@ -1057,7 +1059,7 @@ impl Interp {
         ] {
             let Ok(built) = crate::dispatch::stream::standard_stream(self, stream_class, which)
             else {
-                return;
+                return false;
             };
             if name == b"STDERR".as_slice() {
                 self.bootstrap_stderr = Some(built);
@@ -1069,11 +1071,11 @@ impl Interp {
                 .set_directory_entry(EnvScope::Local, name, built)
                 .is_err()
             {
-                return;
+                return false;
             }
         }
         let Some(monitor_class) = self.rexx_package_class(b"MONITOR") else {
-            return;
+            return false;
         };
         for (name, over, rendered) in [
             (
@@ -1103,13 +1105,13 @@ impl Interp {
             ),
         ] {
             let Ok(Some(target)) = self.local_route(over) else {
-                return;
+                return false;
             };
             let caller = self.caller();
             let Ok(Some(built)) =
                 self.send_message(monitor_class, b"NEW", None, &[Some(target)], caller)
             else {
-                return;
+                return false;
             };
             self.roots.activity_mut().push_temp(built);
             if let Some(object) = self.heap.get_mut(built)
@@ -1121,11 +1123,11 @@ impl Interp {
                 .set_directory_entry(EnvScope::Local, name, built)
                 .is_err()
             {
-                return;
+                return false;
             }
         }
         let Some(queue_class) = self.rexx_package_class(b"REXXQUEUE") else {
-            return;
+            return false;
         };
         let session = self.text(b"SESSION");
         self.roots.activity_mut().push_temp(session);
@@ -1133,10 +1135,11 @@ impl Interp {
         let Ok(Some(queue)) =
             self.send_message(queue_class, b"NEW", None, &[Some(session)], caller)
         else {
-            return;
+            return false;
         };
         self.roots.activity_mut().push_temp(queue);
-        let _ = self.set_directory_entry(EnvScope::Local, b"STDQUE", queue);
+        self.set_directory_entry(EnvScope::Local, b"STDQUE", queue)
+            .is_ok()
     }
 
     /// Writes `name` into `scope`'s directory, through the same seam a read
