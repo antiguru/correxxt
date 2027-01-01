@@ -5176,7 +5176,13 @@ publishes it, which is the last of the steps below.</p>
 <ol>
 <li><strong>Check the version and <code>CHANGELOG.md</code> in the release pull request.</strong> The version is a proposal.
 release-plz reads only the crates' API and the commits under their directories, so a change of
-behaviour recorded only in <code>spec/</code> or the user guide needs both edited by hand.</li>
+behaviour recorded only in <code>spec/</code> or the user guide needs both edited by hand.
+Where the version changed, also bring <code>fuzz/Cargo.lock</code> up to date on that branch with
+<code>cargo metadata --format-version 1 --manifest-path fuzz/Cargo.toml &gt; /dev/null</code>. It records the
+version of each of our crates that the fuzz targets use, release-plz updates only the workspace's
+lock file, and the <code>clippy</code> job fails where this one is out of date. Push to <code>main</code> only once the
+release is merged: after a commit of yours on the release branch, a push makes release-plz close
+the pull request and open another.</li>
 <li><strong>Start the required checks.</strong> release-plz opens the pull request with <code>GITHUB_TOKEN</code>, whose
 events start no workflows. Run <code>test.yml</code> on its branch from the Actions tab, or close and reopen
 the pull request.</li>
