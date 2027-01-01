@@ -104912,9 +104912,12 @@ own <code>.environment</code>, as it has its own <code>.local</code>: an entry o
 its <code>.environment</code> is not in another's. Each instance also has its own
 objects. A reference to an object of one instance names nothing in another: a
 message sent to it there answers <code>NULLOBJECT</code> and raises nothing, and passed
-there as an argument to a program it is omitted. On 32-bit targets, a kept
-handle to a heap object currently carries no instance key, so it can name a
-different object in another instance (<a href="https://github.com/antiguru/correxxt/issues/2544">#2544</a>).
+there as an argument to a program it is omitted.
+For a numbered handle on a 32-bit target, this guarantee applies while the
+issuing instance holds the handle's number. Once the issuer gives back the number (for example,
+on collection of the object or termination of the interpreter), another
+instance can acquire that number. Using such a stale
+handle is outside the native API contract; it can name a different object.
 A reference that carries its value, an integer, a string of at most 7 bytes
 or <code>.nil</code>, is that value in every instance. ooRexx shares one <code>.environment</code>
 and one space of objects between every instance in a process (<a href="environment/../deviations.html#deviation-85">Deviation 85</a>).</p>
@@ -119630,9 +119633,10 @@ object for as long as the object exists. A reference that carries its value,
 an integer, a string of at most 7 bytes or <code>.nil</code>, names that value in any
 later call. A reference whose object has been collected since ends the program
 with exit code <code>120</code> and a message on the standard error that a handle names no
-live object. The API does not define such a use, and ooRexx may reach the
-object that took the collected one's place (<a href="native/../deviations.html#deviation-95">Deviation
-95</a>).</p>
+live object, except that a returned number on a 32-bit target may have been
+reused and then names its new object (<a href="native/../deviations.html#deviation-85">Deviation 85</a>). The API does not define
+such a use, and ooRexx may reach the object that took the collected one's
+place (<a href="native/../deviations.html#deviation-95">Deviation 95</a>).</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
 <p class="deviations">Deviations: <a href="native/../deviations.html#deviation-10">D10</a>, <a href="native/../deviations.html#deviation-19">D19</a>, <a href="native/../deviations.html#deviation-23">D23</a>, <a href="native/../deviations.html#deviation-24">D24</a>, <a href="native/../deviations.html#deviation-166">D166</a>, <a href="native/../deviations.html#deviation-176">D176</a>, <a href="native/../deviations.html#deviation-177">D177</a>, <a href="native/../deviations.html#deviation-235">D235</a>, <a href="native/../deviations.html#deviation-298">D298</a>, <a href="native/../deviations.html#deviation-331">D331</a></p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
@@ -165674,16 +165678,19 @@ its REMOVEALL and ALLAT go on comparing with an object that is no stored index.<
 <p>Each instance also has its own objects. A reference that native code got from
 one instance names no object in another: passed as an argument there it is
 omitted, a message sent to it answers <code>NULLOBJECT</code>, and any other call given
-it answers as for <code>NULLOBJECT</code>. On 32-bit targets, a kept handle to a heap
-object currently carries no instance key, so it can name a different object
-in another instance (<a href="https://github.com/antiguru/correxxt/issues/2544">#2544</a>).
+it answers as for <code>NULLOBJECT</code>.
+For a numbered handle on a 32-bit target, this guarantee applies while the
+issuing instance holds the handle's number. Once the issuer gives back the number (for example,
+on collection of the object or termination of the interpreter), another instance
+may acquire that number. Using such a stale handle is outside the native API
+contract; it can name a different object.
 A reference that carries its value, an integer, a string of at most 7 bytes
 or <code>.nil</code> (<a href="deviations.html#deviation-95">Deviation 95</a>), is that same value in every instance.
 ooRexx keeps the objects of every instance in a process in one space, so an
 extension that holds an object it got from one instance, as BSF4ooRexx does
 for the objects it hands to Java, can use it from any other
 (<a href="environment/objects.html#r-env.objects.deviation.85">rule</a>).</p>
-<p class="deviation-uses">Stated in <a href="environment/objects.html#r-env.objects.deviation.85"><code>env.objects.deviation.85</code></a>.</p>
+<p class="deviation-uses">Stated in <a href="environment/objects.html#r-env.objects.deviation.85"><code>env.objects.deviation.85</code></a>. Cited in <a href="native/calls.html">Native routines and methods</a>, <a href="deviations.html#deviation-95">Deviation 95</a>.</p>
 <h2 id="deviation-86"><a class="header" href="#deviation-86">86. The API daemon</a></h2>
 <p>The rxapi daemon starts only when a program first needs it, and prints its
 own messages. ooRexx starts it with every interpreter. Ruled by the owner on
@@ -165762,9 +165769,11 @@ for as long as the object exists, as on ooRexx. A reference to an integer,
 a string of at most 7 bytes or <code>.nil</code> that the reference itself carries
 always names it. A reference whose object has since been collected ends
 the program with exit code 120 and a message that the handle names no live
-object. The API does not define such a use; ooRexx may reach the object that
-replaced it. An address that is no reference at all may read as such a carried
-value rather than be refused; ooRexx does not define that use either
+object, except that a returned number on a 32-bit target may have been
+reused and then names its new object (<a href="deviations.html#deviation-85">Deviation 85</a>). The API does not define
+such a use; ooRexx may reach the object that replaced it. An address that is
+no reference at all may read as such a carried value rather than be refused;
+ooRexx does not define that use either
 (<a href="native/calls.html#r-native.calls.deviation.95">rule</a>).</p>
 <p class="deviation-uses">Stated in <a href="native/calls.html#r-native.calls.deviation.95"><code>native.calls.deviation.95</code></a>. Cited in <a href="deviations.html#deviation-85">Deviation 85</a>.</p>
 <h2 id="deviation-96"><a class="header" href="#deviation-96">96. Version and library banners</a></h2>

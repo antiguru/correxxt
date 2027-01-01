@@ -3022,9 +3022,9 @@
 <a href=#3022 id=3022 data-nosnippet>3022</a>            </span>.heap
 <a href=#3023 id=3023 data-nosnippet>3023</a>            .peek_mut(object)
 <a href=#3024 id=3024 data-nosnippet>3024</a>            .map(correxxt_core::Object::mark_lent);
-<a href=#3025 id=3025 data-nosnippet>3025</a>        <span class="comment">// On a 32-bit target a handle the address cannot carry is a number,
-<a href=#3026 id=3026 data-nosnippet>3026</a>        // which the interpreter holds for later calls as it holds any
-<a href=#3027 id=3027 data-nosnippet>3027</a>        // borrowed handle's, until a collection finds the object gone.
+<a href=#3025 id=3025 data-nosnippet>3025</a>        <span class="comment">// On a 32-bit target a heap object's handle is a number, which the
+<a href=#3026 id=3026 data-nosnippet>3026</a>        // interpreter holds for later calls as it holds any borrowed handle's,
+<a href=#3027 id=3027 data-nosnippet>3027</a>        // until a collection finds the object gone.
 <a href=#3028 id=3028 data-nosnippet>3028</a>        </span><span class="attr">#[cfg(not(target_pointer_width = <span class="string">"64"</span>))]
 <a href=#3029 id=3029 data-nosnippet>3029</a>        </span><span class="kw">if </span>lent.is_some() &amp;&amp; handle.addr() &amp; <span class="number">1 </span>== <span class="number">0 </span>{
 <a href=#3030 id=3030 data-nosnippet>3030</a>            <span class="self">self</span>.borrow_native_handle(object);

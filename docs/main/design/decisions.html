@@ -260,7 +260,9 @@ or <code>.nil</code>, names that same value in every instance. Such a value is n
 instance, and native code may keep its handle across calls because ooSQLite does (it caches
 <code>lastErrCode</code> and its NULL text that way); decoding it needs no table, so it decodes the same
 anywhere. The <a href="native-api.html#d5-native-handles">native handle rules</a> describe how the
-implementation distinguishes heap references and where 32-bit handles fall short.</li>
+implementation distinguishes heap references. For a numbered handle on a 32-bit target,
+the isolation guarantee applies while its number is held; a stale numbered handle can name
+a later object after its number is reused.</li>
 <li><strong>Comparing a <code>DateTime</code>, <code>TimeSpan</code> or <code>File</code> with an object of another class</strong> (2026-11-15,
 #74, Deviation 126). <code>compareTo</code> and the ordering operators raise <code>SYNTAX 88.914</code>, since any
 order between the two would be arbitrary. The equality operators answer not equal, as ooRexx
