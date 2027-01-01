@@ -86,3 +86,27 @@ session again. A later registration under the same name replaces the earlier fun
 
 Only expose functions that the program may call with arbitrary inputs. The in-memory WASI
 device `/dev/correxxt` carries callback requests and replies and is visible to Rexx code.
+
+## Use a JavaScript object from Rexx
+
+Give the session a name and the exact members that a program may use. The returned
+function revokes access, including through existing aliases.
+
+```js
+const counter = { count: 0, increment() { return ++this.count; } };
+const revoke = rx.expose("counter", counter, { read: ["count"], call: ["increment"] });
+rx.runRexx(`
+  c = .js~object("counter")
+  say c~call("increment")
+  say c~get("count")
+  ::requires "JS.CLS"
+`);
+revoke();
+```
+
+`JS.CLS` is a Rexx package in the session's file system. `get`, `set` and `call` use exact
+JavaScript names. Allow assignment with `write: ["count"]`. Every alias refers to the
+same live object until revocation or session shutdown. Expose a returned object separately
+before returning it. JavaScript null and undefined results both become `.nil`. A denied
+operation or a JS exception raises SYNTAX 40.1. Expose only operations safe for arbitrary
+guest input. The session keeps exposed objects alive until revoked or closed.
