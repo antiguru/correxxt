@@ -5241,6 +5241,12 @@ impl Interp {
         self.external_native_code = true;
     }
 
+    /// An explicit embedding instance is owned by the host's process;
+    /// forked children create their own independent instance.
+    pub(crate) fn note_embedding_process(&self) {
+        self.activities.thread_table.bind_embedding_to_process();
+    }
+
     /// Whether the loop at `level`, with nothing to run and nothing in
     /// flight, waits for a post rather than answering that it is blocked:
     /// where waits are not refused as unending

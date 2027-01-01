@@ -673,11 +673,11 @@ impl Shared {
 }
 
 /// The live instances, by instance address.
-static INSTANCES: Mutex<Vec<(usize, Arc<Shared>)>> = Mutex::new(Order::Instances, Vec::new());
+static INSTANCES: crate::forks::PerProcess<Mutex<Vec<(usize, Arc<Shared>)>>> =
+    crate::forks::PerProcess::new(|| Mutex::new(Order::Instances, Vec::new()));
 
 fn instances() -> MutexGuard<'static, Vec<(usize, Arc<Shared>)>> {
-    crate::forks::watch();
-    INSTANCES.lock()
+    INSTANCES.get().lock()
 }
 
 fn instance(address: usize) -> Option<std::sync::Arc<Shared>> {
@@ -689,7 +689,8 @@ fn instance(address: usize) -> Option<std::sync::Arc<Shared>> {
 
 /// Instances not yet waiting in their root call, by the interpreter thread's
 /// id, which [`wait_in_root`] finds its own in.
-static STARTING: Mutex<Vec<(usize, Arc<Shared>)>> = Mutex::new(Order::Starting, Vec::new());
+static STARTING: crate::forks::PerProcess<Mutex<Vec<(usize, Arc<Shared>)>>> =
+    crate::forks::PerProcess::new(|| Mutex::new(Order::Starting, Vec::new()));
 
 /// Holds an instance's [`State::ended`] to be set when it drops, as the
 /// interpreter thread leaves its body, normally or by unwinding.
@@ -736,7 +737,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
                 Box::new(move |context, instance, inbox| {
                     let _ = starting.inbox.set(inbox);
                     let _ = starting.instance.set(instance);
-                    STARTING.lock().push((context, starting));
+                    STARTING.get().lock().push((context, starting));
                 }),
             );
             *ending
@@ -776,7 +777,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
 /// threads, such as the one that created the instance, before the call ends.
 pub(crate) fn wait_in_root(context: usize) -> bool {
     let shared = {
-        let mut starting = STARTING.lock();
+        let mut starting = STARTING.get().lock();
         let Some(at) = starting.iter().position(|(at, _)| *at == context) else {
             return false;
         };

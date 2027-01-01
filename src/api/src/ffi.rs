@@ -695,9 +695,19 @@ unsafe fn end_head<C, T>(head: *mut Owned<C, T>) {
         .store(std::ptr::null_mut(), std::sync::atomic::Ordering::Release);
 }
 
+/// A live host-bound instance is not usable from its forked child.
+#[cfg(unix)]
+fn inherited_epoch(epoch: u32) -> bool {
+    epoch != 0 && epoch != correxxt_forks::forks() + 1
+}
+
 /// What the instance members act through, reached from the instance pointer
 /// on any thread ([`owner_of_instance`]).
 struct InstanceOwner {
+    /// A hosted instance's process generation plus one, or zero for a
+    /// program whose native contexts may survive its own SysFork.
+    #[cfg(unix)]
+    epoch: std::sync::atomic::AtomicU32,
     /// The baton of the interpreter: a thread running no native call of the
     /// interpreter takes it, and `Halt` and `SetTrace` post their requests
     /// through it until it has ended ([`live_requester`]). The kept root
@@ -956,6 +966,8 @@ impl ThreadTable {
     fn with(requester: Option<Requester>) -> ThreadTable {
         let raw = Box::into_raw(Box::new(THREAD));
         let owner = Box::into_raw(Box::new(InstanceOwner {
+            #[cfg(unix)]
+            epoch: std::sync::atomic::AtomicU32::new(0),
             requester: requester.as_ref().map(std::sync::Arc::downgrade),
             root: AtomicPtr::new(std::ptr::null_mut()),
             table: std::sync::Weak::new(),
@@ -978,6 +990,20 @@ impl ThreadTable {
         // which nothing has been handed yet, addresses it.
         unsafe { (*owner).table = std::sync::Arc::downgrade(&home) };
         ThreadTable { home, requester }
+    }
+
+    /// Binds an explicit embedding instance to this process before any
+    /// package loader or other native call can receive its context. A
+    /// host-forked child creates its own embedding rather than entering it.
+    pub fn bind_embedding_to_process(&self) {
+        #[cfg(unix)]
+        {
+            let epoch = correxxt_forks::forks() + 1;
+            let binding = &self.owner().epoch;
+            let previous = binding.load(std::sync::atomic::Ordering::Relaxed);
+            assert!(previous == 0 || previous == epoch);
+            binding.store(epoch, std::sync::atomic::Ordering::Relaxed);
+        }
     }
 
     fn pointer(&self) -> *mut RexxThreadInterface {
@@ -1227,6 +1253,11 @@ impl Thread {
         let raw = Box::into_raw(Box::new(Thread {
             table: table.clone(),
             innermost: Innermost {
+                #[cfg(unix)]
+                epoch: table
+                    .owner()
+                    .epoch
+                    .load(std::sync::atomic::Ordering::Relaxed),
                 call: Cell::new(std::ptr::null()),
                 requester: table.requester.clone(),
                 retired: Cell::new(false),
@@ -1268,6 +1299,8 @@ impl Drop for Thread {
 /// What a callback through a thread context reaches: the native call in
 /// flight on it and what the context links.
 struct Innermost {
+    #[cfg(unix)]
+    epoch: u32,
     /// The innermost native call in flight on this context, null where none
     /// is.
     ///
@@ -1904,15 +1937,35 @@ fn embedder() -> Option<&'static dyn Embedder> {
     EMBEDDER.get().copied()
 }
 
+/// A logical current call cannot be a host-bound call copied by fork.
+/// Preserve the raw TLS link for lexical Entered teardown; new child
+/// calls may nest there but cannot use an inherited host's interpreter.
+fn current_calling() -> *const Entered<'static> {
+    let at = CALLING.get();
+    #[cfg(unix)]
+    {
+        // SAFETY: as calls_here; the thread's lexical entry is live.
+        if unsafe { at.as_ref() }.is_some_and(|entry| inherited_epoch(entry.innermost.epoch)) {
+            return std::ptr::null();
+        }
+    }
+    at
+}
+
 /// The calls entered on this OS thread and not yet returned, innermost
 /// first.
 fn calls_here() -> impl Iterator<Item = &'static Entered<'static>> {
-    let mut at = CALLING.get();
+    let mut at = current_calling();
     std::iter::from_fn(move || {
         // SAFETY: an entry stays linked from `CALLING`, directly or through
         // a later entry's `outer`, only while the `enter` that made it runs
         // on this thread, which is below the caller on its stack.
         let entry = unsafe { at.as_ref() }?;
+        #[cfg(unix)]
+        if inherited_epoch(entry.innermost.epoch) {
+            at = std::ptr::null();
+            return None;
+        }
         at = entry.outer;
         Some(entry)
     })
@@ -2446,7 +2499,7 @@ unsafe fn addressed<'a, C: CallLinked>(context: *mut C, need: Need) -> Addressed
     // another one here aliases nothing: every write past it goes through the
     // activation's own cells.
     let own = unsafe { &*owner_of::<C, Activation<'a>>(context) };
-    let calling = CALLING.get();
+    let calling = current_calling();
     // SAFETY: a non-null `CALLING` is a call in flight on this thread.
     let own_erased = std::ptr::from_ref(own).cast::<Activation<'static>>();
     if unsafe { calling.as_ref() }.is_some_and(|calling| calling.activation == own_erased) {
@@ -2890,7 +2943,7 @@ unsafe fn reached<'a, 'c: 'a>(
         return attached_call(context, cell, slot, room);
     }
     // SAFETY: a call in flight on this thread outlives the callback it makes.
-    let calling = unsafe { CALLING.get().cast::<Entered<'a>>().as_ref() };
+    let calling = unsafe { current_calling().cast::<Entered<'a>>().as_ref() };
     // An attached thread with no call on the target already took its own
     // entry above. Otherwise a call of a different interpreter cannot read
     // this target's cells under its own baton. Raise against its own call.
@@ -3503,7 +3556,7 @@ unsafe fn throw_through<'a, C: CallLinked>(
 unsafe fn own_call_here<C: CallLinked>(context: *mut C) -> bool {
     // SAFETY: as `addressed`, which reads the same owner.
     let own = unsafe { owner_of::<C, Activation<'static>>(context) };
-    let calling = CALLING.get();
+    let calling = current_calling();
     // SAFETY: a non-null `CALLING` is a call in flight on this thread.
     unsafe { calling.as_ref() }
         .is_some_and(|calling| std::ptr::eq(calling.activation, own.cast_const()))
@@ -6459,8 +6512,8 @@ unsafe extern "C" fn get_interpreter_instance(
     unsafe { (*context).instance }
 }
 
-/// The owner of the instance at `instance`, `None` where it is null, or its
-/// interpreter has ended.
+/// The owner of the instance at `instance`, `None` where it is null, its
+/// interpreter has ended, or the child inherited it from a host fork.
 ///
 /// # Safety
 /// A non-null `instance` is one a [`ThreadTable`] made, as
@@ -6472,11 +6525,17 @@ unsafe fn owner_of_instance<'a>(instance: *mut RexxInstance_) -> Option<&'a Inst
     // SAFETY: the caller guarantees `instance` is an [`InstanceHead`], which
     // is never freed. Its owner is only read through shared references and
     // outlasts a member that found it ([`Kept`]).
-    unsafe { owner_in::<RexxInstance_, InstanceOwner>(instance).as_ref() }
+    let owner = unsafe { owner_in::<RexxInstance_, InstanceOwner>(instance).as_ref() }?;
+    #[cfg(unix)]
+    if inherited_epoch(owner.epoch.load(std::sync::atomic::Ordering::Relaxed)) {
+        return None;
+    }
+    Some(owner)
 }
 
 /// The state of the thread context at `context`, `None` once its interpreter
-/// has ended and given it up ([`Kept::leave_context`]).
+/// has ended and given it up ([`Kept::leave_context`]), or for a child
+/// inheriting a hosted instance's context.
 ///
 /// # Safety
 /// `context` is a thread context a [`ThreadContext`] or [`build_attached`]
@@ -6485,7 +6544,12 @@ unsafe fn innermost_of<'a>(context: *mut RexxThreadContext_) -> Option<&'a Inner
     // SAFETY: the caller guarantees `context` is a live [`ContextHead`]. Its
     // state is only read through shared references and outlasts a member that
     // found it.
-    unsafe { owner_in::<RexxThreadContext_, Innermost>(context).as_ref() }
+    let cell = unsafe { owner_in::<RexxThreadContext_, Innermost>(context).as_ref() }?;
+    #[cfg(unix)]
+    if inherited_epoch(cell.epoch) {
+        return None;
+    }
+    Some(cell)
 }
 
 /// [`owner_of`] of a head that may lead nowhere, also from another thread
@@ -6568,6 +6632,21 @@ unsafe extern "C" fn attach_thread(
     instance: *mut RexxInstance_,
     attached: *mut *mut RexxThreadContext_,
 ) -> logical_t {
+    #[cfg(unix)]
+    if !instance.is_null() {
+        // SAFETY: the caller guarantees the instance head. Check its
+        // immutable process binding before using even a cached attachment.
+        let owner = unsafe { owner_in::<RexxInstance_, InstanceOwner>(instance).as_ref() };
+        if owner.is_some_and(|owner| {
+            inherited_epoch(owner.epoch.load(std::sync::atomic::Ordering::Relaxed))
+        }) {
+            if !attached.is_null() {
+                // SAFETY: the caller guarantees the output pointer.
+                unsafe { attached.write(std::ptr::null_mut()) };
+            }
+            return 0;
+        }
+    }
     let context = match call_here(instance) {
         Some(context) => Some(context),
         None => match attached_to(instance) {
@@ -7019,6 +7098,14 @@ mod redirector {
 /// # Safety
 /// As [`whole_number_to_object`].
 unsafe extern "C" fn detach_thread(context: *mut RexxThreadContext_) {
+    #[cfg(unix)]
+    {
+        // SAFETY: the caller keeps the context head alive.
+        let cell = unsafe { owner_in::<RexxThreadContext_, Innermost>(context).as_ref() };
+        if cell.is_some_and(|cell| inherited_epoch(cell.epoch)) {
+            return;
+        }
+    }
     let mut room = Room::new();
     match detach_counted(context.addr()) {
         Some(Detached::Last(_attachment)) => {
@@ -7181,7 +7268,7 @@ unsafe extern "C" fn reallocate_object_memory(
 /// The classic API's calls into the running program from a handler it
 /// called: `RexxVariablePool` and `RexxCallBack`.
 pub mod classic {
-    use super::{Activation, CALLING, Entered, Need, Reached, unwind};
+    use super::{Activation, Entered, Need, Reached, current_calling, unwind};
     use crate::callbacks::{CallBack, PoolAnswer, PoolRequest};
     use crate::layout::{CONSTRXSTRING, RXSTRING, RexxReturnCode, SHVBLOCK};
     use std::ffi::c_char;
@@ -7212,7 +7299,7 @@ pub mod classic {
     fn calling<'a>() -> Option<Reached<'a>> {
         // SAFETY: a call in flight on this thread outlives the callback it
         // makes, as in `super::reached`.
-        let calling = unsafe { CALLING.get().cast::<Entered<'a>>().as_ref() }?;
+        let calling = unsafe { current_calling().cast::<Entered<'a>>().as_ref() }?;
         // SAFETY: the activation is borrowed for as long as its call is in
         // flight; the reference is shared, as in `super::addressed`.
         let activation = unsafe { &*calling.activation.cast::<Activation<'a>>() };
@@ -7227,7 +7314,7 @@ pub mod classic {
     /// see one queue.
     pub fn share_session_queue() {
         // SAFETY: as in `calling`.
-        let Some(calling) = (unsafe { CALLING.get().cast::<Entered<'_>>().as_ref() }) else {
+        let Some(calling) = (unsafe { current_calling().cast::<Entered<'_>>().as_ref() }) else {
             return;
         };
         // SAFETY: as in `calling`.
@@ -7257,7 +7344,7 @@ pub mod classic {
     /// one whose call was abandoned.
     fn ask_calling(ask: impl FnOnce(&Reached<'_>)) -> bool {
         // SAFETY: as in `calling`.
-        let Some(calling) = (unsafe { CALLING.get().cast::<Entered<'_>>().as_ref() }) else {
+        let Some(calling) = (unsafe { current_calling().cast::<Entered<'_>>().as_ref() }) else {
             return false;
         };
         // SAFETY: as in `calling`.

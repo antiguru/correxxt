@@ -531,6 +531,12 @@ RexxRoutine2(logical_t, AtAttachIdle, RexxObjectPtr, target, CSTRING, name)
     return start_with(context, target, IDLE_REPORTED, 0, body, name);
 }
 
+// A context that was used before a CLI SysFork remains valid in the child.
+RexxRoutine0(RexxObjectPtr, AtEpoch)
+{
+    return context->threadContext->NewStringFromAsciiz("native ok");
+}
+
 RexxRoutine0(int, AtAttached)
 {
     return idle_context != NULL ? 1 : 0;
@@ -1357,6 +1363,7 @@ static RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(AtDirectoryAt, AtDirectoryAt),
     REXX_TYPED_ROUTINE(AtSendReporting, AtSendReporting),
     REXX_TYPED_ROUTINE(AtAttachIdle, AtAttachIdle),
+    REXX_TYPED_ROUTINE(AtEpoch, AtEpoch),
     REXX_TYPED_ROUTINE(AtAttached, AtAttached),
     REXX_TYPED_ROUTINE(AtOpen, AtOpen),
     REXX_TYPED_ROUTINE(AtOpened, AtOpened),

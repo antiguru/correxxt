@@ -236,6 +236,12 @@ Raising and throwing differ, as in ooRexx:
   Other threads can halt or trace the run. `RexxCreateInterpreter` makes an instance; several may
   exist in one process, each isolated. `AttachThread` joins a foreign thread to an instance (see
   Attached threads), and `AddCommandEnvironment` registers a command handler for it.
+  On Unix, continuation of the interpreter after a fork is supported only through the
+  interpreter's own SysFork, subject to its restrictions. After a host fork, the child makes
+  its own instance; inherited live instance and context behavior is unspecified. As a
+  defensive implementation measure, explicit embedding contexts are bound to the creating
+  process and inherited entry is refused. CLI SysFork native contexts are not bound to
+  the parent's generation.
 * An embedding instance's root owns a native base frame, not a Rexx program or activation.
   The context and its local references remain valid between the host's callbacks; a guest
   routine/program runs above that frame and owns its own outermost stream table. The root has
