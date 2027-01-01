@@ -1,6 +1,6 @@
 import { completions } from "./promises.js";
 import { Wasi } from "./wasi.js";
-import { objectTable } from "./objects.js";
+import { objectTable, promiseOf } from "./objects.js";
 import source from "./classes.js";
 
 const encoder = new TextEncoder();
@@ -113,9 +113,10 @@ export async function loadCorrexxt({
           } else return;
         }
         const value = callback(...args);
-        if (value instanceof Promise) {
+        const promise = value instanceof Uint8Array ? null : promiseOf(value);
+        if (promise) {
           // Observe rejections immediately, even for a synchronous caller.
-          const pending = value.then(encodeResult).catch(() => failed);
+          const pending = promise.then(encodeResult).catch(() => failed);
           if (asynchronous) reply = queue.start(pending);
         } else {
           reply = encodeResult(value);
@@ -292,7 +293,10 @@ export async function loadCorrexxt({
       return result;
     }
     function destroy() {
-      if (ref.id && wasm) invoke(6, ref.id);
+      if (ref.id && wasm) {
+        if (busy) deferred.push(ref.id);
+        else invoke(6, ref.id);
+      }
       ref.id = 0;
       finalizers.unregister(ref);
     }
@@ -331,8 +335,13 @@ export async function loadCorrexxt({
   let deliver;
   const objects = objectTable(decode, (id, args) => {
     if (busy) throw new Error("recursive entry into a Rexx session");
-    deliver ??= enter(1, 0, 'return .JS\n::requires "JS.CLS"');
-    if (asynchronous) return deliver.then(cls => cls.send("DISPATCH", id, ...args));
+    if (deliver) return deliver.send("DISPATCH", id, ...args);
+    const load = enter(1, 0, 'return .JS\n::requires "/JS.CLS"');
+    if (asynchronous) return load.then(cls => {
+      deliver = cls;
+      return deliver.send("DISPATCH", id, ...args);
+    });
+    deliver = load;
     return deliver.send("DISPATCH", id, ...args);
   });
   register("jsBind", objects.bind);
@@ -340,8 +349,15 @@ export async function loadCorrexxt({
   register("jsReference", objects.reference);
   register("jsMembers", objects.describe);
   register("jsInvoke", objects.invoke);
+  const reserved = new Set(["JSBIND", "JSUNBIND", "JSREFERENCE", "JSMEMBERS", "JSINVOKE"]);
+  function registerPublic(name, callback) {
+    if (typeof name === "string" && reserved.has(name.toUpperCase())) {
+      throw new TypeError("reserved JS bridge routine");
+    }
+    return register(name, callback);
+  }
   return {
-    register, cancelPending: queue.cancelPending,
+    register: registerPublic, cancelPending: queue.cancelPending,
     expose(name, target, members) {
       if (!wasm) throw new Error("closed Rexx session");
       return objects.expose(name, target, members);

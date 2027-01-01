@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { runInNewContext } from "node:vm";
 import { pathToFileURL } from "node:url";
 
 const path = resolve(process.argv[2]);
@@ -241,7 +242,7 @@ try {
 
 // JS.CLS runs in the same in-memory filesystem as the caller's program.
 const bridge = await loadCorrexxt({ module });
-const run = source => bridge.runRexx(source + "\n::requires 'JS.CLS'");
+const run = source => bridge.runRexx(source + "\n::requires '/JS.CLS'");
 const counter = {
   total: 1, secret: 9,
   add(n) { this.total = Number(this.total) + Number(n); return this.total; },
@@ -255,6 +256,24 @@ const counter = {
 };
 const access = { read: ["total", "broken"], write: ["total"], call: ["add", "echo", "hidden", "check"] };
 const revoke = bridge.expose("counter", counter, access);
+for (const name of ["jsBind", "jsUnbind", "jsReference", "jsMembers", "jsInvoke"]) {
+  assert.throws(() => bridge.register(name.toLowerCase(), () => "wrong"), /reserved/);
+}
+assert.throws(() => bridge.expose("counter", {}, {}), /already exposed/);
+assert.throws(() => bridge.expose("alias", counter, {}), /already exposed/);
+assert.throws(() => bridge.expose("badTarget", null, {}), /expected a name and an object/);
+assert.throws(() => bridge.expose("badTarget", 1, {}), /expected a name and an object/);
+assert.throws(() => bridge.expose("badList", {}, { read: "value" }), /expected a list/);
+bridge.expose("fixed", Object.freeze({ n: 1 }), { write: ["n"] });
+assert.throws(() => run("return .js~object('fixed')~set('n', 2)"), e =>
+  e instanceof RexxError && e.major === 40 && e.minor === 1);
+assert.throws(() => run("return .js~object('counter')~call('echo', .array~new)"), e =>
+  e instanceof RexxError && e.major === 93 && e.minor === 900);
+bridge.runRexx("call directory '/tmp'");
+const override = await loadCorrexxt({ module, files: { "/JS.CLS": "::routine customBridge public\n return 'custom'" } });
+assert.equal(override.runRexx("return customBridge()\n::requires '/JS.CLS'"), "custom");
+override.destroy();
+
 access.read.push("secret");
 const first = run("return .js~object('counter')");
 const second = run("return .js~object('counter')");
@@ -296,7 +315,7 @@ const subscribe = count => events.runRexx(`
   listener = .js~callback(.handler~new, "clicked", count)
   .js~object("button")~call("on", listener)
   return listener
-  ::requires "JS.CLS"
+  ::requires "/JS.CLS"
   ::class handler
   ::method init
     expose clicks
@@ -312,7 +331,7 @@ const quiet = events.runRexx(`
   listener = .js~callback(.observer~new, "receive")
   .js~object("button")~call("on", listener)
   return listener
-  ::requires "JS.CLS"
+  ::requires "/JS.CLS"
   ::class observer
   ::method receive
     call recordClick arg(1)
@@ -323,15 +342,55 @@ quiet.release();
 const sub = subscribe(null);
 assert.equal(notify("hello", 1), "1 2");
 assert.equal(notify(), "2 0");
-const source = events.runRexx("return .js~object('button')\n::requires 'JS.CLS'");
+const source = events.runRexx("return .js~object('button')\n::requires '/JS.CLS'");
 assert.throws(() => source.call("immediate", sub), RexxError);
 source.call("off", sub);
 sub.release();
-assert.throws(() => notify(), /released/);
+assert.throws(() => notify(), /released Rexx callback/);
+assert.throws(() => source.call("off", sub), RexxError);
 subscribe(0);
 assert.equal(notify({ type: "click" }), "1 0");
-events.destroy();
+
+// A listener may start an activity that needs the JS class guard. Release
+// the listener inside that activity; the in-flight pair must stay live.
+events.expose("b", { n: 27 }, { read: ["n"] });
+assert.throws(() => subscribe("not-a-count"), e => e instanceof RexxError && e.major === 40);
+const active = events.runRexx(`
+  listener = .js~callback(.worker~new, "go")
+  .local~listener = listener
+  .js~object("button")~call("on", listener)
+  return listener
+  ::requires "/JS.CLS"
+  ::class worker
+  ::method go
+    m = self~start("work")
+    return m~result
+  ::method work unguarded
+    n = .js~object("b")~get("n")
+    .local~listener~release
+    return n
+`);
+assert.equal(notify(), "27");
 assert.throws(() => notify(), /released/);
+active.destroy();
+const activeUnknown = events.runRexx(`
+  listener = .js~callback(.worker~new, "go")
+  .js~button~on(listener)
+  return listener
+  ::requires "/JS.CLS"
+  ::class worker
+  ::method go
+    m = self~start("work")
+    return m~result
+  ::method work unguarded
+    return .js~b~n
+`);
+assert.equal(notify(), "27");
+activeUnknown.release();
+activeUnknown.destroy();
+subscribe(0);
+events.destroy();
+assert.throws(() => notify(), /released Rexx callback/);
 
 // Exercise the missing-feature path even on a JSPI-capable test runner.
 const suspending = WebAssembly.Suspending;
@@ -347,7 +406,12 @@ try {
   WebAssembly.Suspending = suspending;
 }
 
+if (!suspending || !WebAssembly.promising) {
+  console.log("SKIP: WebAssembly JSPI is not available; async tests did not run");
+  if (process.env.CI) throw new Error("CI requires JSPI for async package tests");
+}
 if (suspending && WebAssembly.promising) {
+  console.log("Running async JSPI package tests");
   globalThis.FinalizationRegistry = TestFinalizationRegistry;
   const session = await loadCorrexxt({
     module, async: true, files: { "/async.rex": "return lookup(41)" },
@@ -372,8 +436,39 @@ if (suspending && WebAssembly.promising) {
   assert.deepEqual(await list.toJs(), ["1", "3"]);
   list.destroy();
   session.expose("service", { async getData() { return "found"; } }, { call: ["getData"] });
-  const service = await session.runRexx("return .js~object('service')\n::requires 'JS.CLS'");
+  const service = await session.runRexx("return .js~object('service')\n::requires '/JS.CLS'");
   assert.equal(await service.send("call", "getData"), "found");
+  let gets = 0;
+  const thenable = { get then() { gets++; return resolve => resolve("thenable"); } };
+  session.register("thenable", () => thenable);
+  assert.equal(await session.runRexx("return thenable()"), "thenable");
+  assert.equal(gets, 1);
+  session.register("foreignPromise", () => runInNewContext("Promise.resolve('foreign')"));
+  assert.equal(await session.runRexx("return foreignPromise()"), "foreign");
+  session.expose("promises", {
+    thenable() { return { then(resolve) { resolve("object thenable"); } }; },
+    foreign() { return runInNewContext("Promise.resolve('object foreign')"); },
+  }, { call: ["thenable", "foreign"] });
+  const promises = await session.runRexx("return .js~object('promises')\n::requires '/JS.CLS'");
+  assert.equal(await promises.send("call", "thenable"), "object thenable");
+  assert.equal(await promises.send("call", "foreign"), "object foreign");
+  let asyncNotify;
+  session.expose("asyncButton", { on(fn) { asyncNotify = fn; } }, { call: ["on"] });
+  const asyncListener = await session.runRexx(`
+    listener = .js~callback(.handler~new, "go")
+    .js~object("asyncButton")~call("on", listener)
+    return listener
+    ::requires "/JS.CLS"
+    ::class handler
+    ::method go
+      return lookup(4)
+  `);
+  assert.equal(await asyncNotify(), "5");
+  const delivered = asyncNotify();
+  await assert.rejects(session.runRexx("return 'later'"), /recursive/);
+  assert.equal(await delivered, "5");
+  // While a host read is pending, an event must refuse, rather than queue.
+
   session.register("failAsync", async () => { throw new Error("failed"); });
   assert.equal(await session.runRexx(
     "signal on syntax; call failAsync; return 'missed'; syntax: return rc"), "40");
@@ -464,7 +559,11 @@ if (suspending && WebAssembly.promising) {
 
   let complete;
   session.register("pending", () => new Promise(resolve => { complete = resolve; }));
+  const dropped = await session.runRexx("return .array~of('drop')");
   const waiting = session.runRexx("return pending()");
+  assert.throws(() => asyncNotify(), /recursive/);
+  dropped.destroy();
+  assert.throws(() => dropped.send("SIZE"), /released/);
   registry.collectOne();
   await assert.rejects(session.runRexx("nop"), /recursive/);
   assert.throws(() => session.destroy(), /recursive/);
@@ -480,7 +579,10 @@ if (suspending && WebAssembly.promising) {
   late("late");
   complete("fresh");
   assert.equal(await again, "fresh");
-  await session.destroy();
+  const asyncDispose = Symbol.asyncDispose ?? Symbol.for("Symbol.asyncDispose");
+  await session[asyncDispose]();
+  await assert.rejects(session.runRexx("nop"), /closed/);
+  assert.throws(() => asyncNotify(), /released Rexx callback/);
 }
 
 // JS.CLS translates ordinary messages. Explicit access disambiguates names.
@@ -492,7 +594,7 @@ const doc = {
 };
 page.expose("document", doc, { call: ["getElementById", "lookup"] });
 page.expose("pageTitle", title, { read: ["textContent", "foo", "Foo", "a b"], write: ["textContent"] });
-const rex = source => page.runRexx(source + "\n::requires 'JS.CLS'");
+const rex = source => page.runRexx(source + "\n::requires '/JS.CLS'");
 assert.equal(rex(`
   heading = .js~document~getElementById("title")
   heading~textContent = "after"
@@ -509,6 +611,11 @@ assert.throws(() => rex("return .js~document~secret"), error =>
 assert.throws(() => rex("return .js~unknownName"), RexxError);
 assert.throws(() => rex(".js~pageTitle~foo = 8"), RexxError);
 assert.equal(title.foo, 1);
+assert.throws(() => rex("return .js~pageTitle(1)"), e =>
+  e instanceof RexxError && e.major === 93 && e.minor === 902);
+assert.throws(() => rex("return .js~pageTitle~textContent(1)"), e =>
+  e instanceof RexxError && e.major === 97);
+
 page.expose("Document", { title }, { read: ["title"] });
 assert.throws(() => rex("return .js~document"), /Ambiguous JS name DOCUMENT/);
 assert.equal(rex('return .js~object("Document")~title~textContent'), "after");

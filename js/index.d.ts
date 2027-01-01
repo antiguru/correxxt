@@ -52,7 +52,7 @@ export interface AsyncRoutine extends AsyncRexxObject {
 }
 export interface AsyncSession {
   expose(name: string, target: object, members: Members): () => void;
-  register(name: string, callback: (...args: HostArgument[]) => HostResult | Promise<HostResult>): void;
+  register(name: string, callback: (...args: HostArgument[]) => HostResult | PromiseLike<HostResult>): void;
   /** Fail all outstanding host Promise calls. True if any were cancelled. */
   cancelPending(): boolean;
   runRexx(source: Text, ...args: AsyncArgument[]): Promise<AsyncValue>;
