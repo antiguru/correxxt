@@ -87,7 +87,35 @@ session again. A later registration under the same name replaces the earlier fun
 Only expose functions that the program may call with arbitrary inputs. The in-memory WASI
 device `/dev/correxxt` carries callback requests and replies and is visible to Rexx code.
 
-## Use a JavaScript object from Rexx
+## Send Rexx messages to JavaScript objects
+
+The host controls which objects and operations the program can reach. For example, a
+page can expose the document for lookup and one heading for editing.
+
+```js
+const heading = document.getElementById("title");
+rx.expose("document", document, { call: ["getElementById"] });
+rx.expose("heading", heading, { read: ["textContent"], write: ["textContent"] });
+
+rx.runRexx(`
+  title = .js~document~getElementById("title")
+  title~textContent = "Hello from Rexx"
+  say .js~heading~textContent
+  ::requires "JS.CLS"
+`);
+```
+
+`JS.CLS` implements `UNKNOWN` in Rexx. A class message looks up an exposed name.
+An assignment selects a writable property. A message with arguments selects a method.
+With no arguments it selects a readable property or a zero-argument method.
+The host checks each operation against its original permissions.
+
+Matching ignores ASCII case. If two allowed names differ only in case, use an exact
+name. Use the same explicit forms for names that already have a Rexx method or contain
+spaces. Each lookup creates a Rexx wrapper. Two wrappers for the same handle share all
+changes to the JavaScript object.
+
+### Use exact JavaScript names
 
 Give the session a name and the exact members that a program may use. The returned
 function revokes access, including through existing aliases.
@@ -117,9 +145,9 @@ Expose a button with `call: ["addEventListener", "removeEventListener"]`. A Rexx
 can give it a function that sends a message to a Rexx object after the program returns.
 
 ```rexx
-button = .js~object("button")
+button = .js~button
 listener = .js~callback(.handler~new, "clicked", 0)
-button~call("addEventListener", "click", listener)
+button~addEventListener("click", listener)
 return listener
 
 ::requires "JS.CLS"
@@ -168,3 +196,8 @@ true if it ended a pending host read with a failed routine. A late reply is igno
 Cancel the underlying operation in the host if needed. This does not interrupt CPU-bound
 Rexx code. Async sleeps yield to the event loop. Event listeners return Promises in this
 mode, so arrange for the host to observe failures.
+
+For a browser check, set `CHROME` to the Chrome executable and run
+`JS_PACKAGE=target/npm node tutorial/test-page.mjs` from the repository root.
+The check clicks a button twice, waits for a Promise in the Rexx listener and
+verifies that removing the listener stops further calls.

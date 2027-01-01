@@ -61,6 +61,23 @@ export function objectTable(decode, dispatch) {
     };
   }
 
+  // JS.CLS resolves Rexx messages. Other names still work through the
+  // explicit exact-name calls. Never enumerate the target or run a getter.
+  function describe(id) {
+    const pairs = [];
+    function include(op, names) {
+      for (const name of names) {
+        if (/^[A-Za-z_$!?][A-Za-z0-9_$!?]*$/.test(name)) pairs.push(op, name);
+      }
+    }
+    if (id === undefined) include("object", byName.keys());
+    else {
+      const item = entry(id);
+      for (const op of ["get", "set", "call"]) include(op, item[op]);
+    }
+    return pairs.join(" ");
+  }
+
   function reference(name) {
     const id = byName.get(name);
     if (!id) throw new Error("unknown JS object");
@@ -120,5 +137,5 @@ export function objectTable(decode, dispatch) {
     byObject.clear();
     byId.clear();
   }
-  return { expose, reference, invoke, bind, unbind, clear };
+  return { expose, describe, reference, invoke, bind, unbind, clear };
 }

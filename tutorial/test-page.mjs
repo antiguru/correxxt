@@ -9,6 +9,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// JS_PACKAGE selects the embedding test instead of the tutorial.
+const distribution = process.env.JS_PACKAGE;
 const page = new URL("page/", import.meta.url);
 const pictures = process.argv[2];
 const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", wasm: "application/wasm",
@@ -20,6 +22,21 @@ const server = createServer((request, response) => {
   const { pathname } = new URL(request.url, "http://host/");
   const [, version, path] = /^\/tutorial\/(main|old)\/(.*)$/.exec(pathname) ?? [];
   try {
+    if (distribution && pathname.startsWith("/session/")) {
+      const file = pathname.slice("/session/".length);
+      if (!file) {
+        response.writeHead(200, { "content-type": TYPES.html });
+        response.end("<!doctype html><title>Session</title>");
+        return;
+      }
+      if (!/^[a-z_]+\.(js|wasm)$/.test(file)) throw new Error("bad package path");
+      const bytes = file === "test.js"
+        ? readFileSync(new URL("../js/test-browser.mjs", import.meta.url))
+        : readFileSync(join(distribution, file));
+      response.writeHead(200, { "content-type": file.endsWith(".js") ? TYPES.js : TYPES.wasm });
+      response.end(bytes);
+      return;
+    }
     const name = path === "" ? "index.html" : path;
     let body = readFileSync(new URL(name, page));
     if (version === "old" && name === "wasi.js") {
@@ -406,6 +423,15 @@ const tests = {
   },
 };
 
+async function testSession() {
+  await send("Page.navigate", { url: new URL("/session/", site).href });
+  await until("document.title === 'Session'");
+  await evaluate(`Promise.race([
+    import("/session/test.js").then(() => true),
+    new Promise((_, fail) => setTimeout(() => fail(Error("session test timed out")), 30000)),
+  ])`);
+}
+
 let failures = 0;
 try {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
@@ -417,8 +443,9 @@ try {
     { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] }, null);
   await send("Emulation.setDeviceMetricsOverride",
     { width: 1360, height: 860, deviceScaleFactor: 1, mobile: false });
-  await openPage("main");
-  for (const [name, test] of Object.entries(tests)) {
+  if (!distribution) await openPage("main");
+  const selected = distribution ? { "JS.CLS handles browser events": testSession } : tests;
+  for (const [name, test] of Object.entries(selected)) {
     if (!name.includes(process.env.ONLY ?? "")) continue;
     try {
       await test();

@@ -51,7 +51,7 @@ suite](design/testing.md#the-bsf4oorexx-suite) the `bsf4oorexx` job.
 | `msrv-standalone` | every target's build, the `standalone` profile's unit tests (`--lib`) and the doc tests, on the toolchain that `rust-version` declares |
 | `i686-check` | `cargo check` of every target for 32-bit x86 |
 | `i686` | the `standalone` profile with Rust's i686 Linux toolchain as the host: on a pull request the unit tests and the native API and integration binaries its filter names, on `main` and by hand the whole profile; the ordinary suite retains the shipped non-JIT layout; a separate feature-on library test checks the 32-bit JIT fallback |
-| `wasm` | the specification's highlighter and [the interpreter's module](developing.md#webassembly), built for WebAssembly, linted and tried in Node, the [JavaScript package](../js/README.md) checked in Node, and [the tutorial](design/tutorial.md) |
+| `wasm` | the specification's highlighter and [the interpreter's module](developing.md#webassembly), built for WebAssembly, linted and tried in Node, the [JavaScript package](../js/README.md) checked in Node and Chrome, and [the tutorial](design/tutorial.md) |
 | `packaging` | `cargo publish --workspace --dry-run` and the [licence files of each package](releasing.md#crates) |
 
 ### Jobs without the submodule

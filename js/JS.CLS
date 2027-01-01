@@ -4,6 +4,14 @@
   use strict arg name
   return .JSObject~new(jsReference(name))
 
+-- A class message looks up one of the host's named objects. Object(name)
+-- remains available for names like "new" or "request".
+::method unknown class
+  use strict arg name, args
+  if args~size > 0 then raise syntax 93.902 array(0)
+  pair = resolve(jsMembers(), name, "object")
+  return self~object(pair[2])
+
 -- A listener keeps the target alive until release. The JavaScript function
 -- calls dispatch later, when the session can accept another message.
 ::method callback class
@@ -42,6 +50,21 @@
   expose handle
   use strict arg handle
 
+-- Rexx sends the upper-case message name. Keep the original spelling for
+-- JavaScript and choose a setter only for an assignment message.
+::method unknown
+  expose handle members
+  use strict arg name, args
+  -- The host fixes the permitted names for the lifetime of a handle.
+  if \var("MEMBERS") then members = jsMembers(handle)
+  if name~right(1) == "=" then
+    pair = resolve(members, name~left(name~length - 1), "set")
+  else if args~size > 0 then
+    pair = resolve(members, name, "call")
+  else
+    pair = resolve(members, name, "get call")
+  return self~invoke(pair[1], pair[2], args)
+
 ::method get
   use strict arg name
   return self~invoke("get", name, .array~new)
@@ -76,3 +99,18 @@
   if result == .nil then return .nil
   if result~left(1) == "O" then return .JSObject~new(result~substr(2))
   return result~substr(2)
+
+-- Reject ambiguous messages. In particular foo and Foo cannot both be
+-- selected by FOO. An explicit get, set or call always uses the exact name.
+::routine resolve
+  use strict arg members, name, operations
+  found = .nil
+  do while members \== ""
+    parse var members op actual members
+    if operations~wordPos(op) == 0 then iterate
+    if actual~upper \== name then iterate
+    if found \== .nil then raise syntax 93.900 array("Ambiguous JS name" name)
+    found = .array~of(op, actual)
+  end
+  if found == .nil then raise syntax 97.1 array("JS object", name)
+  return found

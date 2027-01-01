@@ -938,6 +938,8 @@ jobs:
         run: |
           js/build.sh
           node js/test.mjs target/npm
+      - name: Call Rexx from a browser event
+        run: JS_PACKAGE=target/npm node tutorial/test-page.mjs
       - name: Build the tutorial's page
         run: |
           tutorial/build.sh

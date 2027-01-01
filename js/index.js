@@ -339,6 +339,7 @@ export async function loadCorrexxt({
   register("jsBind", objects.bind);
   register("jsUnbind", objects.unbind);
   register("jsReference", objects.reference);
+  register("jsMembers", objects.describe);
   register("jsInvoke", objects.invoke);
   return {
     register, cancelPending,

@@ -399,3 +399,34 @@ if (suspending && WebAssembly.promising) {
   assert.equal(await again, "fresh");
   await session.destroy();
 }
+
+// JS.CLS translates ordinary messages. Explicit access disambiguates names.
+const page = await loadCorrexxt({ module });
+const title = { textContent: "before", foo: 1, Foo: 2, "a b": "space" };
+const doc = {
+  getElementById(id) { return id === "title" ? title : null; },
+  lookup() { return this === doc; },
+};
+page.expose("document", doc, { call: ["getElementById", "lookup"] });
+page.expose("pageTitle", title, { read: ["textContent", "foo", "Foo", "a b"], write: ["textContent"] });
+const rex = source => page.runRexx(source + "\n::requires 'JS.CLS'");
+assert.equal(rex(`
+  heading = .js~document~getElementById("title")
+  heading~textContent = "after"
+  return .js~pageTitle~textContent
+`), "after");
+assert.equal(title.textContent, "after");
+assert.equal(rex("return .js~document~lookup"), "1");
+assert.equal(rex("return .js~document~getElementById('missing')"), null);
+assert.throws(() => rex("return .js~pageTitle~foo"), /Ambiguous JS name FOO/);
+assert.equal(rex("return .js~pageTitle~get('Foo')"), "2");
+assert.equal(rex("return .js~pageTitle~get('a b')"), "space");
+assert.throws(() => rex("return .js~document~secret"), error =>
+  error instanceof RexxError && error.major === 97 && error.message.includes('Method "SECRET"'));
+assert.throws(() => rex("return .js~unknownName"), RexxError);
+assert.throws(() => rex(".js~pageTitle~foo = 8"), RexxError);
+assert.equal(title.foo, 1);
+page.expose("Document", { title }, { read: ["title"] });
+assert.throws(() => rex("return .js~document"), /Ambiguous JS name DOCUMENT/);
+assert.equal(rex('return .js~object("Document")~title~textContent'), "after");
+page.destroy();
