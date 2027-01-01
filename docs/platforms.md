@@ -19,6 +19,8 @@ The [release workflow](../.github/workflows/release.yml) builds the Linux binari
 Ubuntu 24.04 and checks that they require at most glibc 2.39. Ubuntu 24.04 and Debian 13
 or newer meet that requirement. Debian 12 falls outside the supported range.
 The 32-bit archive needs a 32-bit user space or compatible libraries.
+Intel macOS and 32-bit Windows are not release targets. macOS versions before 15
+are not tested.
 On macOS, read the [download notes](downloads.md#linux-and-macos-archives) on Gatekeeper
 before running the unsigned archive.
 

@@ -6,11 +6,11 @@ run the routine again whenever the field changes, keeping the same interpreter.
 
 ## Choose how to call Rexx
 
-For a single run, [`run_program` in Rust](#rust-sessions) and [`RexxStart` in C](#the-sdk-example)
+For a single run, [`run_program` in Rust](#rust) and [`RexxStart` in C](#the-sdk-example)
 give the host the value of `RETURN` separately from what `SAY` writes.
 A [web page can run the command](#webassembly) and collect its output and exit status.
 If the program returns an object you want to use later, keep the interpreter alive in
-a [Rust session](#rust-sessions), a [JavaScript session](#javascript) or a
+a [Rust session](#rust), a [JavaScript session](#javascript) or a
 [C++ interpreter instance](#c-interpreter-instance).
 
 The three hosts below run the same Rexx routine. It calls a function named `guest`
@@ -27,7 +27,7 @@ Here a Rexx caller sends the message and a local routine supplies the name.
 Try returning a second greeting in the array and changing the index to `2`.
 In the host examples, change the name in the callback and leave the Rexx code alone.
 
-## Rust sessions
+## Rust
 
 Use `correxxt::run_program` to run source text on a fresh interpreter.
 An `Invocation` supplies the argument, input and working directory.
@@ -84,7 +84,8 @@ js/build.sh
 Save this example as `hello.mjs` in the same directory and run `node hello.mjs`.
 In a browser, serve the files in `target/npm` together and import `index.js`
 from that directory in a module script. Loading the interpreter is asynchronous.
-Calls on the session are synchronous, so use a worker if a call might delay the page.
+Calls on the session are synchronous by default. Use a worker if a synchronous call might
+delay the page.
 
 ```js
 import { loadCorrexxt } from "./target/npm/index.js";
