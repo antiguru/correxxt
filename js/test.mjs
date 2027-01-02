@@ -966,3 +966,86 @@ for (const async of WebAssembly.promising ? [false, true] : [false]) {
   table.clear();
   assert.throws(() => table.describe(last), /released/);
 }
+
+// Bulk copies create a single session handle. Inspect the test registry
+// even on a rejected nested copy, without waiting for garbage collection.
+for (const async of WebAssembly.promising ? [false, true] : [false]) {
+  globalThis.FinalizationRegistry = TestFinalizationRegistry;
+  const session = await loadCorrexxt({ module, async });
+  globalThis.FinalizationRegistry = originalRegistry;
+  const registry = registries.at(-1);
+  const copy = object => object.toJs({ deep: true });
+  const rejected = (value, error) => assert.rejects(async () => session.toRexx(value), error);
+  const row = {
+    name: "Ada", Name: "Grace", omitted: undefined, ["__proto__"]: "data",
+    amount: "9007199254740993.10", bytes: Uint8Array.of(0xff, 0, 1), "": null,
+  };
+  const input = [row, , null, undefined, row, [], {}, 42n, true, 3.5, "☀", ,];
+  const root = await session.toRexx(input);
+  assert.equal(registry.tokens.size, 1);
+  row.name = "local";
+  row.bytes[0] = 2;
+  assert.equal(await session.runRexx(`
+    use arg rows
+    if rows[1]["name"] \\== "Ada" then return "wrong"
+    if rows[1]["Name"] \\== "Grace" then return "wrong case"
+    if rows[1]~hasIndex("omitted") then return "present"
+    if rows~hasIndex(2) | rows~hasIndex(4) then return "filled"
+    if \\rows~hasIndex(3) | rows[3] \\== .nil then return "missing"
+    rows[1]["name"] = "edited"
+    return rows[5]["name"]
+  `, root), "Ada");
+  const result = await copy(root);
+  assert.equal(registry.tokens.size, 1);
+  assert.equal(result.length, input.length);
+  for (const index of [1, 3, 11]) assert.equal(index in result, false);
+  assert.equal(result[2], null);
+  assert.equal(Object.getPrototypeOf(result[0]), null);
+  assert.equal(result[0].__proto__, "data");
+  assert.equal(result[0].Name, "Grace");
+  assert.equal(result[0].name, "edited");
+  assert.equal(result[0].amount, "9007199254740993.10");
+  assert.equal(result[0][""], null);
+  assert.deepEqual(result[0].bytes, Uint8Array.of(255, 0, 1));
+  assert.deepEqual(result.slice(5, 11), [[], Object.create(null), "42", "1", "3.5", "☀"]);
+  result[0].name = "local";
+  assert.equal((await copy(root))[0].name, "edited");
+  assert.equal(row.name, "local");
+  const shallow = await root.toJs();
+  assert.equal(await shallow[0].send("AT", "name"), "edited");
+  for (const ref of [shallow[0], shallow[4], shallow[5], shallow[6]]) ref.destroy();
+  await rejected([root], /plain record/);
+  root.destroy();
+  assert.equal(registry.tokens.size, 0);
+
+  const cycle = [];
+  cycle.push({ cycle });
+  await rejected(cycle, /cyclic/);
+  await rejected([{ bad: Symbol() }], /plain record/);
+  await rejected([new Map()], /plain record/);
+  await rejected({ get n() { throw new Error("ran getter"); } }, /accessor/);
+  await rejected({ ["\uD800"]: "bad" }, /Unicode/);
+  await rejected(new Array(16385), /limit/);
+  await rejected(["x".repeat(4 * 1024 * 1024)], /limit/);
+  let deep = [];
+  for (let i = 0; i < 32; i++) deep = [deep];
+  await rejected(deep, /limit/);
+  assert.equal(registry.tokens.size, 0);
+
+  for (const [source, reason] of [
+    ["a = .array~new; a[1] = a; return a", /cyclic/],
+    ["return .array~of(.array~new, .object~new)", /unsupported/],
+    ["return .array~new(2,2)", /one-dimensional/],
+    ["return .array~new(16385)", /limit/],
+    ["t = .stringtable~new; t['ff'x] = 1; return t", /UTF-8/],
+  ]) {
+    const object = await session.runRexx(source);
+    await assert.rejects(async () => copy(object), reason);
+    object.destroy();
+    assert.equal(registry.tokens.size, 0);
+  }
+  const again = await session.toRexx({ ok: ["recovered"] });
+  assert.deepEqual((await copy(again)).ok, ["recovered"]);
+  again.destroy();
+  await session.destroy();
+}

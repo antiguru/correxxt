@@ -12,6 +12,8 @@
 
 #[cfg(target_family = "wasm")]
 pub mod asynchronous;
+#[cfg(target_family = "wasm")]
+mod copy;
 pub mod routine;
 
 use std::cell::RefCell;

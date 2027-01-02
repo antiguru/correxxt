@@ -629,7 +629,7 @@ fn method_count(interp: &mut Interp, receiver: ObjRef) -> Result<usize, Failure>
 }
 
 /// How many entries the contents hold: [`entries_of`]'s length.
-fn count_in_store(interp: &mut Interp, receiver: ObjRef) -> Result<usize, Failure> {
+pub(crate) fn count_in_store(interp: &mut Interp, receiver: ObjRef) -> Result<usize, Failure> {
     match store_if_built(interp, receiver)? {
         Some(store) => Ok(count_in(&store)),
         None => Ok(0),
@@ -781,7 +781,10 @@ fn pairs(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<(ObjRef, ObjRef)>,
 }
 
 /// [`pairs`] without the method table: the contents only, in insertion order.
-fn stored_pairs(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<(ObjRef, ObjRef)>, Failure> {
+pub(crate) fn stored_pairs(
+    interp: &mut Interp,
+    receiver: ObjRef,
+) -> Result<Vec<(ObjRef, ObjRef)>, Failure> {
     let store = store_of(interp, receiver)?;
     let mut pairs = Vec::new();
     for slot in entries_of(interp, receiver)? {

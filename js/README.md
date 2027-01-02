@@ -308,3 +308,46 @@ handles. Only the host can revoke a named object. Revocation
 also releases all results obtained through that name, and shutdown releases everything.
 A host method that accepts an object argument receives the underlying JavaScript object,
 so expose only methods safe to call with any such object.
+
+## Copy arrays and records
+
+Use `toRexx` to create a collection handle. Send it as an ordinary argument and use
+`toJs({ deep: true })` for a detached copy of the entire result. Await both operations
+on an async session. A plain `toJs()` still copies just the outer Rexx Array.
+
+```js
+const rows = rx.toRexx([{ name: "Ada", amount: "9007199254740993.10" }]);
+try {
+  rx.runRexx(`
+    use arg rows
+    do row over rows
+      row["name"] = row["name"]~upper
+    end
+  `, rows);
+  console.log(rows.toJs({ deep: true })[0].name); // ADA
+} finally {
+  rows.destroy();
+}
+```
+
+- A JS array's own indexed slots become a one-dimensional Array. Index 0 maps to 1.
+  Holes and `undefined` become absent slots, including at the end. Null maps to
+  `.nil`. An empty undimensioned Array also copies out as `[]`.
+- Plain records become StringTables. Use bracket access with the exact key. `name`
+  and `Name` are distinct. JavaScript already resolves duplicate identical keys before
+  conversion. Key order is unspecified. Only own enumerable string fields are copied.
+  An `undefined` field is omitted. Returned records have a null prototype, so
+  `__proto__` and `constructor` are ordinary keys.
+- Scalar conversion follows the call rules above, including arbitrary byte strings.
+  Keys must be valid UTF-8. Lone UTF-16 surrogates are rejected. Use decimal strings
+  to preserve precision and trailing zeros.
+- Each occurrence of a shared collection becomes a separate copy. Cycles, accessors,
+  live object handles and unsupported types fail the copy. Use ordinary records and
+  arrays as inputs. The reverse direction accepts built-in Array and StringTable
+  instances. No nested handles are created.
+- One copy allows 32 nested collections, 16,384 total slots and fields (including
+  holes), and 4 MiB of encoded data including lengths and tags.
+
+Each direction uses one interpreter entry. Run
+`node js/bench-copies.mjs target/npm` to compare reading 100 two-field records in
+one copy with reading them by repeated message sends.

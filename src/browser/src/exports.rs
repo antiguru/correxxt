@@ -100,6 +100,12 @@ impl State {
                 rx.register_async(&input, handle);
                 Ok(None)
             }
+            9 => rx.import_collection(&input).map(Some),
+            10 => {
+                let object = self.handles.get(&handle).ok_or_else(invalid)?;
+                rx.export_collection(object)
+                    .map(|bytes| Some(Value::Bytes(bytes)))
+            }
             _ => Err(invalid()),
         }
     }

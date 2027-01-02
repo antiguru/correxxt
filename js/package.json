@@ -10,7 +10,7 @@
     },
     "./correxxt_session.wasm": "./correxxt_session.wasm"
   },
-  "files": ["classes.js", "objects.js", "promises.js", "index.js", "index.d.ts", "wasi.js", "correxxt_session.wasm", "THIRD-PARTY-NOTICES.txt", "LICENSE-*"],
+  "files": ["classes.js", "copies.js", "objects.js", "promises.js", "index.js", "index.d.ts", "wasi.js", "correxxt_session.wasm", "THIRD-PARTY-NOTICES.txt", "LICENSE-*"],
   "repository": "github:antiguru/correxxt",
   "license": "MIT OR Apache-2.0"
 }
