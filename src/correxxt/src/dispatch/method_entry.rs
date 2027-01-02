@@ -94,8 +94,10 @@ impl Interp {
         let chunk = self
             .chunk_for(key, ChunkTrace::OFF, body, &program.symbols, &plan)
             .ok()?;
-        plan.local_return(body, &program.symbols, &chunk)?
-            .select(args)
+        let (answer, clauses) = plan
+            .local_return(body, &program.symbols, &chunk)?
+            .select(args)?;
+        Some((answer.value(self, args)?, clauses))
     }
 
     /// Classifies only fall-through and a constant that the IR would answer

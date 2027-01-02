@@ -5,16 +5,48 @@ use super::{Chunk, ConditionKeyword, Op, ReturnKeyword, SymbolRead, UseArgOp};
 use crate::builtin::{self, Affinity, Unary};
 use crate::run::{NameShape, shape_of};
 use crate::trace::ChunkTrace;
-use correxxt_core::ObjRef;
-use correxxt_parse::{CodeBody, InstructionKind, NodeKind, SymbolTable, Use, UseTarget};
+use correxxt_core::{Decoded, ObjRef};
+use correxxt_parse::{CodeBody, InstructionKind, NodeKind, SymbolId, SymbolTable, Use, UseTarget};
+
+/// Store the argument position in the plan. The argument itself may be a
+/// different kind of object on the next send.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Answer {
+    Fixed(ObjRef),
+    Apply(Unary, usize),
+}
+
+impl Answer {
+    pub(crate) fn value(
+        self,
+        interp: &mut crate::Interp,
+        args: &[Option<ObjRef>],
+    ) -> Option<ObjRef> {
+        match self {
+            Self::Fixed(value) => Some(value),
+            Self::Apply(op, slot) => {
+                let arg = args[slot]?;
+                // No required-string conversion and no rendering an uncached
+                // number. Either would need the real method activation.
+                if !interp.plain_string(arg) {
+                    return None;
+                }
+                if matches!(arg.decode(), Decoded::Heap { .. }) {
+                    return op.answer(interp.try_text(arg)?);
+                }
+                op.answer(interp.render(arg).text(interp))
+            }
+        }
+    }
+}
 
 /// A short sequence of tests on arguments, each with a return on its
 /// true edge. Only immediate answers are stored, never heap references.
 #[derive(Debug)]
 pub(crate) struct ReturnPlan {
     arity: usize,
-    branches: Box<[(usize, Option<ObjRef>)]>,
-    otherwise: Option<ObjRef>,
+    branches: Box<[(usize, Option<Answer>)]>,
+    otherwise: Option<Answer>,
 }
 
 impl ReturnPlan {
@@ -25,12 +57,10 @@ impl ReturnPlan {
             return None;
         }
         if body.instructions.len() == 1 {
-            let (op, load) = unary_call(body, symbols, chunk, 0, chunk.op_at(0)?)?;
-            let bytes = literal(load, chunk, symbols)?;
             return Some(Self {
                 arity: 0,
                 branches: Box::default(),
-                otherwise: Some(op.answer(bytes)?),
+                otherwise: Some(answer(body, chunk, symbols, &[], 0, chunk.op_at(0)?)?),
             });
         }
         let binding = body.instructions.first()?;
@@ -117,12 +147,12 @@ impl ReturnPlan {
                 return None;
             }
             let test = names.iter().position(|id| id == symbol)?;
-            let yes = answer(chunk, symbols, at + 2, chunk.op_at(at + 2)?);
+            let yes = answer(body, chunk, symbols, &names, at + 2, chunk.op_at(at + 2)?);
             branches.push((test, yes));
             at += 3;
             start = *target;
         }
-        let otherwise = answer(chunk, symbols, at, start);
+        let otherwise = answer(body, chunk, symbols, &names, at, start);
         if otherwise.is_none() && branches.iter().all(|(_, value)| value.is_none()) {
             return None;
         }
@@ -133,7 +163,7 @@ impl ReturnPlan {
         })
     }
 
-    pub(crate) fn select(&self, args: &[Option<ObjRef>]) -> Option<(ObjRef, u32)> {
+    pub(crate) fn select(&self, args: &[Option<ObjRef>]) -> Option<(Answer, u32)> {
         if args.len() != self.arity || args.iter().any(Option::is_none) {
             return None;
         }
@@ -183,7 +213,7 @@ fn unary_call<'a>(
         [load, Op::PushArg { src }, call, ret]
         | [
             load,
-            Op::TraceLiteral { .. },
+            Op::TraceLiteral { .. } | Op::TraceRead { .. },
             Op::PushArg { src },
             Op::TraceArgument { .. },
             call,
@@ -192,7 +222,17 @@ fn unary_call<'a>(
         ] => (load, src, call, ret),
         _ => return None,
     };
-    if !matches!(load, Op::Const { dst, .. } | Op::LoadConstant { dst, .. } if dst == src) {
+    let register = match load {
+        Op::Const { dst, .. }
+        | Op::LoadConstant { dst, .. }
+        | Op::Load {
+            dst,
+            read: SymbolRead::Simple,
+            ..
+        } => dst,
+        _ => return None,
+    };
+    if register != src {
         return None;
     }
     let Op::CallArgs {
@@ -238,7 +278,23 @@ fn literal<'a>(load: &Op, chunk: &'a Chunk, symbols: &'a SymbolTable) -> Option<
     }
 }
 
-fn answer(chunk: &Chunk, symbols: &SymbolTable, at: usize, start: u32) -> Option<ObjRef> {
+fn answer(
+    body: &CodeBody,
+    chunk: &Chunk,
+    symbols: &SymbolTable,
+    names: &[SymbolId],
+    at: usize,
+    start: u32,
+) -> Option<Answer> {
+    if let Some((op, load)) = unary_call(body, symbols, chunk, at, start) {
+        if let Op::Load { symbol, .. } = load {
+            return Some(Answer::Apply(op, names.iter().position(|id| id == symbol)?));
+        }
+        return op.answer(literal(load, chunk, symbols)?).map(Answer::Fixed);
+    }
+    if names.is_empty() {
+        return None;
+    }
     let [
         load,
         echoes @ ..,
@@ -261,6 +317,7 @@ fn answer(chunk: &Chunk, symbols: &SymbolTable, at: usize, start: u32) -> Option
     crate::value::canonical_small_int(bytes)
         .and_then(ObjRef::small_int)
         .or_else(|| ObjRef::inline_text(bytes))
+        .map(Answer::Fixed)
 }
 #[cfg(test)]
 mod tests {
@@ -295,7 +352,7 @@ mod tests {
                 let plan = build(source, switchable).expect("fixed builtin");
                 assert_eq!(
                     plan.select(&[]),
-                    Some((ObjRef::small_int(3).expect("small"), 1))
+                    Some((Answer::Fixed(ObjRef::small_int(3).expect("small")), 1))
                 );
             }
             for source in [
@@ -306,6 +363,45 @@ mod tests {
                 "return abs(1)",
                 "return length('abc') + 1",
                 "return reverse('too long')",
+            ] {
+                assert!(build(source, switchable).is_none(), "{source}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_same_plan_rechecks_each_argument_before_answering() {
+        let mut interp = crate::Interp::new();
+        let yes = ObjRef::small_int(1);
+        let no = ObjRef::small_int(0);
+        let long = interp.text(b"too long");
+        for switchable in [false, true] {
+            let plan = build(
+                "use strict arg a,b; if a then return upper(b); return length(b)",
+                switchable,
+            )
+            .expect("two builtin arms");
+            let check = |interp: &mut crate::Interp, args: &[Option<ObjRef>]| {
+                let (answer, clauses) = plan.select(args)?;
+                Some((answer.value(interp, args)?, clauses))
+            };
+            assert_eq!(check(&mut interp, &[yes, Some(long)]), None);
+            assert_eq!(
+                check(&mut interp, &[no, Some(long)]),
+                Some((ObjRef::small_int(8).expect("small"), 3))
+            );
+            assert_eq!(
+                check(&mut interp, &[yes, ObjRef::inline_text(b"xY")]),
+                Some((ObjRef::inline_text(b"XY").expect("inline"), 4))
+            );
+            assert_eq!(check(&mut interp, &[no, None]), None);
+            assert_eq!(check(&mut interp, &[no, Some(ObjRef::NIL)]), None);
+            for source in [
+                "use arg a; return length(b)",
+                "use arg a; return length(a~string)",
+                "use arg a; return length(a,1)",
+                "use arg a; return length(a || a)",
+                "use arg a; return worker(a)",
             ] {
                 assert!(build(source, switchable).is_none(), "{source}");
             }
@@ -325,11 +421,11 @@ mod tests {
             assert_eq!(plan.select(&[yes, yes]), None);
             assert_eq!(
                 plan.select(&[yes, no]),
-                Some((ObjRef::small_int(8).expect("immediate"), 5))
+                Some((Answer::Fixed(ObjRef::small_int(8).expect("immediate")), 5))
             );
             assert_eq!(
                 plan.select(&[Some(crate::eval::logical(false)), no]),
-                Some((ObjRef::small_int(9).expect("immediate"), 4))
+                Some((Answer::Fixed(ObjRef::small_int(9).expect("immediate")), 4))
             );
             assert_eq!(plan.select(&[no, None]), None);
             assert_eq!(plan.select(&[no]), None);
@@ -341,7 +437,10 @@ mod tests {
             .expect("one test");
             assert_eq!(
                 plan.select(&[Some(crate::eval::logical(true))]),
-                Some((ObjRef::inline_text(b"yes").expect("immediate"), 4))
+                Some((
+                    Answer::Fixed(ObjRef::inline_text(b"yes").expect("immediate")),
+                    4
+                ))
             );
             assert_eq!(plan.select(&[no]), None);
         }

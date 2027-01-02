@@ -2466,6 +2466,33 @@ fn an_idle_embedding_instance_has_no_pool_worker() {
     );
 }
 
+/// A builtin plan can take a plain string locally. The same plan must send
+/// an object's conversion to a worker. A label still shadows the builtin.
+// spec: native.threads.start
+#[test]
+fn started_builtins_check_the_current_argument_before_using_the_host() {
+    let expected = "\
+literal 3 caller alone
+heap 40 caller alone
+number 4 caller alone
+inline ABC caller alone
+count 2 caller alone
+makeString other
+converted 10 caller
+shadow other caller
+callback other 0 caller
+";
+    let program = fixture("builtin.rex");
+    let program = program.to_str().expect("the fixture's path is UTF-8");
+    for entry in ["RexxStart", "CallProgram"] {
+        assert_eq!(
+            run_driver("hostidle", &[entry, program]),
+            (expected.to_owned(), String::new(), 0),
+            "{entry}"
+        );
+    }
+}
+
 /// Constant and conditional local returns need no pool thread. A call on
 /// the other branch, a replacement and a completion observer all run the
 /// registered function off the host thread.
