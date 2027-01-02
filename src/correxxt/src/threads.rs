@@ -46,14 +46,7 @@ pub(crate) fn creator_blocked<R>(spawn: impl FnOnce() -> R) -> R {
     // it stays. In `rexx` that was the main thread, which never takes one, so a SIGINT sent while
     // the interpreter's thread started another was lost and the program ran on. There a new
     // thread blocks the signals at its first line instead, and can take one sent before that.
-    #[cfg(target_vendor = "apple")]
-    {
-        spawn()
-    }
-    #[cfg(not(target_vendor = "apple"))]
-    {
-        crate::signal::blocked(spawn)
-    }
+    crate::signal::blocked(spawn)
 }
 
 /// `work` on a thread that is to take no halting signal.
