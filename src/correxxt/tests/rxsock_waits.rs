@@ -964,7 +964,8 @@ fn a_halt_ends_many_socket_waits_promptly() {
 }
 
 /// A blocking `SockConnect` to a port nobody listens on answers -1 with
-/// `errno` ECONNREFUSED as the refusal arrives. Apple's `poll` reports the
+/// `errno` ECONNREFUSED as the refusal arrives. Keep the port bound but not
+/// listening so other tests cannot acquire it. Apple's `poll` reports the
 /// refused socket as hung up alone, not writable, and a second `connect`
 /// answers `EISCONN`: a wait for writability alone never ended, and a
 /// connect that ended it would have answered success. The first answer is
@@ -973,15 +974,18 @@ fn a_halt_ends_many_socket_waits_promptly() {
 fn a_refused_connect_answers_as_the_refusal_arrives() {
     let (mut child, dir) = start(
         "refused",
-        &format!(
-            "{LISTEN}call SockClose s\n\
+        "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
+             a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'\n\
+             if SockBind(s, 'a.') \\= 0 then exit 1\n\
+             if SockGetSockName(s, 'n.') \\= 0 | n.port = 0 then exit 1\n\
+             say n.port\n\
              c = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
              a.family = 'AF_INET'; a.port = n.port; a.addr = '127.0.0.1'\n\
              t = .datetime~new\n\
              say SockConnect(c, 'a.') errno\n\
              say (.datetime~new - t)~seconds < 5\n\
-             say SockConnect(c, 'a.') errno\n"
-        ),
+             say SockConnect(c, 'a.') errno\n\
+             call SockClose c; call SockClose s\n",
     );
     let mut out = Out::of(&mut child);
     let _port = out.line();
