@@ -91,6 +91,7 @@
 //! | [`correxxt_classes`] | the class and method-dictionary model |
 //! | [`correxxt_lib`] | the interpreter's own Rexx-written class library |
 //! | [`correxxt_inventory`] | the builtin function and error message tables |
+//! | `correxxt-abi` | the C layouts and export signatures shared by both native libraries |
 //! | [`correxxt_api`] | the native API boundary and the loading of libraries |
 //! | [`correxxt_rxapi`] | the API service: external queues, registrations, the macrospace |
 //! | [`correxxt_cast`] | numeric conversions that say what they keep |

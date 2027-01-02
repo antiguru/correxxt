@@ -176,9 +176,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "correxxt-abi"
+version = "0.1.0"
+
+[[package]]
 name = "correxxt-api"
 version = "0.1.0"
 dependencies = [
+ "correxxt-abi",
  "correxxt-cast",
  "correxxt-core",
  "correxxt-forks",
@@ -215,6 +220,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "correxxt-forks"
+version = "0.1.0"
+
+[[package]]
 name = "correxxt-fuzz"
 version = "0.0.0"
 dependencies = [
@@ -224,10 +233,6 @@ dependencies = [
  "libfuzzer-sys",
  "sha2",
 ]
-
-[[package]]
-name = "correxxt-forks"
-version = "0.1.0"
 
 [[package]]
 name = "correxxt-held"

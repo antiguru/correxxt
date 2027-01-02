@@ -8,6 +8,9 @@ repository.workspace = true
 description = "The native extension API boundary of correxxt: context tables, value conversion and library loading"
 
 [dependencies]
+# The canonical C layout and export declarations, retained at the API paths.
+correxxt-abi.workspace = true
+
 # The file names of the API's libraries on each host, re-exported as `library_names`.
 correxxt-names.workspace = true
 

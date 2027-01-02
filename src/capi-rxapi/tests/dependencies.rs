@@ -14,21 +14,10 @@ use std::process::Command;
 
 use serde_json::Value;
 
-/// The workspace crates the library is built from, through its normal dependencies on every
-/// target. `correxxt-api` holds the `#[repr(C)]` structs of `api/rexx.h`, and the rest are what
-/// it needs in turn. A crate added here is linked into `librexxapi`: it must not be one of the
-/// interpreter's (`correxxt`, `correxxt-rxapi`, `correxxt-classes`, `correxxt-lib`,
-/// `correxxt-parse`), nor `correxxt-capi`, which builds `librexx` itself.
-const BUILT_FROM: &[&str] = &[
-    "correxxt-api",
-    "correxxt-cast",
-    "correxxt-core",
-    "correxxt-forks",
-    "correxxt-held",
-    "correxxt-inventory",
-    "correxxt-names",
-    "correxxt-num",
-];
+/// The exact normal workspace dependencies, over every target: the ABI
+/// declarations, and the Windows loader's numeric conversions. The interpreter,
+/// its native API runtime and its API client belong only to librexx.
+const BUILT_FROM: &[&str] = &["correxxt-abi", "correxxt-cast"];
 
 /// The crate's directory where the test runs: the one nextest sets for a remapped archive, or
 /// the one it was built in.

@@ -12,6 +12,7 @@ name = "correxxt"
 changelog_update = true
 changelog_path = "./CHANGELOG.md"
 changelog_include = [
+    "correxxt-abi",
     "correxxt-api",
     "correxxt-capi",
     "correxxt-capi-rxapi",

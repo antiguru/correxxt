@@ -692,7 +692,8 @@ All under `src/`, each in a directory named for the crate without its
 | `correxxt-macros` | optional Rust attributes for session routines, method adapters and package tables |
 | `correxxt-inventory` | tables derived mechanically from the ooRexx tree (builtins, error messages) |
 | `correxxt` | the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the `rexx`, `rexxc` and `rexx-ir` binaries |
-| `correxxt-api` | the C ABI boundary: context interface tables, value conversion, library loading |
+| `correxxt-abi` | classic C layouts and exported function signatures shared by both native libraries |
+| `correxxt-api` | context interface tables, native API runtime, value conversion and Rust extension adapters |
 | `correxxt-rxapi` | the API service: queues, registries, macrospace; the `rxapi`, `rxqueue` and `rxsubcom` binaries |
 | `correxxt-capi` | `librexx.so.4` (`librexx.4.dylib` on macOS): the C entry points, and owner of the API's client state |
 | `correxxt-capi-rxapi` | `librexxapi.so.4` (`librexxapi.4.dylib` on macOS): the classic API names, forwarding to `librexx` |

@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 #[cfg(unix)]
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use correxxt_api::layout::{
+use correxxt_abi::layout::{
     CONSTRXSTRING, REXXPFN, RXSTRING, RexxLegacyQueueTime, RexxQueueTime, RexxReturnCode,
 };
 
@@ -847,10 +847,10 @@ pub unsafe extern "C" fn RexxFreeMemory(block: *mut c_void) -> RexxReturnCode {
     unsafe { forward(block) }
 }
 
-// Each export has the type `correxxt_api::exports` declares it with, which is what the
+// Each export has the type `correxxt_abi::exports` declares it with, which is what the
 // headers in `include/` declare.
 const _: () = {
-    use correxxt_api::exports::signatures as declared;
+    use correxxt_abi::exports::signatures as declared;
     let _: declared::RexxRegisterSubcomDll = RexxRegisterSubcomDll;
     let _: declared::RexxRegisterSubcomExe = RexxRegisterSubcomExe;
     let _: declared::RexxQuerySubcom = RexxQuerySubcom;
