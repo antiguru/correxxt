@@ -186,10 +186,13 @@ A <a href="#webassembly">web page can run the command</a> and collect its output
 If the program returns an object you want to use later, keep the interpreter alive in
 a <a href="#rust">Rust session</a>, a <a href="#javascript">JavaScript session</a> or a
 <a href="#c-interpreter-instance">C++ interpreter instance</a>.</p>
-<p>The three hosts below run the same Rexx routine. It calls a function named <code>guest</code>
-that the host supplies and returns an array of greetings. After the routine has
-returned, the host sends the array the message <code>AT</code> with the index <code>1</code>.
-Each host prints <code>Hello, Ada</code>.</p>
+<p>A Rexx method can <a href="#handle-a-button-click-in-rexx">handle a button click</a> and update
+the page. A script you run with <code>rexx</code> can <a href="#load-a-rust-package-from-rexx">load a Rust library</a>
+without a separate host program.</p>
+<p>The Rust, JavaScript and C++ hosts below run the same Rexx routine. It calls a
+function named <code>guest</code> that the host supplies and returns an array of greetings.
+The host then sends the array the message <code>AT</code> with the index <code>1</code> and prints
+<code>Hello, Ada</code>.</p>
 <pre><code class="language-rexx">return .array~of('Hello,' guest())
 </code></pre>
 <p><a href="../../tutorial/main/playground.html#program=say%20greetings%28%29%7Eat%281%29%0Aexit%0A%0Agreetings%3A%0A%20%20return%20.array%7Eof%28%27Hello%2C%27%20guest%28%29%29%0A%0Aguest%3A%0A%20%20return%20%27Ada%27">Run both sides in the playground</a>.
@@ -332,12 +335,52 @@ can replace the bytes. A failed call leaves the old state intact and a copy
 of the receiver can change independently. Use this approach for values
 that can be reconstructed on each call.</p>
 <h3 id="load-a-rust-package-from-rexx"><a class="header" href="#load-a-rust-package-from-rexx">Load a Rust package from Rexx</a></h3>
-<p>Build a native Rust library with <code>crate-type = ["cdylib"]</code> in the <code>[lib]</code>
-section of Cargo.toml. Add <code>correxxt-api</code> and <code>correxxt-macros</code> as dependencies.
-Use <code>library</code> on one package in the crate. For example, change the attribute
-on <code>Demo</code> above to <code>#[rexx::package(library, routines(rxbytesdemo))]</code>.
-The library exports <code>RexxGetPackage</code> and uses the interpreter's context tables.
-It can run under either correxxt or ooRexx.</p>
+<p>Use <code>::requires</code> to load Rust routines from a script. For example, build a
+library called <code>greetings</code> that exports one routine, <code>rxgreet</code>. Create the crate
+beside a checkout named <code>correxxt</code>. Start in their parent directory.</p>
+<pre><code class="language-sh">cargo new --lib greetings
+cd greetings
+</code></pre>
+<p>Replace the empty <code>[dependencies]</code> section in <code>Cargo.toml</code> with these two sections.</p>
+<pre><code class="language-toml">[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+correxxt-api = { path = "../correxxt/src/api" }
+correxxt-macros = { path = "../correxxt/src/macros" }
+</code></pre>
+<p>Save this code as <code>src/lib.rs</code>.</p>
+<pre><pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub mod greetings {
+    use correxxt_macros as rexx;
+
+    #[rexx::routine(native)]
+    fn rxgreet(name: String) -&gt; String {
+        format!("Hello, {name}")
+    }
+
+    #[rexx::package(library, routines(rxgreet))]
+    pub struct Package;
+}
+<span class="boring">}</span></code></pre></pre>
+<p><code>routine(native)</code> adapts the function for a package table. The <code>library</code> option
+on <code>package</code> exports that table through <code>RexxGetPackage</code>. Use it once per library.
+The library uses the calling interpreter's context tables, so the same binary
+can run under correxxt and ooRexx.</p>
+<p>Save the caller as <code>hello.rex</code>. The directive names the library and the call names
+the routine.</p>
+<pre><code class="language-rexx">say rxgreet('Ada')
+::requires 'greetings' library
+</code></pre>
+<p>On Linux, build the library and put its directory on the loader's search path
+for this invocation. With <code>rexx</code> on your <code>PATH</code>, the script prints <code>Hello, Ada</code>.</p>
+<pre><code class="language-sh">cargo build
+LD_LIBRARY_PATH="$PWD/target/debug${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" rexx hello.rex
+</code></pre>
+<p>Load only trusted libraries. They run in the interpreter's process.
+The WebAssembly build does not load native libraries.</p>
+<h3 id="export-methods-for-a-rexx-class"><a class="header" href="#export-methods-for-a-rexx-class">Export methods for a Rexx class</a></h3>
 <p>The <a href="https://github.com/antiguru/correxxt/blob/main/src/macros/examples/rxcounter.rs">Rust example</a> exports routines
 and a counter's methods. The <a href="https://github.com/antiguru/correxxt/blob/main/src/macros/examples/rxcounter.rex">Rexx program</a>
 declares the class and binds the methods. From a Linux checkout with a built
@@ -360,22 +403,20 @@ and saves the new bytes. A failed conversion, a returned error or an
 unwinding panic leaves the old bytes in place. An unwinding panic raises
 40.1. The default Rust panic hook still writes to standard error. With
 <code>panic = "abort"</code> the process exits instead.</p>
-<p>Load only trusted libraries. They run in the interpreter's process.
-The WebAssembly build does not load native libraries.</p>
 <h2 id="javascript"><a class="header" href="#javascript">JavaScript</a></h2>
 <p>The <a href="https://github.com/antiguru/correxxt/blob/main/js/README.md">JavaScript package</a> lets Node or a browser call a Rexx routine
 and send messages to its result. It loads <code>correxxt_session.wasm</code> and creates an
 interpreter for each call to <code>loadCorrexxt()</code>. The <a href="#webassembly">playground module</a>
-runs the command instead. To build the session package, start in the root of a
-<a href="running.html#from-source">source checkout</a>.</p>
+runs the command instead.</p>
+<p>The session package has the <a href="running.html#from-source">same Rust version requirement as the interpreter</a>.
+Install the WASI target and build the package from the repository root.</p>
 <pre><code class="language-sh">rustup target add wasm32-wasip1
 js/build.sh
 </code></pre>
-<p>Save this example as <code>hello.mjs</code> in the same directory and run <code>node hello.mjs</code>.
-In a browser, serve the files in <code>target/npm</code> together and import <code>index.js</code>
-from that directory in a module script. Loading the interpreter is asynchronous.
-Calls on the session are synchronous by default. Use a worker if a synchronous call might
-delay the page.</p>
+<h3 id="call-a-rexx-routine-from-javascript"><a class="header" href="#call-a-rexx-routine-from-javascript">Call a Rexx routine from JavaScript</a></h3>
+<p>Save this example as <code>hello.mjs</code> in the repository root and run <code>node hello.mjs</code>.
+Loading the interpreter is asynchronous. Calls on the session are synchronous by
+default. Use a worker if a synchronous call might delay the page.</p>
 <pre><code class="language-js">import { loadCorrexxt } from "./target/npm/index.js";
 
 const rx = await loadCorrexxt();
@@ -390,10 +431,98 @@ try {
   rx.destroy();
 }
 </code></pre>
-<p>A JavaScript proxy keeps its Rexx object alive until you destroy the proxy or its
+<p>Use <code>rx.newRoutine</code> to compile a routine once and call it repeatedly. For a single
+call, <code>rx.runRexx(source, ...args)</code> compiles and runs the source in the session.
+A JavaScript proxy keeps its Rexx object alive until you destroy the proxy or its
 session. A string result crosses by value, so the greeting survives <code>rx.destroy()</code>.
 Register only functions the program may call with arbitrary arguments.
-A callback must finish before JavaScript can call the same session again.</p>
+Wait for the current call to finish before entering the same session again.</p>
+<h3 id="handle-a-button-click-in-rexx"><a class="header" href="#handle-a-button-click-in-rexx">Handle a button click in Rexx</a></h3>
+<p>The page supplies three objects. Rexx can read the name, write the greeting
+and attach or remove a listener. Each click sends <code>clicked</code> to the same
+<code>Greeter</code> object, even after the program that created it has returned.</p>
+<p>Save this page as <code>target/npm/form.html</code> alongside the built package.</p>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;Greet a visitor&lt;/title&gt;
+&lt;label&gt;Name &lt;input id="name" value="Ada"&gt;&lt;/label&gt;
+&lt;button id="greet" disabled&gt;Greet&lt;/button&gt;
+&lt;output id="result"&gt;&lt;/output&gt;
+&lt;button id="stop" disabled&gt;Disconnect&lt;/button&gt;
+&lt;script type="module"&gt;
+  import { loadCorrexxt } from "./index.js";
+
+  const rx = await loadCorrexxt();
+  const button = document.getElementById("greet");
+  const stop = document.getElementById("stop");
+  rx.expose("field", document.getElementById("name"), { read: ["value"] });
+  rx.expose("result", document.getElementById("result"), { write: ["textContent"] });
+  rx.expose("button", button, { call: ["addEventListener", "removeEventListener"] });
+
+  const listener = rx.runRexx(`
+    listener = .js~callback(.Greeter~new, "clicked", 0)
+    .js~button~addEventListener("click", listener)
+    return listener
+
+    ::requires "/JS.CLS"
+    ::class Greeter
+    ::method clicked
+      .js~result~textContent = "Hello," .js~field~value
+  `);
+
+  button.disabled = stop.disabled = false;
+  stop.onclick = () =&gt; {
+    button.disabled = stop.disabled = true;
+    rx.runRexx(`
+      use arg listener
+      .js~button~removeEventListener("click", listener)
+      listener~release
+      ::requires "/JS.CLS"
+    `, listener);
+    listener.destroy();
+    rx.destroy();
+  };
+&lt;/script&gt;
+</code></pre>
+<p>From the repository root, serve the package over HTTP.</p>
+<pre><code class="language-sh">python3 -m http.server 8000 --bind 127.0.0.1 --directory target/npm
+</code></pre>
+<p>Open <a href="http://127.0.0.1:8000/form.html">the form</a> and click <strong>Greet</strong>.
+Change the name and click again. The method reads the field on each click.
+<strong>Disconnect</strong> removes the listener, releases its Rexx target and closes the session.</p>
+<p>The package supplies <code>/JS.CLS</code>. It translates Rexx messages into operations on
+the objects named by <code>rx.expose</code>. For example, <code>.js~field~value</code> reads the
+<code>value</code> property of the input. Matching ignores ASCII case. Use
+<a href="https://github.com/antiguru/correxxt/blob/main/js/README.md#use-exact-javascript-names">explicit names</a> when a name conflicts
+with a Rexx method. The function returned by <code>rx.expose</code> revokes access through
+all references to the object.</p>
+<p>The <code>0</code> in <code>.js~callback</code> tells the listener to ignore the browser's event
+argument. Keep the listener so you can pass the same function to
+<code>removeEventListener</code> before you release it.</p>
+<h3 id="wait-for-a-javascript-promise"><a class="header" href="#wait-for-a-javascript-promise">Wait for a JavaScript Promise</a></h3>
+<p>A registered function or an exposed method can return a Promise in an asynchronous
+session. The engine must support WebAssembly JavaScript Promise Integration (JSPI).
+Save this program as <code>input.mjs</code> in the repository root and run
+<code>printf 'Ada\n' | node input.mjs</code>.
+The routine waits for the end of standard input and returns <code>Hello, Ada</code>.</p>
+<pre><code class="language-js">import { text } from "node:stream/consumers";
+import { loadCorrexxt } from "./target/npm/index.js";
+
+const rx = await loadCorrexxt({ async: true });
+try {
+  rx.register("guest", async () =&gt; (await text(process.stdin)).trim());
+  console.log(await rx.runRexx("return 'Hello,' guest()"));
+} finally {
+  await rx.destroy();
+}
+</code></pre>
+<p>Only the Rexx activity that called <code>guest</code> waits for the Promise. Other activities
+in the interpreter can run. JavaScript still enters the session one call at a
+time. Await routine creation, calls, message sends and shutdown.</p>
+<p>A rejected Promise raises Rexx syntax error 40.1. To stop waiting for all pending
+Promises, call <code>rx.cancelPending()</code>. The host must cancel the underlying work
+separately. See <a href="https://github.com/antiguru/correxxt/blob/main/js/README.md#await-a-host-operation">Await a host operation</a>
+for the full calling conventions.</p>
 <h2 id="c-interpreter-instance"><a class="header" href="#c-interpreter-instance">C++ interpreter instance</a></h2>
 <p>The ooRexx native API also lets a host keep objects across calls. Here the host
 registers a package called <code>form</code> when it creates the interpreter. The

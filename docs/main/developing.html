@@ -493,9 +493,11 @@ also runs these tests.</p>
 <a href="../../tutorial/main/playground.html">playground</a>. Add its expected output
 in page order to the guide examples in <a href="https://github.com/antiguru/correxxt/blob/main/tutorial/test-page.mjs">the Chrome test</a>.
 After <a href="design/tutorial.html#building-testing-and-publishing">building the tutorial</a>, run
-<code>node tutorial/test-page.mjs</code> to check the links and the HTML host. To check the
-JavaScript session example, <a href="embedding.html#javascript">build the package</a> and run
-<code>node js/test.mjs target/npm</code>.</p>
+<code>node tutorial/test-page.mjs</code> to check the links and the HTML command host.
+<a href="embedding.html#javascript">Build the JavaScript package</a> and run <code>node js/test.mjs target/npm</code>
+for the Node examples and <code>JS_PACKAGE=target/npm node tutorial/test-page.mjs</code> for the form.
+On Linux, <code>scripts/check-rust-package.sh --correxxt-only</code> builds and runs the
+<a href="embedding.html#export-methods-for-a-rexx-class">native counter example</a>.</p>
 <h2 id="what-correct-means"><a class="header" href="#what-correct-means">What correct means</a></h2>
 <p>The specification is normative; ooRexx is evidence. A program's stdout, stderr and exit status match
 ooRexx's byte for byte, with two exceptions. A Deviation in <code>spec/src/deviations.md</code> may say
