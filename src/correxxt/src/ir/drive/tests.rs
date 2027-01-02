@@ -1929,3 +1929,81 @@ f: procedure
     assert_eq!(String::from_utf8_lossy(&outcome.stdout), "done\n");
     assert_eq!(crate::redirect::take_most_issues_held(), 1);
 }
+
+#[test]
+fn only_resolved_literal_builtins_take_a_folded_answer() {
+    let check = |source: &[u8], expected: &[u8], calls| {
+        let before = super::FOLDED_CALLS.get();
+        let ran = execute(TEST_PATH, source.to_vec(), true, Invocation::none());
+        assert_eq!(ran.exit_code, 0, "{ran:?}");
+        assert_eq!(ran.stdout, expected);
+        assert_eq!(super::FOLDED_CALLS.get() - before, calls);
+    };
+    check(
+        b"numeric digits 1; say substr(1234'5678',6,2); say length('a' 'b'); say substr('a',1,3)",
+        b"67\n3\na  \n",
+        3,
+    );
+    check(
+        b"t='Off'; trace value t; say substr(1234'5678',6,2); say substr(1234,1,1)",
+        b"67\n1\n",
+        2,
+    );
+    check(
+        b"say substr('abcd',1,1); exit; substr: return 'local'",
+        b"local\n",
+        0,
+    );
+    check(
+        b"i=2; say substr('abc',i,1); say substr('abc',1,1,'-')",
+        b"b\na\n",
+        0,
+    );
+}
+
+#[test]
+fn a_precomputed_call_observes_limits_and_serves_posted_halts() {
+    let chunk = crate::ir::golden_tests::compile_for_test(b"say length('abc')").unwrap();
+    let target = crate::builtin::resolve(b"LENGTH").unwrap();
+    let mut interp = crate::Interp::new();
+    interp.heap_limit = Some(1 << 20);
+    assert!(interp.precomputed_builtin(&chunk, 0, target).is_none());
+    interp.heap_limit = None;
+    interp.timer.requests().set(crate::timer::HALT);
+    assert!(interp.precomputed_builtin(&chunk, 0, target).is_some());
+    assert!(!interp.timer.requests().pending(crate::timer::HALT));
+}
+
+#[test]
+fn a_precomputed_call_still_echoes_the_argument_expression() {
+    let before = super::FOLDED_CALLS.get();
+    let ran = execute(
+        TEST_PATH,
+        b"trace i; say substr(1234'5678',6,2)".to_vec(),
+        true,
+        Invocation::none(),
+    );
+    assert_eq!(ran.stdout, b"67\n");
+    let trace = String::from_utf8_lossy(&ran.stderr);
+    for (event, count) in [(">L>", 4), (">O>", 1), (">A>", 3), (">F>", 1)] {
+        assert_eq!(trace.matches(event).count(), count, "{trace}");
+    }
+    assert_eq!(super::FOLDED_CALLS.get() - before, 1);
+}
+
+#[test]
+fn private_joins_keep_their_bytes_and_do_not_change_a_later_use() {
+    use crate::ir::golden_tests::compile_for_test;
+    let program = b"do i=1 to 2; say ('a' 'b'||'00'x)||i; end";
+    let compiled = compile_for_test(program).unwrap();
+    assert_eq!(
+        compiled
+            .ops
+            .iter()
+            .filter(|op| matches!(op, super::Op::Binary { .. }))
+            .count(),
+        1
+    );
+    let ran = execute(TEST_PATH, program.to_vec(), true, Invocation::none());
+    assert_eq!(ran.stdout, b"a b\x001\na b\x002\n");
+}

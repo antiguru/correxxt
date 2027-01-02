@@ -1804,7 +1804,10 @@ impl Host for Driven<'_, '_> {
         // compiled code opened has no temporaries frame of its own to close.
         // The answer is rooted in its register from here.
         let frame = interp.roots.activity_mut().push_frame();
-        let ran = crate::builtin::run(interp, b"", target, &values[..argc]);
+        let ran = match interp.precomputed_builtin(self.chunk, site, target) {
+            Some(value) => Ok(value),
+            None => crate::builtin::run(interp, b"", target, &values[..argc]),
+        };
         interp.roots.activity_mut().pop_frame(frame);
         interp.activity.depth -= 1;
         match ran {
