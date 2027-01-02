@@ -378,7 +378,7 @@ mod tests {
         let mut interp = crate::Interp::new();
         let yes = ObjRef::small_int(1);
         let no = ObjRef::small_int(0);
-        let long = interp.text(&[b'a'; 257]);
+        let long = interp.text(&[b'a'; 4097]);
         for switchable in [false, true] {
             let plan = build(
                 "use strict arg a,b; if a then return upper(b); return length(b)",
@@ -392,7 +392,7 @@ mod tests {
             assert_eq!(check(&mut interp, &[yes, Some(long)]), None);
             assert_eq!(
                 check(&mut interp, &[no, Some(long)]),
-                Some((ObjRef::small_int(257).expect("small"), 3))
+                Some((ObjRef::small_int(4097).expect("small"), 3))
             );
             assert_eq!(
                 check(&mut interp, &[yes, ObjRef::inline_text(b"xY")]),

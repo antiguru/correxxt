@@ -107,6 +107,7 @@ fn only_audited_plain_calls_have_a_local_answer() {
             b"LOWER",
             b"REVERSE",
             b"SPACE",
+            b"STRIP",
             b"TRANSLATE",
             b"UPPER",
             b"WORDS",
@@ -114,22 +115,35 @@ fn only_audited_plain_calls_have_a_local_answer() {
             b"X2C"
         ]
     );
-    assert_eq!(
-        Unary::Words.answer(&[b'x'; 256]),
-        ObjRef::small_int(1).map(LocalResult::Immediate)
-    );
-    assert_eq!(Unary::Words.answer(&[b'x'; 257]), None);
 }
 
 #[test]
-fn started_conversions_bound_the_output_and_defer_errors() {
-    for (op, limit) in [(Unary::C2x, 128), (Unary::X2b, 64)] {
-        let bytes = [b'1'; 129];
-        assert!(
-            matches!(op.answer(&bytes[..limit]), Some(LocalResult::Text(out)) if out.len() == 256)
-        );
+fn started_calls_charge_before_scanning_and_bound_output() {
+    let bytes = vec![b'1'; WORK_LIMIT + 1];
+    for row in IMPLEMENTED {
+        let Affinity::Unary(op) = affinity(resolve(row.name).expect("builtin")) else {
+            continue;
+        };
+        let mut budget = WorkBudget::default();
+        let limit = match op {
+            Unary::Length => {
+                assert!(op.answer_in(&bytes, &mut budget).is_some());
+                assert_eq!(budget.0, WORK_LIMIT);
+                continue;
+            }
+            Unary::Upper | Unary::Lower | Unary::Reverse => 4096,
+            Unary::Strip | Unary::Words | Unary::C2x => 2048,
+            Unary::X2b => 1024,
+            Unary::B2x | Unary::X2c | Unary::Space => 512,
+        };
+        let value = op.answer_in(&bytes[..limit], &mut budget).expect("fits");
+        assert_eq!(budget.0, 0, "{op:?}");
+        if let LocalResult::Text(out) = value {
+            assert!(out.len() <= WORK_LIMIT);
+        }
         assert_eq!(op.answer(&bytes[..=limit]), None);
     }
+    assert_eq!(WorkBudget::default().charge(Unary::X2b, usize::MAX), None);
     assert_eq!(Unary::B2x.answer(b"120"), None);
     assert_eq!(Unary::X2c.answer(b"XX"), None);
     assert_eq!(Unary::X2b.answer(b"ff z"), None);
