@@ -58,8 +58,7 @@ whose `condition`, `major` and `minor` identify it. The message contains the Rex
 
 ## Build from the repository
 
-Use Rust 1.100 or later. Earlier compilers omit the `_initialize` export that the
-loader calls. Install the target with `rustup target add wasm32-wasip1`.
+Use Rust 1.95 or later. Install the target with `rustup target add wasm32-wasip1`.
 From the repository root, run `js/build.sh` and then `node js/test.mjs target/npm`.
 Run `npm pack` inside `target/npm` to make a local archive.
 
