@@ -42,6 +42,7 @@ say a~add(3) b~add(10)
 say check("a~add('bad')", a) check("a~add('18446744073709551615')", a) a~add(1)
 say check("a~add()", a)
 say .Counter~new~add(1)
+say checkRange(a)
 r = .routine~new('echo', 'use arg x; return x')
 say c2x(rxcall(r, '00ff'x)) (rxcall(r, .nil) == .nil)
 say check("rxcall(, 1)") check("rxcall('text', 1)")
@@ -50,6 +51,16 @@ say rxnotify(v) v~notified
 say a~visit(v)
 say check("a~visit(.Broken~new)", a) a~add(0)
 say a~visit(v)
+
+::routine checkRange
+  use strict arg a
+  signal on syntax
+  call sink a~add('bad')
+  return 'unexpected success'
+syntax:
+  c = condition('O')
+  details = c~additional
+  return c~code details~items details[1] details[2] details[3] details[4]
 
 ::routine check
   use arg expr, a

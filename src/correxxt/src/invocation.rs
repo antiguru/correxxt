@@ -158,8 +158,8 @@ pub struct Sinks {
     /// and `stderr` is handed each line whatever it writes to.
     pub stdout_terminal: bool,
     /// Whether `stdout` is handed each line as it ends whatever it writes to,
-    /// as a terminal is: what [`unbuffered_requested`](crate::unbuffered_requested)
-    /// answers, or `rexx -u` (r[instr.say.deviation.40]).
+    /// as a terminal is: the effect of `REXX_UNBUFFERED` or `rexx -u`
+    /// (r[instr.say.deviation.40]).
     pub unbuffered: bool,
     /// Whether `stdout` and `stderr` write this process's own standard output
     /// and error. A command whose output or error is not redirected then writes
@@ -267,12 +267,12 @@ impl Invocation {
 
     /// The same invocation, with the system exits `exits` names, each a function code and the
     /// name of a registered exit handler.
-    pub fn with_exits(self, exits: Vec<(std::ffi::c_int, Vec<u8>)>) -> Invocation {
+    pub(crate) fn with_exits(self, exits: Vec<(std::ffi::c_int, Vec<u8>)>) -> Invocation {
         Invocation { exits, ..self }
     }
 
     /// The same invocation, run for a `RexxStart` called on the thread `thread`.
-    pub fn with_classic_thread(self, thread: usize) -> Invocation {
+    pub(crate) fn with_classic_thread(self, thread: usize) -> Invocation {
         Invocation {
             classic_thread: Some(thread),
             ..self
@@ -281,7 +281,7 @@ impl Invocation {
 
     /// The same invocation, run for a host outside the interpreter that calls it through the
     /// API: waits are not refused as unending (Deviation 20).
-    pub fn with_outside_host(self) -> Invocation {
+    pub(crate) fn with_outside_host(self) -> Invocation {
         Invocation {
             hosted: true,
             ..self
@@ -409,7 +409,7 @@ impl Invocation {
 
     /// The same invocation, with `.SYSCARGS` holding `words` from `index` on
     /// and the slots below it empty.
-    pub fn with_syscargs(self, words: Vec<Vec<u8>>, index: usize) -> Invocation {
+    pub(crate) fn with_syscargs(self, words: Vec<Vec<u8>>, index: usize) -> Invocation {
         Invocation {
             words,
             words_base: Some(index),
@@ -418,7 +418,7 @@ impl Invocation {
     }
 
     /// The same invocation, with no `SYSCARGS` entry in `.local`.
-    pub fn without_syscargs(self) -> Invocation {
+    pub(crate) fn without_syscargs(self) -> Invocation {
         Invocation {
             words_base: None,
             ..self
@@ -428,7 +428,7 @@ impl Invocation {
     /// The same invocation, whose packages start with the options of
     /// `directive`, an `::OPTIONS` directive, and `count` as `CountOverrides`
     /// (`class.package.defaultoptions`).
-    pub fn with_default_options(self, directive: Vec<u8>, count: i64) -> Invocation {
+    pub(crate) fn with_default_options(self, directive: Vec<u8>, count: i64) -> Invocation {
         Invocation {
             default_options: Some((directive, count)),
             ..self

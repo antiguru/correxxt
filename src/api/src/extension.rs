@@ -313,11 +313,7 @@ impl Call {
         position: usize,
         numeric: Settings,
     ) -> Result<Object<'_>, RoutineError> {
-        self.checked(())?;
-        // SAFETY: position is a declared argument of this live call.
-        let t = self.thread;
-        let object =
-            self.checked(unsafe { ((*(*t).functions).ArrayAt)(t, self.args, position) })?;
+        let object = self.argument(position)?;
         if object.is_null() {
             return Err(RoutineError::Missing(position));
         }
@@ -327,6 +323,13 @@ impl Call {
             position,
             numeric,
         })
+    }
+
+    fn argument(&self, position: usize) -> Result<RexxObjectPtr, RoutineError> {
+        self.checked(())?;
+        // SAFETY: position is a one-based argument of this live call.
+        let t = self.thread;
+        self.checked(unsafe { ((*(*t).functions).ArrayAt)(t, self.args, position) })
     }
 
     fn pending(&self) -> bool {
@@ -384,9 +387,13 @@ impl Call {
         self.checked(object)
     }
 
+    fn nil(&self) -> RexxObjectPtr {
+        // SAFETY: the thread table keeps its nil object for this call.
+        unsafe { (*(*self.thread).functions).RexxNil }
+    }
+
     fn scalar(&self, object: RexxObjectPtr, position: usize) -> Result<Scalar, RoutineError> {
-        // SAFETY: object is a present value rooted by this call.
-        if object == unsafe { (*(*self.thread).functions).RexxNil } {
+        if object == self.nil() {
             return Ok(Scalar::Nil);
         }
         self.checked(self.bytes(object))?
@@ -476,9 +483,8 @@ impl Call {
     }
 
     fn leaf(&self, value: Scalar) -> Result<RexxObjectPtr, RoutineError> {
-        // SAFETY: the thread table keeps its nil object for this call.
         match value {
-            Scalar::Nil => self.handle(unsafe { (*(*self.thread).functions).RexxNil }),
+            Scalar::Nil => self.handle(self.nil()),
             Scalar::Bytes(bytes) => self.handle(self.string(&bytes)),
         }
     }
@@ -536,10 +542,7 @@ impl Call {
             return null_mut();
         }
         let mut read = |position, kind| {
-            let object = unsafe { ((*f).ArrayAt)(t, self.args, position) };
-            if self.pending() {
-                return Err(RoutineError::Failed);
-            }
+            let object = self.argument(position)?;
             if object.is_null() {
                 Ok(None)
             } else {
@@ -605,9 +608,8 @@ impl Call {
     }
 
     fn raise(&self, code: usize, details: Vec<Vec<u8>>) {
-        // SAFETY: NewArray and NewString produce handles rooted until
-        // callback return. ArrayPut takes one-based indexes. Preserve any
-        // condition raised while building the substitutions.
+        // SAFETY: the thread context and table are live. Substitution
+        // handles stay rooted until callback return.
         unsafe {
             let t = self.thread;
             let f = (*t).functions;
@@ -618,21 +620,13 @@ impl Call {
                 }
                 return;
             }
-            let array = ((*f).NewArray)(t, details.len());
-            if array.is_null() || self.pending() {
-                return;
+            let slots = details
+                .into_iter()
+                .map(|detail| Some(Scalar::Bytes(detail)))
+                .collect();
+            if let Ok(array) = self.write(Value::Array(Array(slots))) {
+                ((*f).RaiseException)(t, code, array.cast());
             }
-            for (index, detail) in details.iter().enumerate() {
-                let value = self.string(detail);
-                if value.is_null() || self.pending() {
-                    return;
-                }
-                ((*f).ArrayPut)(t, array, value, index + 1);
-                if self.pending() {
-                    return;
-                }
-            }
-            ((*f).RaiseException)(t, code, array);
         }
     }
 }
@@ -640,6 +634,74 @@ impl Call {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_callback_stops_before_another_native_entry() {
+        use crate::layout::RexxThreadInterface;
+        use std::cell::Cell;
+        use std::ffi::c_char;
+
+        thread_local! {
+            static PENDING: Cell<bool> = const { Cell::new(false) };
+            static ARRAYS: Cell<usize> = const { Cell::new(0) };
+            static SENDS: Cell<usize> = const { Cell::new(0) };
+        }
+        extern "C" fn pending(_: *mut RexxThreadContext_) -> usize {
+            usize::from(PENDING.get())
+        }
+        extern "C" fn array(thread: *mut RexxThreadContext_, _: usize) -> RexxArrayObject {
+            ARRAYS.set(ARRAYS.get() + 1);
+            thread.cast()
+        }
+        extern "C" fn send(
+            _: *mut RexxThreadContext_,
+            _: RexxObjectPtr,
+            _: *const c_char,
+            _: RexxArrayObject,
+        ) -> RexxObjectPtr {
+            SENDS.set(SENDS.get() + 1);
+            PENDING.set(true);
+            null_mut()
+        }
+        let mut functions = RexxThreadInterface {
+            CheckCondition: pending,
+            NewArray: array,
+            SendMessage: send,
+            ..RexxThreadInterface::REFUSING
+        };
+        let mut thread = RexxThreadContext_ {
+            instance: null_mut(),
+            functions: &raw mut functions,
+        };
+        let address = &raw mut thread;
+        let call = Call {
+            thread: address,
+            args: address.cast(),
+        };
+        // The mock uses the thread address as an opaque, non-null receiver
+        // and argument-array token, just as the other ABI fixtures do.
+        let object = Object {
+            call: &call,
+            object: address.cast(),
+            position: 1,
+            numeric: Settings::default(),
+        };
+        assert_eq!(
+            object.send::<Scalar>(c"FAIL", vec![]),
+            Err(RoutineError::Failed)
+        );
+        assert_eq!(
+            object.send::<Scalar>(c"LATER", vec![]),
+            Err(RoutineError::Failed)
+        );
+        assert!(PENDING.get());
+        assert_eq!(
+            ARRAYS.get(),
+            1,
+            "no argument array constructed while pending"
+        );
+        assert_eq!(SENDS.get(), 1, "no second guest send while pending");
+    }
 
     #[test]
     fn method_holds_guard_and_commits_only_after_success() {

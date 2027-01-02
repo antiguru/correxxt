@@ -1,7 +1,6 @@
 use super::super::dispatch;
-use super::{
-    BASE64, HEX_DIGITS, base64_digit, decode_base64_bytes, encode_base64_bytes, hex_value,
-};
+use super::{HEX_DIGITS, hex_value};
+use crate::base64::{BASE64, base64_digit, decode_base64_bytes, encode_base64_bytes};
 use crate::loaded::LoadedProgram;
 use crate::plan::BodyKey;
 use crate::{Activation, Interp, error::Failure, error::Raised};

@@ -46,7 +46,25 @@ until ooRexx changes them.
 ## Rust applications
 
 Use the `correxxt` crate to [embed the interpreter](embedding.md#rust).
-The promise covers the items in its [API documentation](https://antiguru.github.io/correxxt/api/)
-with default features, except the `sim` module. Hidden items, `sim` and additions from
-non-default features can change in any release. The same applies to the other crates that
-make up the interpreter.
+The promise covers the documented host interface with default features:
+
+* Run and translate source with `run_program`, `run_program_named`, `translate_program`
+  and `translate_program_with_image`. Use `Invocation`, `ProgramInput`, `StartType`,
+  `Sinks`, `join_command_line` and `parse_heap_limit` to supply inputs, output and
+  resource limits. Read an `Outcome`'s exit code, result, error and output streams,
+  or make an outcome for a run a host has ended itself. The documented deadline
+  and loud-refusal exit codes, heap-limit and unbuffered environment settings
+  keep their meaning.
+* Install signal handlers or flush C output explicitly with `install_signal_handlers`
+  and `flush_c_streams`.
+* Use the synchronous `session::Session` interface, its values, object handles,
+  conditions and documented Rust routine and method adapters. The
+  [Rust embedding guide](embedding.md#rust) describes supported registration
+  and native extension interfaces, including the Rust attributes that implement them.
+
+See the [Rust API documentation](https://antiguru.github.io/correxxt/api/) for the types
+and their operations. The separate C API compatibility promise above is unchanged.
+An implementation item made public so a repository crate or binary can call it is not
+by that fact part of the host interface. C and JavaScript implementation bridges,
+raw image helpers, diagnostics, test and simulation interfaces, non-default feature
+additions and interpreter implementation crates can change in any release.

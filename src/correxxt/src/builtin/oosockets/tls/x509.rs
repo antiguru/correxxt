@@ -12,6 +12,8 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use sha2::{Digest as _, Sha256};
 
 use super::der::{self, Malformed, Reader, Tlv, tag};
+pub(crate) use crate::base64::decode_pem as base64_decode;
+use crate::base64::encode_base64_into;
 
 /// A moment of a certificate's validity, in UTC.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -589,61 +591,12 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         .position(|window| window == needle)
 }
 
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/// The bytes base64 text stands for, blanks and line ends between its
-/// characters ignored, or `None` where it is not base64.
-pub(crate) fn base64_decode(text: &[u8]) -> Option<Vec<u8>> {
-    let mut sextets = Vec::with_capacity(text.len());
-    let mut padding = 0;
-    for byte in text {
-        match byte {
-            b' ' | b'\t' | b'\r' | b'\n' => {}
-            b'=' => padding += 1,
-            _ if padding > 0 => return None,
-            _ => sextets.push(u8::try_from(ALPHABET.iter().position(|c| c == byte)?).ok()?),
-        }
-    }
-    if padding > 2 || (sextets.len() + padding) % 4 != 0 || sextets.len() % 4 == 1 {
-        return None;
-    }
-    let mut bytes = Vec::with_capacity(sextets.len() * 3 / 4);
-    for chunk in sextets.chunks(4) {
-        let mut value = 0u32;
-        for (index, sextet) in chunk.iter().enumerate() {
-            value |= u32::from(*sextet) << (18 - 6 * index);
-        }
-        let [_, a, b, c] = value.to_be_bytes();
-        bytes.extend_from_slice(&[a, b, c][..chunk.len() - 1]);
-    }
-    Some(bytes)
-}
-
 /// `bytes` in base64, in lines of 64 characters.
 fn base64_lines(bytes: &[u8]) -> Vec<u8> {
     let mut text = Vec::new();
-    let mut line = 0;
-    for chunk in bytes.chunks(3) {
-        let mut value = 0u32;
-        for (index, byte) in chunk.iter().enumerate() {
-            value |= u32::from(*byte) << (16 - 8 * index);
-        }
-        for index in 0..4 {
-            let character = if index <= chunk.len() {
-                let sextet = (value >> (18 - 6 * index)) & 0x3F;
-                ALPHABET[usize::try_from(sextet).unwrap_or(0)]
-            } else {
-                b'='
-            };
-            text.push(character);
-            line += 1;
-            if line == 64 {
-                text.push(b'\n');
-                line = 0;
-            }
-        }
-    }
-    if line > 0 {
+    // Each complete 48-byte group is exactly one 64-character line.
+    for line in bytes.chunks(48) {
+        encode_base64_into(line, &mut text);
         text.push(b'\n');
     }
     text
