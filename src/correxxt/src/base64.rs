@@ -222,7 +222,7 @@ mod tests {
     fn whitespace_is_a_policy_not_an_alphabet_digit() {
         for (encoded, bytes) in [(&b"QUJDREU="[..], &b"ABCDE"[..]), (b"QQ==", b"A")] {
             for at in 0..=encoded.len() {
-                for whitespace in [b' ', b'\t', b'\r', b'\n'] {
+                for whitespace in *b" \t\r\n" {
                     let mut text = encoded.to_vec();
                     text.insert(at, whitespace);
                     assert_eq!(decode_base64_bytes(&text), None);
