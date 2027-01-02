@@ -1,12 +1,34 @@
 //! What messages find, in small class trees. The answers were recorded from ooRexx before the
 //! code was written, each with a program of the name that the assertion gives.
 
-use correxxt_classes::{ClassKind, ClassTables, InheritRefusal, MethodId, OwnEntry};
+use correxxt_classes::{ClassKind, ClassRegistry, InheritRefusal, MethodId, OwnEntry};
 use correxxt_core::ObjRef;
 
 /// Each test has tables of its own, so small numbers do as the identities of its classes.
 fn id(n: u32) -> ObjRef {
     ObjRef::heap(n, 0)
+}
+
+/// Use the real named construction boundary. Names have no significance for
+/// these method-resolution witnesses, but are unique within a test's registry.
+fn add(
+    registry: &mut ClassRegistry,
+    class: ObjRef,
+    superclass: Option<ObjRef>,
+    kind: ClassKind,
+    metaclass: ObjRef,
+) {
+    registry.define_unregistered_class(
+        class,
+        format!("Class{}", class.bits()),
+        superclass,
+        kind,
+        metaclass,
+    );
+}
+
+fn add_plain(registry: &mut ClassRegistry, class: ObjRef, made_by: ObjRef, object: ObjRef) {
+    registry.define_plain_class(class, format!("Class{}", class.bits()), made_by, object);
 }
 
 /// `Combo subclass object inherit Mixin1 Mixin2`, where both mixins define `METHODA`:
@@ -18,14 +40,14 @@ fn first_listed_inherit_mixin_wins_a_name_conflict() {
     let mixin2 = id(3);
     let combo = id(4);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(mixin1, Some(object), ClassKind::Mixin, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, mixin1, Some(object), ClassKind::Mixin, object);
     g.define(mixin1, &[("METHODA", OwnEntry::Method(MethodId(1)))]);
-    g.add(mixin2, Some(object), ClassKind::Mixin, object);
+    add(&mut g, mixin2, Some(object), ClassKind::Mixin, object);
     g.define(mixin2, &[("METHODA", OwnEntry::Method(MethodId(2)))]);
 
-    g.add(combo, Some(object), ClassKind::Regular, object);
+    add(&mut g, combo, Some(object), ClassKind::Regular, object);
     g.inherit(combo, mixin1, None).expect("a legal inherit");
     g.inherit(combo, mixin2, None).expect("a legal inherit");
 
@@ -44,14 +66,14 @@ fn reversing_the_inherit_list_reverses_the_winner() {
     let mixin2 = id(3);
     let combo = id(4);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(mixin1, Some(object), ClassKind::Mixin, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, mixin1, Some(object), ClassKind::Mixin, object);
     g.define(mixin1, &[("METHODA", OwnEntry::Method(MethodId(1)))]);
-    g.add(mixin2, Some(object), ClassKind::Mixin, object);
+    add(&mut g, mixin2, Some(object), ClassKind::Mixin, object);
     g.define(mixin2, &[("METHODA", OwnEntry::Method(MethodId(2)))]);
 
-    g.add(combo, Some(object), ClassKind::Regular, object);
+    add(&mut g, combo, Some(object), ClassKind::Regular, object);
     g.inherit(combo, mixin2, None).expect("a legal inherit");
     g.inherit(combo, mixin1, None).expect("a legal inherit");
 
@@ -70,14 +92,14 @@ fn an_explicit_superclass_outranks_every_inherited_mixin() {
     let mixin1 = id(3);
     let combo = id(4);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(base, Some(object), ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, base, Some(object), ClassKind::Regular, object);
     g.define(base, &[("METHODA", OwnEntry::Method(MethodId(1)))]);
-    g.add(mixin1, Some(object), ClassKind::Mixin, object);
+    add(&mut g, mixin1, Some(object), ClassKind::Mixin, object);
     g.define(mixin1, &[("METHODA", OwnEntry::Method(MethodId(2)))]);
 
-    g.add(combo, Some(base), ClassKind::Regular, object);
+    add(&mut g, combo, Some(base), ClassKind::Regular, object);
     g.inherit(combo, mixin1, None).expect("a legal inherit");
 
     assert_eq!(
@@ -97,24 +119,24 @@ fn a_diamond_still_prefers_the_first_listed_mixin_and_keeps_the_common_ancestors
     let mixin_b = id(4);
     let combo = id(5);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
 
-    g.add(mixin_base, Some(object), ClassKind::Mixin, object);
+    add(&mut g, mixin_base, Some(object), ClassKind::Mixin, object);
     g.define(mixin_base, &[("METHODX", OwnEntry::Method(MethodId(1)))]); // BASE_X
     g.define(mixin_base, &[("METHODY", OwnEntry::Method(MethodId(2)))]); // BASE_Y
 
-    g.add(mixin_a, Some(object), ClassKind::Mixin, object);
+    add(&mut g, mixin_a, Some(object), ClassKind::Mixin, object);
     g.inherit(mixin_a, mixin_base, None)
         .expect("a legal inherit");
     g.define(mixin_a, &[("METHODX", OwnEntry::Method(MethodId(3)))]); // A_X
 
-    g.add(mixin_b, Some(object), ClassKind::Mixin, object);
+    add(&mut g, mixin_b, Some(object), ClassKind::Mixin, object);
     g.inherit(mixin_b, mixin_base, None)
         .expect("a legal inherit");
     g.define(mixin_b, &[("METHODX", OwnEntry::Method(MethodId(4)))]); // B_X
 
-    g.add(combo, Some(object), ClassKind::Regular, object);
+    add(&mut g, combo, Some(object), ClassKind::Regular, object);
     g.inherit(combo, mixin_a, None).expect("a legal inherit");
     g.inherit(combo, mixin_b, None).expect("a legal inherit");
 
@@ -137,9 +159,9 @@ fn define_reaches_an_instance_created_before_it() {
     let object = id(1);
     let widget = id(2);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(widget, Some(object), ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, widget, Some(object), ClassKind::Regular, object);
 
     let old_handle = g.instance_view(widget); // "old = .Widget~new"
     g.define(widget, &[("FOO", OwnEntry::Method(MethodId(1)))]);
@@ -159,10 +181,10 @@ fn define_on_a_superclass_reaches_existing_instances_of_both_classes() {
     let base = id(2);
     let sub = id(3);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(base, Some(object), ClassKind::Regular, object);
-    g.add(sub, Some(base), ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, base, Some(object), ClassKind::Regular, object);
+    add(&mut g, sub, Some(base), ClassKind::Regular, object);
 
     let old_base = g.instance_view(base); // "oldBase = .Base~new"
     let old_sub = g.instance_view(sub); // "oldSub = .Sub~new"
@@ -183,12 +205,12 @@ fn a_class_object_follows_its_metaclass() {
     let made = id(4);
     let below = id(5);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(meta, Some(object), ClassKind::Regular, object);
-    g.add(declared, Some(object), ClassKind::Regular, meta);
-    g.add(below, Some(declared), ClassKind::Regular, object);
-    g.add_plain(made, meta, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, meta, Some(object), ClassKind::Regular, object);
+    add(&mut g, declared, Some(object), ClassKind::Regular, meta);
+    add(&mut g, below, Some(declared), ClassKind::Regular, object);
+    add_plain(&mut g, made, meta, object);
 
     g.define(meta, &[("LATER", OwnEntry::Method(MethodId(1)))]);
     for class in [declared, made, below] {
@@ -213,10 +235,10 @@ fn inherit_reaches_an_instance_created_before_it() {
     let widget = id(2);
     let mixin1 = id(3);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(widget, Some(object), ClassKind::Regular, object);
-    g.add(mixin1, Some(object), ClassKind::Mixin, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, widget, Some(object), ClassKind::Regular, object);
+    add(&mut g, mixin1, Some(object), ClassKind::Mixin, object);
     g.define(mixin1, &[("BAR", OwnEntry::Method(MethodId(1)))]);
 
     let old_handle = g.instance_view(widget); // "old = .Widget~new"
@@ -237,11 +259,11 @@ fn inherit_on_a_superclass_reaches_an_existing_subclass_instance_too() {
     let sub = id(3);
     let mixin1 = id(4);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(base, Some(object), ClassKind::Regular, object);
-    g.add(sub, Some(base), ClassKind::Regular, object);
-    g.add(mixin1, Some(object), ClassKind::Mixin, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, base, Some(object), ClassKind::Regular, object);
+    add(&mut g, sub, Some(base), ClassKind::Regular, object);
+    add(&mut g, mixin1, Some(object), ClassKind::Mixin, object);
     g.define(mixin1, &[("BAZ", OwnEntry::Method(MethodId(1)))]);
 
     let old_base = g.instance_view(base);
@@ -267,13 +289,19 @@ fn inherit_donates_a_mixins_class_side_methods_to_the_class_object_not_its_insta
     let greeter_mixin = id(2);
     let my_class = id(3);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(greeter_mixin, Some(object), ClassKind::Mixin, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(
+        &mut g,
+        greeter_mixin,
+        Some(object),
+        ClassKind::Mixin,
+        object,
+    );
 
     g.define_class_method(greeter_mixin, "GREET", MethodId(1));
 
-    g.add(my_class, Some(object), ClassKind::Regular, object);
+    add(&mut g, my_class, Some(object), ClassKind::Regular, object);
     g.inherit(my_class, greeter_mixin, None)
         .expect("a legal inherit");
 
@@ -300,10 +328,10 @@ fn inherit_instance_methods_donates_without_a_superclass_edge() {
     let target = id(2);
     let donor = id(3);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(target, Some(object), ClassKind::Regular, object);
-    g.add(donor, Some(object), ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, target, Some(object), ClassKind::Regular, object);
+    add(&mut g, donor, Some(object), ClassKind::Regular, object);
     g.define(donor, &[("DONATED", OwnEntry::Method(MethodId(1)))]);
 
     let ancestors_before: Vec<ObjRef> = g.superclasses(target).to_vec();
@@ -342,18 +370,30 @@ fn two_classes_with_identical_ancestors_can_still_answer_to_different_method_set
     let set_like = id(6);
     let bag_like = id(7);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(map_collection, Some(object), ClassKind::Mixin, object);
-    g.add(set_collection, Some(object), ClassKind::Mixin, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(
+        &mut g,
+        map_collection,
+        Some(object),
+        ClassKind::Mixin,
+        object,
+    );
+    add(
+        &mut g,
+        set_collection,
+        Some(object),
+        ClassKind::Mixin,
+        object,
+    );
 
-    g.add(set_mixin, Some(object), ClassKind::Regular, object);
+    add(&mut g, set_mixin, Some(object), ClassKind::Regular, object);
     g.define(set_mixin, &[("SETONLY", OwnEntry::Method(MethodId(1)))]);
-    g.add(bag_mixin, Some(object), ClassKind::Regular, object);
+    add(&mut g, bag_mixin, Some(object), ClassKind::Regular, object);
     g.define(bag_mixin, &[("BAGONLY", OwnEntry::Method(MethodId(2)))]);
 
-    g.add(set_like, Some(object), ClassKind::Regular, object);
-    g.add(bag_like, Some(object), ClassKind::Regular, object);
+    add(&mut g, set_like, Some(object), ClassKind::Regular, object);
+    add(&mut g, bag_like, Some(object), ClassKind::Regular, object);
     g.inherit(set_like, map_collection, None)
         .expect("a legal inherit");
     g.inherit(set_like, set_collection, None)
@@ -396,10 +436,10 @@ fn inherit_refuses_a_non_mixin_class() {
     let plain = id(2);
     let combo = id(3);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(plain, Some(object), ClassKind::Regular, object);
-    g.add(combo, Some(object), ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, plain, Some(object), ClassKind::Regular, object);
+    add(&mut g, combo, Some(object), ClassKind::Regular, object);
 
     assert_eq!(
         g.inherit(combo, plain, None),
@@ -420,10 +460,10 @@ fn inherit_refuses_re_inheriting_the_same_mixin() {
     let mixin1 = id(2);
     let combo = id(3);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(mixin1, Some(object), ClassKind::Mixin, object);
-    g.add(combo, Some(object), ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, mixin1, Some(object), ClassKind::Mixin, object);
+    add(&mut g, combo, Some(object), ClassKind::Regular, object);
 
     g.inherit(combo, mixin1, None)
         .expect("the first inherit is legal");
@@ -445,9 +485,9 @@ fn inherit_refuses_a_cycle_through_a_mixins_own_mixinclass_target() {
     let a = id(1);
     let b = id(2);
 
-    let mut g = ClassTables::new();
-    g.add(a, None, ClassKind::Regular, a);
-    g.add(b, Some(a), ClassKind::Mixin, a); // B mixinclass A
+    let mut g = ClassRegistry::new();
+    add(&mut g, a, None, ClassKind::Regular, a);
+    add(&mut g, b, Some(a), ClassKind::Mixin, a); // B mixinclass A
 
     // .A~inherit(.B) -- would cycle without the guard.
     assert_eq!(g.inherit(a, b, None), Err(InheritRefusal::Recursive));
@@ -464,10 +504,10 @@ fn resolve_super_scope_answers_the_immediate_ancestor_in_a_linear_chain() {
     let base = id(2);
     let sub = id(3);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(base, Some(object), ClassKind::Regular, object);
-    g.add(sub, Some(base), ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, base, Some(object), ClassKind::Regular, object);
+    add(&mut g, sub, Some(base), ClassKind::Regular, object);
 
     let handle = g.instance_view(sub);
     assert_eq!(
@@ -494,19 +534,19 @@ fn a_scope_rooted_lookup_can_disagree_with_the_ordinary_lookup() {
     let mixin_b = id(4);
     let combo = id(5);
 
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
-    g.add(mixin_base, Some(object), ClassKind::Mixin, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
+    add(&mut g, mixin_base, Some(object), ClassKind::Mixin, object);
     g.define(mixin_base, &[("METHODX", OwnEntry::Method(MethodId(1)))]);
-    g.add(mixin_a, Some(object), ClassKind::Mixin, object);
+    add(&mut g, mixin_a, Some(object), ClassKind::Mixin, object);
     g.inherit(mixin_a, mixin_base, None)
         .expect("a legal inherit");
     g.define(mixin_a, &[("METHODX", OwnEntry::Method(MethodId(2)))]);
-    g.add(mixin_b, Some(object), ClassKind::Mixin, object);
+    add(&mut g, mixin_b, Some(object), ClassKind::Mixin, object);
     g.inherit(mixin_b, mixin_base, None)
         .expect("a legal inherit");
     g.define(mixin_b, &[("METHODX", OwnEntry::Method(MethodId(3)))]);
-    g.add(combo, Some(object), ClassKind::Regular, object);
+    add(&mut g, combo, Some(object), ClassKind::Regular, object);
     g.inherit(combo, mixin_a, None).expect("a legal inherit");
     g.inherit(combo, mixin_b, None).expect("a legal inherit");
 
@@ -531,11 +571,11 @@ fn the_unnamed_methods_are_the_replaced_ones_nothing_else_names() {
     let object = id(1);
     let class = id(2);
     let other = id(3);
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
     g.define(object, &[("BASE", OwnEntry::Method(MethodId(1)))]);
-    g.add(class, Some(object), ClassKind::Regular, object);
-    g.add(other, Some(object), ClassKind::Regular, object);
+    add(&mut g, class, Some(object), ClassKind::Regular, object);
+    add(&mut g, other, Some(object), ClassKind::Regular, object);
     // An older method another class names, and a newer one.
     g.define(other, &[("SHARED", OwnEntry::Method(MethodId(5)))]);
     g.define(class, &[("SHARED", OwnEntry::Method(MethodId(5)))]);
@@ -560,12 +600,12 @@ fn a_define_reaches_every_subclass_under_its_one_name() {
     let base = id(2);
     let mid = id(3);
     let leaf = id(4);
-    let mut g = ClassTables::new();
-    g.add(object, None, ClassKind::Regular, object);
+    let mut g = ClassRegistry::new();
+    add(&mut g, object, None, ClassKind::Regular, object);
     g.define(object, &[("X", OwnEntry::Method(MethodId(1)))]);
-    g.add(base, Some(object), ClassKind::Regular, object);
-    g.add(mid, Some(base), ClassKind::Regular, object);
-    g.add(leaf, Some(mid), ClassKind::Regular, object);
+    add(&mut g, base, Some(object), ClassKind::Regular, object);
+    add(&mut g, mid, Some(base), ClassKind::Regular, object);
+    add(&mut g, leaf, Some(mid), ClassKind::Regular, object);
     g.define(mid, &[("Y", OwnEntry::Method(MethodId(2)))]);
     let before = g.instance_view(leaf);
     g.define(base, &[("X", OwnEntry::Method(MethodId(3)))]);

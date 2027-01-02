@@ -96,3 +96,66 @@ fn registry_copies_share_class_names_but_change_them_independently() {
     copy.expunge(&[id]);
     assert_eq!(original.id_string(id), b"MiX\xff");
 }
+
+/// Creation and removal own both the graph and the names, without making a
+/// package's class globally reachable or leaving names for a collected class.
+#[test]
+fn named_classes_are_entered_and_expunged_as_one_registry() {
+    let (mut registry, _) = world(&[], 0);
+    let object = registry.lookup("Object").unwrap();
+    let metaclass = registry.lookup("Class").unwrap();
+    let (visible, system, package, replacement) = (
+        ObjRef::heap(3, 0),
+        ObjRef::heap(4, 0),
+        ObjRef::heap(5, 0),
+        ObjRef::heap(6, 0),
+    );
+    registry.define_class(
+        visible,
+        "Visible",
+        Some(object),
+        ClassKind::Regular,
+        metaclass,
+    );
+    registry.define_system_class(
+        system,
+        "Hidden",
+        Some(object),
+        ClassKind::Regular,
+        metaclass,
+    );
+    registry.define_unregistered_class(
+        package,
+        "visible",
+        Some(object),
+        ClassKind::Regular,
+        metaclass,
+    );
+    assert_eq!(registry.lookup("visible"), Some(visible));
+    assert_eq!(registry.lookup("hidden"), None);
+    assert_eq!(registry.system_lookup("HiDdEn"), Some(system));
+    assert_eq!(registry.id_string(package), b"visible");
+    assert!(registry.superclasses(package).contains(&object));
+    for class in [visible, system, package] {
+        registry.set_object_name(class, b"custom");
+    }
+    registry.expunge(&[visible, system, package]);
+    assert_eq!(registry.lookup("VISIBLE"), None);
+    assert_eq!(registry.system_lookup("HIDDEN"), None);
+    for class in [visible, system, package] {
+        assert!(!registry.slots.contains_key(&class));
+        assert!(!registry.default_names.contains_key(&class));
+        assert_eq!(registry.set_name(class), None);
+        assert!(!registry.subclasses(object).contains(&class));
+    }
+    registry.define_unregistered_class(
+        replacement,
+        "Again",
+        Some(object),
+        ClassKind::Regular,
+        metaclass,
+    );
+    assert_eq!(registry.id_string(replacement), b"Again");
+    assert_eq!(registry.object_name(replacement), b"The Again class");
+    assert_eq!(registry.lookup("AGAIN"), None);
+}
