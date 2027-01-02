@@ -2467,7 +2467,8 @@ fn an_idle_embedding_instance_has_no_pool_worker() {
 }
 
 /// A builtin plan can take a plain string locally. The same plan must send
-/// an object's conversion to a worker. A label still shadows the builtin.
+/// an object's conversion to a worker. A label still shadows the builtin,
+/// even inside another builtin call.
 // spec: native.threads.start
 #[test]
 fn started_builtins_check_the_current_argument_before_using_the_host() {
@@ -2482,6 +2483,11 @@ hex 000102FEFF caller alone
 decoded 12345678 caller alone
 bits 10100111 caller alone
 packed CCCCCCCC caller alone
+trimmed AB CDEFGH caller alone
+measured 40 caller alone
+digits 21 caller alone
+binary 00FF6142090080FE caller alone
+nested OTHER caller
 makeString other
 converted 10 caller
 shadow other caller

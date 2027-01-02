@@ -325,7 +325,9 @@ between threads.
   A function's spelling alone gives less information. An internal label can shadow a
   built-in, and package lookup follows argument evaluation. After checking for a label,
   the plan uses the [builtin table](../../src/correxxt/src/builtin.rs) to recognise a
-  single call in a return. The JIT and scheduler share the list of functions that
+  chain of up to eight one-argument calls in a return. Each call must take its
+  argument directly from the previous result, starting at a literal or a bound
+  argument. The JIT and scheduler share the list of functions that
   are quiet on plain values. The scheduler also requires a bounded computation
   that needs no interpreter state while the selected activity is off the run queue.
 
@@ -335,9 +337,13 @@ between threads.
   2048, `X2B` 1024, and `SPACE`, `B2X` and `X2C` 512. The weights account for
   scans, validation and expansion. No buffer needs more than 4096 result bytes.
   Invalid conversions run on the worker for normal error handling.
-  The plan stores an answer for a literal. For a binding it stores the operation
-  and argument position, checking the value on each send. An object that needs
-  conversion, a larger scan or result, and any other call go to a worker from entry.
+  The whole chain shares one allowance. For example, `upper(strip(x))` pays for
+  stripping the input and uppercasing only the retained bytes. Intermediate
+  results stay in handles or owned buffers. Only the final answer can need
+  a Rexx heap slot. The plan stores an answer for a literal. For a binding it
+  stores the operations and argument position, checking the value on each send.
+  An object that needs conversion, a larger scan or result, and any other call
+  go to a worker from entry.
   This leaves [routine lookup](../../src/correxxt/src/run/call.rs) in the interpreter.
 
   A result too long for a handle travels as owned bytes until the selected activity

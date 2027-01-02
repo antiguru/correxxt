@@ -9,6 +9,11 @@ say 'hex' o~start('hex', '000102feff'x)~result whereami()
 say 'decoded' o~start('decoded', '3132333435363738')~result whereami()
 say 'bits' o~start('bits', 'a7')~result whereami()
 say 'packed' o~start('packed', copies('1100', 8))~result whereami()
+say 'trimmed' o~start('trimmed', '09'x || ' aB cdefgh ' || '09'x)~result whereami()
+say 'measured' o~start('measured', copies('ab', 20))~result whereami()
+say 'digits' o~start('digits')~result whereami()
+say 'binary' c2x(o~start('binary', '00ff6142090080fe')~result) whereami()
+say 'nested' o~start('nested', 'abc')~result whereami()
 say 'converted' o~start('size', .convertible~new)~result whereami()
 say 'shadow' o~start('shadow', 'abc')~result whereami()
 say 'callback' o~start('choose', 0, 'a')~result whereami()
@@ -44,6 +49,26 @@ say 'callback' o~start('choose', 0, 'a')~result whereami()
 ::method packed unguarded
   use arg x
   return b2x(x)
+
+::method trimmed unguarded
+  use arg x
+  return upper(strip(x))
+
+::method measured unguarded
+  use arg x
+  return length(reverse(x))
+
+::method digits unguarded
+  return reverse(length('abcdefghijkl'))
+
+::method binary unguarded
+  use arg x
+  return x2c(b2x(x2b(x)))
+
+::method nested unguarded
+  use arg x
+  return upper(strip(x))
+  strip: return whereami()
 
 ::method choose unguarded
   use arg f, x

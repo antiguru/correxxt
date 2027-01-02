@@ -8,12 +8,42 @@ use crate::trace::ChunkTrace;
 use correxxt_core::{Decoded, ObjRef};
 use correxxt_parse::{CodeBody, InstructionKind, NodeKind, SymbolId, SymbolTable, Use, UseTarget};
 
+/// Bound call depth independently of the byte budget. A series of LENGTHs
+/// or calls on an empty string can do work without scanning any bytes.
+const MAX_CALLS: usize = 8;
+
+/// In evaluation order, with the unused suffix empty. A plan can copy
+/// this alongside an argument index without allocating on each send.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Calls([Option<Unary>; MAX_CALLS]);
+
+impl Calls {
+    fn apply(self, bytes: &[u8]) -> Option<LocalResult> {
+        let first = self.0[0]?;
+        if self.0[1].is_none() {
+            return first.answer(bytes);
+        }
+        let mut budget = builtin::WorkBudget::default();
+        let mut value = first.answer_in(bytes, &mut budget)?;
+        let mut slot = crate::value::PieceSlot::new();
+        for op in &self.0[1..] {
+            let Some(op) = op else { break };
+            let input = match &value {
+                LocalResult::Text(bytes) => bytes.as_slice(),
+                LocalResult::Immediate(handle) => slot.handle_bytes(*handle)?,
+            };
+            value = op.answer_in(input, &mut budget)?;
+        }
+        Some(value)
+    }
+}
+
 /// Store the argument position in the plan. The argument itself may be a
 /// different kind of object on the next send.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Answer {
     Fixed(LocalResult),
-    Apply(Unary, usize),
+    Apply(Calls, usize),
 }
 
 impl Answer {
@@ -24,7 +54,7 @@ impl Answer {
     ) -> Option<LocalResult> {
         match self {
             Self::Fixed(value) => Some(value),
-            Self::Apply(op, slot) => {
+            Self::Apply(calls, slot) => {
                 let arg = args[slot]?;
                 // No required-string conversion and no rendering an uncached
                 // number. Either would need the real method activation.
@@ -32,9 +62,9 @@ impl Answer {
                     return None;
                 }
                 if matches!(arg.decode(), Decoded::Heap { .. }) {
-                    return op.answer(interp.try_text(arg)?);
+                    return calls.apply(interp.try_text(arg)?);
                 }
-                op.answer(interp.render(arg).text(interp))
+                calls.apply(interp.render(arg).text(interp))
             }
         }
     }
@@ -200,29 +230,29 @@ fn clause(chunk: &Chunk, at: usize, start: u32) -> Option<&[Op]> {
     })
 }
 
-/// One unqualified call, with a single load feeding its argument and the
-/// result feeding RETURN directly. No lookup outside the fixed builtin set.
-fn unary_call<'a>(
+/// Follow one load through unqualified unary calls into RETURN. Every
+/// argument must come directly from the preceding result, and every site
+/// must resolve to a fixed builtin even if its input is a literal.
+fn unary_calls<'a>(
     body: &CodeBody,
     symbols: &SymbolTable,
     chunk: &'a Chunk,
     at: usize,
     start: u32,
-) -> Option<(Unary, &'a Op)> {
-    let (load, src, call, ret) = match clause(chunk, at, start)? {
-        [load, Op::PushArg { src }, call, ret]
-        | [
-            load,
-            Op::TraceLiteral { .. } | Op::TraceRead { .. },
-            Op::PushArg { src },
-            Op::TraceArgument { .. },
-            call,
-            Op::TraceFunction { .. },
-            ret,
-        ] => (load, src, call, ret),
-        _ => return None,
+) -> Option<(Calls, &'a Op)> {
+    let [
+        load,
+        ops @ ..,
+        Op::Return {
+            src: Some(result),
+            keyword: ReturnKeyword::Return,
+            ..
+        },
+    ] = clause(chunk, at, start)?
+    else {
+        return None;
     };
-    let register = match load {
+    let mut register = match load {
         Op::Const { dst, .. }
         | Op::LoadConstant { dst, .. }
         | Op::Load {
@@ -232,42 +262,58 @@ fn unary_call<'a>(
         } => dst,
         _ => return None,
     };
-    if register != src {
-        return None;
-    }
-    let Op::CallArgs {
-        node, argc: 1, dst, ..
-    } = call
-    else {
-        return None;
-    };
-    let Op::Return {
-        src: Some(result),
-        keyword: ReturnKeyword::Return,
-        ..
-    } = ret
-    else {
-        return None;
-    };
-    if dst != result {
-        return None;
-    }
-    let NodeKind::Call { target, .. } = *body.exprs.node(*node).kind() else {
-        return None;
+    let (echoes, mut rest) = match ops {
+        [Op::TraceLiteral { .. } | Op::TraceRead { .. }, rest @ ..] => (true, rest),
+        _ => (false, ops),
     };
     let code = crate::Code {
         body,
         symbols,
         plan: None,
     };
-    let (name, search_labels) = crate::eval::call_target_name(&code, target);
-    if search_labels && body.labels.contains_key(name) {
-        return None;
+    let mut calls = Calls([None; MAX_CALLS]);
+    for entry in &mut calls.0 {
+        let (src, call, tail) = match (echoes, rest) {
+            (false, [Op::PushArg { src }, call, tail @ ..])
+            | (
+                true,
+                [
+                    Op::PushArg { src },
+                    Op::TraceArgument { .. },
+                    call,
+                    Op::TraceFunction { .. },
+                    tail @ ..,
+                ],
+            ) => (src, call, tail),
+            _ => return None,
+        };
+        if register != src {
+            return None;
+        }
+        let Op::CallArgs {
+            node, argc: 1, dst, ..
+        } = call
+        else {
+            return None;
+        };
+        let NodeKind::Call { target, .. } = *body.exprs.node(*node).kind() else {
+            return None;
+        };
+        let (name, search_labels) = crate::eval::call_target_name(&code, target);
+        if search_labels && body.labels.contains_key(name) {
+            return None;
+        }
+        let Affinity::Unary(op) = builtin::affinity(builtin::resolve(name)?) else {
+            return None;
+        };
+        *entry = Some(op);
+        if tail.is_empty() {
+            return (dst == result).then_some((calls, load));
+        }
+        register = dst;
+        rest = tail;
     }
-    let Affinity::Unary(op) = builtin::affinity(builtin::resolve(name)?) else {
-        return None;
-    };
-    Some((op, load))
+    None
 }
 
 fn literal<'a>(load: &Op, chunk: &'a Chunk, symbols: &'a SymbolTable) -> Option<&'a [u8]> {
@@ -286,11 +332,16 @@ fn answer(
     at: usize,
     start: u32,
 ) -> Option<Answer> {
-    if let Some((op, load)) = unary_call(body, symbols, chunk, at, start) {
+    if let Some((calls, load)) = unary_calls(body, symbols, chunk, at, start) {
         if let Op::Load { symbol, .. } = load {
-            return Some(Answer::Apply(op, names.iter().position(|id| id == symbol)?));
+            return Some(Answer::Apply(
+                calls,
+                names.iter().position(|id| id == symbol)?,
+            ));
         }
-        return op.answer(literal(load, chunk, symbols)?).map(Answer::Fixed);
+        return calls
+            .apply(literal(load, chunk, symbols)?)
+            .map(Answer::Fixed);
     }
     if names.is_empty() {
         return None;
@@ -409,6 +460,84 @@ mod tests {
             ] {
                 assert!(build(source, switchable).is_none(), "{source}");
             }
+        }
+    }
+
+    #[test]
+    fn chained_returns_use_each_result_as_the_next_argument() {
+        let mut interp = crate::Interp::new();
+        for switchable in [false, true] {
+            let literal = build("return reverse(length('abcdefghijkl'))", switchable)
+                .expect("numeric intermediate");
+            assert_eq!(
+                literal.select(&[]),
+                Some((
+                    Answer::Fixed(LocalResult::Immediate(
+                        ObjRef::inline_text(b"21").expect("small"),
+                    )),
+                    1
+                ))
+            );
+            let plan = build("use arg x; return upper(strip(x2c(x)))", switchable)
+                .expect("plain argument");
+            let mut run = |bytes: &[u8]| {
+                let args = [Some(interp.text(bytes))];
+                let (answer, _) = plan.select(&args)?;
+                answer.value(&mut interp, &args)
+            };
+            assert_eq!(run(b"20GG20"), None);
+            assert_eq!(
+                run(b"2061622020"),
+                Some(LocalResult::Immediate(
+                    ObjRef::inline_text(b"AB").expect("small")
+                ))
+            );
+            assert_eq!(
+                run(b"2020"),
+                Some(LocalResult::Immediate(
+                    ObjRef::inline_text(b"").expect("empty")
+                ))
+            );
+            assert_eq!(run(b"21Q0"), None);
+            for source in [
+                "use arg x; return upper(worker(x))",
+                "use arg x; return worker(upper(x))",
+                "use arg x; return upper(lower(x,2))",
+                "use arg x; return upper(strip(x) || x)",
+                "use arg x; return upper('strip'(x))",
+                "use arg x; return upper(strip(y))",
+                "return length(x2c('QQ'))",
+            ] {
+                assert!(build(source, switchable).is_none(), "{source}");
+            }
+        }
+    }
+
+    #[test]
+    fn each_send_shares_one_budget_across_all_calls() {
+        let mut interp = crate::Interp::new();
+        let bytes = vec![b'a'; builtin::WORK_LIMIT / 2 + 1];
+        let full = [Some(interp.text(&bytes))];
+        let half = [Some(interp.text(&bytes[..bytes.len() - 1]))];
+        for switchable in [false, true] {
+            let single = build("use arg x; return upper(x)", switchable).expect("one call");
+            let chain = build("use arg x; return upper(upper(x))", switchable).expect("two calls");
+            let mut run = |plan: &ReturnPlan, args: &[Option<ObjRef>]| {
+                let (answer, _) = plan.select(args)?;
+                answer.value(&mut interp, args)
+            };
+            assert!(run(&single, &full).is_some());
+            assert_eq!(run(&chain, &full), None);
+            assert!(run(&chain, &half).is_some());
+        }
+    }
+
+    #[test]
+    fn call_depth_is_bounded_even_for_empty_strings() {
+        let source = |n| format!("return {}''{}", "upper(".repeat(n), ")".repeat(n));
+        for switchable in [false, true] {
+            assert!(build(&source(MAX_CALLS), switchable).is_some());
+            assert!(build(&source(MAX_CALLS + 1), switchable).is_none());
         }
     }
 
