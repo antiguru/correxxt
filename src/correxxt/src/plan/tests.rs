@@ -1191,7 +1191,54 @@ fn a_plan_is_filed_under_one_program_and_one_body() {
 }
 
 thread_local! {
+    pub(super) static RETURN_PLANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static REUSED_INVOCATION_NAMES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// A call on just one branch leaves the other eligible. An unconditional
+/// call, known or late-bound, should cost only one analysis per body too.
+#[test]
+fn started_methods_cache_both_local_and_worker_only_paths() {
+    let program = parse_program(
+        br#"
+::method conditional unguarded
+  use arg flag
+  if flag then return 1
+  return worker(flag)
+::method builtin unguarded
+  return length('abc')
+::method externalCall unguarded
+  return pf('N', 'dir/file')
+::method late unguarded
+  return worker(0)
+::method shadow unguarded
+  return length('abc')
+  length: return worker(0)
+::routine pf external "LIBRARY REXX Filespec"
+"#
+        .to_vec(),
+    )
+    .expect("the methods parse");
+    for (index, local) in [true, false, false, false, false].into_iter().enumerate() {
+        let body = crate::activation::body_of(&program, Some(index)).expect("method body");
+        let plan = Plan::build(
+            body,
+            &program.symbols,
+            Some(&program.source),
+            BodyKind::Method,
+        );
+        let chunk = crate::ir::compile(body, &program.symbols, &plan, ChunkTrace::OFF)
+            .expect("method compiles");
+        let before = RETURN_PLANS.get();
+        for _ in 0..3 {
+            assert_eq!(
+                plan.local_return(body, &program.symbols, &chunk).is_some(),
+                local,
+                "method {index}"
+            );
+        }
+        assert_eq!(RETURN_PLANS.get() - before, 1, "method {index}");
+    }
 }
 
 pub(super) fn count_reused_invocation_name() {
