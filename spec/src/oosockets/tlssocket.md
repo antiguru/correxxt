@@ -154,9 +154,12 @@ that runs out of time is `timed out` with the name `ETIMEDOUT` and the place
 ([the failure rule](r:oosockets.tlssocket.failures)).
 
 ```rexx
-srv = .TCPServerSocket~new(0, "127.0.0.1")
-port = srv~localPort
-srv~close
+/* Reserve the TCP port without listening on it. */
+held = SockSocket("AF_INET", "SOCK_STREAM", 0)
+a.family = "AF_INET"; a.addr = "127.0.0.1"; a.port = 0
+if SockBind(held, "a.") \= 0 then exit 1
+if SockGetSockName(held, "a.") \= 0 | a.port = 0 then exit 1
+port = a.port
 signal on syntax
 s = .TLSSocket~new("127.0.0.1", port, , 5)
 syntax:
@@ -164,6 +167,8 @@ c = condition("o")
 say c~code c~additional[2] c~additional[5]
 parse value c~additional[1] with what " ("
 say what
+call SockClose held
+::requires "rxsock" library
 ::requires "oosockets.cls"
 ```
 
