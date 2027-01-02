@@ -15,10 +15,18 @@
 -- A listener keeps the target alive until release. The JavaScript function
 -- calls dispatch later, when the session can accept another message.
 ::method callback class
-  expose listeners
   use strict arg target, message, count = .nil
+  return self~bind(target, message, count, .false)
+
+::method queuedCallback class
+  use strict arg target, message, count = .nil
+  return self~bind(target, message, count, .true)
+
+::method bind class private
+  expose listeners
+  use strict arg target, message, count, queued
   if \var("LISTENERS") then listeners = .directory~new
-  id = jsBind(count)
+  id = jsBind(count, queued)
   listeners[id] = .array~of(target, message)
   return .JSCallback~new(id)
 

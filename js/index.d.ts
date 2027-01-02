@@ -34,6 +34,8 @@ export interface Options {
   stdin?: Text;
   stdout?: (text: string) => void;
   stderr?: (text: string) => void;
+  /** Receives queued handler failures. Defaults to writing the error to stderr. */
+  onEventError?: (error: unknown) => void;
 }
 export class RexxError extends Error {
   readonly condition: string;

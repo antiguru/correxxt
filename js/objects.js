@@ -31,25 +31,36 @@ function listener(send, count) {
 
 // A handle is an index, not authority. Even a direct device request can
 // reach only objects and operations the host exposed to this session.
-export function objectTable(decode, dispatch) {
+export function objectTable(decode, dispatch, events) {
   const byName = new Map();
   const byId = new Map();
   const byObject = new Map();
   let next = 1;
   const listeners = new Map();
 
-  function bind(count) {
+  function bind(count, queued = "0") {
     if (count !== null && (typeof count !== "string" || !/^\d+$/.test(count))) {
       throw new TypeError("expected a callback argument count");
     }
+    if (queued === "1" && !events) throw new TypeError("queued callbacks require async");
     const id = String(next++);
-    listeners.set(id, listener(args => dispatch(id, args), count));
+    listeners.set(id, listener(args => {
+      if (queued !== "1") return dispatch(id, args);
+      return events.submit(id, args.map(value => {
+        if (value instanceof Uint8Array) return new Uint8Array(value);
+        if (value == null || ["string", "number", "bigint", "boolean"].includes(typeof value)) {
+          return value;
+        }
+        throw new TypeError("expected a scalar event argument");
+      }));
+    }, count));
     return id;
   }
 
   function unbind(id) {
     listeners.get(id)?.release();
     listeners.delete(id);
+    events?.discard(id);
   }
 
   function expose(name, target, { read, write, call } = {}) {

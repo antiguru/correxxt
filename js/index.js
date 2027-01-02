@@ -1,4 +1,4 @@
-import { completions } from "./promises.js";
+import { completions, eventQueue } from "./promises.js";
 import { Wasi } from "./wasi.js";
 import { objectTable, promiseOf } from "./objects.js";
 import source from "./classes.js";
@@ -56,7 +56,7 @@ function blockingSleep() {
 /** Instantiate an independent interpreter. The compiled module can be shared. */
 export async function loadCorrexxt({
   async: asynchronous = false, module, files, env, stdin = "", stdout = text => console.log(text),
-  stderr = text => console.error(text),
+  stderr = text => console.error(text), onEventError = error => stderr(String(error)),
 } = {}) {
   module ??= await loadModule(new URL("./correxxt_session.wasm", import.meta.url));
   let input = bytes(stdin);
@@ -173,6 +173,12 @@ export async function loadCorrexxt({
   // rejected argument must leave the next call's arguments unchanged.
   const owner = {};
   let busy = false;
+  let loading = false;
+  const occupied = () => busy || loading;
+  const events = asynchronous ? eventQueue(occupied, async (id, args) => {
+    const result = await dispatch(id, args);
+    if (refs.has(result)) result.destroy();
+  }, onEventError) : null;
   function argument(value) {
     if (value === undefined) return [0];
     if (value === null) return [1];
@@ -211,7 +217,7 @@ export async function loadCorrexxt({
 
   function start(data, args) {
     if (!wasm) throw new Error("closed Rexx session");
-    if (busy) throw new Error("recursive entry into a Rexx session");
+    if (occupied()) throw new Error("recursive entry into a Rexx session");
     const values = args.map(argument);
     const payload = bytes(data);
     for (const [kind, handle, text] of values) {
@@ -243,6 +249,7 @@ export async function loadCorrexxt({
     busy = false;
     reply = null;
     while (deferred.length) wasm.correxxt_invoke(6, deferred.pop());
+    events?.resume();
   }
 
   function invoke(op, id = 0, data = "", args = []) {
@@ -327,23 +334,35 @@ export async function loadCorrexxt({
   }
   function destroy() {
     if (!wasm) return;
-    if (busy) throw new Error("recursive entry into a Rexx session");
+    if (occupied()) throw new Error("recursive entry into a Rexx session");
+    events?.close();
     if (asynchronous) return enter(7).finally(cleanup);
     try { enter(7); } finally { cleanup(); }
   }
   await enter(0);
   let deliver;
-  const objects = objectTable(decode, (id, args) => {
-    if (busy) throw new Error("recursive entry into a Rexx session");
+  function dispatch(id, args) {
+    if (occupied()) throw new Error("recursive entry into a Rexx session");
     if (deliver) return deliver.send("DISPATCH", id, ...args);
     const load = enter(1, 0, 'return .JS\n::requires "/JS.CLS"');
-    if (asynchronous) return load.then(cls => {
-      deliver = cls;
-      return deliver.send("DISPATCH", id, ...args);
-    });
+    if (asynchronous) {
+      // Keep the session reserved across the gap between the first
+      // callback's class lookup and its message send.
+      loading = true;
+      return load.then(cls => {
+        loading = false;
+        deliver = cls;
+        return deliver.send("DISPATCH", id, ...args);
+      }, error => {
+        loading = false;
+        events.resume();
+        throw error;
+      });
+    }
     deliver = load;
     return deliver.send("DISPATCH", id, ...args);
-  });
+  }
+  const objects = objectTable(decode, dispatch, events);
   register("jsBind", objects.bind);
   register("jsUnbind", objects.unbind);
   register("jsReference", objects.reference);
