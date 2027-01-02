@@ -4296,6 +4296,10 @@ impl Interp {
                                     }
                                 }
                             };
+                            #[cfg(feature = "jit")]
+                            if matches!(ran, Ok(Exit::Parked)) {
+                                self.count_loop_park(base);
+                            }
                             let flow = match ran {
                                 // A text answers its clause, whose activation
                                 // owns the traps.
