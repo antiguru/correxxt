@@ -80,7 +80,9 @@ export function eventQueue(busy, dispatch, report) {
   function resume() {
     if (scheduled || !waiting.length || busy()) return;
     scheduled = true;
-    queueMicrotask(async () => {
+    // Let the completed direct entry settle and its awaiting host resume
+    // before reserving the session for the next queued event.
+    setTimeout(async () => {
       try {
         while (waiting.length && !busy()) {
           const { id, args } = waiting.shift();

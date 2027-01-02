@@ -173,7 +173,9 @@ all arguments. Queued listeners accept only scalars and copy byte arrays on subm
 
 A successful submission returns `undefined` immediately. A host method can safely
 await that return value since it does not depend on the handler running. Delivery
-starts in a microtask when the session is idle. All queued listeners in one session
+starts in a later event-loop task when the session is idle, allowing the awaiting
+host to make its next direct call or destroy the session on completion. A handler
+that is already running still rejects concurrent direct calls. All queued listeners in one session
 share a FIFO queue with room for 64 waiting events. An additional submission throws
 `RangeError`. Direct calls and ordinary callbacks keep their existing entry rules.
 
@@ -292,12 +294,15 @@ try {
 Use the same `{ name, result }` declaration in `read` for a getter. A result can itself
 have result rules. The host snapshots the rules on exposure and applies them when
 delivering the result, including after a Promise resolves. Scalars and missing results
-keep their usual meaning. A simple member name still refuses unnamed object results.
+keep their usual meaning even when the host revokes the parent during the call.
+A simple member name still refuses unnamed object results. Each permission list must
+name a member at most once; write permissions are names only, without result rules.
 
 Repeated results of one member on one parent share a handle for the same target.
 Different paths have independent handles and permissions, even for a separately named
 target. A change to that target is visible through every permitted read. Use `release`
 when done with a result. This invalidates every alias of that handle and its descendants.
+To call a JavaScript method named release, use the explicit `call("release")` form.
 Another lookup gets a fresh handle. The session refuses more than 4,096 live result
 handles. Only the host can revoke a named object. Revocation
 also releases all results obtained through that name, and shutdown releases everything.
