@@ -4,7 +4,7 @@ const NONE: Option<ObjRef> = None;
 
 /// `Object`, `Class` and the classes that a test makes.
 struct World {
-    tables: ClassTables,
+    tables: ClassRegistry,
     object: ObjRef,
     class: ObjRef,
     next_class: u32,
@@ -16,7 +16,7 @@ impl World {
     fn new() -> World {
         let (object, class) = (ObjRef::heap(1, 0), ObjRef::heap(2, 0));
         let mut world = World {
-            tables: ClassTables::new(),
+            tables: ClassRegistry::new(),
             object,
             class,
             next_class: 3,
@@ -481,7 +481,7 @@ fn the_epoch_follows_what_a_search_finds() {
     let k = w.sub(w.object);
     let (m, n) = (w.mint_method(), w.mint_method());
     let mut last = w.tables.epoch();
-    let mut changed = |tables: &ClassTables| {
+    let mut changed = |tables: &ClassRegistry| {
         let now = tables.epoch();
         std::mem::replace(&mut last, now) != now
     };
@@ -514,7 +514,7 @@ fn the_epoch_follows_what_a_search_finds() {
     w.tables.remove(&[below]);
     assert!(changed(&w.tables));
     assert_ne!(w.tables.ancestry_stamp(), stamp);
-    assert_ne!(ClassTables::new().epoch(), ClassTables::new().epoch());
+    assert_ne!(ClassRegistry::new().epoch(), ClassRegistry::new().epoch());
 }
 
 #[test]
@@ -783,12 +783,12 @@ mod by_the_rules {
         classes
     }
 
-    pub(super) fn order(t: &ClassTables, class: ObjRef) -> Vec<ObjRef> {
+    pub(super) fn order(t: &ClassRegistry, class: ObjRef) -> Vec<ObjRef> {
         let behind = t.superclasses(class).iter().flat_map(|&s| order(t, s));
         last_places([class].into_iter().chain(behind).collect())
     }
 
-    pub(super) fn class_order(t: &ClassTables, class: ObjRef) -> Vec<ObjRef> {
+    pub(super) fn class_order(t: &ClassRegistry, class: ObjRef) -> Vec<ObjRef> {
         let metaclass = t.metaclass(class);
         if t.is_plain(class) {
             return order(t, metaclass);
@@ -802,7 +802,7 @@ mod by_the_rules {
     }
 
     /// The first table that has the name, for the instances of `class`.
-    pub(super) fn find(t: &ClassTables, class: ObjRef, name: &str) -> Option<(ObjRef, MethodId)> {
+    pub(super) fn find(t: &ClassRegistry, class: ObjRef, name: &str) -> Option<(ObjRef, MethodId)> {
         order(t, class)
             .into_iter()
             .find_map(|c| t.own_entry(c, name).map(|entry| (c, entry)))
@@ -947,7 +947,7 @@ fn a_copy_detaches_only_the_class_whose_methods_change() {
         ..
     } = World::new();
     let mut copy = tables.clone();
-    let shares = |other: &ClassTables, id| {
+    let shares = |other: &ClassRegistry, id| {
         let original = tables.get(id).tables(Stands::Both);
         let cloned = other.get(id).tables(Stands::Both);
         original

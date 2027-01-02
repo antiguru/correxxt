@@ -1,12 +1,12 @@
 //! The orders in which tables are searched: `class.methods.order` for the
 //! instances of a class and `class.methods.class-side` for the class object.
 
-use super::ClassTables;
+use super::ClassRegistry;
 use correxxt_core::ObjRef;
 use std::cell::OnceCell;
 use std::sync::Arc;
 
-/// Where a class is kept in [`ClassTables`].
+/// Where a class is kept in [`ClassRegistry`].
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub(super) struct Slot(pub(super) usize);
 
@@ -70,7 +70,7 @@ impl Order {
         }
     }
 
-    pub(super) fn classes(&self, tables: &ClassTables) -> &[ObjRef] {
+    pub(super) fn classes(&self, tables: &ClassRegistry) -> &[ObjRef] {
         self.classes.get_or_init(|| {
             self.places
                 .iter()
@@ -80,7 +80,7 @@ impl Order {
     }
 }
 
-impl ClassTables {
+impl ClassRegistry {
     /// The order of the instances of the class in `slot`.
     ///
     /// Orders are worked out when they are asked for, each from those of the

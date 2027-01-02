@@ -39,10 +39,9 @@ correxxt-num.workspace = true
 # here rather than written out where it is raised.
 correxxt-inventory.workspace = true
 
-# The class/method-dictionary model: `ClassRegistry` and
-# `ClassTables`, what `::CLASS`/`::METHOD`/`::ATTRIBUTE` install a class and
-# its dictionaries into. This crate does not build a second representation
-# of the same thing.
+# The class/method-dictionary model: `ClassRegistry`, what
+# `::CLASS`/`::METHOD`/`::ATTRIBUTE` install a class and its dictionaries into.
+# This crate does not build a second representation of the same thing.
 correxxt-classes.workspace = true
 
 # The native API's local-reference table: the `ObjRef` behind a handle an

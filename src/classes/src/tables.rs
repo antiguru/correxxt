@@ -6,6 +6,7 @@
 
 mod names;
 mod order;
+mod registry;
 #[cfg(test)]
 mod tests;
 
@@ -18,11 +19,11 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// The source of every [`ClassTables::epoch`] value in the process, so that two
+/// The source of every [`ClassRegistry::epoch`] value in the process, so that two
 /// tables never share one.
 static NEXT_EPOCH: AtomicU64 = AtomicU64::new(1);
 
-/// A stamp of what messages find: see [`ClassTables::epoch`].
+/// A stamp of what messages find: see [`ClassRegistry::epoch`].
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct Epoch(u64);
 
@@ -45,7 +46,7 @@ pub enum ClassKind {
     Mixin,
 }
 
-/// Why [`ClassTables::inherit`] or [`ClassTables::uninherit`] changed nothing.
+/// Why [`ClassRegistry::inherit`] or [`ClassRegistry::uninherit`] changed nothing.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum InheritRefusal {
     /// `SYNTAX` 98.942: the class to inherit is no mixin class.
@@ -82,7 +83,7 @@ type Table = NameMap<NameId, OwnEntry>;
 struct Methods {
     instance: Table,
     class: Table,
-    /// See [`ClassTables::put_in_front`].
+    /// See [`ClassRegistry::put_in_front`].
     front: Table,
 }
 
@@ -98,7 +99,7 @@ const _: () = assert!(size_of::<Superclasses>() <= size_of::<Vec<ObjRef>>());
 struct ClassRecord {
     class: ObjRef,
     superclasses: Superclasses,
-    /// What [`ClassTables::subclasses`] answers.
+    /// What [`ClassRegistry::subclasses`] answers.
     subclasses: Vec<ObjRef>,
     /// The classes whose orders are made from the orders of this one, once for
     /// each place that it has among their superclasses, as their metaclass or
@@ -117,14 +118,14 @@ struct ClassRecord {
     is_abstract: bool,
     is_library: bool,
     is_direct: bool,
-    /// See [`ClassTables::has_own_kind`].
+    /// See [`ClassRegistry::has_own_kind`].
     has_own_kind: bool,
     uninit_done: bool,
     /// The turn of the class among those whose class object finds a method
     /// `UNINIT`, given when it first finds one. A class that finds none any more
     /// keeps its turn for the case that it does again.
     uninit_turn: Option<u64>,
-    /// What [`ClassTables::answers_uninit`] last found, and when.
+    /// What [`ClassRegistry::answers_uninit`] last found, and when.
     answers_uninit: Cell<Option<(Epoch, bool)>>,
     methods: Arc<Methods>,
     instance_order: OnceCell<Order>,
@@ -185,7 +186,7 @@ impl ClassRecord {
 enum View {
     Instances(Slot),
     ClassObject(Slot),
-    /// An index into [`ClassTables::reduced`].
+    /// An index into [`ClassRegistry::reduced`].
     Reduced(usize),
 }
 
@@ -220,14 +221,15 @@ struct ReducedView {
     hidden: Vec<NameId>,
 }
 
-/// The classes and their methods. See the module.
+/// The interpreter's classes, named identities, methods and what a message finds.
 ///
 /// Every class has its own methods in tables of its own and nowhere else, so a
 /// change to them is seen by every search at once. A search goes through the
-/// tables of an `Order`. The orders are kept with the classes, and forgotten
-/// when the superclasses that they follow from change.
+/// tables of an `Order`. The orders are kept with the classes and forgotten
+/// when the superclasses that they follow from change. Named creation and
+/// expunging a class update both the graph and its name maps here.
 #[derive(Clone)]
-pub struct ClassTables {
+pub struct ClassRegistry {
     epoch: Epoch,
     ancestry: u64,
     names: Names,
@@ -239,16 +241,35 @@ pub struct ClassTables {
     free: Vec<Slot>,
     next_uninit_turn: u64,
     reduced: Vec<ReducedView>,
-    /// See [`ClassTables::take_unnamed_methods`].
+    /// See [`ClassRegistry::take_unnamed_methods`].
     dropped: Vec<(ObjRef, MethodId)>,
+    next_method: u32,
+    /// The id as declared lies between the prefix and suffix of the default
+    /// name. Copies of the registry share the bytes, each with its own map.
+    default_names: NameMap<ObjRef, Arc<[u8]>>,
+    /// The names that `objectName=` gave class objects.
+    object_names: NameMap<ObjRef, Vec<u8>>,
+    /// The built-in classes that `.NAME` finds, by their names in upper case.
+    by_name: NameMap<Arc<str>, ObjRef>,
+    /// The built-in classes that no name finds. See
+    /// [`ClassRegistry::define_system_class`].
+    by_system_name: NameMap<Arc<str>, ObjRef>,
+    /// See [`ClassRegistry::private_native_methods`].
+    private_native_methods: Vec<MethodId>,
+    /// See [`ClassRegistry::protected_native_methods`].
+    protected_native_methods: Vec<MethodId>,
+    /// See [`ClassRegistry::unguarded_native_methods`].
+    unguarded_native_methods: Vec<MethodId>,
+    /// See [`ClassRegistry::native_receiver`].
+    native_receivers: NameMap<MethodId, ObjRef>,
 }
 
-impl Default for ClassTables {
-    fn default() -> ClassTables {
+impl Default for ClassRegistry {
+    fn default() -> ClassRegistry {
         let mut names = Names::default();
         let uninit = names.enter(b"UNINIT");
         names.hold(uninit);
-        ClassTables {
+        ClassRegistry {
             epoch: Epoch::default(),
             ancestry: 0,
             names,
@@ -259,12 +280,21 @@ impl Default for ClassTables {
             next_uninit_turn: 0,
             reduced: Vec::new(),
             dropped: Vec::new(),
+            next_method: 0,
+            default_names: NameMap::default(),
+            object_names: NameMap::default(),
+            by_name: NameMap::default(),
+            by_system_name: NameMap::default(),
+            private_native_methods: Vec::new(),
+            protected_native_methods: Vec::new(),
+            unguarded_native_methods: Vec::new(),
+            native_receivers: NameMap::default(),
         }
     }
 }
 
 /// How the classes are kept.
-impl ClassTables {
+impl ClassRegistry {
     #[inline]
     fn slot(&self, class: ObjRef) -> Slot {
         self.slots[&class]
@@ -416,7 +446,7 @@ fn remove_last<T: Copy + PartialEq>(list: &mut Vec<T>, item: T) {
 }
 
 /// Classes, and how they stand to each other.
-impl ClassTables {
+impl ClassRegistry {
     pub fn new() -> Self {
         Self::default()
     }
@@ -427,7 +457,7 @@ impl ClassTables {
     /// [`Self::metaclass`] answers afterwards follows
     /// `class.class.metaclass.subclass`. Only `Object` has no superclass, and
     /// its metaclass is entered after it.
-    pub fn add(
+    fn add(
         &mut self,
         class: ObjRef,
         superclass: Option<ObjRef>,
@@ -448,7 +478,7 @@ impl ClassTables {
     /// `Object`, but [`Self::subclasses`] of `object` doesn't list it. A
     /// message to it finds what an instance of `made_by` finds, and nothing
     /// else: it has no `new` of its own.
-    pub fn add_plain(&mut self, class: ObjRef, made_by: ObjRef, object: ObjRef) {
+    fn add_plain(&mut self, class: ObjRef, made_by: ObjRef, object: ObjRef) {
         let slot = self.enter(class);
         let record = self.record_mut(slot);
         record.superclasses.push(object);
@@ -461,14 +491,14 @@ impl ClassTables {
         self.ancestry_changed();
     }
 
-    /// Whether [`Self::add_plain`] entered `class` and [`Self::place`] hasn't
+    /// Whether [`Self::define_plain_class`] entered `class` and [`Self::place`] hasn't
     /// been called for it.
     pub fn is_plain(&self, class: ObjRef) -> bool {
         self.get(class).made_by.is_some()
     }
 
     /// Makes the plain class `class` a subclass of `superclass`: from now on it
-    /// is as [`Self::add`] would have entered it with this superclass and
+    /// is as [`Self::define_unregistered_class`] would have entered it with this superclass and
     /// metaclass, as a class that is no mixin class. Methods that it has of
     /// its own stay.
     pub fn place(&mut self, class: ObjRef, superclass: ObjRef, metaclass: ObjRef) {
@@ -493,7 +523,8 @@ impl ClassTables {
 
     /// Takes `class` out of the lists that [`Self::subclasses`] answers. It
     /// stays a class, and follows its superclasses.
-    pub fn unlist(&mut self, class: ObjRef) {
+    #[cfg(test)]
+    fn unlist(&mut self, class: ObjRef) {
         for superclass in self.get(class).superclasses.clone() {
             remove_last(&mut self.get_mut(superclass).subclasses, class);
         }
@@ -521,7 +552,7 @@ impl ClassTables {
 
     /// Forgets the classes `dead`, which nothing uses any more, and takes them
     /// out of the subclasses of the classes that stay.
-    pub fn remove(&mut self, dead: &[ObjRef]) {
+    fn remove(&mut self, dead: &[ObjRef]) {
         let mut slots: HashSet<Slot> = HashSet::with_capacity(dead.len());
         let mut leaders: HashSet<Slot> = HashSet::new();
         for class in dead {
@@ -722,7 +753,7 @@ impl ClassTables {
 
 /// The methods that a class has of its own. A name counts in upper case, need
 /// not be UTF-8, and may be written in any case.
-impl ClassTables {
+impl ClassRegistry {
     /// `define` and `defineMethods`: puts `entries` into the table of the
     /// instance methods of `class`. A name keeps the last entry given for it.
     /// This is one change (`class.methods.whole`).
@@ -954,7 +985,7 @@ impl ClassTables {
 /// (`class.methods.late`).
 ///
 /// A search answers the class whose table held the method, and the method.
-impl ClassTables {
+impl ClassRegistry {
     fn order_of(&self, view: BehaviourHandle) -> &Order {
         match View::of(view) {
             View::Instances(slot) => self.instance_order(slot),
@@ -1136,7 +1167,7 @@ impl ClassTables {
 
 /// Objects and classes that get an `UNINIT` when they go
 /// (`class.object.uninit`, `env.invocation.uninit`).
-impl ClassTables {
+impl ClassRegistry {
     /// Whether the instances of `class` find a method `UNINIT`. Asked for
     /// every new object.
     pub fn answers_uninit(&self, class: ObjRef) -> bool {
@@ -1210,9 +1241,9 @@ impl ClassTables {
 
     /// Every class for which [`Self::owes_uninit`] holds, in the order in which
     /// they came to have the method, and records them all as done. The program
-    /// is ending, so this need not be quick. [`crate::ClassRegistry`] has the
-    /// order in which they get the message.
-    pub fn take_owed_by_turn(&mut self) -> Vec<ObjRef> {
+    /// is ending, so this need not be quick. [`Self::take_owed_uninits`] adds
+    /// the class-name ordering used for the message.
+    fn take_owed_by_turn(&mut self) -> Vec<ObjRef> {
         let mut owed: Vec<(Option<u64>, ObjRef)> = self
             .all()
             .filter(|record| self.owes_uninit(record.class))
@@ -1229,7 +1260,7 @@ impl ClassTables {
 /// Methods that a program's class no longer holds. The rest of the interpreter
 /// keeps an object for such a method, and lets it go once no table names the
 /// method. It asks at a collection.
-impl ClassTables {
+impl ClassRegistry {
     /// Whether [`Self::define`] or [`Self::delete`] took a method out of the
     /// table of a class that isn't of the library since the last
     /// [`Self::take_unnamed_methods`].

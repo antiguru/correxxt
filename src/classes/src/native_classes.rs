@@ -5,7 +5,7 @@ mod reading;
 #[cfg(test)]
 mod tests;
 
-use crate::registry::ClassRegistry;
+use crate::tables::ClassRegistry;
 use crate::tables::{ClassKind, OwnEntry};
 use correxxt_core::{MethodId, ObjRef};
 
