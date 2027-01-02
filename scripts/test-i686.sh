@@ -10,7 +10,7 @@ filter='all()'
 case "${1:-}" in
     pull-request)
         packages=(correxxt-api correxxt-capi correxxt-capi-rxapi correxxt-rxapi)
-        binaries=(native_entries classic_api attached_threads api_group_tests compiled
+        binaries=(classic_api attached_threads api_group_tests compiled
                   numeric_cases metaclasses buffer_growth_error_exit deadline instance_identity
                   kept_local_reference rexxc)
         errors_package=correxxt-parse

@@ -17,7 +17,7 @@ use correxxt_rxapi::message::{Item, Reply, Request};
 pub use correxxt_rxapi::message::{Registry, Timestamp};
 
 /// `RXSUBCOM_NOTREG`, also `RXFUNC_NOTREG`.
-pub const NOT_REGISTERED: u64 = correxxt_rxapi::message::code::NOT_REGISTERED;
+pub(crate) const NOT_REGISTERED: u64 = correxxt_rxapi::message::code::NOT_REGISTERED;
 /// `RXAPI_MEMFAIL`.
 pub const MEMORY_FAILURE: u64 = 1002;
 /// `RXSUBCOM_BADENTRY`: a null entry point, library or procedure name.
@@ -243,7 +243,7 @@ pub fn register_entry(
 }
 
 /// The entry point this process registered as `name`.
-pub fn registered_entry(registry: Registry, name: &[u8]) -> Option<ClassicEntry> {
+pub(crate) fn registered_entry(registry: Registry, name: &[u8]) -> Option<ClassicEntry> {
     let entries = entry_points();
     find(&entries, registry, name).map(|at| entries[at].entry)
 }
@@ -295,7 +295,7 @@ pub fn deregister(registry: Registry, name: &[u8], library: Option<&[u8]>) -> u6
 /// loader's own path and `cwd` after it. `Ok(None)` for a registration naming no library; `RXSUBCOM_NOTREG` where
 /// nothing is registered or the library or procedure is not found. `start` lets the lookup start
 /// a service; without it, no running service means nothing is registered.
-pub fn resolve(
+pub(crate) fn resolve(
     registry: Registry,
     name: &[u8],
     search: &[std::path::PathBuf],
@@ -314,7 +314,7 @@ pub fn resolve(
 }
 
 /// Where a registration [`registration`] found points.
-pub enum Registration {
+pub(crate) enum Registration {
     /// An entry point of this process's.
     Entry(ClassicEntry),
     /// A procedure of a library, which is not loaded yet.
@@ -329,7 +329,11 @@ pub enum Registration {
 /// The registration `name` has in `registry`, as [`resolve`] looks it up, before any library is
 /// loaded: this process's entry point, else the service's registration. `RXSUBCOM_NOTREG` where
 /// nothing is registered. `start` lets the lookup start a service.
-pub fn registration(registry: Registry, name: &[u8], start: bool) -> Result<Registration, u64> {
+pub(crate) fn registration(
+    registry: Registry,
+    name: &[u8],
+    start: bool,
+) -> Result<Registration, u64> {
     if let Some(entry) = registered_entry(registry, name) {
         return Ok(Registration::Entry(entry));
     }

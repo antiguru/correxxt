@@ -100,10 +100,18 @@ fn the_library_program_and_the_registry_name_the_same_entry_points() {
             }
         }
     }
-    let held: BTreeSet<String> = LIBRARY_REXX_METHODS
-        .iter()
-        .map(|entry| entry.name.to_ascii_lowercase())
-        .collect();
+    assert!(
+        !LIBRARY_REXX_METHODS.is_empty(),
+        "the registry names no entry points"
+    );
+    let mut held = BTreeSet::new();
+    for entry in LIBRARY_REXX_METHODS {
+        assert!(
+            held.insert(entry.name.to_ascii_lowercase()),
+            "the registry names an entry point twice (caselessly): {}",
+            entry.name
+        );
+    }
     assert_eq!(
         declared, held,
         "the entry points the library program declares and the entry points \

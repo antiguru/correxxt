@@ -1448,16 +1448,6 @@ pub(crate) mod extensions;
 /// search route.
 pub(crate) mod packages;
 
-/// Every internal-package routine name, for the test that re-derives them from
-/// the reference build.
-#[doc(hidden)]
-pub fn internal_routine_names() -> Vec<&'static str> {
-    internal_routines::INTERNAL_ROUTINES
-        .iter()
-        .map(|row| row.name)
-        .collect()
-}
-
 /// Every internal-package routine as `(name, package, runs)`, for the test that
 /// re-derives the two packages from the reference build separately. `runs` is
 /// whether this crate has a body for the row.
@@ -5477,34 +5467,6 @@ pub fn render_ir(text: Vec<u8>, setting: &[u8]) -> Result<String, String> {
         }
     }
     Ok(out)
-}
-
-// ---- the registry projection ----
-
-/// One row of the `LIBRARY REXX` entry-point registry, for a caller
-/// that walks it.
-#[doc(hidden)]
-pub struct NativeEntryPoint {
-    /// The name the `REXX` package exports the entry point under, spelled as
-    /// the table spells it. The lookup that matches it is caseless.
-    pub entry: &'static str,
-    /// The family it belongs to, lower case: the interpreter subsystem that
-    /// defines it.
-    pub family: &'static str,
-    /// The label of the owner that owes this entry point a body, as its
-    /// refusal prints it, or `None` for one this crate runs, which every
-    /// entry point of the registry is.
-    pub owner: Option<&'static str>,
-    /// Whether this crate runs the entry point rather than refusing a send to
-    /// it, which it does for every entry point of the registry.
-    pub implemented: bool,
-}
-
-/// Every entry point a `::METHOD ... EXTERNAL 'LIBRARY REXX name'` can bind
-/// to. See [`NativeEntryPoint`].
-#[doc(hidden)]
-pub fn native_entry_points() -> Vec<NativeEntryPoint> {
-    dispatch::native::entry_points().collect()
 }
 
 /// Every body [`render_ir`] compiles, in source order, each with the name it is
