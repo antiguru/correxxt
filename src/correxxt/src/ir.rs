@@ -552,6 +552,8 @@ pub(crate) enum ParseOpening {
     Literal,
     /// `PARSE VAR` of a simple name.
     Var,
+    /// `PARSE VAR s a (p) b` with simple variables in bound slots.
+    Split,
     /// `PARSE VAR` of a stem or a compound, read with its tail resolved.
     Compound,
     /// `PARSE ARG`, over the call's arguments.

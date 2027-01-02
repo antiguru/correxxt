@@ -19,6 +19,11 @@ use correxxt_core::RegFrame;
 use correxxt_parse::Instruction;
 use correxxt_parse::InstructionKind;
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static SPLITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// How many registers one compiled walk keeps, from its base.
 pub(crate) const WALK_REGISTERS: u16 = 5;
 /// How many a walk keeps that can stop at a message-term target: the
@@ -476,6 +481,77 @@ impl Interp {
         Ok(None)
     }
 
+    /// Check the entire shape before the first effect. Either missing
+    /// value can run NOVALUE and coercion can call user code. Read both
+    /// slots without triggering either, or let the walk start from scratch.
+    fn split_var(&mut self, code: &Code<'_>, parse: &Parse) -> Result<bool, Failure> {
+        let mode = self.traced_mode();
+        if mode.results || mode.intermediates {
+            return Ok(false);
+        }
+        let (ParseSource::Var(id), [Some(left), Some(right)]) =
+            (&parse.source, parse.template.as_slice())
+        else {
+            return Ok(false);
+        };
+        let (TriggerPlace::Text(pattern), [Some(a)], [Some(b)]) = (
+            left.place,
+            left.targets.as_slice(),
+            right.targets.as_slice(),
+        ) else {
+            return Ok(false);
+        };
+        let slot = |expr| {
+            code.body
+                .expr(expr)
+                .variable()
+                .and_then(|sym| code.slot_for(sym))
+        };
+        let frame = self.activation().frame;
+        let read = |at| self.variable(frame, at);
+        let (Some(value), Some(needle), Some(a), Some(b)) = (
+            code.slot_for(*id).and_then(read),
+            slot(pattern).and_then(read),
+            slot(*a),
+            slot(*b),
+        ) else {
+            return Ok(false);
+        };
+        let (Some((source, origin)), Some((pattern, _))) = (
+            self.plain_parse_source(value),
+            self.plain_parse_source(needle),
+        ) else {
+            return Ok(false);
+        };
+
+        // A destination may alias either input. Keep the source alive for
+        // the second carve, and use the normal cursor and whole-piece rules.
+        self.roots.activity_mut().push_temp(value);
+        let mut cursor = Cursor::new(source.len());
+        cursor.origin = origin;
+        cursor.find(source.bytes(self), pattern.bytes(self), parse.caseless);
+        self.raise_refused_trace()?;
+        let (_, first) = self.take_piece(&source, &mut cursor, true);
+        self.roots.activity_mut().push_temp(first);
+        self.set_variable(frame, a, first);
+        self.raise_refused_trace()?;
+        // A carve copies its bytes before allocating. Stress the gap
+        // after an alias overwrites the source, before reading it again.
+        #[cfg(test)]
+        if self.stress_collect {
+            self.collect_if_due();
+        }
+        cursor.go(Step::Rest);
+        let (_, last) = self.take_piece(&source, &mut cursor, true);
+        self.roots.activity_mut().push_temp(last);
+        self.set_variable(frame, b, last);
+        self.raise_refused_trace()?;
+        self.serve_posted_halt();
+        #[cfg(test)]
+        SPLITS.set(SPLITS.get() + 1);
+        Ok(true)
+    }
+
     /// [`crate::ir::Op::ParseBegin`]: takes the first parse string of the
     /// clause and walks its entries up to `to`, and answers whether the
     /// compiled walk took the clause. It does not for `PARSE VAR` into words
@@ -511,6 +587,14 @@ impl Interp {
             }
             return Ok(true);
         }
+        let opening = if opening == ParseOpening::Split {
+            if self.split_var(code, parse)? {
+                return Ok(true);
+            }
+            ParseOpening::Var
+        } else {
+            opening
+        };
         let mut walk = match self.walked_source(code, parse, evaluated, opening)? {
             Some(Opened::Value(first)) => self.walk_from(parse, first, 1)?,
             Some(Opened::Line(line)) => Self::line_walk(parse, line),
@@ -747,3 +831,60 @@ impl Interp {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod split_tests {
+    use super::SPLITS;
+
+    fn check(program: &[u8], output: &[u8], splits: usize) {
+        let before = SPLITS.get();
+        let ran = crate::execute(
+            "split.rex",
+            program.to_vec(),
+            true,
+            crate::Invocation::none(),
+        );
+        assert_eq!(ran.exit_code, 0, "{ran:?}");
+        assert_eq!(ran.stdout, output);
+        assert_eq!(SPLITS.get() - before, splits);
+    }
+
+    #[test]
+    fn split_keeps_the_original_source_until_both_writes() {
+        check(
+            b"s=copies('abc',5)||':long right hand side'; p=':'; parse var s s (p) p; say s p",
+            b"abcabcabcabcabc long right hand side\n",
+            1,
+        );
+        check(
+            b"s='long left:right hand side'; p=':'; parse var s s (p) p; say s p",
+            b"long left right hand side\n",
+            1,
+        );
+        check(
+            b"s='abCd'; p='c'; parse caseless var s a (p) a; say a",
+            b"d\n",
+            1,
+        );
+        check(
+            b"s=123; p='!'; parse var s a (p) b; say a length(b)",
+            b"123 0\n",
+            1,
+        );
+    }
+
+    #[test]
+    fn split_falls_back_before_a_missing_read_or_trace() {
+        check(b"s='aPb'; parse var s a (p) b; say a b", b"a b\n", 0);
+        check(
+            b"s='a:b'; p=':'; trace i; parse var s a (p) b; trace off; say a b",
+            b"a b\n",
+            0,
+        );
+        check(
+            b"s='a:b'; p=':'; parse upper var s a (p) b; say a b",
+            b"A B\n",
+            0,
+        );
+    }
+}
