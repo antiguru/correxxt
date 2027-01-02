@@ -295,10 +295,8 @@ and send messages to its result. It loads `correxxt_session.wasm` and creates an
 interpreter for each call to `loadCorrexxt()`. The [playground module](#webassembly)
 runs the command instead.
 
-Building the JavaScript session package requires Rust 1.100 or later.
-Earlier compilers omit the `_initialize` export that the loader calls.
-If you see `wasm._initialize is not a function`, run `rustup update stable`.
-Build the package from the root of a [source checkout](running.md#from-source).
+The session package has the [same Rust version requirement as the interpreter](running.md#from-source).
+Install the WASI target and build the package from the repository root.
 
 ```sh
 rustup target add wasm32-wasip1
