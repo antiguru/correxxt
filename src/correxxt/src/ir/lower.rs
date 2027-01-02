@@ -18,6 +18,7 @@ use crate::trace::ChunkTrace;
 use crate::value::PieceSlot;
 
 pub(crate) const REGISTERS: usize = 8;
+pub(crate) const MAX_ARGS: usize = 4;
 
 pub(crate) struct Recipe {
     /// Every position must be present, even for a non-strict signature.
@@ -74,7 +75,7 @@ pub(crate) enum Step {
         dst: u8,
         site: u32,
         recv: u8,
-        args: [u8; 4],
+        args: [u8; MAX_ARGS],
         argc: u8,
     },
 }
@@ -269,7 +270,7 @@ impl Bindings {
                     (false, rest) => rest,
                     _ => return None,
                 };
-                if !(1..=4).contains(&targets.len()) || binds.len() != targets.len() {
+                if !(1..=MAX_ARGS).contains(&targets.len()) || binds.len() != targets.len() {
                     return None;
                 }
                 for (bind, target) in binds.iter().zip(targets) {
@@ -414,7 +415,7 @@ impl Values {
             } => {
                 chunk.send_name(site)?;
                 let recv = self.read(recv)?;
-                let mut args = [0; 4];
+                let mut args = [0; MAX_ARGS];
                 let start = self.pending.len().checked_sub(usize::from(argc))?;
                 args.get_mut(..usize::from(argc))?
                     .copy_from_slice(&self.pending[start..]);

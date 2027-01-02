@@ -95,16 +95,17 @@ sample:
     assert!(yes > 600 && no > 600, "{yes} true, {no} false");
 }
 
+fn run(interp: &mut crate::Interp, source: &[u8]) {
+    let program = correxxt_parse::parse_program(source.to_vec()).expect("test program parses");
+    interp.run(program).expect("test program runs");
+}
+
 /// SetTrace retires the settled chunk even if the plan remains reachable
 /// through an object in .LOCAL. Subsequent sends must use the new chunk.
 #[test]
 fn a_retired_recipe_cannot_bypass_switchable_tracing() {
     let mut interp = crate::Interp::new();
     interp.bootstrap_library().expect("library");
-    let run = |interp: &mut crate::Interp, source: &[u8]| {
-        let program = correxxt_parse::parse_program(source.to_vec()).expect("test program parses");
-        interp.run(program).expect("test program runs");
-    };
     run(
         &mut interp,
         br#"
@@ -139,4 +140,65 @@ say total
     assert_eq!(BRANCHES.with(Cell::get)[1], before);
     let chunk = &interp.chunks[&(key, crate::trace::ChunkTrace::OFF)];
     assert!(!chunk.settled());
+}
+
+/// A non-strict USE ARG accepts omissions and extras that a recipe cannot.
+/// Warm the same resolved body from different callers, then change shape
+/// again after admission to exercise the live argument guard.
+#[test]
+fn sampling_defers_mixed_calls_and_stops_on_admission() {
+    use super::{SAMPLE, Shape, THRESHOLD, Warmup};
+
+    let mut interp = crate::Interp::new();
+    interp.bootstrap_library().expect("library");
+    run(
+        &mut interp,
+        br#"
+.local['PROBE'] = .Reader~new
+::class Reader
+::method choose
+  use arg a, b
+  if b > 0 then return b
+  return 0
+"#,
+    );
+    let call = |interp: &mut crate::Interp, times: u8, args: &str| {
+        let source = format!("o = .local['PROBE']; do {times}; n = o~choose({args}); end; say n");
+        run(interp, source.as_bytes());
+    };
+    let cold = THRESHOLD - SAMPLE;
+    call(&mut interp, cold, ",1");
+    let plan = interp
+        .plans
+        .values()
+        .find(|p| p.adaptive.warmup.get().entries == cold)
+        .cloned()
+        .expect("counted method");
+    let site = &plan.adaptive;
+    assert_eq!(site.warmup.get().shape, Shape::Unknown);
+    call(&mut interp, 1, "1,1");
+    assert_eq!(site.warmup.get().shape, Shape::Observed(2));
+    call(&mut interp, 1, "1,1,2");
+    assert_eq!(site.warmup.get(), Warmup::default());
+    call(&mut interp, cold + 1, ",1");
+    assert_eq!(site.warmup.get(), Warmup::default());
+
+    call(&mut interp, THRESHOLD, "1,1,2");
+    assert!(site.active.get().is_none());
+    assert_eq!(site.warmup.get().shape, Shape::Required(2));
+    call(&mut interp, cold + 1, "1,1,2");
+    assert_eq!(site.warmup.get().entries, 0);
+
+    BRANCHES.with(|counts| counts.set([(0, 0); 2]));
+    call(&mut interp, THRESHOLD + 10, "1,1");
+    assert!(site.active.get().is_some());
+    let stopped = site.warmup.get();
+    assert_eq!(stopped.entries, u8::MAX);
+    assert_eq!(stopped.shape, Shape::Unknown);
+    let before = BRANCHES.with(Cell::get)[1].0;
+    assert!(before > 0);
+    call(&mut interp, 1, ",2");
+    assert_eq!(BRANCHES.with(Cell::get)[1].0, before);
+    assert_eq!(site.warmup.get(), stopped);
+    assert_eq!(interp.out, b"1\n1\n1\n1\n1\n1\n1\n2\n");
 }

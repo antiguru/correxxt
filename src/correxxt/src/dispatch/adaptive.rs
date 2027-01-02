@@ -12,21 +12,64 @@ mod primitive;
 #[cfg(test)]
 mod stress;
 
-/// Count resolved entries across callers. Preparing a method only builds a
-/// small operation list, so it can pay for itself earlier than native code.
-const THRESHOLD: u32 = 128;
+/// Count resolved entries across callers. Sample only the end of warmup.
+/// A mixed window delays the attempt by another warmup, so permanently
+/// unsuitable calls pay only the counter on most entries.
+const THRESHOLD: u8 = 128;
+const SAMPLE: u8 = 8;
 
-/// Kept with the interpreter's plan, never in the shared code. A rejected
-/// body only needs a sentinel in the cold entry count.
+/// The feedback shares the cold counter's space and holds no object handles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Warmup {
+    entries: u8,
+    shape: Shape,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Shape {
+    #[default]
+    Unknown,
+    Observed(u8),
+    /// Lowering succeeded but the caller supplied a different argument
+    /// count. Remember the required count to avoid lowering again in vain.
+    Required(u8),
+}
+
+const _: () = assert!(size_of::<Warmup>() <= size_of::<u32>());
+
+impl Warmup {
+    fn sample(&mut self, args: &[Option<ObjRef>]) -> bool {
+        if let Ok(n) = u8::try_from(args.len())
+            && args.len() <= lower::MAX_ARGS
+            && args.iter().all(Option::is_some)
+            && match self.shape {
+                Shape::Unknown => true,
+                Shape::Observed(count) | Shape::Required(count) => count == n,
+            }
+        {
+            if self.shape == Shape::Unknown {
+                self.shape = Shape::Observed(n);
+            }
+            return self.entries == THRESHOLD;
+        }
+        self.entries = 0;
+        if matches!(self.shape, Shape::Observed(_)) {
+            self.shape = Shape::Unknown;
+        }
+        false
+    }
+}
+
+/// Kept with the interpreter's plan, never in the shared code.
 #[derive(Default)]
 pub(crate) struct Site {
-    entries: Cell<u32>,
+    warmup: Cell<Warmup>,
     active: OnceCell<Box<Hot>>,
 }
 
 impl std::fmt::Debug for Site {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("Site").field(&self.entries.get()).finish()
+        f.debug_tuple("Site").field(&self.warmup.get()).finish()
     }
 }
 
@@ -39,7 +82,13 @@ pub(super) struct Hot {
 
 impl Site {
     #[inline]
-    pub(super) fn enter(&self, interp: &Interp, key: BodyKey, plan: &Plan) -> Option<&Hot> {
+    pub(super) fn enter(
+        &self,
+        interp: &Interp,
+        key: BodyKey,
+        plan: &Plan,
+        args: &[Option<ObjRef>],
+    ) -> Option<&Hot> {
         if let Some(hot) = self.active.get() {
             let retry = hot.retry.get();
             if retry != 0 {
@@ -48,22 +97,31 @@ impl Site {
             }
             return Some(hot);
         }
-        let count = self.entries.get();
-        if count == u32::MAX {
+        let mut warmup = self.warmup.get();
+        if warmup.entries == u8::MAX {
             return None;
         }
-        self.entries.set(count + 1);
-        if count + 1 < THRESHOLD {
+        warmup.entries += 1;
+        if warmup.entries <= THRESHOLD - SAMPLE || !warmup.sample(args) {
+            self.warmup.set(warmup);
             return None;
         }
-        self.prepare(interp, key, plan)
+        self.prepare(interp, key, plan, args.len())
     }
 
     #[inline(never)]
-    fn prepare(&self, interp: &Interp, key: BodyKey, plan: &Plan) -> Option<&Hot> {
-        // Wait for the interpreter to produce the untraced chunk first.
-        let chunk = plan.last_chunk(key, crate::trace::ChunkTrace::OFF)?;
-        self.entries.set(u32::MAX);
+    fn prepare(&self, interp: &Interp, key: BodyKey, plan: &Plan, arity: usize) -> Option<&Hot> {
+        // With no untraced chunk yet, try again after a fresh warmup.
+        let Some(chunk) = plan.last_chunk(key, crate::trace::ChunkTrace::OFF) else {
+            self.warmup.set(Warmup::default());
+            return None;
+        };
+        // Discard the sample and stop counting for both accepted and
+        // structurally rejected methods.
+        self.warmup.set(Warmup {
+            entries: u8::MAX,
+            shape: Shape::Unknown,
+        });
         let program = interp.programs.get(key.program)?;
         let index = key.directive?;
         let DirectiveKind::Method(method) = &program.directives.get(index)?.kind else {
@@ -73,6 +131,13 @@ impl Site {
             return None;
         }
         let recipe = lower::lower(method.body.as_deref()?, &program.symbols, chunk)?;
+        if recipe.arity != arity {
+            self.warmup.set(Warmup {
+                entries: 0,
+                shape: Shape::Required(u8::try_from(recipe.arity).ok()?),
+            });
+            return None;
+        }
         Some(self.active.get_or_init(|| {
             Box::new(Hot {
                 key,
@@ -242,7 +307,7 @@ impl Interp {
                     args,
                     argc,
                 } => {
-                    let mut passed = [None; 4];
+                    let mut passed = [None; lower::MAX_ARGS];
                     let passed = &mut passed[..usize::from(argc)];
                     for (arg, from) in passed.iter_mut().zip(args) {
                         *arg = Some(regs[usize::from(from)]);
