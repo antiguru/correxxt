@@ -65,7 +65,18 @@ the interaction, compare the default release, each feature separately and both t
 Use the same input and include preparation in the measurement. The expression parser in
 [`exprtree.rex`](../../bench/programs/exprtree.rex) exercises conditional returns.
 
-After 128 entries, the interpreter tries to lower the method's untraced IR to a short list of
+During the first 120 entries the plan only counts. For the next eight it checks that the
+callers supply the same number of arguments, with no omissions and at most four positions.
+It reads the existing argument slice and keeps no object references. An unsuitable sample
+starts another warmup. If lowering discovers a different required argument count, the plan
+remembers that count for the next sample. The feedback fits in the previous four-byte
+counter. An installed recipe or a structurally rejected body stops sampling.
+
+The sample controls when to try lowering. Each execution still checks the arguments and
+guards the chosen path. A later caller with omitted or extra arguments uses ordinary
+method entry, which implements the full rules of `USE ARG`.
+
+After a suitable sample the interpreter tries to lower the untraced IR to a short list of
 operations. It can read arguments and exposed fields, evaluate simple expressions, take a
 conditional return and follow one level of specialized Rexx sends. The plan owns the list
 and retains the chunk containing its send and class lookup sites. Each nested send checks

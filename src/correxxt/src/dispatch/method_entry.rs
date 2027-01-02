@@ -255,7 +255,7 @@ impl Interp {
                     .is_none_or(|access| {
                         matches!(access.access, Access::Default | Access::Public)
                     })))
-            && let Some(hot) = plan.adaptive.enter(self, key, &plan)
+            && let Some(hot) = plan.adaptive.enter(self, key, &plan, args)
             && let Some(value) = self.run_adaptive(hot, receiver, resolution.scope, args)
         {
             return Ok(Started::Ran(Some(value)));

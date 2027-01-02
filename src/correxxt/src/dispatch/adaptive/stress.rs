@@ -95,16 +95,17 @@ sample:
     assert!(yes > 600 && no > 600, "{yes} true, {no} false");
 }
 
+fn run(interp: &mut crate::Interp, source: &[u8]) {
+    let program = correxxt_parse::parse_program(source.to_vec()).expect("test program parses");
+    interp.run(program).expect("test program runs");
+}
+
 /// SetTrace retires the settled chunk even if the plan remains reachable
 /// through an object in .LOCAL. Subsequent sends must use the new chunk.
 #[test]
 fn a_retired_recipe_cannot_bypass_switchable_tracing() {
     let mut interp = crate::Interp::new();
     interp.bootstrap_library().expect("library");
-    let run = |interp: &mut crate::Interp, source: &[u8]| {
-        let program = correxxt_parse::parse_program(source.to_vec()).expect("test program parses");
-        interp.run(program).expect("test program runs");
-    };
     run(
         &mut interp,
         br#"
@@ -139,4 +140,148 @@ say total
     assert_eq!(BRANCHES.with(Cell::get)[1], before);
     let chunk = &interp.chunks[&(key, crate::trace::ChunkTrace::OFF)];
     assert!(!chunk.settled());
+}
+
+/// A non-strict USE ARG accepts omissions and extras that a recipe cannot.
+/// Learn the required arity, then admit from a mixed window whose last caller
+/// is incompatible. The ordinary live guard still refuses that invocation.
+#[test]
+fn sampling_keeps_compatible_calls_and_stops_on_admission() {
+    use super::{SAMPLE, Shape, THRESHOLD, Warmup};
+
+    let mut interp = crate::Interp::new();
+    interp.bootstrap_library().expect("library");
+    run(
+        &mut interp,
+        br#"
+.local['PROBE'] = .Reader~new
+::class Reader
+::method choose
+  use arg a, b
+  if b > 0 then return b
+  return 0
+"#,
+    );
+    let call = |interp: &mut crate::Interp, times: u8, args: &str| {
+        let source = format!("o = .local['PROBE']; do {times}; n = o~choose({args}); end; say n");
+        run(interp, source.as_bytes());
+    };
+    let cold = THRESHOLD - SAMPLE;
+    call(&mut interp, cold, ",1");
+    let plan = interp
+        .plans
+        .values()
+        .find(|p| p.adaptive.warmup.get().entries == cold)
+        .cloned()
+        .expect("counted method");
+    let site = &plan.adaptive;
+    assert_eq!(site.warmup.get().shape, Shape::Unknown);
+    call(&mut interp, SAMPLE, ",1");
+    assert!(site.active.get().is_none());
+    assert_eq!(site.warmup.get(), Warmup::default());
+
+    call(&mut interp, THRESHOLD, "1,1,2");
+    assert!(site.active.get().is_none());
+    assert_eq!(site.warmup.get().shape, Shape::Required(2));
+    call(&mut interp, THRESHOLD, "1,1,2");
+    assert!(site.active.get().is_none());
+    assert_eq!(site.warmup.get().entries, 0);
+    assert_eq!(site.warmup.get().shape, Shape::Required(2));
+
+    call(&mut interp, cold, ",1");
+    call(&mut interp, 1, "1,1");
+    assert!(site.warmup.get().seen_compatible);
+    BRANCHES.with(|counts| counts.set([(0, 0); 2]));
+    call(&mut interp, SAMPLE - 1, "1,1,2");
+    assert!(site.active.get().is_some());
+    assert_eq!(BRANCHES.with(Cell::get)[1].0, 0);
+    let stopped = site.warmup.get();
+    assert_eq!(stopped.entries, u8::MAX);
+    assert_eq!(stopped.shape, Shape::Unknown);
+    call(&mut interp, 10, "1,1");
+    let before = BRANCHES.with(Cell::get)[1].0;
+    assert!(before > 0);
+    call(&mut interp, 1, ",2");
+    assert_eq!(BRANCHES.with(Cell::get)[1].0, before);
+    assert_eq!(site.warmup.get(), stopped);
+    assert_eq!(interp.out, b"1\n1\n1\n1\n1\n1\n1\n1\n2\n");
+}
+
+/// A method called from steadily alternating full and omitted call sites
+/// keeps its gain, including when the final sampled call omits an argument.
+#[test]
+fn recurring_full_calls_among_omissions_admit_the_method() {
+    for period in [2, 3] {
+        for phase in 0..period {
+            let mut interp = crate::Interp::new();
+            interp.bootstrap_library().expect("library");
+            BRANCHES.with(|counts| counts.set([(0, 0); 2]));
+            let source = format!(
+                r#"
+o = .Reader~new
+do i = 1 to 512
+  if i // {period} == {phase} then do
+    if o~choose(1) \== 0 then signal bad
+  end
+  else if o~choose(1,1) \== 1 then signal bad
+end
+say 'ok'
+exit
+bad:
+  say 'wrong'
+::class Reader
+::method choose
+  use arg a, b
+  if b == 1 then return b
+  return 0
+"#
+            );
+            run(&mut interp, source.as_bytes());
+            assert_eq!(interp.out, b"ok\n", "period {period}, phase {phase}");
+            let (yes, no) = BRANCHES.with(Cell::get)[1];
+            assert!(yes > 100, "period {period}, phase {phase}: {yes} true");
+            assert_eq!(no, 0, "an omitted call entered the recipe");
+        }
+    }
+}
+
+/// Losing the last untraced chunk is not a structural refusal: it is allowed
+/// to be rebuilt by the driver and admitted at the next compatible window.
+#[test]
+fn a_missing_chunk_restarts_warmup_and_can_later_admit() {
+    use super::{THRESHOLD, Warmup};
+
+    let mut interp = crate::Interp::new();
+    interp.bootstrap_library().expect("library");
+    run(
+        &mut interp,
+        br#"
+.local['PROBE'] = .Reader~new
+::class Reader
+::method choose
+  use arg a, b
+  if b > 0 then return b
+  return 0
+"#,
+    );
+    let call = |interp: &mut crate::Interp, times: u8| {
+        let source = format!("o = .local['PROBE']; do {times}; n = o~choose(1,1); end; say n");
+        run(interp, source.as_bytes());
+    };
+    call(&mut interp, THRESHOLD - 1);
+    let plan = interp
+        .plans
+        .values()
+        .find(|p| p.adaptive.warmup.get().entries == THRESHOLD - 1)
+        .cloned()
+        .expect("counted method");
+    plan.forget_last_chunk();
+    call(&mut interp, 1);
+    assert!(plan.adaptive.active.get().is_none());
+    assert_eq!(plan.adaptive.warmup.get(), Warmup::default());
+    BRANCHES.with(|counts| counts.set([(0, 0); 2]));
+    call(&mut interp, THRESHOLD + 5);
+    assert!(plan.adaptive.active.get().is_some());
+    assert!(BRANCHES.with(Cell::get)[1].0 > 0);
+    assert_eq!(interp.out, b"1\n1\n1\n");
 }
