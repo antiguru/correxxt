@@ -466,7 +466,9 @@ pub(crate) fn unblocked<R>(wait: impl FnOnce() -> R) -> R {
 
 /// Runs `start` with the halting signals blocked in this thread and the
 /// thread's mask restored after, so a thread `start` spawns, such as the API
-/// connection's reader, never takes them.
+/// connection's reader, never takes them. Apple's hosts have none of it
+/// ([`crate::threads::creator_blocked`]).
+#[cfg(not(target_vendor = "apple"))]
 pub(crate) fn blocked<R>(start: impl FnOnce() -> R) -> R {
     struct Restore(libc::sigset_t);
     impl Drop for Restore {
