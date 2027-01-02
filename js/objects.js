@@ -31,28 +31,59 @@ function listener(send, count) {
 
 // A handle is an index, not authority. Even a direct device request can
 // reach only objects and operations the host exposed to this session.
-export function objectTable(decode, dispatch, events) {
+export function objectTable(decode, dispatch, events, eventFields) {
   const byName = new Map();
   const byId = new Map();
   const byObject = new Map();
   let next = 1;
   const listeners = new Map();
 
-  function bind(count, queued = "0") {
+  const fields = members(eventFields);
+  let active;
+
+  function scalar(value) {
+    if (value === null || value === undefined || ["string", "number", "bigint", "boolean"].includes(typeof value)) {
+      return value;
+    }
+    throw new TypeError("expected a scalar event argument");
+  }
+
+  function snapshot(event) {
+    const values = new Map();
+    for (const name of fields) {
+      const value = scalar(Reflect.get(event, name));
+      if (value == null) values.set(name, null);
+      else if (typeof value === "boolean") values.set(name, value ? "S1" : "S0");
+      else values.set(name, "S" + value);
+    }
+    return values;
+  }
+
+  // Waiting events carry values only. Issue a handle when the handler
+  // enters Wasm. It never enters byId, so unpack cannot pass it to a host.
+  function argumentsFor(args) {
+    if (Array.isArray(args)) return args;
+    active = { id: "E" + next++, values: args };
+    return [active.id];
+  }
+
+  function endEvent() {
+    active = undefined;
+  }
+
+  function bind(count, queued = "0", event = "0") {
     if (count !== null && (typeof count !== "string" || !/^\d+$/.test(count))) {
       throw new TypeError("expected a callback argument count");
     }
+    if (queued !== "0" && queued !== "1") throw new TypeError("expected a queue flag");
     if (queued === "1" && !events) throw new TypeError("queued callbacks require async");
     const id = String(next++);
     listeners.set(id, listener(args => {
-      if (queued !== "1") return dispatch(id, args);
-      return events.submit(id, args.map(value => {
-        if (value instanceof Uint8Array) return new Uint8Array(value);
-        if (value == null || ["string", "number", "bigint", "boolean"].includes(typeof value)) {
-          return value;
-        }
-        throw new TypeError("expected a scalar event argument");
-      }));
+      if (event === "1") args = snapshot(args[0]);
+      else if (queued === "1") {
+        args = args.map(value => value instanceof Uint8Array ? new Uint8Array(value) : scalar(value));
+      }
+      return queued === "1" ? events.submit(id, args) : dispatch(id, args);
     }, count));
     return id;
   }
@@ -91,6 +122,7 @@ export function objectTable(decode, dispatch, events) {
       }
     }
     if (id === undefined) include("object", byName.keys());
+    else if (active && active.id === id) include("get", active.values.keys());
     else {
       const item = entry(id);
       for (const op of ["get", "set", "call"]) include(op, item[op]);
@@ -140,6 +172,12 @@ export function objectTable(decode, dispatch, events) {
   }
 
   function invoke(id, op, name, list) {
+    if (active && active.id === id) {
+      if (op !== "get" || list !== "" || !active.values.has(name)) {
+        throw new TypeError("event field not exposed");
+      }
+      return active.values.get(name);
+    }
     const item = entry(id);
     if (!["get", "set", "call"].includes(op) || !item[op].has(name)) {
       throw new TypeError("member not exposed");
@@ -158,5 +196,5 @@ export function objectTable(decode, dispatch, events) {
     byObject.clear();
     byId.clear();
   }
-  return { expose, describe, reference, invoke, bind, unbind, clear };
+  return { argumentsFor, endEvent, expose, describe, reference, invoke, bind, unbind, clear };
 }

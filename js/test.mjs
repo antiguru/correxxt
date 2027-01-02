@@ -587,6 +587,83 @@ if (suspending && WebAssembly.promising) {
   assert.equal(seen.length, 9);
   assert.throws(() => other("later"), /released/);
 
+  const errors = [];
+  const fields = ["type", "key"];
+  const keys = await loadCorrexxt({
+    module, async: true, eventFields: fields, onEventError: e => errors.push(e),
+  });
+  fields.push("target");
+  let pressed, direct;
+  keys.expose("keys", {
+    bind(a, b) { pressed = a; direct = b; },
+  }, { call: ["bind"] });
+  const received = [];
+  keys.register("receive", (type, key) => { received.push([type, key]); });
+  keys.register("pauseKey", () => {
+    entered.resolve();
+    return gate.promise;
+  });
+  const keyboard = await keys.runRexx(`
+    h = .handler~new
+    queued = .js~eventCallback(h, "down", .true)
+    .js~keys~bind(queued, .js~eventCallback(h, "down"))
+    return queued
+    ::requires "JS.CLS"
+    ::class handler
+    ::method down
+      use strict arg event
+      if event~key == "B" then do
+        if priorEvent(.local~saved) <> 40 then raise syntax 93.900 array("old event was readable")
+      end
+      .local~saved = event
+      if event~key == "A" then call pauseKey
+      call receive event~type, event~key
+      if event~key == "B" then return event~get("target")
+      return event~get("key")
+    ::routine priorEvent
+      use strict arg old
+      signal on syntax
+      return old~get("key")
+    syntax:
+      return rc
+  `);
+  const stale = () => assert.rejects(keys.runRexx("return .local~saved~key"),
+    error => error instanceof RexxError && error.major === 40);
+  const keyDown = key => ({
+    type: "keydown", key, get target() { throw new Error("unexpected getter"); },
+  });
+  assert.equal(await direct(keyDown("D")), "D");
+  assert.equal(await direct(keyDown(null)), null);
+  await stale();
+  assert.throws(() => direct(keyDown({})), /scalar/);
+  gate = Promise.withResolvers();
+  entered = Promise.withResolvers();
+  const firstKey = keyDown("A");
+  pressed(firstKey);
+  await entered.promise;
+  const secondKey = keyDown("B");
+  pressed(secondKey);
+  firstKey.key = secondKey.key = "changed";
+  gate.resolve();
+  await end();
+  assert.deepEqual(received, [["keydown", "D"], ["keydown", null], ["keydown", "A"], ["keydown", "B"]]);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].major, 40);
+  await stale(); // Failure revoked the same wrapper that succeeded before the denied get.
+  gate = Promise.withResolvers();
+  entered = Promise.withResolvers();
+  pressed(keyDown("A"));
+  await entered.promise;
+  assert.ok(keys.cancelPending());
+  await end();
+  assert.equal(errors.length, 2);
+  await stale();
+  gate.resolve();
+  await keyboard.send("release");
+  assert.throws(() => pressed(keyDown("C")), /released/);
+  await stale();
+  await keys.destroy();
+
   let asyncNotify;
   session.expose("asyncButton", { on(fn) { asyncNotify = fn; } }, { call: ["on"] });
   const asyncListener = await session.runRexx(`
