@@ -1219,7 +1219,7 @@ fn started_methods_cache_both_local_and_worker_only_paths() {
         .to_vec(),
     )
     .expect("the methods parse");
-    for (index, local) in [true, false, false, false, false].into_iter().enumerate() {
+    for (index, local) in [true, true, false, false, false].into_iter().enumerate() {
         let body = crate::activation::body_of(&program, Some(index)).expect("method body");
         let plan = Plan::build(
             body,

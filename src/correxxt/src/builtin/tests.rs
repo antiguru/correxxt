@@ -54,6 +54,51 @@ fn resolve_partitions_the_catalogue_into_rows_and_gaps() {
     );
 }
 
+#[test]
+fn only_audited_plain_calls_have_a_local_answer() {
+    let mut interp = Interp::new();
+    let mut unary = Vec::new();
+    assert_eq!(affinity(BuiltinTarget::Gap), Affinity::Worker);
+    for row in IMPLEMENTED {
+        let name = row.name;
+        let target = resolve(name).expect("a builtin row");
+        let kind = affinity(target);
+        assert_eq!(kind != Affinity::Worker, QUIET.contains(&name));
+        let Affinity::Unary(op) = kind else { continue };
+        unary.push(name);
+        for bytes in [
+            b"".as_slice(),
+            b"abC",
+            b"4",
+            b"\xffa\tb\0",
+            b"1234567",
+            b"a longer string",
+        ] {
+            let arg = interp.text(bytes);
+            let expected = run(&mut interp, name, target, &[Some(arg)]).expect("valid call");
+            if bytes.len() <= correxxt_core::INLINE_TEXT || matches!(name, b"LENGTH" | b"WORDS") {
+                assert_eq!(op.answer(bytes), Some(expected), "{name:?} {bytes:?}");
+            } else {
+                assert_eq!(op.answer(bytes), None);
+            }
+        }
+    }
+    unary.sort_unstable();
+    assert_eq!(
+        unary,
+        [
+            b"LENGTH".as_slice(),
+            b"LOWER",
+            b"REVERSE",
+            b"TRANSLATE",
+            b"UPPER",
+            b"WORDS"
+        ]
+    );
+    assert_eq!(Unary::Words.answer(&[b'x'; 256]), ObjRef::small_int(1));
+    assert_eq!(Unary::Words.answer(&[b'x'; 257]), None);
+}
+
 /// Every implemented row names a real catalogued builtin.
 #[test]
 fn every_implemented_row_names_a_catalogued_builtin() {
