@@ -128,52 +128,5 @@
 <a href=#128 id=128 data-nosnippet>128</a>
 <a href=#129 id=129 data-nosnippet>129</a><span class="kw">pub mod </span>builtins {
 <a href=#130 id=130 data-nosnippet>130</a>    <span class="macro">include!</span>(<span class="macro">concat!</span>(<span class="macro">env!</span>(<span class="string">"OUT_DIR"</span>), <span class="string">"/builtins.rs"</span>));
-<a href=#131 id=131 data-nosnippet>131</a>
-<a href=#132 id=132 data-nosnippet>132</a>    <span class="doccomment">/// The builtins excluded, whole or in part, each with its owner and the
-<a href=#133 id=133 data-nosnippet>133</a>    /// reason: the whole exclusions followed by the partial rows.
-<a href=#134 id=134 data-nosnippet>134</a>    </span><span class="kw">pub const </span>EXCLUDED: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str)] = <span class="kw-2">&amp;</span>[];
-<a href=#135 id=135 data-nosnippet>135</a>
-<a href=#136 id=136 data-nosnippet>136</a>    <span class="doccomment">/// The owner of `name`'s excluded form and its reason, or `None` for
-<a href=#137 id=137 data-nosnippet>137</a>    /// a name [`EXCLUDED`] does not list.
-<a href=#138 id=138 data-nosnippet>138</a>    </span><span class="kw">pub fn </span>owner_of(name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
-<a href=#139 id=139 data-nosnippet>139</a>        EXCLUDED
-<a href=#140 id=140 data-nosnippet>140</a>            .iter()
-<a href=#141 id=141 data-nosnippet>141</a>            .find(|(excluded, <span class="kw">_</span>, <span class="kw">_</span>)| <span class="kw-2">*</span>excluded == name)
-<a href=#142 id=142 data-nosnippet>142</a>            .map(|(<span class="kw">_</span>, owner, reason)| (<span class="kw-2">*</span>owner, <span class="kw-2">*</span>reason))
-<a href=#143 id=143 data-nosnippet>143</a>    }
-<a href=#144 id=144 data-nosnippet>144</a>
-<a href=#145 id=145 data-nosnippet>145</a>    <span class="doccomment">/// Every excluded name, in [`EXCLUDED`] order.
-<a href=#146 id=146 data-nosnippet>146</a>    </span><span class="kw">pub fn </span>excluded_names() -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
-<a href=#147 id=147 data-nosnippet>147</a>        EXCLUDED.iter().map(|(name, <span class="kw">_</span>, <span class="kw">_</span>)| <span class="kw-2">*</span>name).collect()
-<a href=#148 id=148 data-nosnippet>148</a>    }
-<a href=#149 id=149 data-nosnippet>149</a>
-<a href=#150 id=150 data-nosnippet>150</a>    <span class="doccomment">/// The subset of [`EXCLUDED`] that is excluded only in part, and so is
-<a href=#151 id=151 data-nosnippet>151</a>    /// still in scope in its other form. Named rather than written as a
-<a href=#152 id=152 data-nosnippet>152</a>    /// literal `3` at the two places that subtract it, because "in
-<a href=#153 id=153 data-nosnippet>153</a>    /// `EXCLUDED`" and "excluded outright" are different sets and the
-<a href=#154 id=154 data-nosnippet>154</a>    /// difference is exactly these names.
-<a href=#155 id=155 data-nosnippet>155</a>    </span><span class="kw">pub const </span>PARTIALLY_EXCLUDED: <span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>str] = <span class="kw-2">&amp;</span>[];
-<a href=#156 id=156 data-nosnippet>156</a>
-<a href=#157 id=157 data-nosnippet>157</a>    <span class="doccomment">/// The builtins excluded outright: [`EXCLUDED`] less
-<a href=#158 id=158 data-nosnippet>158</a>    /// [`PARTIALLY_EXCLUDED`], in `EXCLUDED` order.
-<a href=#159 id=159 data-nosnippet>159</a>    </span><span class="kw">pub fn </span>wholly_excluded() -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
-<a href=#160 id=160 data-nosnippet>160</a>        EXCLUDED
-<a href=#161 id=161 data-nosnippet>161</a>            .iter()
-<a href=#162 id=162 data-nosnippet>162</a>            .map(|(name, <span class="kw">_</span>, <span class="kw">_</span>)| <span class="kw-2">*</span>name)
-<a href=#163 id=163 data-nosnippet>163</a>            .filter(|name| !PARTIALLY_EXCLUDED.contains(name))
-<a href=#164 id=164 data-nosnippet>164</a>            .collect()
-<a href=#165 id=165 data-nosnippet>165</a>    }
-<a href=#166 id=166 data-nosnippet>166</a>
-<a href=#167 id=167 data-nosnippet>167</a>    <span class="doccomment">/// The builtins this crate must be able to run: every name in [`NAMES`] that
-<a href=#168 id=168 data-nosnippet>168</a>    /// is not excluded outright, in `NAMES` order. A partially excluded name is in here, because its
-<a href=#169 id=169 data-nosnippet>169</a>    /// in-scope form still has to work.
-<a href=#170 id=170 data-nosnippet>170</a>    </span><span class="kw">pub fn </span>in_scope() -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
-<a href=#171 id=171 data-nosnippet>171</a>        <span class="kw">let </span>whole = wholly_excluded();
-<a href=#172 id=172 data-nosnippet>172</a>        NAMES
-<a href=#173 id=173 data-nosnippet>173</a>            .iter()
-<a href=#174 id=174 data-nosnippet>174</a>            .copied()
-<a href=#175 id=175 data-nosnippet>175</a>            .filter(|name| !whole.contains(name))
-<a href=#176 id=176 data-nosnippet>176</a>            .collect()
-<a href=#177 id=177 data-nosnippet>177</a>    }
-<a href=#178 id=178 data-nosnippet>178</a>}
+<a href=#131 id=131 data-nosnippet>131</a>}
 </code></pre></div></section></main></body></html>

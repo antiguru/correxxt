@@ -733,7 +733,7 @@
 <a href=#733 id=733 data-nosnippet>733</a>    }
 <a href=#734 id=734 data-nosnippet>734</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(mode) = switch_mode {
 <a href=#735 id=735 data-nosnippet>735</a>        builder.env(<span class="string">"REXX_SWITCH_MODE"</span>, mode);
-<a href=#736 id=736 data-nosnippet>736</a>        builder.env(<span class="kw">crate</span>::SIM_CHILD_ENV, <span class="string">"1"</span>);
+<a href=#736 id=736 data-nosnippet>736</a>        builder.env(<span class="kw">crate</span>::sim::SIM_CHILD_ENV, <span class="string">"1"</span>);
 <a href=#737 id=737 data-nosnippet>737</a>        <span class="comment">// A group of its own, which a refused wait kills whole.
 <a href=#738 id=738 data-nosnippet>738</a>        </span><span class="attr">#[cfg(unix)]
 <a href=#739 id=739 data-nosnippet>739</a>        </span>std::os::unix::process::CommandExt::process_group(<span class="kw-2">&amp;mut </span>builder, <span class="number">0</span>);
