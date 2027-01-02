@@ -173,7 +173,9 @@ all arguments. Queued listeners accept only scalars and copy byte arrays on subm
 
 A successful submission returns `undefined` immediately. A host method can safely
 await that return value since it does not depend on the handler running. Delivery
-starts in a microtask when the session is idle. All queued listeners in one session
+starts in a later event-loop task when the session is idle, allowing the awaiting
+host to make its next direct call or destroy the session on completion. A handler
+that is already running still rejects concurrent direct calls. All queued listeners in one session
 share a FIFO queue with room for 64 waiting events. An additional submission throws
 `RangeError`. Direct calls and ordinary callbacks keep their existing entry rules.
 

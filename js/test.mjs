@@ -492,10 +492,13 @@ if (suspending && WebAssembly.promising) {
   assert.equal(await promises.send("call", "thenable"), "object thenable");
   assert.equal(await promises.send("call", "foreign"), "object foreign");
   const failures = [];
+  globalThis.FinalizationRegistry = TestFinalizationRegistry;
   const queued = await loadCorrexxt({ module, async: true, onEventError: e => failures.push(e) });
+  globalThis.FinalizationRegistry = originalRegistry;
+  const queueRegistry = registries.at(-1);
   const seen = [];
   let emit, other, gate, entered;
-  const end = () => new Promise(resolve => setImmediate(resolve));
+  const end = () => new Promise(resolve => setTimeout(resolve, 0));
   queued.register("record", value => { seen.push(value); });
   queued.register("hold", () => {
     entered.resolve();
@@ -504,7 +507,8 @@ if (suspending && WebAssembly.promising) {
   queued.expose("source", {
     bind(a, b) { emit = a; other = b; },
     async forward() { await emit("nested"); return "accepted"; },
-  }, { call: ["bind", "forward"] });
+    async forwardOther() { await other("shutdown"); return "accepted"; },
+  }, { call: ["bind", "forward", "forwardOther"] });
   await queued.runRexx(`
     h = .handler~new
     .local~first = .js~queuedCallback(h, "go")
@@ -542,6 +546,9 @@ if (suspending && WebAssembly.promising) {
   gate.resolve();
   await end();
   assert.deepEqual(seen, ["1:hold", "2:bad", "3:A"]);
+  // Only the dispatch class proxy remains; successful handler results
+  // are object handles that must be explicitly released, not left for GC.
+  assert.equal(queueRegistry.tokens.size, 1);
   assert.equal(failures.length, 1);
   assert.ok(failures[0] instanceof RexxError);
 
@@ -556,6 +563,9 @@ if (suspending && WebAssembly.promising) {
 
   // The host method can await submission without waiting for Rexx.
   assert.equal(await queued.runRexx('return .js~source~forward\n::requires "JS.CLS"'), "accepted");
+  // A completed direct call does not give a queued event priority over
+  // its awaiting host continuation.
+  assert.equal(await queued.runRexx("return 42"), "42");
   await end();
   assert.equal(seen.at(-1), "6:nested");
 
@@ -568,7 +578,7 @@ if (suspending && WebAssembly.promising) {
   await end();
   assert.deepEqual(seen.slice(6), ["7:hold", "8:release", "9:kept"]);
   assert.throws(() => emit("later"), /released/);
-  other("shutdown");
+  assert.equal(await queued.runRexx('return .js~source~forwardOther\n::requires "JS.CLS"'), "accepted");
   await queued.destroy();
   assert.equal(seen.length, 9);
   assert.throws(() => other("later"), /released/);
@@ -598,11 +608,20 @@ if (suspending && WebAssembly.promising) {
     ::class handler
     ::method down
       use strict arg event
+      if event~key == "B" then do
+        if priorEvent(.local~saved) <> 40 then raise syntax 93.900 array("old event was readable")
+      end
       .local~saved = event
       if event~key == "A" then call pauseKey
       call receive event~type, event~key
       if event~key == "B" then return event~get("target")
       return event~get("key")
+    ::routine priorEvent
+      use strict arg old
+      signal on syntax
+      return old~get("key")
+    syntax:
+      return rc
   `);
   const stale = () => assert.rejects(keys.runRexx("return .local~saved~key"),
     error => error instanceof RexxError && error.major === 40);
@@ -610,6 +629,7 @@ if (suspending && WebAssembly.promising) {
     type: "keydown", key, get target() { throw new Error("unexpected getter"); },
   });
   assert.equal(await direct(keyDown("D")), "D");
+  assert.equal(await direct(keyDown(null)), null);
   await stale();
   assert.throws(() => direct(keyDown({})), /scalar/);
   gate = Promise.withResolvers();
@@ -622,7 +642,7 @@ if (suspending && WebAssembly.promising) {
   firstKey.key = secondKey.key = "changed";
   gate.resolve();
   await end();
-  assert.deepEqual(received, [["keydown", "D"], ["keydown", "A"], ["keydown", "B"]]);
+  assert.deepEqual(received, [["keydown", "D"], ["keydown", null], ["keydown", "A"], ["keydown", "B"]]);
   assert.equal(errors.length, 1);
   assert.equal(errors[0].major, 40);
   await stale(); // Failure revoked the same wrapper that succeeded before the denied get.
