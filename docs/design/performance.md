@@ -115,6 +115,33 @@ A future version that removes a frame or keeps a value only in a native register
 provide the missing state at each exit, including roots across collection and any pending
 argument or header values. Until it can do that, end the version before the effect.
 
+## Optimizing the shared operations
+
+The effect of a Rexx operation is a starting point for a proof. Treat unknown operations
+as barriers. A call can allocate, fail, run Rexx, expose variables, change dispatch or
+suspend the activity. Even a read can run a `NOVALUE` hook. A trace can observe a value
+whose only explicit consumer has disappeared.
+
+* **Constant folding.** The adaptive lowerer can replace a whole expression of immediate
+  literals, strict byte comparisons and valid logical operations with its result. For
+  example, `'01' == 1` is false. It leaves the branch and clause charges in place and
+  keeps the original stream for tracing and recovery. General arithmetic needs a proof
+  about `DIGITS`, `FORM`, `LOSTDIGITS` and error order. Non-strict comparisons can also
+  depend on `FUZZ`.
+* **Constant propagation and inlining.** A literal definition can replace a use if it
+  dominates the use and every path preserves the value, its spelling and any observable
+  identity. A constant symbol such as `1e5` has the spelling `1E5`. A message returning
+  a constant still needs a target guard and a proof that skipping the call preserves
+  its effects. Observing one target during warmup cannot establish either fact.
+* **Dead stores.** Begin with private temporaries. A later overwrite must cover every
+  path before a read or exit, including condition handlers. Keep any effects of computing
+  the discarded value. For a named variable, rule out observation through `EXPOSE`,
+  references, dynamic lookup, `INTERPRET`, tracing and native variable access. If an
+  exit needs the old value, either keep the store or describe how to recover that value.
+
+The latter two are criteria for future passes. The current fold consumes the shared
+operations while building a recipe and leaves the immutable chunk unchanged.
+
 ## The bench suite
 
 `bench/programs/` holds one program per dimension: `dispatch`, `dispatchclass`, `sendloop`,
