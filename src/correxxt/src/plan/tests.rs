@@ -1199,6 +1199,7 @@ pub(super) fn count_reused_invocation_name() {
 }
 
 /// Two bodies sent in turn retain their own invocation name allocation.
+/// Observe the name to require a real activation on each send.
 /// Count actual warm RC clones rather than timing the calls or checking
 /// their contents, which would also pass if every send allocated afresh.
 #[test]
@@ -1215,9 +1216,11 @@ say total
 ::class k
 ::method one
   use arg a
+  if .context~name \== 'ONE' then exit 1
   return a + 1
 ::method two
   use arg a
+  if .context~name \== 'TWO' then exit 2
   return a + 2
 "#
         .to_vec(),

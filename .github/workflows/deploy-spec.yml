@@ -138,7 +138,7 @@ jobs:
           echo "$GITHUB_SHA" > "$page/built-from.txt"
       - name: Build the API documentation
         # Libraries only, and only of the crates that are published: the binaries' pages and
-        # the `publish = false` tool crates (bench, oracle, extract, spec, upstream) add nothing
+        # the `publish = false` tool crates add nothing
         # a reader of the API needs. Rustdoc writes no top-level index, so
         # `api/<version>/index.html` redirects to the `correxxt` crate, whose sidebar lists
         # the others.

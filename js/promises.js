@@ -24,8 +24,11 @@ export function completions(failed) {
 
   function take() {
     if (!ready.size) return Uint8Array.of(0);
-    const [ticket, result] = ready.entries().next().value;
+    const [ticket, reply] = ready.entries().next().value;
     ready.delete(ticket);
+    let result;
+    try { result = typeof reply === "function" ? reply() : reply; }
+    catch { result = failed; }
     const bytes = new Uint8Array(4 + result.length);
     new DataView(bytes.buffer).setUint32(0, ticket, true);
     bytes.set(result, 4);
@@ -58,4 +61,47 @@ export function completions(failed) {
   }
 
   return { start, wait, discard, cancelPending };
+}
+
+// An event source (even a host routine called by Rexx) must be able to
+// await submission without waiting for the active entry to finish.
+export function eventQueue(busy, dispatch, report) {
+  let waiting = [];
+  let scheduled = false;
+  let closed = false;
+
+  function submit(id, args) {
+    if (closed) throw new Error("closed Rexx session");
+    if (waiting.length >= 64) throw new RangeError("Rexx event queue full");
+    waiting.push({ id, args });
+    resume();
+  }
+
+  function resume() {
+    if (scheduled || !waiting.length || busy()) return;
+    scheduled = true;
+    // Let the completed direct entry settle and its awaiting host resume
+    // before reserving the session for the next queued event.
+    setTimeout(async () => {
+      try {
+        while (waiting.length && !busy()) {
+          const { id, args } = waiting.shift();
+          try {
+            await dispatch(id, args);
+          } catch (error) {
+            report(error);
+          }
+        }
+      } finally {
+        scheduled = false;
+        resume();
+      }
+    });
+  }
+
+  return {
+    submit, resume,
+    discard(id) { waiting = waiting.filter(item => item.id !== id); },
+    close() { closed = true; waiting = []; },
+  };
 }

@@ -44,9 +44,9 @@ fn gate_mode() -> bool {
 /// when set to `every`.
 const SWITCH_ENV: &str = "REXX_CORPUS_SWITCH";
 
-fn switch_mode() -> Option<correxxt::SwitchMode> {
+fn switch_mode() -> Option<correxxt::sim::SwitchMode> {
     match env::var(SWITCH_ENV).as_deref() {
-        Ok("every") => Some(correxxt::SwitchMode::EveryOpportunity),
+        Ok("every") => Some(correxxt::sim::SwitchMode::EveryOpportunity),
         Ok(other) => panic!("{SWITCH_ENV} is `every` or unset, not `{other}`"),
         Err(_) => None,
     }

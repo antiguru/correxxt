@@ -131,3 +131,17 @@ fn lookup_finds_each_message_by_its_code() {
         assert!(errors::lookup(major, sub).is_none(), "{major}.{sub}");
     }
 }
+
+#[test]
+fn substitutes_catalogue_digits_without_rescanning_inserts() {
+    assert_eq!(errors::substitute("&1 and &2", &["a", "b"]), b"a and b");
+    assert_eq!(
+        errors::substitute("… &1 … &2", &["&2", "X"]),
+        "… &2 … X".as_bytes()
+    );
+    assert_eq!(errors::substitute("&1 &9 &", &["a"]), b"a &9 &");
+    assert_eq!(
+        errors::substitute("&12 &0 &é", &["a"]),
+        "a2 &0 &é".as_bytes()
+    );
+}

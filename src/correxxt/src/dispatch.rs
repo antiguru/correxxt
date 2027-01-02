@@ -165,6 +165,9 @@ use buffer::{
     verify_arguments, wordpos_arguments,
 };
 
+#[cfg(feature = "adaptive")]
+pub(crate) mod adaptive;
+
 // The method-argument parsers the primitive methods share.
 mod method_arguments;
 mod method_entry;

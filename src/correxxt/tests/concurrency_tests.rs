@@ -829,7 +829,8 @@ mod derived_runs {
     use std::fs;
     use std::path::Path;
 
-    use correxxt::{Invocation, Outcome, SwitchMode};
+    use correxxt::sim::SwitchMode;
+    use correxxt::{Invocation, Outcome};
 
     use super::group_runner::fresh_copy;
 
@@ -1149,7 +1150,8 @@ mod measured {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use correxxt::{Invocation, Outcome, ParkKind, PinKind, PinReport, SwitchMode, run_program};
+    use correxxt::sim::SwitchMode;
+    use correxxt::{Invocation, Outcome, ParkKind, PinKind, PinReport, run_program};
     use rayon::prelude::*;
 
     use super::derive;

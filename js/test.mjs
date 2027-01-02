@@ -11,15 +11,18 @@ const wasmBytes = await readFile(resolve(path, "correxxt_session.wasm"));
 
 // Run the guide as a separate host. Only relocate its import to the package under test.
 const guide = await readFile(new URL("../docs/embedding.md", import.meta.url), "utf8");
-const example = /^```js\r?\n([\s\S]*?)^```/m.exec(guide)?.[1];
-assert.ok(example?.includes('"./target/npm/index.js"'), "the guide imports the local build");
-const entry = pathToFileURL(resolve(path, "index.js")).href;
-const greeting = execFileSync(process.execPath, ["--input-type=module"], {
-  input: example.replace('"./target/npm/index.js"', () => JSON.stringify(entry)),
-  encoding: "utf8",
-  timeout: 30_000,
-});
-assert.equal(greeting, "Hello, Ada\n");
+const examples = Array.from(guide.matchAll(/^```js\r?\n([\s\S]*?)^```/gm), match => match[1]);
+assert.equal(examples.length, 2, "the guide has synchronous and asynchronous Node examples");
+function checkGreeting(example, name, input = "") {
+  assert.ok(example.includes('"./target/npm/index.js"'), "the guide imports the local build");
+  const entry = pathToFileURL(resolve(path, "index.js")).href;
+  const source = example.replace('"./target/npm/index.js"', () => JSON.stringify(entry));
+  const greeting = execFileSync(process.execPath, ["--input-type=module", "--eval", source], {
+    input, encoding: "utf8", timeout: 30_000,
+  });
+  assert.equal(greeting, `Hello, ${name}\n`);
+}
+checkGreeting(examples[0], "Ada");
 
 // The reactor relies on wasm-ld's stack-first layout. Its first global is
 // the mutable i32 stack pointer, initialized to the reserved stack size.
@@ -438,6 +441,8 @@ try {
   sync.register("rejectMe", async () => { throw new Error("host failure"); });
   assert.throws(() => sync.runRexx("return rejectMe()"), RexxError);
   assert.equal(sync.runRexx("return 17"), "17");
+  assert.throws(() => sync.runRexx(
+    'return .js~queuedCallback(.nil,"go")\n::requires "JS.CLS"'), RexxError);
   sync.destroy();
 } finally {
   WebAssembly.Suspending = suspending;
@@ -449,6 +454,7 @@ if (!suspending || !WebAssembly.promising) {
 }
 if (suspending && WebAssembly.promising) {
   console.log("Running async JSPI package tests");
+  checkGreeting(examples[1], "Grace", "Grace\n");
   globalThis.FinalizationRegistry = TestFinalizationRegistry;
   const session = await loadCorrexxt({
     module, async: true, files: { "/async.rex": "return lookup(41)" },
@@ -489,6 +495,175 @@ if (suspending && WebAssembly.promising) {
   const promises = await session.runRexx("return .js~object('promises')\n::requires '/JS.CLS'");
   assert.equal(await promises.send("call", "thenable"), "object thenable");
   assert.equal(await promises.send("call", "foreign"), "object foreign");
+  const failures = [];
+  globalThis.FinalizationRegistry = TestFinalizationRegistry;
+  const queued = await loadCorrexxt({ module, async: true, onEventError: e => failures.push(e) });
+  globalThis.FinalizationRegistry = originalRegistry;
+  const queueRegistry = registries.at(-1);
+  const seen = [];
+  let emit, other, gate, entered;
+  const end = () => new Promise(resolve => setTimeout(resolve, 0));
+  queued.register("record", value => { seen.push(value); });
+  queued.register("hold", () => {
+    entered.resolve();
+    return gate.promise;
+  });
+  queued.expose("source", {
+    bind(a, b) { emit = a; other = b; },
+    async forward() { await emit("nested"); return "accepted"; },
+    async forwardOther() { await other("shutdown"); return "accepted"; },
+  }, { call: ["bind", "forward", "forwardOther"] });
+  await queued.runRexx(`
+    h = .handler~new
+    .local~first = .js~queuedCallback(h, "go")
+    .js~source~bind(.local~first, .js~queuedCallback(h, "go", 1))
+    ::requires "JS.CLS"
+    ::class handler
+    ::method init
+      expose n
+      n = 0
+    ::method go
+      expose n
+      use strict arg value
+      n += 1
+      call record n":"value
+      if value == "hold" then call hold
+      if value == "bad" then raise syntax 93.900 array("failed")
+      if value == "release" then .local~first~release
+      return self
+  `);
+  const block = async () => {
+    gate = Promise.withResolvers();
+    entered = Promise.withResolvers();
+    assert.equal(emit("hold"), undefined);
+    await entered.promise;
+  };
+  await block();
+  other("bad", {}); // The limit applies before scalar validation.
+  const data = new Uint8Array([65]);
+  emit(data);
+  data[0] = 66;
+  assert.throws(() => emit({}), /scalar/);
+  assert.deepEqual(seen, ["1:hold"]);
+  await assert.rejects(queued.runRexx("nop"), /recursive/);
+  assert.equal(await session.runRexx("return 42"), "42");
+  gate.resolve();
+  await end();
+  assert.deepEqual(seen, ["1:hold", "2:bad", "3:A"]);
+  // Only the dispatch class proxy remains; successful handler results
+  // are object handles that must be explicitly released, not left for GC.
+  assert.equal(queueRegistry.tokens.size, 1);
+  assert.equal(failures.length, 1);
+  assert.ok(failures[0] instanceof RexxError);
+
+  await block();
+  other("after");
+  assert.ok(queued.cancelPending());
+  await end();
+  assert.equal(failures.length, 2);
+  assert.equal(failures[1].major, 40);
+  assert.equal(seen.at(-1), "5:after");
+  gate.resolve();
+
+  // The host method can await submission without waiting for Rexx.
+  assert.equal(await queued.runRexx('return .js~source~forward\n::requires "JS.CLS"'), "accepted");
+  // A completed direct call does not give a queued event priority over
+  // its awaiting host continuation.
+  assert.equal(await queued.runRexx("return 42"), "42");
+  await end();
+  assert.equal(seen.at(-1), "6:nested");
+
+  await block();
+  other("release");
+  for (let i = 0; i < 62; i++) emit("discard");
+  other("kept");
+  assert.throws(() => emit("overflow"), RangeError);
+  gate.resolve();
+  await end();
+  assert.deepEqual(seen.slice(6), ["7:hold", "8:release", "9:kept"]);
+  assert.throws(() => emit("later"), /released/);
+  assert.equal(await queued.runRexx('return .js~source~forwardOther\n::requires "JS.CLS"'), "accepted");
+  await queued.destroy();
+  assert.equal(seen.length, 9);
+  assert.throws(() => other("later"), /released/);
+
+  const errors = [];
+  const fields = ["type", "key"];
+  const keys = await loadCorrexxt({
+    module, async: true, eventFields: fields, onEventError: e => errors.push(e),
+  });
+  fields.push("target");
+  let pressed, direct;
+  keys.expose("keys", {
+    bind(a, b) { pressed = a; direct = b; },
+  }, { call: ["bind"] });
+  const received = [];
+  keys.register("receive", (type, key) => { received.push([type, key]); });
+  keys.register("pauseKey", () => {
+    entered.resolve();
+    return gate.promise;
+  });
+  const keyboard = await keys.runRexx(`
+    h = .handler~new
+    queued = .js~eventCallback(h, "down", .true)
+    .js~keys~bind(queued, .js~eventCallback(h, "down"))
+    return queued
+    ::requires "JS.CLS"
+    ::class handler
+    ::method down
+      use strict arg event
+      if event~key == "B" then do
+        if priorEvent(.local~saved) <> 40 then raise syntax 93.900 array("old event was readable")
+      end
+      .local~saved = event
+      if event~key == "A" then call pauseKey
+      call receive event~type, event~key
+      if event~key == "B" then return event~get("target")
+      return event~get("key")
+    ::routine priorEvent
+      use strict arg old
+      signal on syntax
+      return old~get("key")
+    syntax:
+      return rc
+  `);
+  const stale = () => assert.rejects(keys.runRexx("return .local~saved~key"),
+    error => error instanceof RexxError && error.major === 40);
+  const keyDown = key => ({
+    type: "keydown", key, get target() { throw new Error("unexpected getter"); },
+  });
+  assert.equal(await direct(keyDown("D")), "D");
+  assert.equal(await direct(keyDown(null)), null);
+  await stale();
+  assert.throws(() => direct(keyDown({})), /scalar/);
+  gate = Promise.withResolvers();
+  entered = Promise.withResolvers();
+  const firstKey = keyDown("A");
+  pressed(firstKey);
+  await entered.promise;
+  const secondKey = keyDown("B");
+  pressed(secondKey);
+  firstKey.key = secondKey.key = "changed";
+  gate.resolve();
+  await end();
+  assert.deepEqual(received, [["keydown", "D"], ["keydown", null], ["keydown", "A"], ["keydown", "B"]]);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].major, 40);
+  await stale(); // Failure revoked the same wrapper that succeeded before the denied get.
+  gate = Promise.withResolvers();
+  entered = Promise.withResolvers();
+  pressed(keyDown("A"));
+  await entered.promise;
+  assert.ok(keys.cancelPending());
+  await end();
+  assert.equal(errors.length, 2);
+  await stale();
+  gate.resolve();
+  await keyboard.send("release");
+  assert.throws(() => pressed(keyDown("C")), /released/);
+  await stale();
+  await keys.destroy();
+
   let asyncNotify;
   session.expose("asyncButton", { on(fn) { asyncNotify = fn; } }, { call: ["on"] });
   const asyncListener = await session.runRexx(`
@@ -657,3 +832,220 @@ page.expose("Document", { title }, { read: ["title"] });
 assert.throws(() => rex("return .js~document"), /Ambiguous JS name DOCUMENT/);
 assert.equal(rex('return .js~object("Document")~title~textContent'), "after");
 page.destroy();
+
+// A result grant belongs to its path, even if another path reaches the
+// same object with broader permissions. Direct requests use that grant too.
+for (const async of WebAssembly.promising ? [false, true] : [false]) {
+  const session = await loadCorrexxt({ module, async });
+  const run = source => session.runRexx(source + "\n::requires '/JS.CLS'");
+  const denied = fn => assert.rejects(async () => fn(), e => e instanceof RexxError && e.major === 40);
+  // Revocation during a call prevents new derived authority, not the
+  // already-permitted return of a copyable value.
+  for (const [value, expected] of [["answer", "answer"], [null, null], [undefined, null]]) {
+    const remove = session.expose("selfrevoking", {
+      finish() {
+        const answer = () => { remove(); return value; };
+        return async ? Promise.resolve().then(answer) : answer();
+      },
+    }, { call: ["finish"] });
+    const target = await run("return .js~selfrevoking");
+    assert.equal(await target.send("finish"), expected);
+    await denied(() => target.send("finish"));
+    target.destroy();
+  }
+  const removeCollision = session.expose("collision", { release: () => "host method" },
+    { call: ["release"] });
+  assert.equal(await run('return .js~collision~call("release")'), "host method");
+  await denied(() => run("return .js~collision~release"));
+  removeCollision();
+  assert.throws(() => session.expose("bad", {}, { call: ["a", { name: "a", result: {} }] }), /duplicate/);
+  assert.throws(() => session.expose("bad", {}, { write: [{ name: "a", result: {} }] }), /invalid/);
+  const element = { textContent: "before", secret: "hidden", child: { n: 42 } };
+  const read = { read: ["textContent"] };
+  const edit = { read: ["textContent", { name: "child", result: { read: ["n"] } }],
+    write: ["textContent"] };
+  let announce;
+  async function lookup(message = "") {
+    const ready = new Promise(resolve => { announce = resolve; });
+    const result = run("return .js~doc~lookup" + message);
+    const resolve = await Promise.race([ready, result]);
+    return { result, resolve };
+  }
+  const host = {
+    find(id) { return id === "title" ? element : null; },
+    get current() { return element; },
+    lookup() { return new Promise(resolve => announce(resolve)); },
+  };
+  const revoke = session.expose("doc", host, {
+    call: ["find", { name: "lookup", result: edit }],
+    read: [{ name: "current", result: read }],
+  });
+  const removeEditor = session.expose("editor", { find: host.find }, {
+    call: [{ name: "find", result: edit }],
+  });
+  read.write = ["textContent"]; // Permissions are fixed at exposure.
+  assert.throws(() => session.register("jsRelease", () => {}), /reserved/);
+  assert.throws(() => session.expose("bad", {}, { read: [{ name: "a", result: {
+    call: ["constructor"],
+  } }] }), /invalid/);
+  await denied(() => run("return .js~doc~find('title')"));
+  await denied(() => run(".js~doc~release"));
+  assert.equal(await run("return .js~editor~find('missing')"), null);
+  const id = await run(`
+    a = .js~editor~find("title")
+    do 100
+      b = .js~editor~find("title")
+      if b~handle \\== a~handle then return "leak"
+    end
+    a~textContent = "after"
+    if b~textContent \\== "after" then return "wrong object"
+    return b~handle
+  `);
+  assert.match(id, /^\d+$/);
+  assert.equal(element.textContent, "after");
+  const child = await run("return .js~editor~find('title')~child");
+  assert.equal(await child.send("n"), "42");
+  const view = await run("return .js~doc~current~handle");
+  assert.notEqual(view, id);
+  // A separate, broader grant must not replace the narrower result grant.
+  const revokeNamed = session.expose("named", element, { read: ["secret"] });
+  assert.equal(await run("return .js~doc~current~handle"), view);
+  await denied(() => run("return .js~doc~current~get('secret')"));
+  assert.equal(await run("return .js~named~secret"), "hidden");
+  revokeNamed();
+  await denied(() => run(`return jsInvoke(${view},'set','textContent','S41')`));
+  await denied(() => run(`return jsInvoke(${id},'get','secret','')`));
+  assert.equal(element.textContent, "after");
+  await run(".js~editor~find('title')~release");
+  await denied(() => child.send("n"));
+  child.destroy();
+  const fresh = await run("return .js~editor~find('title')~handle");
+  assert.notEqual(fresh, id);
+  await denied(() => run(`return jsInvoke(${id},'get','textContent','')`));
+  removeEditor();
+  await denied(() => run(`return jsInvoke(${fresh},'get','textContent','')`));
+  assert.equal(await run("return .js~doc~current~textContent"), "after");
+  if (async) {
+    const pending = await lookup("~textContent");
+    pending.resolve(element);
+    assert.equal(await pending.result, "after");
+    const before = await lookup("~handle");
+    before.resolve(element);
+    const priorId = Number(await before.result);
+    const cancelled = await lookup();
+    assert.equal(session.cancelPending(), true);
+    await denied(() => cancelled.result);
+    cancelled.resolve({});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const after = await lookup("~handle");
+    after.resolve({});
+    assert.equal(Number(await after.result), priorId + 1, "a cancelled result allocated no handle");
+    const late = await lookup();
+    revoke();
+    late.resolve(element);
+    await denied(() => late.result);
+  } else revoke();
+  await denied(() => run(`return jsInvoke(${view},'get','textContent','')`));
+  await session.destroy();
+}
+
+// Exercise the result budget without thousands of interpreter entries.
+{
+  const { objectTable } = await import(pathToFileURL(resolve(path, "objects.js")));
+  const table = objectTable();
+  const revoke = table.expose("factory", { make: () => ({}) }, { call: [{ name: "make", result: {} }] });
+  const make = () => table.invoke(table.reference("factory"), "call", "make", "").slice(1);
+  const first = make();
+  for (let i = 1; i < 4096; i++) make();
+  assert.throws(make, /too many retained/);
+  table.release(first);
+  assert.notEqual(make(), first);
+  revoke();
+  table.expose("factory", { make: () => ({}) }, { call: [{ name: "make", result: {} }] });
+  const last = make();
+  table.clear();
+  assert.throws(() => table.describe(last), /released/);
+}
+
+// Bulk copies create a single session handle. Inspect the test registry
+// even on a rejected nested copy, without waiting for garbage collection.
+for (const async of WebAssembly.promising ? [false, true] : [false]) {
+  globalThis.FinalizationRegistry = TestFinalizationRegistry;
+  const session = await loadCorrexxt({ module, async });
+  globalThis.FinalizationRegistry = originalRegistry;
+  const registry = registries.at(-1);
+  const copy = object => object.toJs({ deep: true });
+  const rejected = (value, error) => assert.rejects(async () => session.toRexx(value), error);
+  const row = {
+    name: "Ada", Name: "Grace", omitted: undefined, ["__proto__"]: "data",
+    amount: "9007199254740993.10", bytes: Uint8Array.of(0xff, 0, 1), "": null,
+  };
+  const input = [row, , null, undefined, row, [], {}, 42n, true, 3.5, "☀", ,];
+  const root = await session.toRexx(input);
+  assert.equal(registry.tokens.size, 1);
+  row.name = "local";
+  row.bytes[0] = 2;
+  assert.equal(await session.runRexx(`
+    use arg rows
+    if rows[1]["name"] \\== "Ada" then return "wrong"
+    if rows[1]["Name"] \\== "Grace" then return "wrong case"
+    if rows[1]~hasIndex("omitted") then return "present"
+    if rows~hasIndex(2) | rows~hasIndex(4) then return "filled"
+    if \\rows~hasIndex(3) | rows[3] \\== .nil then return "missing"
+    rows[1]["name"] = "edited"
+    return rows[5]["name"]
+  `, root), "Ada");
+  const result = await copy(root);
+  assert.equal(registry.tokens.size, 1);
+  assert.equal(result.length, input.length);
+  for (const index of [1, 3, 11]) assert.equal(index in result, false);
+  assert.equal(result[2], null);
+  assert.equal(Object.getPrototypeOf(result[0]), null);
+  assert.equal(result[0].__proto__, "data");
+  assert.equal(result[0].Name, "Grace");
+  assert.equal(result[0].name, "edited");
+  assert.equal(result[0].amount, "9007199254740993.10");
+  assert.equal(result[0][""], null);
+  assert.deepEqual(result[0].bytes, Uint8Array.of(255, 0, 1));
+  assert.deepEqual(result.slice(5, 11), [[], Object.create(null), "42", "1", "3.5", "☀"]);
+  result[0].name = "local";
+  assert.equal((await copy(root))[0].name, "edited");
+  assert.equal(row.name, "local");
+  const shallow = await root.toJs();
+  assert.equal(await shallow[0].send("AT", "name"), "edited");
+  for (const ref of [shallow[0], shallow[4], shallow[5], shallow[6]]) ref.destroy();
+  await rejected([root], /plain record/);
+  root.destroy();
+  assert.equal(registry.tokens.size, 0);
+
+  const cycle = [];
+  cycle.push({ cycle });
+  await rejected(cycle, /cyclic/);
+  await rejected([{ bad: Symbol() }], /plain record/);
+  await rejected([new Map()], /plain record/);
+  await rejected({ get n() { throw new Error("ran getter"); } }, /accessor/);
+  await rejected({ ["\uD800"]: "bad" }, /Unicode/);
+  await rejected(new Array(16385), /limit/);
+  await rejected(["x".repeat(4 * 1024 * 1024)], /limit/);
+  let deep = [];
+  for (let i = 0; i < 32; i++) deep = [deep];
+  await rejected(deep, /limit/);
+  assert.equal(registry.tokens.size, 0);
+
+  for (const [source, reason] of [
+    ["a = .array~new; a[1] = a; return a", /cyclic/],
+    ["return .array~of(.array~new, .object~new)", /unsupported/],
+    ["return .array~new(2,2)", /one-dimensional/],
+    ["return .array~new(16385)", /limit/],
+    ["t = .stringtable~new; t['ff'x] = 1; return t", /UTF-8/],
+  ]) {
+    const object = await session.runRexx(source);
+    await assert.rejects(async () => copy(object), reason);
+    object.destroy();
+    assert.equal(registry.tokens.size, 0);
+  }
+  const again = await session.toRexx({ ok: ["recovered"] });
+  assert.deepEqual((await copy(again)).ok, ["recovered"]);
+  again.destroy();
+  await session.destroy();
+}

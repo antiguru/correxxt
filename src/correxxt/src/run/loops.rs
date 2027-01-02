@@ -85,6 +85,10 @@ pub(crate) struct FlatLoop {
     test: PassTest,
     counter: Option<LoopCounter>,
     state: LoopState,
+    /// Parks during a full JIT warmup in this invocation. A loop already
+    /// warm at entry shares its sample with other invocations.
+    #[cfg(feature = "jit")]
+    pub(crate) jit_parks: Option<u16>,
     /// The interactive-debug pause an `ITERATE` owes once its re-test has
     /// run, where that test is the loop's test region: taken by the region's
     /// [`crate::ir::Op::LoopTested`] ([`Interp::loop_tested`]).
@@ -197,6 +201,8 @@ impl FlatLoop {
             test: PassTest::Plain,
             counter: None,
             state: LoopState::Forever,
+            #[cfg(feature = "jit")]
+            jit_parks: None,
             escape_pause: None,
         }
     }
@@ -422,6 +428,28 @@ pub(crate) struct ObjectHeader {
 }
 
 impl FlatLoop {
+    /// Estimate the passes still to run at a backedge from the last
+    /// header's numbers. A body can change the control variable and an
+    /// early exit can shorten the loop. Only use this to price compilation.
+    #[cfg(feature = "jit")]
+    pub(crate) fn estimated_passes_left(&self) -> Option<u64> {
+        match &self.state {
+            LoopState::Count { remaining } => Some(*remaining),
+            LoopState::Controlled {
+                current: ControlValue::Small(value),
+                to_int: Some(bound),
+                by_int: Some(step),
+                for_remaining,
+                ..
+            } if *step != 0 => {
+                let remaining = bound.abs_diff(*value) / step.unsigned_abs();
+                Some(remaining.min(for_remaining.unwrap_or(u64::MAX)))
+            }
+            LoopState::Controlled { for_remaining, .. } => *for_remaining,
+            _ => None,
+        }
+    }
+
     /// The key [`Activity::loop_objects`] holds this loop's objects under
     /// where it is driven by message: its boxed state's address, which stays
     /// put for the loop's life.
@@ -1447,6 +1475,8 @@ impl Interp {
             test: test_field,
             counter,
             state: _,
+            #[cfg(feature = "jit")]
+            jit_parks,
             escape_pause,
         } = &mut *boxed;
         *op_body_field = op_body;
@@ -1464,6 +1494,14 @@ impl Interp {
         *header_clause = HeaderClause::Do;
         *test_field = test;
         *counter = LoopCounter::of(code, body);
+        #[cfg(feature = "jit")]
+        {
+            *jit_parks = chunk
+                .jit
+                .as_ref()
+                .is_some_and(|jit| jit.starts_sample(index))
+                .then_some(0);
+        }
         *escape_pause = None;
         if streamed {
             // The test region counts the header clause as it opens it.

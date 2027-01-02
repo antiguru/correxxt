@@ -800,23 +800,25 @@ compiled: line 2
 
 # an ITERATE from inside a labelled block ends the pass, and LEAVE ends the
 # loop
+# Every fifth pass skips the usual backedge. Leave enough passes after
+# warmup for the loop to enter generated code before LEAVE.
 run
 a = 0
-do i = 1 to 10000
+do i = 1 to 12000
   do label blk
     b = i * 2; c = b - i; d = c + b; e = d // 3; f = e - c; g = f + d
     if i // 5 = 0 then iterate
     a = a + i; h = a // 3; k = h + g; m = k - f
   end blk
   n = i * 3; o = n - i; p = o + n; q = p // 5; r = q - o; s = r + p
-  if i = 9999 then do label last
+  if i = 11999 then do label last
     a = a * 2
     leave
   end last
 end
 say a i
 ----
-80000000 9999
+115200000 11999
 compiled: line 2
 
 # a WHILE that calls a routine is a test region, whose boundaries are two host

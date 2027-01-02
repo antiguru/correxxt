@@ -43,7 +43,7 @@ impl Interp {
     /// stays dormant until a second activity can observe a method's lock.
     /// A return clause can be skipped only if counting it serves no request.
     #[inline]
-    fn leaf_is_quiet(&self, program: ProgramId, leaf: LeafReturn) -> bool {
+    pub(super) fn leaf_is_quiet(&self, program: ProgramId, leaf: LeafReturn) -> bool {
         !self.activities.guards.is_live()
             && self.switch.is_none()
             && !self.trace_switchable
@@ -150,6 +150,21 @@ impl Interp {
                 self.plan_for(key, body, &program.symbols, &program.source)
             }
         };
+        #[cfg(feature = "adaptive")]
+        // Operator dispatch resolves the behaviour without a send-site memo.
+        // A checked security callback or a borrowed library scope loses it.
+        if (matches!(super_scope, SuperScope::Known(_))
+            || (matches!(super_scope, SuperScope::In(_))
+                && self
+                    .access_scope_of(resolution.method)
+                    .is_none_or(|access| {
+                        matches!(access.access, Access::Default | Access::Public)
+                    })))
+            && let Some(hot) = plan.adaptive.enter(self, key, &plan)
+            && let Some(value) = self.run_adaptive(hot, receiver, resolution.scope, args)
+        {
+            return Ok(Started::Ran(Some(value)));
+        }
         let frame = self.roots.push_slots(plan.len());
         let (self_slot, super_slot) = (plan.self_slot, plan.super_slot);
         let reserve_at_once =

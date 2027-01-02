@@ -1,4 +1,5 @@
-import { completions } from "./promises.js";
+import { completions, eventQueue } from "./promises.js";
+import { encodeCollection, decodeCollection } from "./copies.js";
 import { Wasi } from "./wasi.js";
 import { objectTable, promiseOf } from "./objects.js";
 import source from "./classes.js";
@@ -56,7 +57,7 @@ function blockingSleep() {
 /** Instantiate an independent interpreter. The compiled module can be shared. */
 export async function loadCorrexxt({
   async: asynchronous = false, module, files, env, stdin = "", stdout = text => console.log(text),
-  stderr = text => console.error(text),
+  stderr = text => console.error(text), onEventError = error => stderr(String(error)), eventFields,
 } = {}) {
   module ??= await loadModule(new URL("./correxxt_session.wasm", import.meta.url));
   let input = bytes(stdin);
@@ -116,7 +117,12 @@ export async function loadCorrexxt({
         const promise = value instanceof Uint8Array ? null : promiseOf(value);
         if (promise) {
           // Observe rejections immediately, even for a synchronous caller.
-          const pending = promise.then(encodeResult).catch(() => failed);
+          const pending = promise.then(result => {
+            // JS object results carry a deferred permission check. Only
+            // our private bridge can supply a function for the queue.
+            if (callback === objects.invoke) return () => encodeResult(result());
+            return encodeResult(result);
+          }).catch(() => failed);
           if (asynchronous) reply = queue.start(pending);
         } else {
           reply = encodeResult(value);
@@ -173,6 +179,14 @@ export async function loadCorrexxt({
   // rejected argument must leave the next call's arguments unchanged.
   const owner = {};
   let busy = false;
+  let loading = false;
+  const occupied = () => busy || loading;
+  const events = asynchronous ? eventQueue(occupied, async (id, args) => {
+    const result = await dispatch(id, args);
+    if (refs.has(result)) result.destroy();
+  }, onEventError) : null;
+  const objects = objectTable(decode, dispatch, events, eventFields);
+
   function argument(value) {
     if (value === undefined) return [0];
     if (value === null) return [1];
@@ -211,7 +225,7 @@ export async function loadCorrexxt({
 
   function start(data, args) {
     if (!wasm) throw new Error("closed Rexx session");
-    if (busy) throw new Error("recursive entry into a Rexx session");
+    if (occupied()) throw new Error("recursive entry into a Rexx session");
     const values = args.map(argument);
     const payload = bytes(data);
     for (const [kind, handle, text] of values) {
@@ -222,7 +236,7 @@ export async function loadCorrexxt({
     busy = true;
   }
 
-  function answer(kind) {
+  function answer(kind, op) {
     const detail = wasm.correxxt_detail() >>> 0;
     const result = kind === 3 || kind === 4 ? proxy(detail, kind === 4) : undefined;
     for (const number of [1, 2]) {
@@ -232,7 +246,7 @@ export async function loadCorrexxt({
     switch (kind) {
       case 0: return undefined;
       case 1: return null;
-      case 2: return decode(buffer(0));
+      case 2: return op === 10 ? decodeCollection(buffer(0), decode) : decode(buffer(0));
       case 3: case 4: return result;
       case 5: throw new RexxError(display.decode(buffer(0)), display.decode(buffer(3)), detail);
       default: throw new Error("unexpected Rexx result");
@@ -240,15 +254,17 @@ export async function loadCorrexxt({
   }
 
   function finish() {
+    objects.endEvent();
     busy = false;
     reply = null;
     while (deferred.length) wasm.correxxt_invoke(6, deferred.pop());
+    events?.resume();
   }
 
   function invoke(op, id = 0, data = "", args = []) {
     start(data, args);
     try {
-      return answer(wasm.correxxt_invoke(op, id));
+      return answer(wasm.correxxt_invoke(op, id), op);
     } finally {
       finish();
     }
@@ -257,7 +273,7 @@ export async function loadCorrexxt({
   async function invokeAsync(op, id = 0, data = "", args = []) {
     start(data, args);
     try {
-      return answer(await resume(op, id));
+      return answer(await resume(op, id), op);
     } finally {
       finish();
     }
@@ -271,7 +287,8 @@ export async function loadCorrexxt({
   function proxy(id, callable) {
     const ref = { id, owner };
     const send = (name, ...args) => enter(4, check(ref), name, args);
-    function toJs() {
+    function toJs({ deep = false } = {}) {
+      if (deep) return enter(10, check(ref));
       const dimension = send("DIMENSION");
       // ARRAY~new has no dimension until its first assignment.
       if (dimension === "0") return [];
@@ -282,7 +299,8 @@ export async function loadCorrexxt({
       }
       return result;
     }
-    async function toJsAsync() {
+    async function toJsAsync({ deep = false } = {}) {
+      if (deep) return enter(10, check(ref));
       const dimension = await send("DIMENSION");
       if (dimension === "0") return [];
       if (dimension !== "1") throw new TypeError("expected a one-dimensional Array");
@@ -327,36 +345,50 @@ export async function loadCorrexxt({
   }
   function destroy() {
     if (!wasm) return;
-    if (busy) throw new Error("recursive entry into a Rexx session");
+    if (occupied()) throw new Error("recursive entry into a Rexx session");
+    events?.close();
     if (asynchronous) return enter(7).finally(cleanup);
     try { enter(7); } finally { cleanup(); }
   }
   await enter(0);
   let deliver;
-  const objects = objectTable(decode, (id, args) => {
-    if (busy) throw new Error("recursive entry into a Rexx session");
-    if (deliver) return deliver.send("DISPATCH", id, ...args);
+  function dispatch(id, args) {
+    if (occupied()) throw new Error("recursive entry into a Rexx session");
+    if (deliver) return deliver.send("DISPATCH", id, ...objects.argumentsFor(args));
     const load = enter(1, 0, 'return .JS\n::requires "/JS.CLS"');
-    if (asynchronous) return load.then(cls => {
-      deliver = cls;
-      return deliver.send("DISPATCH", id, ...args);
-    });
+    if (asynchronous) {
+      // Keep the session reserved across the gap between the first
+      // callback's class lookup and its message send.
+      loading = true;
+      return load.then(cls => {
+        loading = false;
+        deliver = cls;
+        return deliver.send("DISPATCH", id, ...objects.argumentsFor(args));
+      }, error => {
+        loading = false;
+        events.resume();
+        throw error;
+      });
+    }
     deliver = load;
-    return deliver.send("DISPATCH", id, ...args);
-  });
+    return deliver.send("DISPATCH", id, ...objects.argumentsFor(args));
+  }
   register("jsBind", objects.bind);
   register("jsUnbind", objects.unbind);
   register("jsReference", objects.reference);
   register("jsMembers", objects.describe);
   register("jsInvoke", objects.invoke);
-  const reserved = new Set(["JSBIND", "JSUNBIND", "JSREFERENCE", "JSMEMBERS", "JSINVOKE"]);
+  register("jsRelease", objects.release);
+  const reserved = new Set(["JSBIND", "JSUNBIND", "JSREFERENCE", "JSMEMBERS", "JSINVOKE", "JSRELEASE"]);
   function registerPublic(name, callback) {
     if (typeof name === "string" && reserved.has(name.toUpperCase())) {
       throw new TypeError("reserved JS bridge routine");
     }
     return register(name, callback);
   }
+  const toRexx = value => enter(9, 0, encodeCollection(value, refs));
   return {
+    toRexx: asynchronous ? async value => toRexx(value) : toRexx,
     register: registerPublic, cancelPending: queue.cancelPending,
     expose(name, target, members) {
       if (!wasm) throw new Error("closed Rexx session");

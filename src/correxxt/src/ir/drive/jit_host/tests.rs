@@ -15,6 +15,30 @@ use super::{
 };
 
 #[test]
+fn loop_tables_stop_at_the_last_repeating_header() {
+    use crate::ir::Chunk;
+    use crate::ir::golden_tests::compile_for_test;
+
+    let block = compile_for_test(b"do\n  x = 1\nend\nsay x\n").unwrap();
+    assert!(block.jit.is_none());
+    assert!(Chunk::from_code(block.immutable_code()).jit.is_none());
+
+    // A gap between headers distinguishes the instruction index from the
+    // number of loops. The innermost pass boundary is emitted first.
+    let nested = compile_for_test(b"do 2\n  nop\n  do 3\n    nop\n  end\nend\nsay 1\n").unwrap();
+    let other = Chunk::from_code(nested.immutable_code());
+    let original = nested.jit.as_ref().unwrap();
+    let fresh = other.jit.as_ref().unwrap();
+    assert_eq!(original.state.len(), 3);
+    assert_eq!(fresh.state.len(), 3);
+    nested.retire_loop(2);
+    assert_eq!(original.state[2].get(), super::REFUSED);
+    assert_eq!(original.state[0].get(), 0);
+    assert_eq!(fresh.state[2].get(), 0);
+    assert!(other.without_jit().jit.is_none());
+}
+
+#[test]
 fn compiled_loops_print_what_the_interpreter_prints() {
     datadriven::walk("src/ir/drive/jit_cases", |file| {
         file.run(|case| {
@@ -138,6 +162,101 @@ fn ran(source: &[u8]) -> Box<crate::Interp> {
     ));
     interp.run_activation().expect("test program runs");
     interp
+}
+
+#[cfg(not(jit_eager))]
+#[test]
+fn a_short_counted_tail_waits_for_another_invocation() {
+    for header in ["do n", "do i = 1 for n", "do i = n to 1 by -1"] {
+        let entries = |last: u32| {
+            reset_compiled_runs();
+            ran(format!(
+                "x = 0; n = {}\n\
+                 do 2\n\
+                   {header}\n\
+                     x = x + 1; y = x + 2\n\
+                   end\n\
+                   n = {last}\n\
+                 end\n\
+                 if y \\= {} + {last} + 2 then bad = 1 / 0",
+                super::THRESHOLD,
+                super::THRESHOLD
+            )
+            .as_bytes());
+            compiled_runs()
+        };
+        assert_eq!(entries(super::THRESHOLD + 1), 0, "{header}");
+        assert_eq!(entries(super::THRESHOLD * 2), 1, "{header}");
+    }
+}
+
+/// The same small loop sends a message on every pass. Only the Rexx
+/// wrapper parks its caller, even when guarded methods are enabled.
+#[cfg(not(jit_eager))]
+#[test]
+fn a_small_loop_waits_if_its_wrapper_keeps_parking_it() {
+    let entries = |receiver: &str| {
+        reset_compiled_runs();
+        let limit = super::THRESHOLD * 2 + 2000;
+        let source = format!(
+            "o = {receiver}; s = 0\n\
+             do i = 1 to {limit}\n\
+               s += o~substr(i // 2 + 1, 1)\n\
+             end\n\
+             if s \\= {limit} then bad = 1 / 0\n\
+             ::class wrapper\n\
+             ::method substr\n\
+               expose last\n\
+               last = arg(1)\n\
+               return '11'~substr(last, arg(2))"
+        );
+        let outcome = crate::execute(
+            "jit-wrapper.rex",
+            source.into_bytes(),
+            false,
+            crate::Invocation::none(),
+        );
+        assert_eq!(outcome.exit_code, 0, "{outcome:?}");
+        compiled_runs()
+    };
+    assert_eq!(entries(".wrapper~new"), 0);
+    assert!(entries("'11'") > 0);
+}
+
+/// A guarded call finishes in the helper. A loop that sends on every
+/// iteration can still be profitable if it rarely needs to resume.
+#[cfg(all(feature = "adaptive", not(jit_eager)))]
+#[test]
+fn a_hot_conditional_send_keeps_the_loop_in_generated_code() {
+    reset_compiled_runs();
+    let outcome = crate::execute(
+        "mixed.rex",
+        br#"
+o = .adjust~new
+x = 0
+y = 0
+do i = 1 to 20000
+  a = i + 1; b = a + 2; c = b - 1; d = c + 2
+  e = d - 1; f = e + 2; g = f - 1; h = g - 1
+  x = x + (h // 5)
+  y = y + o~step(i)
+end
+say x y
+::class adjust
+::method step
+  use strict arg n
+  if n > 10000 then return 2
+  return 1
+"#
+        .to_vec(),
+        false,
+        crate::Invocation::none(),
+    );
+    assert_eq!(outcome.exit_code, 0, "{outcome:?}");
+    assert_eq!(outcome.stdout, b"40000 30000\n");
+    assert!(compiled_runs() > 0);
+    let resumes = super::COMPILED_RESUMES.with(std::cell::Cell::get);
+    assert!(resumes < 500, "{resumes} resumptions");
 }
 
 #[test]

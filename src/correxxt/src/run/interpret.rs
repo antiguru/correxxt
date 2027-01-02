@@ -107,7 +107,7 @@ impl Interp {
         // a chunk of its own, so a compiled loop would be compiled again every
         // time, and no fragment is expected to be fast.
         #[cfg(feature = "jit")]
-        chunk.jit.refuse_all();
+        let chunk = chunk.without_jit();
         self.serve_halt_outside_fragment();
         Ok(Text {
             fragment,

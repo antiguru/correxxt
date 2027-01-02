@@ -244,20 +244,11 @@ impl Interp {
         };
         let resolved = match label {
             Some(target) => Resolved::Label(target),
-            // **`resolve` rather than `is_builtin`, and it answers the same
-            // question.** Every row's name is in scope
-            // (`every_implemented_row_names_an_in_scope_builtin`) and a name in
-            // scope with no row comes back `Gap`, so `resolve(name).is_some()`
-            // and `is_builtin(name)` agree on every name. It costs the same
-            // one lookup and keeps which builtin it found.
+            // `resolve` and `is_builtin` agree on every name: every implemented
+            // row belongs to the catalogue, and a catalogued name with no row
+            // comes back `Gap`, not a name for the routine search. `resolve`
+            // keeps the row index without a second lookup.
             None if let Some(target) = builtin::resolve(name) => Resolved::Builtin(target),
-            // A builtin excluded outright is still a builtin, so it
-            // sits here rather than behind the routine lookup -- see
-            // `builtin::is_excluded_builtin`'s own doc for why neither the
-            // routine step nor 43.1 is an acceptable answer for one.
-            None if builtin::is_excluded_builtin(name) => {
-                return Err(Loud::unresolved_call(name).into());
-            }
             None => return Ok(None),
         };
         Ok(Some(resolved))

@@ -4,7 +4,7 @@
 mod support;
 mod watchdog;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,7 +20,6 @@ enum Status {
     Implemented,
     Loud,
     Divergent,
-    Excluded,
 }
 
 impl Status {
@@ -29,7 +28,6 @@ impl Status {
             Status::Implemented => "implemented",
             Status::Loud => "loud",
             Status::Divergent => "divergent",
-            Status::Excluded => "excluded",
         }
     }
 
@@ -38,7 +36,6 @@ impl Status {
             "implemented" => Some(Status::Implemented),
             "loud" => Some(Status::Loud),
             "divergent" => Some(Status::Divergent),
-            "excluded" => Some(Status::Excluded),
             _ => None,
         }
     }
@@ -78,6 +75,41 @@ fn read_tab_rows(path: &Path) -> Vec<(String, String)> {
         rows.push((name.to_string(), rest.to_string()));
     }
     rows
+}
+
+/// The committed table has one row per independent catalogue name, without
+/// missing names, extra names or duplicates.
+fn catalogue_rows(path: &Path) -> Vec<(String, String)> {
+    let rows = read_tab_rows(path);
+    let catalogue: BTreeSet<_> = correxxt_inventory::builtins::NAMES
+        .iter()
+        .copied()
+        .collect();
+    let seen: BTreeSet<_> = rows.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        seen.len(),
+        rows.len(),
+        "{} has duplicate names",
+        path.display()
+    );
+    assert_eq!(
+        seen,
+        catalogue,
+        "{} does not match the catalogue",
+        path.display()
+    );
+    rows
+}
+
+#[test]
+fn every_builtin_has_one_probe_and_one_status() {
+    catalogue_rows(&probes_path());
+    for (name, token) in catalogue_rows(&status_path()) {
+        assert!(
+            Status::parse(&token).is_some(),
+            "{name}: invalid status {token:?}"
+        );
+    }
 }
 
 /// A run directory nothing else has written to: a path that two runs share would let one run's
@@ -152,7 +184,7 @@ fn measure(oracle: &Oracle, run_root: &Path, name: &str, program: &str) -> Measu
     // Checked here rather than left to `descriptor_diffs`'s own
     // `exit_code()` call: that panic has no `name` in it and fires
     // from inside `support/oracle.rs`, naming neither this builtin nor any
-    // other -- this loop's caller (`classify`) sweeps every in-scope name,
+    // other -- this loop's caller (`classify`) sweeps every catalogue name,
     // so a panic without one leaves an operator knowing only that some
     // builtin's probe stopped finishing.
     assert_finished(&cpp, &format!("{name}: the oracle"));
@@ -213,32 +245,11 @@ struct Run {
     oracle_invocations: usize,
     /// Every distinct `(stdout, stderr, exit)` this crate's executor produced.
     rust_outcomes: usize,
-    in_scope: Vec<&'static str>,
 }
 
-/// Classifies every name in `NAMES`, running a probe for each in-scope one.
+/// Classifies every name in `NAMES`, running a probe for each one.
 fn classify() -> Run {
-    let probes: BTreeMap<String, String> = read_tab_rows(&probes_path()).into_iter().collect();
-    let in_scope = correxxt_inventory::builtins::in_scope();
-    let whole = correxxt_inventory::builtins::wholly_excluded();
-
-    // Both directions between the probe file and the in-scope set, before
-    // anything runs: a missing probe would otherwise surface as a confusing
-    // panic inside the loop, and a spurious one would never be noticed.
-    for name in &in_scope {
-        assert!(
-            probes.contains_key(*name),
-            "{name} is in scope but has no probe in {}",
-            probes_path().display()
-        );
-    }
-    for name in probes.keys() {
-        assert!(
-            in_scope.contains(&name.as_str()),
-            "{} has a probe for {name}, which is not an in-scope builtin",
-            probes_path().display()
-        );
-    }
+    let probes: BTreeMap<String, String> = catalogue_rows(&probes_path()).into_iter().collect();
 
     let oracle = support::oracle::locate();
     let run_root = fresh_run_root();
@@ -246,10 +257,6 @@ fn classify() -> Run {
     let mut derived = Vec::new();
     let mut measured = BTreeMap::new();
     for name in correxxt_inventory::builtins::NAMES {
-        if whole.contains(name) {
-            derived.push(((*name).to_string(), Status::Excluded));
-            continue;
-        }
         let program = &probes[*name];
         let result = measure(&oracle, &run_root, name, program);
         derived.push(((*name).to_string(), result.status));
@@ -270,7 +277,6 @@ fn classify() -> Run {
         measured,
         oracle_invocations: oracle.invocations(),
         rust_outcomes,
-        in_scope,
     }
 }
 
@@ -290,13 +296,13 @@ fn render(derived: &[(String, Status)]) -> String {
 #[test]
 fn the_status_file_matches_a_live_differential_run() {
     let run = classify();
-    let committed = read_tab_rows(&status_path());
+    let committed = catalogue_rows(&status_path());
 
     for (name, token) in &committed {
         assert!(
             Status::parse(token).is_some(),
             "{}: {name} has status {token:?}, which is not one of implemented/loud/\
-             divergent/excluded",
+             divergent",
             status_path().display()
         );
     }
@@ -374,47 +380,11 @@ fn the_status_file_matches_a_live_differential_run() {
         status_path().display()
     );
 
-    // The counts. `NAMES.len()` and the size of the whole-exclusion set are
-    // both stable facts about the oracle's table and the exclusions file, not
-    // facts about how much is implemented, so asserting them here cannot rot
-    // as a task lands.
-    assert_eq!(
-        run.derived.len(),
-        correxxt_inventory::builtins::NAMES.len(),
-        "one row per builtin"
-    );
-    let excluded = run
-        .derived
-        .iter()
-        .filter(|(_, status)| *status == Status::Excluded)
-        .count();
-    assert_eq!(
-        excluded,
-        correxxt_inventory::builtins::wholly_excluded().len(),
-        "the excluded rows are exactly the names excluded outright"
-    );
-    assert_eq!(excluded, 0, "no builtin is wholly excluded");
-    assert_eq!(
-        run.derived.len() - excluded,
-        84,
-        "every builtin is in scope"
-    );
-
-    // The assertion a classifier that consults only name tables cannot pass.
-    assert_eq!(
-        run.oracle_invocations,
-        run.in_scope.len(),
-        "the oracle was invoked {} times for {} in-scope builtins; every \
-         in-scope name must be measured by running its probe, and no excluded \
-         name may run anything",
-        run.oracle_invocations,
-        run.in_scope.len()
-    );
-    // With the pair above: one probe per in-scope name.
-    assert_eq!(
-        run.oracle_invocations, 84,
-        "one oracle run per in-scope name"
-    );
+    // Each independent catalogue name must have been measured, not just
+    // classified by consulting the implementation table.
+    let names = correxxt_inventory::builtins::NAMES.len();
+    assert_eq!(run.derived.len(), names, "one row per builtin");
+    assert_eq!(run.oracle_invocations, names, "one oracle run per builtin");
 
     // The other side's guard, and it is not an invocation count: a
     // `run_program` replaced by a canned reply is still called once per
@@ -423,10 +393,10 @@ fn the_status_file_matches_a_live_differential_run() {
     assert!(
         run.rust_outcomes >= 2,
         "this crate's executor produced the same (stdout, stderr, exit) for \
-         all {} in-scope probes; a constant reply satisfies every other \
+         all {} builtin probes; a constant reply satisfies every other \
          assertion in this test, so the differential is only a measurement \
          if the executor's answer depends on the program it was given",
-        run.in_scope.len()
+        names
     );
 }
 

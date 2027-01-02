@@ -58,9 +58,9 @@ whose `condition`, `major` and `minor` identify it. The message contains the Rex
 
 ## Build from the repository
 
-Install the Rust target with `rustup target add wasm32-wasip1`. Run `js/build.sh` from the
-repository root, then `node js/test.mjs target/npm`. Run `npm pack` inside `target/npm` to
-make a local archive.
+Use Rust 1.95 or later. Install the target with `rustup target add wasm32-wasip1`.
+From the repository root, run `js/build.sh` and then `node js/test.mjs target/npm`.
+Run `npm pack` inside `target/npm` to make a local archive.
 
 ## Call a host function from Rexx
 
@@ -134,8 +134,8 @@ revoke();
 
 `JS.CLS` is a Rexx package in the session's file system. `get`, `set` and `call` use exact
 JavaScript names. Allow assignment with `write: ["count"]`. Every alias refers to the
-same live object until revocation or session shutdown. Expose a returned object separately
-before returning it. JavaScript null and undefined results both become `.nil`. A denied
+same live object until revocation or session shutdown. An object result needs either a separate exposure
+or a result rule on the member that returns it. JavaScript null and undefined results both become `.nil`. A denied
 operation or a JS exception raises SYNTAX 40.1. Expose only operations safe for arbitrary
 guest input. The session keeps exposed objects alive until revoked or closed.
 
@@ -164,6 +164,57 @@ session is idle. A callback during another call on that session fails.
 Keep the listener for removal. Pass it to the matching `removeEventListener` call,
 then send it `release` to drop the target. Destroying the session disconnects all
 callbacks. Remove listeners from their event sources before shutdown.
+
+### Queue events while the session is busy
+
+With `async: true`, use `.js~queuedCallback(target, "clicked", 0)` to accept another
+click while the previous handler waits. As with `callback`, omit the count to pass
+all arguments. Queued listeners accept only scalars and copy byte arrays on submission.
+
+A successful submission returns `undefined` immediately. A host method can safely
+await that return value since it does not depend on the handler running. Delivery
+starts in a later event-loop task when the session is idle, allowing the awaiting
+host to make its next direct call or destroy the session on completion. A handler
+that is already running still rejects concurrent direct calls. All queued listeners in one session
+share a FIFO queue with room for 64 waiting events. An additional submission throws
+`RangeError`. Direct calls and ordinary callbacks keep their existing entry rules.
+
+Handler return values are discarded. A failed handler is reported to the synchronous
+`onEventError(error)` session option (by default to `stderr`), then delivery continues.
+Cancelling a pending Promise in a handler leaves the queue intact. Releasing a listener
+drops its waiting events, lets an active handler finish and makes later submissions throw.
+Destroying an idle session drops all waiting events.
+
+### Read selected event fields
+
+Pass `eventFields: ["type", "key"]` to `loadCorrexxt` to allow those exact names
+for the session. The default is an empty list. In an async session, register a
+queued keyboard listener with a true third argument.
+
+```rexx
+listener = .js~eventCallback(.handler~new, "pressed", .true)
+.js~button~addEventListener("keydown", listener)
+return listener
+
+::requires "/JS.CLS"
+::class handler
+::method pressed
+  use strict arg event
+  say event~type event~key
+```
+
+Omit the third argument for direct delivery. Both forms read only the listed fields
+of the first argument during JavaScript dispatch. Strings, numbers, bigints and
+booleans are copied. Null and missing values become `.nil`. A non-scalar field
+throws `TypeError` at submission, even if its object is separately exposed.
+The read-only snapshot gives no access to the event, its target or the page.
+Handle effects such as `preventDefault()` and `stopPropagation()` synchronously
+in JavaScript while the browser is dispatching the event.
+
+The wrapper stays valid across waits until the handler returns or fails, including
+after cancellation. A saved wrapper can no longer read fields then. Copy a field
+value in Rexx to keep it. Releasing a listener discards waiting snapshots and
+leaves an active handler's snapshot valid until that handler finishes.
 
 ## Await a host operation
 
@@ -201,16 +252,102 @@ The session still accepts one JavaScript entry at a time. Wait for that call to
 finish before starting another or destroying the session. `session.cancelPending()`
 fails all outstanding Promise calls with SYNTAX 40.1 and returns true if it
 cancelled any. Late answers are ignored. Cancel the underlying operations in
-the host if needed. Cancellation does not interrupt CPU-bound Rexx code. Event
+the host if needed. Cancellation does not interrupt CPU-bound Rexx code. Ordinary event
 listeners return Promises in this mode, so arrange for the host to observe failures.
 
 For a browser check, set `CHROME` to the Chrome executable and run
 `JS_PACKAGE=target/npm node tutorial/test-page.mjs` from the repository root.
-The check clicks a button twice, waits for a Promise in the Rexx listener and
+The check clicks a button while the Rexx listener waits for a Promise and
 verifies that removing the listener stops further calls. It also checks two
 Rexx activities waiting for Promises that settle in reverse order.
 
 The bridge package is installed at `/JS.CLS`; use the absolute path after changing the
 working directory. A host can explicitly supply that path in the `files` option to
-replace the package. The bridge routine names `jsBind`, `jsUnbind`, `jsReference`, `jsMembers`, `jsInvoke` are
+replace the package. The bridge routine names `jsBind`, `jsUnbind`, `jsReference`, `jsMembers`, `jsInvoke`, `jsRelease` are
 reserved (case-insensitively) and cannot be replaced by `register`.
+
+## Grant access to an object result
+
+A method or getter can grant access to a result without naming every possible target.
+
+```js
+const revoke = rx.expose("document", document, {
+  call: [{
+    name: "getElementById",
+    result: { read: ["textContent"], write: ["textContent"] },
+  }],
+});
+try {
+  rx.runRexx(`
+    heading = .js~document~getElementById("title")
+    if heading \\== .nil then do
+      heading~textContent = "Hello"
+      heading~release
+    end
+    ::requires "/JS.CLS"
+  `);
+} finally {
+  revoke();
+}
+```
+
+Use the same `{ name, result }` declaration in `read` for a getter. A result can itself
+have result rules. The host snapshots the rules on exposure and applies them when
+delivering the result, including after a Promise resolves. Scalars and missing results
+keep their usual meaning even when the host revokes the parent during the call.
+A simple member name still refuses unnamed object results. Each permission list must
+name a member at most once; write permissions are names only, without result rules.
+
+Repeated results of one member on one parent share a handle for the same target.
+Different paths have independent handles and permissions, even for a separately named
+target. A change to that target is visible through every permitted read. Use `release`
+when done with a result. This invalidates every alias of that handle and its descendants.
+To call a JavaScript method named release, use the explicit `call("release")` form.
+Another lookup gets a fresh handle. The session refuses more than 4,096 live result
+handles. Only the host can revoke a named object. Revocation
+also releases all results obtained through that name, and shutdown releases everything.
+A host method that accepts an object argument receives the underlying JavaScript object,
+so expose only methods safe to call with any such object.
+
+## Copy arrays and records
+
+Use `toRexx` to create a collection handle. Send it as an ordinary argument and use
+`toJs({ deep: true })` for a detached copy of the entire result. Await both operations
+on an async session. A plain `toJs()` still copies just the outer Rexx Array.
+
+```js
+const rows = rx.toRexx([{ name: "Ada", amount: "9007199254740993.10" }]);
+try {
+  rx.runRexx(`
+    use arg rows
+    do row over rows
+      row["name"] = row["name"]~upper
+    end
+  `, rows);
+  console.log(rows.toJs({ deep: true })[0].name); // ADA
+} finally {
+  rows.destroy();
+}
+```
+
+- A JS array's own indexed slots become a one-dimensional Array. Index 0 maps to 1.
+  Holes and `undefined` become absent slots, including at the end. Null maps to
+  `.nil`. An empty undimensioned Array also copies out as `[]`.
+- Plain records become StringTables. Use bracket access with the exact key. `name`
+  and `Name` are distinct. JavaScript already resolves duplicate identical keys before
+  conversion. Key order is unspecified. Only own enumerable string fields are copied.
+  An `undefined` field is omitted. Returned records have a null prototype, so
+  `__proto__` and `constructor` are ordinary keys.
+- Scalar conversion follows the call rules above, including arbitrary byte strings.
+  Keys must be valid UTF-8. Lone UTF-16 surrogates are rejected. Use decimal strings
+  to preserve precision and trailing zeros.
+- Each occurrence of a shared collection becomes a separate copy. Cycles, accessors,
+  live object handles and unsupported types fail the copy. Use ordinary records and
+  arrays as inputs. The reverse direction accepts built-in Array and StringTable
+  instances. No nested handles are created.
+- One copy allows 32 nested collections, 16,384 total slots and fields (including
+  holes), and 4 MiB of encoded data including lengths and tags.
+
+Each direction uses one interpreter entry. Run
+`node js/bench-copies.mjs target/npm` to compare reading 100 two-field records in
+one copy with reading them by repeated message sends.

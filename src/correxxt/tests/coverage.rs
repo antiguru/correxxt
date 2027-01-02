@@ -4,7 +4,6 @@
 //! differential half -- those programs agree with the oracle -- is
 //! `tests/corpus.rs`.
 
-use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -371,68 +370,4 @@ fn every_in_scope_variant_is_witnessed_by_the_corpus_list() {
         }
     }
     assert!(report.is_empty(), "the coverage property fails:\n{report}");
-}
-
-/// The builtin exclusions (none), written as a literal rather than parsed
-/// from a file -- the same choice `tests/assertions.rs`'s `EXEMPT` list
-/// makes. Changing a name there without changing the table is exactly the
-/// drift this test exists to catch.
-use correxxt_inventory::builtins::EXCLUDED as EXCLUDED_BUILTINS;
-
-#[test]
-fn the_builtin_exclusion_set_matches_the_committed_file() {
-    let names = correxxt_inventory::builtins::NAMES;
-    assert_eq!(
-        names.len(),
-        84,
-        "BuiltinFunctions.cpp's table moved off 84 entries -- this test's own \
-         derivation below needs revisiting"
-    );
-
-    let mut seen = HashSet::new();
-    for (excluded, _owner, _reason) in EXCLUDED_BUILTINS {
-        assert!(
-            names.contains(excluded),
-            "{excluded} is listed as excluded but is not in \
-             BuiltinFunctions.cpp's builtin table at all"
-        );
-        assert!(
-            seen.insert(*excluded),
-            "{excluded} is listed twice in EXCLUDED_BUILTINS"
-        );
-    }
-    assert_eq!(
-        EXCLUDED_BUILTINS.len(),
-        0,
-        "the whole exclusions plus the partial rows are empty"
-    );
-
-    // Every partial row must also be an excluded row, or `wholly_excluded`
-    // subtracts a name that was never in the set and silently returns 16.
-    for partial in correxxt_inventory::builtins::PARTIALLY_EXCLUDED {
-        assert!(
-            EXCLUDED_BUILTINS.iter().any(|(name, _, _)| name == partial),
-            "{partial} is a partial exclusion but is not in EXCLUDED at all"
-        );
-    }
-    assert_eq!(
-        correxxt_inventory::builtins::wholly_excluded().len(),
-        0,
-        "the whole exclusions are EXCLUDED less the partial rows"
-    );
-    assert_eq!(
-        correxxt_inventory::builtins::PARTIALLY_EXCLUDED.len(),
-        0,
-        "no builtin is in scope in one form and out of it in another"
-    );
-
-    // Derived, not asserted: the number is read from the table rather than
-    // copied.
-    let in_scope = names.len() - correxxt_inventory::builtins::wholly_excluded().len();
-    assert_eq!(in_scope, 84, "every builtin is in scope");
-    assert_eq!(
-        correxxt_inventory::builtins::in_scope().len(),
-        in_scope,
-        "in_scope() must enumerate exactly the names that arithmetic counts"
-    );
 }

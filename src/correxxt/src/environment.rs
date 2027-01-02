@@ -537,6 +537,23 @@ impl Interp {
         self.dot_variable_in(dotted, Some(memo), known.map(|held| held.class))
     }
 
+    /// A speculative read has no activation for the callee. Match the
+    /// memo against its program, and leave directory lookups and stale
+    /// class answers to [`Interp::dot_variable_memoized`] on ordinary entry.
+    #[cfg(feature = "adaptive")]
+    pub(crate) fn adaptive_class(
+        &mut self,
+        program: ProgramId,
+        memo: &Cell<Option<EnvMemo>>,
+    ) -> Option<ObjRef> {
+        let held = memo.get()?;
+        let class = held.class?;
+        (held.program == Some(program)
+            && held.stamp == self.class_lookup_stamp
+            && held.epoch == self.classes().epoch())
+        .then_some(class)
+    }
+
     /// Whether [`Interp::dot_variable_in`]'s directory steps still answer
     /// `value` for `dotted` as a directory's own item.
     fn env_entry_recomputed(&mut self, dotted: &[u8], value: ObjRef) -> bool {

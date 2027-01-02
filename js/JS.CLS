@@ -15,11 +15,24 @@
 -- A listener keeps the target alive until release. The JavaScript function
 -- calls dispatch later, when the session can accept another message.
 ::method callback class
-  expose listeners
   use strict arg target, message, count = .nil
+  return self~bind(target, message, count, .false, .false)
+
+::method queuedCallback class
+  use strict arg target, message, count = .nil
+  return self~bind(target, message, count, .true, .false)
+
+-- The host selects the fields. Only the event handle crosses into Rexx.
+::method eventCallback class
+  use strict arg target, message, queued = .false
+  return self~bind(target, message, 1, queued, .true)
+
+::method bind class private
+  expose listeners
+  use strict arg target, message, count, queued, event
   if \var("LISTENERS") then listeners = .directory~new
-  id = jsBind(count)
-  listeners[id] = .array~of(target, message)
+  id = jsBind(count, queued, event)
+  listeners[id] = .array~of(target, message, event)
   return .JSCallback~new(id)
 
 -- Keep the selected pair in a local before running arbitrary guest code.
@@ -28,7 +41,9 @@
   expose listeners
   use strict arg id, ...
   pair = listeners[id]
-  pair[1]~sendWith(pair[2], arg(2, "A"))
+  args = arg(2, "A")
+  if pair[3] then args[1] = .JSObject~new(args[1])
+  pair[1]~sendWith(pair[2], args)
   if var("RESULT") then return result
 
 ::method release class
@@ -47,6 +62,10 @@
   .JS~release(handle)
 
 ::class JSObject
+::method release
+  expose handle
+  call jsRelease handle
+
 ::attribute handle get
 ::method init
   expose handle

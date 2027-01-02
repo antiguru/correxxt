@@ -4296,6 +4296,10 @@ impl Interp {
                                     }
                                 }
                             };
+                            #[cfg(feature = "jit")]
+                            if matches!(ran, Ok(Exit::Parked)) {
+                                self.count_loop_park(base);
+                            }
                             let flow = match ran {
                                 // A text answers its clause, whose activation
                                 // owns the traps.
@@ -5639,7 +5643,7 @@ impl Interp {
                             // them needs the driver.
                             #[cfg(feature = "jit")]
                             if !GRANTING
-                                && chunk.jit.hot(*index)
+                                && chunk.jit.as_ref().is_some_and(|jit| jit.hot(*index))
                                 && stream.len() == full.len()
                                 && let Some(action) = self.jit_passes(
                                     code,
