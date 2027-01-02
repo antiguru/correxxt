@@ -444,11 +444,36 @@ next for some microseconds before they block (<code>sync::Watch</code>), as two 
 other come back sooner than the system wakes a thread.</p>
 <p>Each such wait costs a thread for as long as it lasts, up to <code>Pool::strand_bound</code>. Beyond them, or
 where the pool gives no thread, the loop runs the others on its own stack, and an activity set
-aside below it waits until its wait has ended. An exception is a host's thread running
-main under <code>RexxStart</code>: other activities must run on a worker to preserve native caller
-affinity. The wait asks for a worker beyond the optional limit; if no worker can be
-obtained it raises <code>SYNTAX 48.1</code>, leaving the activity ready for retry. After main has
+aside below it waits until its wait has ended. On a host's thread running main under
+<code>RexxStart</code> or <code>CallProgram</code>, native calls from started activities must run on a worker.
+When a worker is needed the wait asks for one even beyond the optional limit. If none
+can be obtained it raises <code>SYNTAX 48.1</code>, leaving the activity ready for retry. After main has
 returned, inability to finish the activity is reported with program return code 120.</p>
+<p>A fresh started send can finish on the waiting host thread when the scheduler can
+prove a short, unguarded return path free of callbacks. It checks the current method and
+completion observers at selection, since either may change after <code>START</code>. The
+<a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/plan.rs">body plan</a> remembers which paths qualify, including
+when none does. The arguments still select a path on each send.</p>
+<p>A resolved primitive method or a bound <code>EXTERNAL</code> entry identifies native code.
+A function's spelling alone gives less information. An internal label can shadow a
+built-in, and package lookup follows argument evaluation. After checking for a label,
+the plan uses the <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/builtin.rs">builtin table</a> to recognise a
+single call in a return. The JIT and scheduler share the list of functions that
+are quiet on plain values. The scheduler also requires a bounded computation
+that needs no interpreter state while the selected activity is off the run queue.</p>
+<p>With one literal or bound argument, <code>LENGTH</code> reads the byte count. <code>WORDS</code>, <code>LOWER</code>,
+<code>UPPER</code>, <code>TRANSLATE</code>, <code>REVERSE</code>, <code>SPACE</code>, <code>B2X</code> and <code>X2C</code> accept at most 256 bytes.
+<code>C2X</code> accepts up to 128 bytes and <code>X2B</code> up to 64 so even the expanded result
+fits in 256 bytes. Invalid conversions run on the worker for normal error handling.
+The plan stores an answer for a literal. For a binding it stores the operation
+and argument position, checking the value on each send. An object that needs
+conversion, a larger scan or result, and any other call go to a worker from entry.
+This leaves <a href="https://github.com/antiguru/correxxt/blob/main/src/correxxt/src/run/call.rs">routine lookup</a> in the interpreter.</p>
+<p>A result too long for a handle travels as owned bytes until the selected activity
+is running with its roots installed. It allocates one Rexx string through the
+ordinary text allocator and records it on the message. If the allocation would
+collect, the send goes to a worker from entry. Collection can make <code>UNINIT</code> methods
+runnable at the end of the activity, and those methods may call the host.</p>
 <p>A wait that inverts that nesting is refused loudly until an external native library has loaded or
 an outside host runs the program; after that it goes on, as <strong>Waits nothing can end</strong> says
 (Deviation 14).</p>
