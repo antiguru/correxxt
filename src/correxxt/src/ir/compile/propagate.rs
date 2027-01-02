@@ -3,6 +3,8 @@
 //! from a variable store across a clause, even to an immediately following
 //! read. A poll or a handler might observe or change it there.
 
+use std::borrow::Cow;
+
 use correxxt_cast::CastFrom;
 use correxxt_core::{Decoded, ObjRef};
 use correxxt_parse::Operator;
@@ -13,7 +15,7 @@ use crate::ir::effects::Effect;
 impl Constants<'_> {
     /// The immediate value a literal load leaves in `reg`. Constant symbols
     /// retain their spelling. In particular, neither `01` nor `1E0` is `1`.
-    fn digit(&self, op: &Op, reg: u16) -> Option<ObjRef> {
+    fn literal_bytes(&self, op: &Op, reg: u16) -> Option<&[u8]> {
         if op.effect() != Effect::Literal {
             return None;
         }
@@ -24,10 +26,134 @@ impl Constants<'_> {
             Op::LoadConstant { dst, symbol } if dst == reg => self.symbols?.name(symbol).as_bytes(),
             _ => return None,
         };
+        Some(bytes)
+    }
+
+    fn digit(&self, op: &Op, reg: u16) -> Option<ObjRef> {
+        let bytes = self.literal_bytes(op, reg)?;
         if bytes.len() > 2 {
             return None;
         }
         crate::value::exact_small_int(crate::value::canonical_small_int(bytes)?, 1)
+    }
+
+    /// Limit the amount of text retained per source node. In particular a
+    /// long left-associated chain must not keep quadratically many bytes.
+    pub(super) fn join(
+        &mut self,
+        ops: &mut Vec<Op>,
+        start: usize,
+        op: Operator,
+        lhs: u16,
+        rhs: u16,
+    ) -> bool {
+        let [.., left, right] = &ops[start..] else {
+            return false;
+        };
+        if self.joins >= self.join_room {
+            return false;
+        }
+        let (Some(a), Some(b)) = (
+            self.literal_bytes(left, lhs),
+            self.literal_bytes(right, rhs),
+        ) else {
+            return false;
+        };
+        let Some(bytes) = Self::joined(op, a, b) else {
+            return false;
+        };
+        let Ok(konst) = u32::try_from(self.values.len()) else {
+            return false;
+        };
+        self.values.push(bytes.into_boxed_slice());
+        ops.truncate(ops.len() - 2);
+        ops.push(Op::Const { dst: lhs, konst });
+        self.joins += 1;
+        true
+    }
+
+    fn joined(op: Operator, a: &[u8], b: &[u8]) -> Option<Vec<u8>> {
+        let blank = op == Operator::Blank;
+        let len = a
+            .len()
+            .saturating_add(b.len())
+            .saturating_add(usize::from(blank));
+        if len > 64 {
+            return None;
+        }
+        let mut bytes = Vec::with_capacity(len);
+        bytes.extend_from_slice(a);
+        if blank {
+            bytes.push(b' ');
+        }
+        bytes.extend_from_slice(b);
+        Some(bytes)
+    }
+
+    /// Keep the argument stream intact for a label or another resolution.
+    /// Look through literal and operator echoes without deleting them.
+    /// A dynamic TRACE needs the original operands and operator even when
+    /// the result of the resolved builtin is known.
+    pub(super) fn builtin(
+        &self,
+        ops: &[Op],
+        site: u16,
+        name: correxxt_parse::SymbolId,
+        argc: usize,
+    ) -> Option<crate::ir::FoldedCall> {
+        let name = self.symbols?.name(name).as_bytes();
+        let mut input = ops.iter().rev().filter(|op| {
+            !matches!(
+                op,
+                Op::TraceLiteral { .. } | Op::TraceOperator { .. } | Op::TraceArgument { .. }
+            )
+        });
+        let mut arg = || {
+            let Op::PushArg { src } = *input.next()? else {
+                return None;
+            };
+            let load = input.next()?;
+            if let Op::Binary {
+                op, lhs, rhs, dst, ..
+            } = *load
+                && dst == src
+                && super::is_concatenation(op)
+            {
+                let right = self.literal_bytes(input.next()?, rhs)?;
+                let left = self.literal_bytes(input.next()?, lhs)?;
+                return Some(Cow::Owned(Self::joined(op, left, right)?));
+            }
+            self.literal_bytes(load, src).map(Cow::Borrowed)
+        };
+        let answer = match (name, argc) {
+            (b"LENGTH", 1) => crate::ir::FoldedValue::Length(u32::try_from(arg()?.len()).ok()?),
+            (b"SUBSTR", 3) => {
+                // Last push first. Valid at every DIGITS setting.
+                let [len @ b'0'..=b'9'] = *arg()? else {
+                    return None;
+                };
+                let [at @ b'1'..=b'9'] = *arg()? else {
+                    return None;
+                };
+                let mut bytes = Vec::new();
+                crate::builtin::string::substr_bytes(
+                    None,
+                    &mut bytes,
+                    &arg()?,
+                    usize::from(at - b'1'),
+                    Some(usize::from(len - b'0')),
+                    b' ',
+                )
+                .ok()?;
+                crate::ir::FoldedValue::Text(correxxt_core::CarriedText::new(&bytes)?)
+            }
+            _ => return None,
+        };
+        Some(crate::ir::FoldedCall {
+            site,
+            target: crate::builtin::resolve(name)?,
+            answer,
+        })
     }
 
     /// Before emitting an arithmetic op, answer whether a literal now
@@ -95,6 +221,34 @@ mod tests {
     use super::*;
     use crate::ir::golden_tests::compile_for_test;
     use crate::ir::{Refused, Width, Widths};
+
+    #[test]
+    fn joins_respect_both_storage_limits_and_the_original_op_count() {
+        let mut pool = Constants::new();
+        let mut ops = vec![
+            Op::Const {
+                dst: 0,
+                konst: pool.intern(&[b'x'; 63]),
+            },
+            Op::Const {
+                dst: 1,
+                konst: pool.intern(b"y"),
+            },
+        ];
+        assert!(!pool.join(&mut ops, 0, Operator::Concatenate, 0, 1));
+        pool.join_room = 1;
+        assert!(!pool.join(&mut ops, 0, Operator::Blank, 0, 1));
+        assert!(pool.join(&mut ops, 0, Operator::Concatenate, 0, 1));
+
+        let source = b"y = x || ('a' || 'b')";
+        let compact = compile_for_test(source).unwrap();
+        let mut widths = Widths::REAL;
+        assert!(widths.set("ops", u64::cast_from(compact.ops.len()) + 1));
+        assert!(matches!(
+            widths.lowered(|| compile_for_test(source)),
+            Err(Refused::Body(Width::Ops))
+        ));
+    }
 
     #[test]
     fn propagate_through_private_results_only() {

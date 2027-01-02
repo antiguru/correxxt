@@ -103,6 +103,8 @@ struct Constants<'a> {
     /// Original widths still determine where SYNTAX 5 is raised.
     folded: usize,
     reused: usize,
+    joins: usize,
+    join_room: usize,
 }
 
 impl<'a> Constants<'a> {
@@ -113,6 +115,8 @@ impl<'a> Constants<'a> {
             symbols: None,
             folded: 0,
             reused: 0,
+            joins: 0,
+            join_room: 0,
         }
     }
 
@@ -463,6 +467,7 @@ fn compile_attempt(
     // Allow for all nineteen derived single-digit integers, including zero.
     if body.exprs.len().saturating_add(19) <= usize::cast_from(widths.constants) {
         consts.symbols = Some(symbols);
+        consts.join_room = usize::cast_from(widths.constants) - body.exprs.len() - 19;
     }
     let mut hints = HintLayout::new();
     let mut calls = CallLayout::new();
@@ -2446,7 +2451,7 @@ fn finish_chunk(
     // full and these lengths are the body's own.
     check_body_widths([
         (
-            ops.len() + conditions.len() + 2 * consts.folded + consts.reused,
+            ops.len() + conditions.len() + 2 * (consts.folded + consts.joins) + consts.reused,
             widths.ops,
             Width::Ops,
         ),
@@ -3588,7 +3593,11 @@ fn compile_slot<'a>(
                             dst: r,
                         });
                     }
-                } else {
+                } else if echoes_values
+                    || id == root
+                    || !is_concatenation(op)
+                    || !consts.join(ops, start, op, r, operand(1))
+                {
                     ops.push(Op::Binary {
                         op,
                         lhs: r,
@@ -3618,6 +3627,15 @@ fn compile_slot<'a>(
                 } else {
                     calls.reserve()
                 };
+                if site != super::UNCACHED_CALL
+                    && let NodeKind::Call {
+                        target: correxxt_parse::CallTarget::Symbol(name),
+                        ..
+                    } = *kind
+                    && let Some(answer) = consts.builtin(&ops[start..], site, name, operands.len())
+                {
+                    calls.folded.push(answer);
+                }
                 ops.push(Op::CallArgs {
                     node: id,
                     site,

@@ -809,9 +809,41 @@ struct Calls {
 /// particular no resolution or reference into an interpreter lives here.
 #[derive(Default)]
 struct CallLayout {
+    /// Sparse, in site order. Only immediate handles can cross interpreters.
+    folded: Vec<FoldedCall>,
     send_names: Vec<Arc<[u8]>>,
     environments: usize,
     next: usize,
+}
+
+struct FoldedCall {
+    site: u16,
+    target: crate::builtin::BuiltinTarget,
+    answer: FoldedValue,
+}
+
+enum FoldedValue {
+    Text(CarriedText),
+    Length(u32),
+}
+
+impl Chunk {
+    /// The spelling alone is not a resolution. Recheck the actual target
+    /// after the ordinary generation check, even on a warm site.
+    fn folded_call(&self, site: u16, target: crate::builtin::BuiltinTarget) -> Option<ObjRef> {
+        let entries = &self.call_layout.folded;
+        let at = entries
+            .binary_search_by_key(&site, |entry| entry.site)
+            .ok()?;
+        let entry = &entries[at];
+        if entry.target != target {
+            return None;
+        }
+        match entry.answer {
+            FoldedValue::Text(value) => Some(value.object()),
+            FoldedValue::Length(len) => ObjRef::small_int(i64::from(len)),
+        }
+    }
 }
 
 impl CallLayout {
@@ -1086,6 +1118,7 @@ impl ChunkCode {
             + self.consts.capacity() * size_of::<Box<[u8]>>()
             + self.condition_of.len() * size_of::<Option<ConditionOps>>()
             + self.loop_test_of.len() * size_of::<Option<LoopTestOps>>()
+            + self.call_layout.folded.capacity() * size_of::<FoldedCall>()
             + self.call_layout.send_names.capacity() * size_of::<Arc<[u8]>>();
         bytes += self.consts.iter().map(|name| name.len()).sum::<usize>();
         bytes += self

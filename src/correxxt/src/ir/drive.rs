@@ -2571,11 +2571,37 @@ impl Interp {
         }
         let probe = 0u8;
         self.enter_call_level(&raw const probe)?;
-        let started = self.begin_call_over_pushed_args(resolved, spelling, mark);
+        let started = if let Resolved::Builtin(target) = resolved
+            && let Some(value) = self.precomputed_builtin(chunk, site, target)
+        {
+            self.activity.value_buffer.truncate(mark);
+            Ok(Started::Ran(value))
+        } else {
+            self.begin_call_over_pushed_args(resolved, spelling, mark)
+        };
         if !matches!(started, Ok(Started::Entered)) {
             self.activity.depth -= 1;
         }
         started
+    }
+
+    /// Both drivers have entered the call level and resolved the target.
+    /// Keep the ordinary heap-limit checks and builtin completion protocol.
+    fn precomputed_builtin(
+        &mut self,
+        chunk: &Chunk,
+        site: u16,
+        target: crate::builtin::BuiltinTarget,
+    ) -> Option<ObjRef> {
+        let answer = chunk.folded_call(site, target)?;
+        if self.heap_limit.is_some() {
+            return None;
+        }
+        self.activity.builtin_answered_nothing = false;
+        self.serve_posted_halt();
+        #[cfg(test)]
+        FOLDED_CALLS.set(FOLDED_CALLS.get() + 1);
+        Some(answer)
     }
 
     /// [`Interp::begin_call_args`] past a resolution its site is to keep
@@ -6311,6 +6337,11 @@ impl Interp {
 
 #[cfg(feature = "jit")]
 pub(crate) mod jit_host;
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static FOLDED_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 mod catch;
 pub(crate) mod plain;
