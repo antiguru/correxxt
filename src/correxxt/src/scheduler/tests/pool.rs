@@ -2470,3 +2470,36 @@ fn host_affinity_when_finishing_without_a_worker() {
     assert_eq!(outcome.exit_code, crate::NOT_IMPLEMENTED_EXIT);
     assert!(super::stderr(&outcome).contains("worker thread"));
 }
+
+/// A local completion can leave another ready message ahead of main.
+/// Refusing that message its worker must raise on the waiting activity.
+// spec: native.threads.start
+#[test]
+fn host_affinity_after_a_local_return_without_a_worker() {
+    let outcome = std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(|| {
+            crate::set_pool_refusals(1);
+            crate::run_program_here(
+                b"host.rex",
+                b"o = .t~new\n\
+                  a = o~start('leaf')\n\
+                  b = o~start('work')\n\
+                  signal on syntax\n\
+                  say b~result\n\
+                  exit 1\n\
+                  syntax:\n\
+                  say rc a~completed a~result b~result\n\
+                  ::class t\n\
+                  ::method leaf unguarded\nreturn 1\n\
+                  ::method work\nreturn 2\n"
+                    .to_vec(),
+                Invocation::none().with_deadline(super::RUN_DEADLINE),
+            )
+        })
+        .expect("host thread")
+        .join()
+        .expect("host run");
+    assert_eq!(outcome.exit_code, 0, "{}", super::stderr(&outcome));
+    assert_eq!(outcome.stdout, b"48 1 1 2\n");
+}

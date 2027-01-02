@@ -2,6 +2,75 @@ use super::*;
 use correxxt_parse::NodeKind;
 
 impl Interp {
+    /// A started send can finish on the waiting host's thread only if we
+    /// already have its complete answer. Resolve at selection, under the
+    /// baton. An override or a notification added since START must still
+    /// get the ordinary worker dispatch, as must any possible callback.
+    pub(crate) fn started_return(
+        &mut self,
+        send: &crate::scheduler::StartedSend,
+        message: ObjRef,
+    ) -> Option<ObjRef> {
+        if self.security_armed
+            || send.scope.is_some()
+            || !send.args.is_empty()
+            || !matches!(self.heap.get(message)?.body, Body::Native(_))
+            || self.native_entry(message, MESSAGE_PARTIES).is_some()
+        {
+            return None;
+        }
+        let receiver = send.receiver;
+        let name = &send.name;
+        let behaviour = self.receiver_behaviour(receiver).ok()?;
+        if self.own_lookup(receiver, name, None).is_some() {
+            return None;
+        }
+        let resolution = self.lookup_behaviour(behaviour, name, None)?;
+        if self
+            .access_scope_of(resolution.method)
+            .is_some_and(|scope| !matches!(scope.access, Access::Default | Access::Public))
+        {
+            return None;
+        }
+        let Invocable::Rexx(installed) = self.invocable(resolution, name).ok()? else {
+            return None;
+        };
+        let program = self.programs.get(installed.program)?;
+        let directive = program.directives.get(installed.directive)?;
+        if self.sends_guarded(
+            resolution.method,
+            crate::guards::directive_guarded(&directive.kind),
+        ) || self.options_of(installed.program).is_some()
+            || self
+                .check_library_scope(
+                    installed.program,
+                    installed.directive,
+                    resolution.scope,
+                    receiver,
+                )
+                .ok()?
+                .is_some()
+        {
+            return None;
+        }
+        let LeafReturn::Constant(value) = self.leaf_return(installed)? else {
+            return None;
+        };
+        // With no manager armed this cannot run user code. Keep the same
+        // clearance requirement as every other method entry.
+        let (_cleared, _) = self
+            .clear_send(
+                receiver,
+                name,
+                &send.args,
+                resolution.method,
+                SuperScope::In(behaviour),
+            )
+            .ok()?
+            .ok()?;
+        Some(value)
+    }
+
     /// Classifies only fall-through and a constant that the IR would answer
     /// without allocating: a literal, a constant symbol, whose value is its
     /// name whatever `NUMERIC` says, and `.true`, `.false` and `.nil`. The
