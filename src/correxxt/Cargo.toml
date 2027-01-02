@@ -201,6 +201,8 @@ ir-view = []
 sharing = ["correxxt-core/sharing"]
 # Compiles hot flat loops to native code (`src/jit.rs`).
 jit = ["correxxt-core/jit", "dep:cranelift-codegen", "dep:cranelift-frontend", "dep:cranelift-jit", "dep:cranelift-module", "dep:cranelift-native"]
+# Experimental native prefixes entered after a driven loop advance.
+jit-regions = ["jit"]
 
 # WebAssembly in a browser has no sockets, users or processes for these to reach.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

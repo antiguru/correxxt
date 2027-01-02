@@ -5715,6 +5715,27 @@ impl Interp {
                                 |_| Ok(counted),
                             )? {
                                 crate::run::FlatStep::Body(op_body) => {
+                                    #[cfg(feature = "jit-regions")]
+                                    if !GRANTING
+                                        && stream.len() == full.len()
+                                        && let Some(action) = self.jit_region(
+                                            code,
+                                            chunk,
+                                            registers,
+                                            source,
+                                            op_body,
+                                            false,
+                                            (base, start, end),
+                                        )
+                                    {
+                                        match action {
+                                            jit_host::JitAction::At(target) => {
+                                                pc = target;
+                                                continue 'ops;
+                                            }
+                                            jit_host::JitAction::Return(exit) => return exit,
+                                        }
+                                    }
                                     pc = op_body;
                                     continue 'ops;
                                 }
@@ -5771,8 +5792,30 @@ impl Interp {
                 "a clause left the activation stack changed, so this loop's `code` and its `pc` \
                  no longer describe the same frame"
             );
+            #[cfg(feature = "jit-regions")]
+            let iterating =
+                !GRANTING && stream.len() == full.len() && matches!(flow, Flow::Iterate(..));
             match self.settle(code, chunk, registers, base, flow, next, start, end, source)? {
-                Settled::At(target) => pc = target,
+                Settled::At(target) => {
+                    pc = target;
+                    #[cfg(feature = "jit-regions")]
+                    if iterating
+                        && let Some(action) = self.jit_region(
+                            code,
+                            chunk,
+                            registers,
+                            source,
+                            target,
+                            true,
+                            (base, start, end),
+                        )
+                    {
+                        match action {
+                            jit_host::JitAction::At(at) => pc = at,
+                            jit_host::JitAction::Return(exit) => return exit,
+                        }
+                    }
+                }
                 Settled::Escaped(other) => return Ok(Exit::Flow(other)),
             }
         }

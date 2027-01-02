@@ -865,15 +865,15 @@ jobs:
           rmdir third_party
           test ! -e third_party
           test ! -e build && test ! -L build
-      - name: Cargo clippy with jit and adaptive
-        run: cargo clippy --locked --workspace --all-targets --features correxxt/jit,correxxt/adaptive -- -D warnings
+      - name: Cargo clippy with jit-regions and adaptive
+        run: cargo clippy --locked --workspace --all-targets --features correxxt/jit-regions,correxxt/adaptive -- -D warnings
       - name: JIT tests, debug
         run: cargo test --locked -p correxxt --features jit --lib -- jit
-      - name: Guarded methods with the loop JIT, debug
+      - name: Guarded methods and loop regions, debug
         run: >-
-          cargo test --locked -p correxxt --features adaptive,jit --lib --
+          cargo test --locked -p correxxt --features adaptive,jit-regions --lib --
           ir::lower:: dispatch::adaptive:: dispatch::method_entry:: plan::tests::
-          jit_host::tests::a_hot_conditional_send jit_host::tests::a_small_loop_waits
+          jit_host::tests::
 
   # The highlighter a page of the specification would load (`src/highlight`), built as a page
   # loads it, for `wasm32-unknown-unknown`, through `wasm-bindgen` at the version `Cargo.lock`
