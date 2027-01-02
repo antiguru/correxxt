@@ -521,7 +521,6 @@ fn a_routine_call_in_a_loop_test_resumes_the_compiled_caller() {
 
 #[test]
 fn a_method_send_in_a_loop_body_resumes_with_live_operands() {
-    reset_compiled_runs();
     let limit = super::THRESHOLD + 2000;
     let source = format!(
         "o = .probe~new; hits = 0; m = 0\n\
@@ -540,14 +539,25 @@ fn a_method_send_in_a_loop_body_resumes_with_live_operands() {
          ::method hits\n\
            expose hits; return hits"
     );
-    let outcome = crate::execute(
-        "jit-resumed-method.rex",
-        source.into_bytes(),
-        false,
-        crate::Invocation::none(),
-    );
-    assert_eq!(outcome.exit_code, 0, "{outcome:?}");
-    assert!(super::COMPILED_RESUMES.with(std::cell::Cell::get) > 1900);
+    let run = |reject| {
+        reset_compiled_runs();
+        super::REJECT_NEXT_FRAME.set(reject);
+        let outcome = crate::execute(
+            "jit-resumed-method.rex",
+            source.as_bytes().to_vec(),
+            false,
+            crate::Invocation::none(),
+        );
+        assert_eq!(outcome.exit_code, 0, "{outcome:?}");
+        assert!(!super::REJECT_NEXT_FRAME.get());
+        super::COMPILED_RESUMES.get()
+    };
+    let normal = run(false);
+    assert!(normal > 1900);
+    // Decline one native continuation after NEXT has changed HITS. The
+    // driver must finish the expression with i and the delivered result,
+    // without repeating the send.
+    assert_eq!(run(true), normal - 1);
 }
 
 #[test]
