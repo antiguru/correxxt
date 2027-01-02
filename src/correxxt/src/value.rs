@@ -161,13 +161,26 @@ impl Interp {
         value
     }
 
+    /// The bytes charged outside the slot, shared with local START admission.
+    fn text_charge(len: usize) -> usize {
+        if len > INLINE_BYTES { len } else { 0 }
+    }
+
+    /// A string needs just one slot. Its body is charged afterwards, so
+    /// using exactly the allowance makes the following allocation collect.
+    pub(crate) fn local_text_fits(&self, len: usize) -> bool {
+        self.allocation_budget()
+            .is_some_and(|remaining| Self::text_charge(len) <= remaining)
+    }
+
     /// Charges a text body of `len` bytes if `Bytes` will not hold it inline.
     #[inline]
     pub(crate) fn charge_text(&mut self, len: usize) {
-        if len > INLINE_BYTES {
+        let charge = Self::text_charge(len);
+        if charge != 0 {
             #[cfg(test)]
-            CHARGED_TEXT_BYTES.with(|count| count.set(count.get() + len));
-            self.charge_body_bytes(len);
+            CHARGED_TEXT_BYTES.with(|count| count.set(count.get() + charge));
+            self.charge_body_bytes(charge);
         }
     }
 

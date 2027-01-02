@@ -4206,6 +4206,16 @@ impl Interp {
         self.collect_due || (self.heap.will_grow() && self.heap.slot_capacity() >= self.collect_at)
     }
 
+    /// Body bytes the next slot can charge within this collection cycle.
+    /// None means even the slot could collect. The caller must not allocate
+    /// on the Rexx heap between checking and taking that slot.
+    fn allocation_budget(&self) -> Option<usize> {
+        if self.allocation_would_collect() {
+            return None;
+        }
+        Some(self.bytes_due.saturating_sub(self.heap.bytes_since()))
+    }
+
     /// The collection decision every allocation site makes, without the
     /// allocation.
     pub(crate) fn collect_if_due(&mut self) {
