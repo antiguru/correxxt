@@ -3013,6 +3013,8 @@ fn parse_opening(exprs: &Exprs, parse: &correxxt_parse::Parse, plan: &Plan) -> P
                 ParseOpening::Engine
             } else if plan.compound(*id).is_some() {
                 ParseOpening::Compound
+            } else if plan.slot_for_symbol(*id).is_some() && split_template(exprs, parse, plan) {
+                ParseOpening::Split
             } else {
                 ParseOpening::Var
             }
@@ -3033,6 +3035,29 @@ fn engine_words(exprs: &Exprs, parse: &correxxt_parse::Parse) -> bool {
         [Some(trigger)] if trigger.place == TriggerPlace::Rest
             && !trigger.targets.iter().flatten().any(|&target| message_target(exprs, target))
     )
+}
+
+/// A complete two-piece split with no operand or assignment that can
+/// suspend the template. The source and delimiter still need runtime checks.
+fn split_template(exprs: &Exprs, parse: &correxxt_parse::Parse, plan: &Plan) -> bool {
+    use correxxt_parse::TriggerPlace;
+    let [Some(left), Some(right)] = parse.template.as_slice() else {
+        return false;
+    };
+    let (TriggerPlace::Text(pattern), TriggerPlace::Rest, [Some(a)], [Some(b)]) = (
+        left.place,
+        right.place,
+        left.targets.as_slice(),
+        right.targets.as_slice(),
+    ) else {
+        return false;
+    };
+    !parse.upper
+        && !parse.lower
+        && [pattern, *a, *b].into_iter().all(|expr| {
+            matches!(exprs.node(expr).kind(), NodeKind::Variable(id)
+            if plan.compound(*id).is_none() && plan.slot_for_symbol(*id).is_some())
+        })
 }
 
 /// Whether the template of `parse` is walked by [`Op::ParseBegin`] and its
