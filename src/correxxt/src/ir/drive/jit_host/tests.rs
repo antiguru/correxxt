@@ -664,6 +664,33 @@ fn compiled_passes_count_the_clauses_the_driver_counts() {
     }
 }
 
+/// Consecutive literal writes can bypass the first store. An intervening
+/// read prevents the same rewrite. Both programs owe the same charges as
+/// their driven versions, including polls between the two writes.
+#[test]
+fn a_compiled_overwrite_still_charges_both_assignments() {
+    for (body, skips, expected) in [
+        ("x = 1; x = 2; n += x", true, "80000"),
+        ("x = 1; n += x; x = 2", false, "40000"),
+    ] {
+        let source = format!("n = 0; do i = 1 to 40000; {body}; end; say n x");
+        let visits = |source: &str| {
+            reset_compiled_runs();
+            crate::jit::SKIPPED_STORES.set(0);
+            let before = crate::clause::countdown_visits();
+            let interp = ran(source.as_bytes());
+            assert_eq!(interp.out, format!("{expected} 2\n").as_bytes());
+            crate::clause::countdown_visits() - before
+        };
+        let compiled = visits(&source);
+        assert!(compiled_runs() > 0);
+        assert_eq!(crate::jit::SKIPPED_STORES.get() > 0, skips);
+        let driven = visits(&format!("interpret '{source}'"));
+        assert_eq!(compiled_runs(), 0);
+        assert!(compiled.abs_diff(driven) <= 1, "{compiled} vs {driven}");
+    }
+}
+
 /// A block with CATCH and FINALLY clauses in a compiled body opens and closes
 /// its guard in compiled code: a pass that raises nothing does not leave it,
 /// and one whose condition a CATCH clause takes leaves for the driver, which

@@ -64,6 +64,8 @@ pub(crate) struct Native {
     pub(crate) opened: u64,
     /// The op after a parked call, or u32::MAX to enter at the pass boundary.
     pub(crate) resume_at: u64,
+    #[cfg(test)]
+    pub(crate) skipped_stores: u64,
 }
 
 impl Native {
@@ -84,6 +86,8 @@ impl Native {
             jump_to: 0,
             opened: 0,
             resume_at: u64::from(u32::MAX),
+            #[cfg(test)]
+            skipped_stores: 0,
         }
     }
 }
@@ -168,6 +172,8 @@ pub(crate) const PASSES: i32 = at(offset_of!(Native, passes));
 pub(crate) const JUMP_TO: i32 = at(offset_of!(Native, jump_to));
 pub(crate) const OPENED: i32 = at(offset_of!(Native, opened));
 pub(crate) const RESUME_AT: i32 = at(offset_of!(Native, resume_at));
+#[cfg(test)]
+pub(crate) const SKIPPED_STORES: i32 = at(offset_of!(Native, skipped_stores));
 
 /// A variable slot's size, and where its two words are.
 pub(crate) const SLOT_SIZE: i64 = correxxt_cast::u64_from_usize(size_of::<VarSlot>()).cast_signed();

@@ -630,6 +630,8 @@ fn pass_of(
             steps.push(Step::Open {
                 pc,
                 tabled: opening.tabled,
+                overwritten: chunk.plain_initial.get(usize::cast_from(index))
+                    == Some(&plain::Plain::Overwritten),
                 register_top: opening.register_top,
             });
         }
