@@ -189,6 +189,8 @@ assets = [
 ]
 
 [features]
+# Experimental specialization of short methods from their compiled IR.
+adaptive = []
 # The nightly channel, which accepts `::OPTIONS EXPERIMENTAL` (`docs/design/experimental.md`).
 nightly = ["correxxt-parse/nightly"]
 # The pinned-park counter, `src/pinning.rs`.

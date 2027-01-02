@@ -57,6 +57,28 @@ budget is a small whole-process percentage per program, so cumulative drift is v
   profile of correxxt alone (step 6 above), and then at stalls; the comparison between the two
   stays in cycles or wall clock.
 
+## Guarded methods
+
+The experimental `correxxt/adaptive` feature counts entries to each resolved method body
+across callers. It works independently of `correxxt/jit`. Both are off by default. To measure
+the interaction, compare the default release, each feature separately and both together.
+Use the same input and include preparation in the measurement. The expression parser in
+[`exprtree.rex`](../../bench/programs/exprtree.rex) exercises conditional returns.
+
+After 128 entries, the interpreter tries to lower the method's untraced IR to a short list of
+operations. It can read arguments and exposed fields, evaluate simple expressions, take a
+conditional return and follow one level of specialized Rexx sends. The plan owns the list
+and retains the chunk containing its send and class lookup sites. Each nested send checks
+the receiver's own methods and uses the ordinary lookup memo, including its invalidation
+checks. A send from a compiled loop can therefore finish in the host callback without
+parking the loop to run the callee.
+
+The shortcut is limited to operations that can be abandoned before any visible effect.
+It declines when tracing, a lock, security checks or a pending poll require ordinary entry.
+It reserves no activation and commits the selected path's clause and activation counts
+only on success. On a miss, the ordinary method starts at its first clause. Repeated
+misses space out further attempts, so a site can recover when its receiver changes.
+
 ## The bench suite
 
 `bench/programs/` holds one program per dimension: `dispatch`, `dispatchclass`, `sendloop`,

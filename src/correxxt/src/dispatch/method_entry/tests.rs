@@ -341,7 +341,8 @@ fn a_body_answers_each_send_with_the_name_it_was_sent() {
 }
 
 /// A method called in turn with others finds its own plan and a spare
-/// argument list, whatever the others were entered with.
+/// argument list, whatever the others were entered with. Read the count in
+/// each method so the call needs its argument list even with specialization.
 #[test]
 fn sends_of_different_methods_in_turn_reuse_their_argument_lists() {
     let before = REUSED_ARGUMENTS.with(std::cell::Cell::get);
@@ -354,12 +355,14 @@ fn sends_of_different_methods_in_turn_reuse_their_argument_lists() {
           ::class k\n\
           ::method outer\n\
             use arg a, b\n\
+            if arg() <> 2 then exit 2\n\
             return self~one(a) + b\n\
           ::method one\n\
             use arg a\n\
+            if arg() <> 1 then exit 3\n\
             return a + 0\n\
           ::method none\n\
-            return 0 + 0\n"
+            return arg()\n"
             .to_vec(),
         false,
         crate::Invocation::none(),

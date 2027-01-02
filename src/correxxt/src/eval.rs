@@ -1766,7 +1766,7 @@ impl Interp {
 /// operators sharing `NotEqual` above. Not derived from the names alone:
 /// `\>>`/`\<<` are strict-family byte comparisons, where "greater"/"less" do
 /// not carry the numeric intuition their spelling suggests.
-fn compare_op(op: Operator) -> CompareOp {
+pub(crate) fn compare_op(op: Operator) -> CompareOp {
     use Operator::*;
     match op {
         Equal => CompareOp::Equal,
@@ -1941,7 +1941,7 @@ pub(crate) fn small_int_compare(
 /// here, to decide whether calling `to_number` is worth it at all before
 /// `compare_decoded` is reached (a strict comparison never looks at a
 /// `Number`, so parsing one first would be pure waste).
-fn is_strict_compare(op: Operator) -> bool {
+pub(crate) fn is_strict_compare(op: Operator) -> bool {
     use Operator::*;
     matches!(
         op,
