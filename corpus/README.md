@@ -236,3 +236,39 @@ done
 
 Regenerating for every file in the loop is cheap and idempotent, so do that
 rather than hand-picking which files changed.
+
+## Real external programs
+
+The opt-in Linux corpus also fetches and runs third-party applications, without
+checking their sources into this repository. To run the Sparrac projects:
+
+```sh
+scripts/setup-third-party.sh
+cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi \
+  --features correxxt/nightly --lib --bin rexx --bin rxapi --bin bounded-run
+scripts/fetch-corpus.sh --sparrac
+scripts/run-corpus.sh --sparrac
+```
+
+Install a headless Gnuplot (for example `gnuplot-nox` on Debian), a C++ compiler,
+and the usual Linux command-line tools. The nightly interpreter supplies the
+socket package. The runner exercises all eight pinned projects, checks program
+stdout and stderr, checks the math-sequence test counts and failures, compares
+log files and PNG/SVG hashes, and compiles both native projects separately
+against each interpreter's libraries. MPD uses a single loopback connection to
+a deterministic fixture; no running MPD service is required. The syslog
+example uses a local logger stub, and graphical examples use file or dumb
+terminals. PDF creation times, log timestamps and interpreter-version
+identification in the ooRexxUnit output are excluded from the comparisons.
+
+The pinned revision and archive hash of each project are in
+[`scripts/sparrac-corpus.tsv`](../scripts/sparrac-corpus.tsv).
+The fetcher temporarily corrects the POSIX Gnuplot session's FIFO direction
+until the upstream fix is pinned. The corpus runs representative examples,
+not every interactive or network-dependent example. An absent dependency, a
+nonzero exit, missing expected output files, or a difference fails the run.
+Raw outputs are retained in the printed temporary directory.
+
+Use `--legacy` instead to run only PPWizard and rexx-parser; without a
+selector the two scripts fetch and run both groups. The Sparrac group also runs in the nightly workflow and on changes to its
+runner and pins; the legacy corpus remains manual.

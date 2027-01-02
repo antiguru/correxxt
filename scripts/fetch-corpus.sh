@@ -1,10 +1,14 @@
 #!/bin/bash
 # Fetches the real-program corpus into third_party/corpus/, checked against pinned
 # sha256 hashes. Nothing fetched is committed: PPWizard's licence allows distributing its archive
-# only in full, and CI does not run the corpus.
+# only in full. CI runs only the Sparrac group.
 set -eu
 cd "$(dirname "$0")/.."
 dir=third_party/corpus
+case ${1:-all} in
+    all | --legacy | --sparrac) selection=${1:-all} ;;
+    *) echo "usage: $0 [--legacy | --sparrac]" >&2; exit 2 ;;
+esac
 PPWIZARD_URL=http://dennisbareis.com/zips_fw/ppwall.zip
 PPWIZARD_SHA256=c538b4d899a88f612c108470f91fd6aee82d7e3d335b0332f75b3055a031ec8c
 PPWIZARD_REX_SHA256=d6853c2959ab8d75e778b3419ab701fe576f65f7d6ee4ef07b6ad1906b88b235
@@ -30,6 +34,29 @@ for old in corpus/ppwizard corpus/ppwizard.part corpus/rexx-parser corpus/rexx-p
 done
 
 mkdir -p $dir/downloads
+if [ "$selection" != --legacy ]; then
+    while read -r repo revision hash; do
+        archive=$dir/downloads/$repo-$revision.tar.gz
+        fetch "https://github.com/sparrac/$repo/archive/$revision.tar.gz" "$hash" "$archive"
+        unpack=$dir/$repo-$revision
+        if [ ! -d "$unpack" ]; then
+            mkdir "$unpack.part"
+            tar -xzf "$archive" -C "$unpack.part" --strip-components=1
+            if [ "$repo" = oorexx-gnuplot ]; then
+                # Gnuplot reads from the FIFO; the Rexx session must open the writing end.
+                # Remove this adaptation when the upstream fix is in the pinned revision.
+                file=$unpack.part/GnuplotSession.rex
+                [ "$(grep -Fc 'self~stream~open("read")' "$file")" = 1 ]
+                sed 's/self~stream~open("read")/self~stream~open("write")/' "$file" > "$file.fixed"
+                mv "$file.fixed" "$file"
+            fi
+            mv "$unpack.part" "$unpack"
+        fi
+    done < scripts/sparrac-corpus.tsv
+    echo "Sparrac corpus is ready"
+fi
+[ "$selection" != --sparrac ] || exit 0
+
 fetch "$PPWIZARD_URL" "$PPWIZARD_SHA256" $dir/downloads/ppwall.zip
 fetch "$PARSER_URL" "$PARSER_SHA256" $dir/downloads/rexx-parser.tar.gz
 
