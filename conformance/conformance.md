@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `31d451bc668c1a7267a4fcee6c317f93238e3688`
+- Correxxt inventory commit `543c855e864ace7d50f38ab43967f2af4ed66ff3`
 - ooRexx pin `b35c76f5364047a076bf109240a374ab2a56b8b1` from `third_party/ooRexx`
 - ooTest pin r14477
 
