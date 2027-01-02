@@ -255,7 +255,7 @@
 <a href=#255 id=255 data-nosnippet>255</a>                    .is_none_or(|access| {
 <a href=#256 id=256 data-nosnippet>256</a>                        <span class="macro">matches!</span>(access.access, Access::Default | Access::Public)
 <a href=#257 id=257 data-nosnippet>257</a>                    })))
-<a href=#258 id=258 data-nosnippet>258</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(hot) = plan.adaptive.enter(<span class="self">self</span>, key, <span class="kw-2">&amp;</span>plan)
+<a href=#258 id=258 data-nosnippet>258</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(hot) = plan.adaptive.enter(<span class="self">self</span>, key, <span class="kw-2">&amp;</span>plan, args)
 <a href=#259 id=259 data-nosnippet>259</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(value) = <span class="self">self</span>.run_adaptive(hot, receiver, resolution.scope, args)
 <a href=#260 id=260 data-nosnippet>260</a>        {
 <a href=#261 id=261 data-nosnippet>261</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Started::Ran(<span class="prelude-val">Some</span>(value)));
