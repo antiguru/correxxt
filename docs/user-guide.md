@@ -44,6 +44,8 @@ its own image format.
 | <a id="known-limits"></a>Check a dependency | [Supported systems and bundled packages](platforms.md) |
 | <a id="differences-to-check-when-moving-from-oorexx"></a>Test an existing application | [Compare a run with ooRexx](migration.md) |
 | <a id="the-sdk-example"></a><a id="debian-sdk"></a><a id="sdk-from-a-release-archive"></a><a id="linux-and-macos"></a><a id="windows"></a>Call Rexx from a host | [Rust](embedding.md#rust), [JavaScript](embedding.md#javascript), [C](embedding.md#the-sdk-example), [C++](embedding.md#c-interpreter-instance) or [the browser command](embedding.md#webassembly) |
+| Call Rust from Rexx | [Register a function in a session](embedding.md#call-a-rust-function-from-rexx) or [export a native library](embedding.md#load-a-rust-package-from-rexx) |
+| Use JavaScript from Rexx | [Handle a button click](embedding.md#handle-a-button-click-in-rexx) or [wait for a Promise](embedding.md#wait-for-a-javascript-promise) |
 | <a id="output-memory-and-the-shared-service"></a>Configure the interpreter | [Output, memory and shared queues](runtime.md) |
 | <a id="what-stays-the-same-between-releases"></a>Upgrade an installation | [Compatibility between releases](compatibility.md) and [implementation limits](implementation-limits.md) |
 

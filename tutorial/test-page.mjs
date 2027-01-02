@@ -18,8 +18,15 @@ const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", wasm:
   md: "text/markdown", txt: "text/plain" };
 
 const markdown = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
-const host = /^```html\r?\n([\s\S]*?)^```/m.exec(markdown("docs/embedding.md"))?.[1];
-if (!host) throw new Error("docs/embedding.md has no HTML example");
+function guideHtml(heading) {
+  const sections = markdown("docs/embedding.md").split(/^## /m);
+  const section = sections.find(text => text.split(/\r?\n/, 1)[0] === heading);
+  const html = /^```html\r?\n([\s\S]*?)^```/m.exec(section)?.[1];
+  if (!html) throw new Error(`docs/embedding.md has no HTML example under ${heading}`);
+  return html;
+}
+const host = guideHtml("WebAssembly");
+const form = guideHtml("JavaScript");
 
 // The page as the site has it, under `tutorial/main/`, and under `tutorial/old/` as a browser runs it
 // that cannot suspend a module.
@@ -29,9 +36,9 @@ const server = createServer((request, response) => {
   try {
     if (distribution && pathname.startsWith("/session/")) {
       const file = pathname.slice("/session/".length);
-      if (!file) {
+      if (!file || file === "form.html") {
         response.writeHead(200, { "content-type": TYPES.html });
-        response.end("<!doctype html><title>Session</title>");
+        response.end(file ? form : "<!doctype html><title>Session</title>");
         return;
       }
       if (!/^[a-z_]+\.(js|wasm)$/.test(file)) throw new Error("bad package path");
@@ -478,6 +485,20 @@ async function testSession() {
   ])`);
 }
 
+async function testForm() {
+  await send("Page.navigate", { url: new URL("/session/form.html", site).href });
+  await until("document.getElementById('greet')?.disabled === false", 15);
+  await click("greet");
+  expect("the first greeting", await shown("result"), "Hello, Ada");
+  await evaluate("document.getElementById('name').value = 'Grace'");
+  await click("greet");
+  expect("the next greeting", await shown("result"), "Hello, Grace");
+  await click("stop");
+  await evaluate("document.getElementById('name').value = 'Lin'");
+  await evaluate("document.getElementById('greet').dispatchEvent(new Event('click'))");
+  expect("the greeting after disconnect", await shown("result"), "Hello, Grace");
+}
+
 let failures = 0;
 try {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
@@ -490,7 +511,10 @@ try {
   await send("Emulation.setDeviceMetricsOverride",
     { width: 1360, height: 860, deviceScaleFactor: 1, mobile: false });
   if (!distribution) await openPage("main");
-  const selected = distribution ? { "JS.CLS handles browser events": testSession } : tests;
+  const selected = distribution ? {
+    "JS.CLS handles browser events": testSession,
+    "the guide's form handles clicks in Rexx": testForm,
+  } : tests;
   for (const [name, test] of Object.entries(selected)) {
     if (!name.includes(process.env.ONLY ?? "")) continue;
     try {

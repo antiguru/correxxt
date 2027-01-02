@@ -407,9 +407,11 @@ For a runnable Rexx example, use **Copy link** in the
 [playground](https://antiguru.github.io/correxxt/playground/). Add its expected output
 in page order to the guide examples in [the Chrome test](../tutorial/test-page.mjs).
 After [building the tutorial](design/tutorial.md#building-testing-and-publishing), run
-`node tutorial/test-page.mjs` to check the links and the HTML host. To check the
-JavaScript session example, [build the package](embedding.md#javascript) and run
-`node js/test.mjs target/npm`.
+`node tutorial/test-page.mjs` to check the links and the HTML command host.
+[Build the JavaScript package](embedding.md#javascript) and run `node js/test.mjs target/npm`
+for the Node examples and `JS_PACKAGE=target/npm node tutorial/test-page.mjs` for the form.
+On Linux, `scripts/check-rust-package.sh --correxxt-only` builds and runs the
+[native counter example](embedding.md#export-methods-for-a-rexx-class).
 
 ## What correct means
 
