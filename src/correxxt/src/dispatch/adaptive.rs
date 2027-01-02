@@ -13,8 +13,8 @@ mod primitive;
 mod stress;
 
 /// Count resolved entries across callers. Sample only the end of warmup.
-/// A mixed window delays the attempt by another warmup, so permanently
-/// unsuitable calls pay only the counter on most entries.
+/// A window with no compatible call delays the attempt by another warmup,
+/// so permanently unsuitable calls pay only the counter on most entries.
 const THRESHOLD: u8 = 128;
 const SAMPLE: u8 = 8;
 
@@ -23,6 +23,7 @@ const SAMPLE: u8 = 8;
 struct Warmup {
     entries: u8,
     shape: Shape,
+    seen_compatible: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -38,7 +39,11 @@ enum Shape {
 const _: () = assert!(size_of::<Warmup>() <= size_of::<u32>());
 
 impl Warmup {
-    fn sample(&mut self, args: &[Option<ObjRef>]) -> bool {
+    /// Keep a compatible observation across the window, even if the next
+    /// caller supplies a different shape. Lower only once at its end.
+    #[cold]
+    #[inline(never)]
+    fn sample(&mut self, args: &[Option<ObjRef>]) -> Option<u8> {
         if let Ok(n) = u8::try_from(args.len())
             && args.len() <= lower::MAX_ARGS
             && args.iter().all(Option::is_some)
@@ -50,13 +55,22 @@ impl Warmup {
             if self.shape == Shape::Unknown {
                 self.shape = Shape::Observed(n);
             }
-            return self.entries == THRESHOLD;
+            self.seen_compatible = true;
+        }
+        if self.entries != THRESHOLD {
+            return None;
+        }
+        if self.seen_compatible {
+            return match self.shape {
+                Shape::Observed(count) | Shape::Required(count) => Some(count),
+                Shape::Unknown => unreachable!("a compatible observation has a count"),
+            };
         }
         self.entries = 0;
         if matches!(self.shape, Shape::Observed(_)) {
             self.shape = Shape::Unknown;
         }
-        false
+        None
     }
 }
 
@@ -102,11 +116,15 @@ impl Site {
             return None;
         }
         warmup.entries += 1;
-        if warmup.entries <= THRESHOLD - SAMPLE || !warmup.sample(args) {
+        if warmup.entries <= THRESHOLD - SAMPLE {
             self.warmup.set(warmup);
             return None;
         }
-        self.prepare(interp, key, plan, args.len())
+        let Some(arity) = warmup.sample(args) else {
+            self.warmup.set(warmup);
+            return None;
+        };
+        self.prepare(interp, key, plan, usize::from(arity))
     }
 
     #[inline(never)]
@@ -120,7 +138,7 @@ impl Site {
         // structurally rejected methods.
         self.warmup.set(Warmup {
             entries: u8::MAX,
-            shape: Shape::Unknown,
+            ..Warmup::default()
         });
         let program = interp.programs.get(key.program)?;
         let index = key.directive?;
@@ -133,8 +151,8 @@ impl Site {
         let recipe = lower::lower(method.body.as_deref()?, &program.symbols, chunk)?;
         if recipe.arity != arity {
             self.warmup.set(Warmup {
-                entries: 0,
                 shape: Shape::Required(u8::try_from(recipe.arity).ok()?),
+                ..Warmup::default()
             });
             return None;
         }
