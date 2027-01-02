@@ -793,6 +793,7 @@ pub(crate) enum Unary {
     Lower,
     Upper,
     Space,
+    Strip,
     C2x,
     X2c,
     X2b,
@@ -817,16 +818,43 @@ impl LocalResult {
     }
 }
 
-const LOCAL_BYTES: usize = 256;
+/// Bound uninterrupted work between request polls. One unit is a byte
+/// of a simple transform. This is independent of the Rexx heap allowance.
+pub(crate) const WORK_LIMIT: usize = 4096;
+
+pub(crate) struct WorkBudget(usize);
+
+impl Default for WorkBudget {
+    fn default() -> Self {
+        Self(WORK_LIMIT)
+    }
+}
+
+impl WorkBudget {
+    /// Charge before scanning or reserving a buffer. The factors cover at
+    /// least the maximum output per input byte, with extra weight for
+    /// validation and repeated scans. LENGTH just reads the slice length.
+    fn charge(&mut self, op: Unary, len: usize) -> Option<()> {
+        let weight = match op {
+            Unary::Length => 0,
+            Unary::Reverse | Unary::Lower | Unary::Upper => 1,
+            Unary::Strip | Unary::Words | Unary::C2x => 2,
+            Unary::X2b => 4,
+            Unary::Space | Unary::B2x | Unary::X2c => 8,
+        };
+        self.0 = self.0.checked_sub(len.checked_mul(weight)?)?;
+        Some(())
+    }
+}
 
 impl Unary {
-    /// Bound scans and prepared buffers between request polls, even when
-    /// the argument is a large literal. LENGTH only reads the byte count.
     pub(crate) fn answer(self, bytes: &[u8]) -> Option<LocalResult> {
+        self.answer_in(bytes, &mut WorkBudget::default())
+    }
+
+    pub(crate) fn answer_in(self, bytes: &[u8], budget: &mut WorkBudget) -> Option<LocalResult> {
         use correxxt_core::INLINE_TEXT;
-        if self != Self::Length && bytes.len() > LOCAL_BYTES {
-            return None;
-        }
+        budget.charge(self, bytes.len())?;
         let out = match self {
             Self::Length | Self::Words => {
                 let n = if self == Self::Length {
@@ -853,17 +881,21 @@ impl Unary {
                 string::space_bytes(None, &mut out, bytes, 1, b' ').ok()?;
                 out
             }
-            // Bound expansion as well as input. A conversion failure goes
-            // back through ordinary dispatch for the full condition.
-            Self::C2x if bytes.len() <= LOCAL_BYTES / 2 => {
-                convert::c2x_with(bytes, fresh_buffer).ok()?
+            Self::Strip => {
+                let kept = string::strip_bytes(bytes, b'B', None);
+                if let Some(value) = ObjRef::inline_text(kept) {
+                    return Some(LocalResult::Immediate(value));
+                }
+                let mut out = fresh_buffer(kept.len()).ok()?;
+                out.extend_from_slice(kept);
+                return Some(LocalResult::Text(out));
             }
+            // A conversion failure goes back through ordinary dispatch
+            // for the full condition.
+            Self::C2x => convert::c2x_with(bytes, fresh_buffer).ok()?,
             Self::X2c => convert::x2c_bytes(bytes).ok()?,
-            Self::X2b if bytes.len() <= LOCAL_BYTES / 4 => {
-                convert::x2b_with(bytes, fresh_buffer).ok()?
-            }
+            Self::X2b => convert::x2b_with(bytes, fresh_buffer).ok()?,
             Self::B2x => convert::b2x_with(bytes, fresh_buffer).ok()?,
-            Self::C2x | Self::X2b => return None,
         };
         Some(match ObjRef::inline_text(&out) {
             Some(value) => LocalResult::Immediate(value),
@@ -898,6 +930,7 @@ pub(crate) fn affinity(target: BuiltinTarget) -> Affinity {
                 b"LENGTH" => Affinity::Unary(Unary::Length),
                 b"WORDS" => Affinity::Unary(Unary::Words),
                 b"SPACE" => Affinity::Unary(Unary::Space),
+                b"STRIP" => Affinity::Unary(Unary::Strip),
                 b"C2X" => Affinity::Unary(Unary::C2x),
                 b"X2C" => Affinity::Unary(Unary::X2c),
                 b"X2B" => Affinity::Unary(Unary::X2b),

@@ -329,10 +329,12 @@ between threads.
   are quiet on plain values. The scheduler also requires a bounded computation
   that needs no interpreter state while the selected activity is off the run queue.
 
-  With one literal or bound argument, `LENGTH` reads the byte count. `WORDS`, `LOWER`,
-  `UPPER`, `TRANSLATE`, `REVERSE`, `SPACE`, `B2X` and `X2C` accept at most 256 bytes.
-  `C2X` accepts up to 128 bytes and `X2B` up to 64 so even the expanded result
-  fits in 256 bytes. Invalid conversions run on the worker for normal error handling.
+  With one literal or bound argument, `LENGTH` reads the byte count. The scheduler
+  bounds work between request polls by charging each input byte before the scan.
+  Case shifts and reversal can process 4096 bytes, `WORDS`, `STRIP` and `C2X`
+  2048, `X2B` 1024, and `SPACE`, `B2X` and `X2C` 512. The weights account for
+  scans, validation and expansion. No buffer needs more than 4096 result bytes.
+  Invalid conversions run on the worker for normal error handling.
   The plan stores an answer for a literal. For a binding it stores the operation
   and argument position, checking the value on each send. An object that needs
   conversion, a larger scan or result, and any other call go to a worker from entry.
