@@ -242,12 +242,10 @@ not allow the call; and `OTHER` for any other failure.
 
 ```rexx
 t = .TCPServerSocket~new(0, "127.0.0.1")
-/* Reserve the TCP port without listening on it. */
-s = SockSocket("AF_INET", "SOCK_STREAM", 0)
-a.family = "AF_INET"; a.addr = "127.0.0.1"; a.port = 0
-if SockBind(s, "a.") \= 0 then exit 1
-if SockGetSockName(s, "a.") \= 0 | a.port = 0 then exit 1
-port = a.port
+/* Hold a TCP port nobody listens on: the local end of a connection. */
+l = .TCPServerSocket~new(0, "127.0.0.1")
+h = .TCPSocket~new("127.0.0.1", l~localPort)
+port = h~localPort
 u = .UDPSocket~new(0, "127.0.0.1")
 u~close
 r = .TCPServerSocket~new(0, "127.0.0.1")
@@ -268,10 +266,8 @@ do code over cases
     say c~additional[6]
   end
 end
-t~close; v~close; w~close; r~close
-call SockClose s
+t~close; v~close; w~close; r~close; h~close; l~close
 ::requires "oosockets.cls"
-::requires "rxsock" library
 ```
 
 ```output
