@@ -809,6 +809,21 @@ pub(crate) enum LocalResult {
 }
 
 impl LocalResult {
+    /// Select the operation once for the slice. Passing a runtime function
+    /// pointer to a byte loop would call it once per byte.
+    fn transform(bytes: &[u8], apply: impl FnOnce(&mut [u8])) -> Option<Self> {
+        let mut inline = [0; correxxt_core::INLINE_TEXT];
+        if let Some(short) = inline.get_mut(..bytes.len()) {
+            short.copy_from_slice(bytes);
+            apply(short);
+            return ObjRef::inline_text(short).map(Self::Immediate);
+        }
+        let mut owned = fresh_buffer(bytes.len()).ok()?;
+        owned.extend_from_slice(bytes);
+        apply(&mut owned);
+        Some(Self::Text(owned))
+    }
+
     /// Called on the selected activity, with its roots installed.
     pub(crate) fn finish(self, interp: &mut Interp) -> ObjRef {
         match self {
@@ -853,7 +868,6 @@ impl Unary {
     }
 
     pub(crate) fn answer_in(self, bytes: &[u8], budget: &mut WorkBudget) -> Option<LocalResult> {
-        use correxxt_core::INLINE_TEXT;
         budget.charge(self, bytes.len())?;
         let out = match self {
             Self::Length | Self::Words => {
@@ -864,18 +878,9 @@ impl Unary {
                 };
                 return ObjRef::small_int(i64::try_from(n).ok()?).map(LocalResult::Immediate);
             }
-            Self::Reverse | Self::Lower | Self::Upper => {
-                let mut inline = [0; INLINE_TEXT];
-                if let Some(short) = inline.get_mut(..bytes.len()) {
-                    short.copy_from_slice(bytes);
-                    self.transform(short);
-                    return ObjRef::inline_text(short).map(LocalResult::Immediate);
-                }
-                let mut owned = fresh_buffer(bytes.len()).ok()?;
-                owned.extend_from_slice(bytes);
-                self.transform(&mut owned);
-                return Some(LocalResult::Text(owned));
-            }
+            Self::Reverse => return LocalResult::transform(bytes, <[u8]>::reverse),
+            Self::Lower => return LocalResult::transform(bytes, <[u8]>::make_ascii_lowercase),
+            Self::Upper => return LocalResult::transform(bytes, <[u8]>::make_ascii_uppercase),
             Self::Space => {
                 let mut out = Vec::new();
                 string::space_bytes(None, &mut out, bytes, 1, b' ').ok()?;
@@ -901,19 +906,6 @@ impl Unary {
             Some(value) => LocalResult::Immediate(value),
             None => LocalResult::Text(out),
         })
-    }
-
-    fn transform(self, out: &mut [u8]) {
-        if self == Self::Reverse {
-            out.reverse();
-        } else {
-            let shift = if self == Self::Lower {
-                u8::to_ascii_lowercase
-            } else {
-                u8::to_ascii_uppercase
-            };
-            string::case_shift_bytes(out, 0, None, shift);
-        }
     }
 }
 
