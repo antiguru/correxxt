@@ -227,6 +227,24 @@ the pull request or issue it supports: a figure is true of the two builds it was
 profile of correxxt alone (step 6 above), and then at stalls; the comparison between the two
 stays in cycles or wall clock.</li>
 </ul>
+<h2 id="guarded-methods"><a class="header" href="#guarded-methods">Guarded methods</a></h2>
+<p>The experimental <code>correxxt/adaptive</code> feature counts entries to each resolved method body
+across callers. It works independently of <code>correxxt/jit</code>. Both are off by default. To measure
+the interaction, compare the default release, each feature separately and both together.
+Use the same input and include preparation in the measurement. The expression parser in
+<a href="https://github.com/antiguru/correxxt/blob/main/bench/programs/exprtree.rex"><code>exprtree.rex</code></a> exercises conditional returns.</p>
+<p>After 128 entries, the interpreter tries to lower the method's untraced IR to a short list of
+operations. It can read arguments and exposed fields, evaluate simple expressions, take a
+conditional return and follow one level of specialized Rexx sends. The plan owns the list
+and retains the chunk containing its send and class lookup sites. Each nested send checks
+the receiver's own methods and uses the ordinary lookup memo, including its invalidation
+checks. A send from a compiled loop can therefore finish in the host callback without
+parking the loop to run the callee.</p>
+<p>The shortcut is limited to operations that can be abandoned before any visible effect.
+It declines when tracing, a lock, security checks or a pending poll require ordinary entry.
+It reserves no activation and commits the selected path's clause and activation counts
+only on success. On a miss, the ordinary method starts at its first clause. Repeated
+misses space out further attempts, so a site can recover when its receiver changes.</p>
 <h2 id="the-bench-suite"><a class="header" href="#the-bench-suite">The bench suite</a></h2>
 <p><code>bench/programs/</code> holds one program per dimension: <code>dispatch</code>, <code>dispatchclass</code>, <code>sendloop</code>,
 <code>exprtree</code> (short methods that send one another in turn),

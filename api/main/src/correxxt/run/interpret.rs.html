@@ -107,7 +107,7 @@
 <a href=#107 id=107 data-nosnippet>107</a>        // a chunk of its own, so a compiled loop would be compiled again every
 <a href=#108 id=108 data-nosnippet>108</a>        // time, and no fragment is expected to be fast.
 <a href=#109 id=109 data-nosnippet>109</a>        </span><span class="attr">#[cfg(feature = <span class="string">"jit"</span>)]
-<a href=#110 id=110 data-nosnippet>110</a>        </span>chunk.jit.refuse_all();
+<a href=#110 id=110 data-nosnippet>110</a>        </span><span class="kw">let </span>chunk = chunk.without_jit();
 <a href=#111 id=111 data-nosnippet>111</a>        <span class="self">self</span>.serve_halt_outside_fragment();
 <a href=#112 id=112 data-nosnippet>112</a>        <span class="prelude-val">Ok</span>(Text {
 <a href=#113 id=113 data-nosnippet>113</a>            fragment,

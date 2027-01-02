@@ -457,9 +457,10 @@ and no oracle build.</li>
 profile and <code>--ignore-default-filter -E 'not default()'</code>, on a checkout with the submodule and
 the oracle build. The <code>ci</code> profile still runs every test in one go. The <code>spec-oracle</code> job runs
 the specification's examples on the oracle, and the <code>pinning</code> job runs the pinning reports and
-the unit tests of the <a href="architecture.html#the-ir-view">IR view</a>. The <code>jit</code> job builds the <code>jit</code> feature, runs
-clippy with it, and runs the JIT's own tests in debug, where the Cranelift verifier checks every
-loop compiled. The <code>jit-eager</code> job builds it with <code>--cfg jit_eager</code>, which compiles every loop
+the unit tests of the <a href="architecture.html#the-ir-view">IR view</a>. The <code>jit</code> job runs the JIT's
+own tests in debug, where the Cranelift verifier checks every loop compiled. It also runs
+clippy and the guarded method, lowering and plan tests with both <code>jit</code> and <code>adaptive</code> enabled.
+The <code>jit-eager</code> job builds <code>jit</code> with <code>--cfg jit_eager</code>, which compiles every loop
 at its first pass and skips the cost gate and retirement, and runs the specification's examples
 and the corpus in gate mode, so that loops too short to reach the threshold run compiled too.
 macOS nightly runs the JIT's own tests on AArch64, beside the regular tier and the macOS build

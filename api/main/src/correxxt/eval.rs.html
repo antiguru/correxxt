@@ -1766,7 +1766,7 @@
 <a href=#1766 id=1766 data-nosnippet>1766</a>/// operators sharing `NotEqual` above. Not derived from the names alone:
 <a href=#1767 id=1767 data-nosnippet>1767</a>/// `\&gt;&gt;`/`\&lt;&lt;` are strict-family byte comparisons, where "greater"/"less" do
 <a href=#1768 id=1768 data-nosnippet>1768</a>/// not carry the numeric intuition their spelling suggests.
-<a href=#1769 id=1769 data-nosnippet>1769</a></span><span class="kw">fn </span>compare_op(op: Operator) -&gt; CompareOp {
+<a href=#1769 id=1769 data-nosnippet>1769</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>compare_op(op: Operator) -&gt; CompareOp {
 <a href=#1770 id=1770 data-nosnippet>1770</a>    <span class="kw">use </span>Operator::<span class="kw-2">*</span>;
 <a href=#1771 id=1771 data-nosnippet>1771</a>    <span class="kw">match </span>op {
 <a href=#1772 id=1772 data-nosnippet>1772</a>        Equal =&gt; CompareOp::Equal,
@@ -1941,7 +1941,7 @@
 <a href=#1941 id=1941 data-nosnippet>1941</a>/// here, to decide whether calling `to_number` is worth it at all before
 <a href=#1942 id=1942 data-nosnippet>1942</a>/// `compare_decoded` is reached (a strict comparison never looks at a
 <a href=#1943 id=1943 data-nosnippet>1943</a>/// `Number`, so parsing one first would be pure waste).
-<a href=#1944 id=1944 data-nosnippet>1944</a></span><span class="kw">fn </span>is_strict_compare(op: Operator) -&gt; bool {
+<a href=#1944 id=1944 data-nosnippet>1944</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_strict_compare(op: Operator) -&gt; bool {
 <a href=#1945 id=1945 data-nosnippet>1945</a>    <span class="kw">use </span>Operator::<span class="kw-2">*</span>;
 <a href=#1946 id=1946 data-nosnippet>1946</a>    <span class="macro">matches!</span>(
 <a href=#1947 id=1947 data-nosnippet>1947</a>        op,
