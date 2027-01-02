@@ -17,6 +17,7 @@ use crate::capi::Registry;
 use crate::command::{CommandOutcome, ReturnStatus, Supplied, whole_value};
 use crate::error::Raised;
 use crate::run::Started;
+#[cfg(target_family = "wasm")]
 use crate::session::Scalar;
 use crate::session::routine::{self, Adapter, Arguments};
 use crate::{Failure, Interp};
@@ -214,7 +215,8 @@ impl Interp {
         arguments: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
         let numeric = self.numeric_settings().clone();
-        let mut read = |position: usize| routine::read(self, arguments[position - 1], position);
+        let mut read =
+            |position: usize, kind| routine::read(self, arguments[position - 1], position, kind);
         let args = Arguments::new(arguments.len(), &mut read).with_numeric(numeric);
         let value = match function {
             Registered::Routine(adapter) => {
@@ -226,9 +228,11 @@ impl Interp {
                 return self.start_host(name, subroutine, id, &values);
             }
         };
-        self.host_answer(name, subroutine, value).map(Started::Ran)
+        let object = value.map(|value| routine::write(self, value)).transpose()?;
+        function_answer(name, subroutine, 0, object).map(Started::Ran)
     }
 
+    #[cfg(target_family = "wasm")]
     pub(crate) fn host_answer(
         &mut self,
         name: &[u8],

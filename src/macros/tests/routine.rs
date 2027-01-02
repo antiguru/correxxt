@@ -1,7 +1,7 @@
 //! Exercise the generated adapter from outside both crates.
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use correxxt::session::routine::{IntoRexx, RexxNumber, RoutineError};
+use correxxt::session::routine::{Array, Directory, IntoRexx, RexxNumber, RoutineError, Stem};
 use correxxt::session::{Error, Scalar, Session, Value};
 use correxxt_macros as rexx;
 
@@ -128,10 +128,10 @@ fn package_adapter_runs_without_a_session() {
     use correxxt_api::routine::{Arguments, Routine};
 
     assert_eq!(echo::Entry::NAME, c"echo");
-    let mut read = |_| Ok(Some(Scalar::Bytes(vec![0, 255])));
+    let mut read = |_, _| Ok(Some(Scalar::Bytes(vec![0, 255]).into()));
     assert_eq!(
         echo::Entry::call(Arguments::new(1, &mut read)),
-        Ok(Some(Scalar::Bytes(vec![0, 255])))
+        Ok(Some(Scalar::Bytes(vec![0, 255]).into()))
     );
     assert_eq!(
         echo::Entry::call(Arguments::new(2, &mut read)),
@@ -139,7 +139,7 @@ fn package_adapter_runs_without_a_session() {
     );
     assert_eq!(
         echo::Entry::call(Arguments::new(0, &mut read)),
-        Ok(Some(Scalar::Bytes(vec![])))
+        Ok(Some(Scalar::Bytes(vec![]).into()))
     );
 }
 
@@ -215,4 +215,69 @@ fn numeric_errors_report_the_bad_position_and_value() {
         if s == b"88.902 2 bad 88.907 2147483647 2147483648"),
         "{answer:?}"
     );
+}
+#[rexx::routine]
+fn rxarray(input: Option<Array>) -> Array {
+    input.unwrap_or_else(|| Array(Vec::new()))
+}
+
+#[rexx::routine]
+fn rxdirectory(input: Directory) -> Directory {
+    input
+}
+
+#[rexx::routine]
+fn rxstem(input: Stem) -> Stem {
+    input
+}
+
+#[test]
+fn collection_copies_keep_holes_binary_keys_and_defaults() {
+    let mut rx = Session::new().unwrap();
+    rxarray::register(&mut rx);
+    rxdirectory::register(&mut rx);
+    rxstem::register(&mut rx);
+    let answer = rx
+        .run(
+            br"
+        x = .array~new(4)
+        x[2] = .nil
+        x[3] = '00ff'x
+        y = rxarray(x)
+        x[3] = 0
+        d = .directory~new
+        d['a'] = '001'
+        d['A'] = .nil
+        d['610062'x] = '00ff'x
+        e = rxdirectory(d)
+        d['a'] = 2
+        s. = 'fallback'
+        s.1 = .nil
+        s.2 = '00ff'x
+        t = rxstem(s.)
+        return rxarray()~size y~size y~items y~hasindex(1) (y[2] == .nil) c2x(y[3]),
+            e~items e['a'] (e['A'] == .nil) c2x(e['610062'x]) t[] (t[1] == .nil) c2x(t[2])
+    ",
+            &[],
+        )
+        .unwrap();
+    assert!(
+        matches!(&answer, Some(Value::Bytes(s))
+        if s == b"0 4 2 0 1 00FF 3 001 1 00FF fallback 1 00FF"),
+        "{answer:?}"
+    );
+    for (expr, code) in [
+        ("rxarray(.array~new(2,2))", 914),
+        ("rxarray(.array~of(.array~new))", 909),
+        ("rxstem('s.')", 914),
+        ("rxdirectory(.nil)", 914),
+    ] {
+        let error = rx
+            .run(format!("return {expr}").as_bytes(), &[])
+            .unwrap_err();
+        assert!(
+            matches!(error, Error::Condition { major: 88, minor, .. } if minor == code),
+            "{expr}: {error:?}"
+        );
+    }
 }

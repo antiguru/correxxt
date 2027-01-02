@@ -342,7 +342,9 @@ impl Session {
     pub fn register(&mut self, name: &[u8], function: Box<HostFunction>) {
         self.register_routine(name, move |args| {
             let values = args.all().map_err(|_| routine::RoutineError::Failed)?;
-            function(&values).map_err(|_| routine::RoutineError::Failed)
+            function(&values)
+                .map(|value| value.map(Into::into))
+                .map_err(|_| routine::RoutineError::Failed)
         });
     }
 }

@@ -3,7 +3,7 @@
 
 use correxxt_num::{ArithError, CompareOp, DIGITS64, Number, Settings, compare_numbers};
 
-use super::{Answer, FromRexx, IntoRexx, RoutineError, Scalar};
+use super::{Answer, FromRexx, IntoRexx, RoutineError, Value};
 
 /// A Rexx decimal together with the caller's NUMERIC settings. The left
 /// operand supplies the settings for arithmetic and comparison.
@@ -51,12 +51,12 @@ impl From<ArithError> for RoutineError {
 }
 
 impl FromRexx for RexxNumber {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
+    fn from_rexx(value: Value, position: usize) -> Result<Self, RoutineError> {
         Self::from_rexx_with(value, position, &Settings::default())
     }
 
     fn from_rexx_with(
-        value: Scalar,
+        value: Value,
         position: usize,
         numeric: &Settings,
     ) -> Result<Self, RoutineError> {
@@ -78,7 +78,7 @@ impl IntoRexx for RexxNumber {
 }
 
 impl FromRexx for bool {
-    fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
+    fn from_rexx(value: Value, position: usize) -> Result<Self, RoutineError> {
         let bytes = Vec::from_rexx(value, position)?;
         match bytes.as_slice() {
             b"0" => Ok(false),
@@ -97,7 +97,7 @@ impl IntoRexx for bool {
 macro_rules! integer {
     ($ty:ty, $convert:ident) => {
         impl FromRexx for $ty {
-            fn from_rexx(value: Scalar, position: usize) -> Result<Self, RoutineError> {
+            fn from_rexx(value: Value, position: usize) -> Result<Self, RoutineError> {
                 let bytes = Vec::from_rexx(value, position)?;
                 Number::parse_bytes(&bytes)
                     .and_then(|number| number.$convert(DIGITS64))
@@ -131,11 +131,11 @@ integer!(u64, unsigned_int64_value);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::routine::{Arguments, Form};
+    use crate::routine::{Arguments, Form, Scalar};
 
     #[test]
     fn decimal_arguments_keep_all_digits_and_the_callers_settings() {
-        let mut read = |_| Ok(Some(Scalar::Bytes(b" 12.3455E4 ".to_vec())));
+        let mut read = |_, _| Ok(Some(Scalar::Bytes(b" 12.3455E4 ".to_vec()).into()));
         let mut args = Arguments::new(1, &mut read).with_numeric(Settings::from_parts(
             4,
             1,
@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn integer_parameters_use_the_native_precision_and_range() {
-        let convert = |input: &[u8]| i32::from_rexx(Scalar::Bytes(input.to_vec()), 2);
+        let convert = |input: &[u8]| i32::from_rexx(Scalar::Bytes(input.to_vec()).into(), 2);
         assert_eq!(convert(b"-0.999999999999999999999"), Ok(-1));
         assert_eq!(convert(b" -214748364.8E1 "), Ok(i32::MIN));
         assert_eq!(
@@ -164,17 +164,23 @@ mod tests {
         let bytes = u64::MAX.into_rexx().unwrap().unwrap();
         assert_eq!(u64::from_rexx(bytes, 1), Ok(u64::MAX));
         assert!(matches!(
-            u64::from_rexx(Scalar::Bytes(b"-1".to_vec()), 1),
+            u64::from_rexx(Scalar::Bytes(b"-1".to_vec()).into(), 1),
             Err(RoutineError::OutsideRange { min: 0, .. })
         ));
     }
 
     #[test]
     fn logical_parameters_accept_only_the_two_logical_spellings() {
-        assert_eq!(bool::from_rexx(Scalar::Bytes(vec![b'0']), 1), Ok(false));
-        assert_eq!(bool::from_rexx(Scalar::Bytes(vec![b'1']), 1), Ok(true));
         assert_eq!(
-            bool::from_rexx(Scalar::Bytes(b"1.0".to_vec()), 1),
+            bool::from_rexx(Scalar::Bytes(vec![b'0']).into(), 1),
+            Ok(false)
+        );
+        assert_eq!(
+            bool::from_rexx(Scalar::Bytes(vec![b'1']).into(), 1),
+            Ok(true)
+        );
+        assert_eq!(
+            bool::from_rexx(Scalar::Bytes(b"1.0".to_vec()).into(), 1),
             Err(RoutineError::ExpectedLogical(b"1.0".to_vec()))
         );
     }
