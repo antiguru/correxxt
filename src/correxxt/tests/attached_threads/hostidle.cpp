@@ -146,8 +146,48 @@ static bool attached_answers(RexxInstance *instance)
     return answered;
 }
 
-int main()
+// In a fresh host, the first worker stays in the pool even after it
+// returns the baton. Check for it while the program is still running.
+static thread_local bool caller = false;
+
+static size_t REXXENTRY whereami(const char *, size_t, PCONSTRXSTRING, const char *, PRXSTRING result)
 {
+    std::set<std::string> workers;
+    if (!pool_workers(workers))
+        return 1;
+    const char *place = !caller ? "other" : workers.empty() ? "caller alone" : "caller";
+    strcpy(result->strptr, place);
+    result->strlength = strlen(place);
+    return 0;
+}
+
+static int affinity(const char *entry, const char *program)
+{
+    caller = true;
+    if (RexxRegisterFunctionExe("WHEREAMI", (REXXPFN)whereami))
+        return 9;
+    if (strcmp(entry, "RexxStart") == 0)
+    {
+        short code = 0;
+        int status = RexxStart(0, nullptr, program, nullptr, "CMD", RXCOMMAND, nullptr, &code, nullptr);
+        return status ? 10 : code;
+    }
+    RexxInstance *instance;
+    RexxThreadContext *root;
+    if (strcmp(entry, "CallProgram") != 0 || !RexxCreateInterpreter(&instance, &root, nullptr))
+        return 11;
+    root->CallProgram(program, root->NewArray(0));
+    bool failed = root->CheckCondition();
+    if (failed)
+        root->DisplayCondition();
+    instance->Terminate();
+    return failed ? 12 : 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3)
+        return affinity(argv[1], argv[2]);
     RexxInstance *instance = nullptr;
     RexxThreadContext *root = nullptr;
     // An instance that is never used, and does not need a worker at all.

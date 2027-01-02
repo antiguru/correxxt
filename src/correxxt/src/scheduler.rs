@@ -535,6 +535,8 @@ impl Idle {
 pub(crate) enum First {
     /// The send `~start` asked for.
     Send(Box<StartedSend>),
+    /// A checked immediate result. Like a leaf return, it holds no heap root.
+    Answer(ObjRef),
     /// The rest of a replied method body, already on the activity's record.
     Reply,
 }
@@ -4667,8 +4669,8 @@ impl Interp {
         ended: bool,
         required: bool,
     ) -> Result<Option<bool>, Failure> {
-        // The host cannot run a started activity even if it has room on
-        // its stack: a classic handler would see the caller's TLS. The
+        // A started activity that may call out cannot run on the host
+        // thread: a classic handler would see the caller's TLS. The
         // budget limits optional nested waits, not this required worker.
         if !required && self.activities.waits_set_aside() >= self.pool.strand_bound() {
             return Ok(None);
@@ -5025,6 +5027,59 @@ impl Interp {
         waited.map(|waited| (waited, set_aside))
     }
 
+    /// Try only a fresh send on a host waiting for another activity.
+    /// Switching and completing it must not run user code. No collection,
+    /// trace, request poll or deadline check may intervene. The selected
+    /// activity keeps its turn and its ordinary completion and wakeups.
+    fn prepare_host_return(&mut self, ready: ActivityId) -> bool {
+        #[cfg(feature = "ir-view")]
+        if self.stepping() {
+            return false;
+        }
+        if self.activities.main_finished
+            || self.clause_countdown <= 1
+            || self.clause_exits
+            || self.exits.is_some()
+            || self.switch.is_some()
+            || self.sim.is_some()
+            || self.stress_collect
+            || self.heap_limit.is_some()
+            || self.processing_uninits
+            || !self.uninit_ready.is_empty()
+            || self.trace_refusal.is_some()
+            || self.boundary_posts.is_some()
+            || self
+                .timer
+                .requests()
+                .pending(crate::timer::INBOX | crate::timer::HALT)
+        {
+            return false;
+        }
+        // Borrow the candidate independently of the dispatch tables. The
+        // lookup cannot allocate on the Rexx heap or run the scheduler.
+        let Some(mut idle) = self.activities.take_idle(ready) else {
+            return false;
+        };
+        let a = &mut idle.activity;
+        let value = match (&a.first, &a.root_then) {
+            (Some(First::Send(send)), Some(Then::Started(message)))
+                if !a.delivering
+                    && !a.halted_by_signal
+                    && !a.woken_by_halt
+                    && a.trace_request.is_none()
+                    && a.leaf_method_is_quiet() =>
+            {
+                self.started_return(send, *message)
+            }
+            _ => None,
+        };
+        if let Some(value) = value {
+            a.first = Some(First::Answer(value));
+        }
+        self.activities.file_idle(ready, idle);
+        value.is_some()
+    }
+
     /// [`Interp::run_others`]' loop, the one at `level` of the stack. An
     /// activity picked whose frames lie on a strand set aside is handed a
     /// turn ([`Interp::take_turn`]). A call's callback that comes while the
@@ -5096,7 +5151,7 @@ impl Interp {
                     // Main's thread stays the host's even after its last
                     // clause, while it waits for outstanding activities.
                     let host = self.main_stays && me == MAIN;
-                    if buried || host {
+                    if (buried || host) && !self.prepare_host_return(ready) {
                         // The strand runs the one picked here first.
                         self.activities.ready.push_front(ready);
                         self.activities.handoff = Some(ready);
@@ -5111,6 +5166,11 @@ impl Interp {
                                 // queued main too, which is already running here.
                                 self.activities.handoff = None;
                                 self.activities.ready.retain(|&id| id != me);
+                                // A preceding local return may still own the
+                                // running slot. Restore the waiting host first.
+                                if self.activities.running != me {
+                                    self.switch_to(me, ended);
+                                }
                                 if self.activities.main_finished {
                                     // No caller can retry the wait. Do not spin in
                                     // run_started_to_end or report a successful exit.
@@ -5480,6 +5540,13 @@ impl Interp {
             return Ok(Stopped::Parked);
         }
         let sent = match self.activity.first.take() {
+            Some(First::Answer(value)) => {
+                // As for a quiet leaf, account for the activation and its
+                // clause. switch_to already cleared the shared key.
+                self.next_activation_id();
+                self.count_clause_against_deadline(false)?;
+                Ok(Some(value))
+            }
             Some(First::Send(send)) => {
                 let frame = self.roots.activity_mut().push_frame();
                 let mut roots = Vec::new();

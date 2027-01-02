@@ -2466,6 +2466,26 @@ fn an_idle_embedding_instance_has_no_pool_worker() {
     );
 }
 
+/// A constant method needs no pool thread. Its replacement and an observer
+/// of its completion both call a registered function, off the host thread.
+// spec: native.threads.start
+#[test]
+fn a_started_leaf_needs_no_worker_until_it_can_call_the_host() {
+    let program = fixture("affinity.rex");
+    let program = program.to_str().expect("the fixture's path is UTF-8");
+    for entry in ["RexxStart", "CallProgram"] {
+        assert_eq!(
+            run_driver("hostidle", &[entry, program]),
+            (
+                "leaf 1 caller alone\nreplacement other caller\nnotification other\n".to_owned(),
+                String::new(),
+                0,
+            ),
+            "{entry}"
+        );
+    }
+}
+
 /// An embedding root has no stream table of its own. A host-called routine or
 /// program shares its table with nested external calls, but consecutive calls
 /// from the host begin with fresh read positions.
