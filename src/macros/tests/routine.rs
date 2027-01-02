@@ -1,7 +1,7 @@
 //! Exercise the generated adapter from outside both crates.
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use correxxt::session::routine::{IntoRexx, RoutineError};
+use correxxt::session::routine::{IntoRexx, RexxNumber, RoutineError};
 use correxxt::session::{Error, Scalar, Session, Value};
 use correxxt_macros as rexx;
 
@@ -140,5 +140,79 @@ fn package_adapter_runs_without_a_session() {
     assert_eq!(
         echo::Entry::call(Arguments::new(0, &mut read)),
         Ok(Some(Scalar::Bytes(vec![])))
+    );
+}
+
+#[rexx::routine]
+fn rxsum(a: RexxNumber, b: Option<RexxNumber>) -> Result<RexxNumber, RoutineError> {
+    match b {
+        Some(b) => a.checked_add(&b),
+        None => Ok(a),
+    }
+}
+
+#[rexx::routine]
+fn same(a: RexxNumber, b: RexxNumber) -> Result<bool, RoutineError> {
+    a.equal(&b)
+}
+
+#[test]
+fn each_call_uses_its_own_numeric_settings() {
+    let mut rx = Session::new().unwrap();
+    rxsum::register(&mut rx);
+    same::register(&mut rx);
+    let answer = rx
+        .run(
+            br"
+        numeric digits 4
+        numeric form engineering
+        before = same('1.232', '1.233')
+        numeric fuzz 1
+        return before same('1.232', '1.233') rxsum('123455') rxsum('0.1', '0.2')
+    ",
+            &[],
+        )
+        .unwrap();
+    assert!(
+        matches!(&answer, Some(Value::Bytes(s)) if s == b"0 1 123.5E+3 0.3"),
+        "{answer:?}"
+    );
+    let answer = rx.run(b"return rxsum('123455')", &[]).unwrap();
+    assert!(matches!(answer, Some(Value::Bytes(s)) if s == b"123455"));
+}
+
+#[rexx::routine]
+fn bounded(x: i32) -> i32 {
+    x
+}
+
+#[test]
+fn numeric_errors_report_the_bad_position_and_value() {
+    let mut rx = Session::new().unwrap();
+    bounded::register(&mut rx);
+    rxsum::register(&mut rx);
+    let answer = rx
+        .run(
+            br"
+        signal on syntax
+        call rxsum 1,'bad',.array~new
+        exit
+        syntax:
+          e = condition('O')
+          first = e~code e~additional[1] e~additional[2]
+          signal on syntax name range
+          call bounded '2147483648'
+          exit
+        range:
+          e = condition('O')
+          return first e~code e~additional[3] e~additional[4]
+    ",
+            &[],
+        )
+        .unwrap();
+    assert!(
+        matches!(&answer, Some(Value::Bytes(s))
+        if s == b"88.902 2 bad 88.907 2147483647 2147483648"),
+        "{answer:?}"
     );
 }

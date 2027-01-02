@@ -304,6 +304,7 @@ dependencies = [
  "correxxt-core",
  "correxxt-forks",
  "correxxt-names",
+ "correxxt-num",
  "correxxt-upstream",
  "libc",
  "libloading",

@@ -13,6 +13,9 @@ use std::ffi::{CStr, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::{null, null_mut};
 
+use correxxt_cast::CastFrom;
+use correxxt_num::{Form, Settings};
+
 use crate::layout::{
     RexxArrayObject, RexxCallContext_, RexxMethodContext_, RexxMethodEntry, RexxObjectPtr,
     RexxPackageEntry, RexxRoutineEntry, RexxThreadContext_, ValueDescriptor,
@@ -164,7 +167,17 @@ unsafe extern "C-unwind" fn routine<R: Routine>(
             thread: (*context).threadContext,
             args: (*values.add(1)).value.value_ARGLIST,
         };
-        (*values).value.value_RexxObjectPtr = call.invoke(R::NAME, R::call);
+        let functions = (*context).functions;
+        let digits = ((*functions).GetContextDigits)(context);
+        let fuzz = ((*functions).GetContextFuzz)(context);
+        let form = if ((*functions).GetContextForm)(context) != 0 {
+            Form::Engineering
+        } else {
+            Form::Scientific
+        };
+        let settings = Settings::from_parts(u64::cast_from(digits), u64::cast_from(fuzz), form);
+        (*values).value.value_RexxObjectPtr =
+            call.invoke(R::NAME, |args| R::call(args.with_numeric(settings)));
     }
     null_mut()
 }
@@ -295,20 +308,76 @@ impl Call {
             Ok(Some(Scalar::Nil)) => nil,
             Ok(Some(Scalar::Bytes(bytes))) => self.string(&bytes),
             Err(error) => {
-                let (code, detail) = match error {
-                    RoutineError::Missing(i) => (88901, i.to_string().into_bytes()),
-                    RoutineError::ExpectedString(i) => (88909, i.to_string().into_bytes()),
-                    RoutineError::TooMany(n) => (88922, n.to_string().into_bytes()),
-                    RoutineError::Failed => (40001, name.to_bytes().to_vec()),
+                let (code, details) = match error {
+                    RoutineError::Missing(i) => (88901, vec![i.to_string().into_bytes()]),
+                    RoutineError::ExpectedString(i) => (88909, vec![i.to_string().into_bytes()]),
+                    RoutineError::ExpectedNumber(i, found) => {
+                        (88902, vec![i.to_string().into_bytes(), found])
+                    }
+                    RoutineError::ExpectedLogical(found) => (34901, vec![found]),
+                    RoutineError::OutsideRange {
+                        position,
+                        min,
+                        max,
+                        found,
+                    } => (
+                        88907,
+                        vec![
+                            position.to_string().into_bytes(),
+                            min.to_string().into_bytes(),
+                            max.to_string().into_bytes(),
+                            found,
+                        ],
+                    ),
+                    RoutineError::Arithmetic(error) => {
+                        let (major, minor) = error.sub_code();
+                        (
+                            usize::from(major) * 1000 + usize::from(minor),
+                            error
+                                .additional()
+                                .into_iter()
+                                .map(String::into_bytes)
+                                .collect(),
+                        )
+                    }
+                    RoutineError::TooMany(n) => (88922, vec![n.to_string().into_bytes()]),
+                    RoutineError::Failed => (40001, vec![name.to_bytes().to_vec()]),
                 };
-                let value = self.string(&detail);
-                // SAFETY: A live string is the single substitution for each
-                // of these conditions. Raise leaves it pending for the host.
-                if !value.is_null() {
-                    unsafe { ((*f).RaiseException1)(t, code, value) };
-                }
+                self.raise(code, details);
                 null_mut()
             }
+        }
+    }
+
+    fn raise(&self, code: usize, details: Vec<Vec<u8>>) {
+        // SAFETY: NewArray and NewString produce handles rooted until
+        // callback return. ArrayPut takes one-based indexes. Preserve any
+        // condition raised while building the substitutions.
+        unsafe {
+            let t = self.thread;
+            let f = (*t).functions;
+            if let [detail] = details.as_slice() {
+                let value = self.string(detail);
+                if !value.is_null() && !self.pending() {
+                    ((*f).RaiseException1)(t, code, value);
+                }
+                return;
+            }
+            let array = ((*f).NewArray)(t, details.len());
+            if array.is_null() || self.pending() {
+                return;
+            }
+            for (index, detail) in details.iter().enumerate() {
+                let value = self.string(detail);
+                if value.is_null() || self.pending() {
+                    return;
+                }
+                ((*f).ArrayPut)(t, array, value, index + 1);
+                if self.pending() {
+                    return;
+                }
+            }
+            ((*f).RaiseException)(t, code, array);
         }
     }
 }
@@ -503,9 +572,21 @@ mod tests {
             instance: null_mut(),
             functions: &raw mut functions,
         };
+        extern "C" fn digits(_: *mut RexxCallContext_) -> usize {
+            9
+        }
+        extern "C" fn zero(_: *mut RexxCallContext_) -> usize {
+            0
+        }
+        let mut calls = crate::layout::CallContextInterface {
+            GetContextDigits: digits,
+            GetContextFuzz: zero,
+            GetContextForm: zero,
+            ..crate::layout::CallContextInterface::REFUSING
+        };
         let mut context = RexxCallContext_ {
             threadContext: &raw mut thread,
-            functions: null_mut(),
+            functions: &raw mut calls,
             arguments: null_mut(),
         };
         let mut values = [

@@ -1,6 +1,6 @@
 //! A native package loaded through ::REQUIRES and external methods.
 use correxxt_api::method::State;
-use correxxt_api::routine::{RoutineError, Scalar};
+use correxxt_api::routine::{RexxNumber, RoutineError, Scalar};
 use correxxt_macros as rexx;
 
 #[rexx::routine(native)]
@@ -14,6 +14,19 @@ fn rxvalidate(text: String) -> Result<(), RoutineError> {
         return Err(RoutineError::Failed);
     }
     Ok(())
+}
+
+#[rexx::routine(native)]
+fn rxadd(left: RexxNumber, right: Option<RexxNumber>) -> Result<RexxNumber, RoutineError> {
+    match right {
+        Some(right) => left.checked_add(&right),
+        None => Ok(left),
+    }
+}
+
+#[rexx::routine(native)]
+fn rxequal(left: RexxNumber, right: RexxNumber, invert: bool) -> Result<bool, RoutineError> {
+    Ok(left.equal(&right)? ^ invert)
 }
 
 struct Counter(u64);
@@ -36,15 +49,14 @@ fn counter_init() -> Counter {
 }
 
 #[rexx::method]
-fn counter_add(counter: &mut Counter, amount: String) -> Result<String, RoutineError> {
-    let n = amount.parse().map_err(|_| RoutineError::Failed)?;
-    counter.0 = counter.0.checked_add(n).ok_or(RoutineError::Failed)?;
-    Ok(counter.0.to_string())
+fn counter_add(counter: &mut Counter, amount: u64) -> Result<u64, RoutineError> {
+    counter.0 = counter.0.checked_add(amount).ok_or(RoutineError::Failed)?;
+    Ok(counter.0)
 }
 
 #[rexx::package(
     library,
-    routines(rxchoose, rxvalidate),
+    routines(rxchoose, rxvalidate, rxadd, rxequal),
     methods(counter_init, counter_add)
 )]
 pub struct CounterPackage;

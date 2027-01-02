@@ -101,17 +101,49 @@ before the function runs.
 | `Vec<u8>` | A string, including arbitrary bytes |
 | `String` | A UTF-8 string |
 | `Scalar` | A string or `.nil` |
+| `RexxNumber` | A Rexx decimal, including exponent notation. A nonnumeric string raises 88.902. |
+| `i8` through `i64`, `u8` through `u64` | A whole number in range under the [native conversion rules](../spec/src/native/calls.md#arguments). A bad value raises 88.907. |
+| `bool` | Exactly `0` or `1`. Any other string raises 34.901. |
 | `Option<T>` | An omitted argument gives `None`. A supplied argument must convert to `T`. |
 
 Use `Option<Scalar>` to distinguish omission, `.nil` and the empty string. Other Rexx
 objects are refused without calling their methods. A missing required argument raises
 88.901, an incompatible string argument raises 88.909, and extra arguments raise 88.922.
 
-Return a string, bytes or a `Scalar`. Returning `()` drops `RESULT` on `CALL` and raises
+Return a string, bytes, a `Scalar`, a number or a boolean. Returning `()` drops `RESULT` on `CALL` and raises
 44.1 in an expression. A fallible function can return `Result<T, RoutineError>`.
 The traits `FromRexx` and `IntoRexx` and the error type live in
 `correxxt::session::routine`. For a handwritten adapter, use `Session::register_routine`.
 Use `Session::register` for a callback that takes a slice of scalar arguments.
+
+### Use the caller's numeric settings
+
+A `RexxNumber` keeps all the digits supplied by the caller. Returning one applies
+Rexx unary plus and writes the result under its `NUMERIC DIGITS` and `FORM`.
+Its `equal` method compares numbers under `DIGITS` and `FUZZ`. Its `checked_add`
+method uses the same decimal addition as Rexx's `+` operator. For example,
+a call of `total('0.1', '0.2')` returns `0.3`.
+
+```rust
+use correxxt::session::routine::{RexxNumber, RoutineError};
+
+#[correxxt_macros::routine]
+fn total(a: RexxNumber, b: RexxNumber) -> Result<RexxNumber, RoutineError> {
+    a.checked_add(&b)
+}
+# fn main() -> Result<(), correxxt::session::Error> {
+#     let mut rx = correxxt::session::Session::new()?;
+#     total::register(&mut rx);
+#     rx.run(b"if total(0.1,0.2) <> 0.3 then raise syntax 93.900", &[])?;
+#     Ok(())
+# }
+```
+
+Session routines and native library routines see the caller's settings.
+A native method context has no access to them, so a method uses the defaults
+of 9 digits, zero fuzz and scientific form. A fixed-width integer follows
+native integer conversion even at low `DIGITS`. For example, a quoted
+`'12345'` still reaches an `i32` parameter as 12345 under `NUMERIC DIGITS 3`.
 
 ### Group Rust routines and methods
 

@@ -21,6 +21,9 @@ rustc-hash = "2.1.5"
 # opaque `RexxObjectPtr` and back (D5).
 correxxt-core.workspace = true
 
+# Decimal arithmetic and NUMERIC settings for typed Rust routines.
+correxxt-num.workspace = true
+
 # The numeric conversions, each named for what it keeps.
 correxxt-cast.workspace = true
 

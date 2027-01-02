@@ -213,8 +213,9 @@ impl Interp {
         function: Registered,
         arguments: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
+        let numeric = self.numeric_settings().clone();
         let mut read = |position: usize| routine::read(self, arguments[position - 1], position);
-        let args = Arguments::new(arguments.len(), &mut read);
+        let args = Arguments::new(arguments.len(), &mut read).with_numeric(numeric);
         let value = match function {
             Registered::Routine(adapter) => {
                 adapter(args).map_err(|error| routine::into_failure(error, name))?
