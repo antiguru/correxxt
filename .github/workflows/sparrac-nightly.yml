@@ -6,11 +6,16 @@ on:
   pull_request:
     paths:
       - .github/workflows/sparrac-nightly.yml
+      - scripts/api-flags.sh
+      - scripts/apt-install.sh
       - scripts/fetch-corpus.sh
       - scripts/run-corpus.sh
       - scripts/run-sparrac-corpus.sh
       - scripts/sparrac-corpus.tsv
       - scripts/sparrac/**
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -29,6 +34,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+          persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-key: sparrac-debug
