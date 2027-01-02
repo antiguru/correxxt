@@ -316,17 +316,25 @@ between threads.
   returned, inability to finish the activity is reported with program return code 120.
 
   A fresh started send can finish on the waiting host thread when the scheduler can
-  prove a short, unguarded return path free of calls. It checks the current method and
+  prove a short, unguarded return path free of callbacks. It checks the current method and
   completion observers at selection, since either may change after `START`. The
   [body plan](../../src/correxxt/src/plan.rs) remembers which paths qualify, including
   when none does. The arguments still select a path on each send.
 
   A resolved primitive method or a bound `EXTERNAL` entry identifies native code.
   A function's spelling alone gives less information. An internal label can shadow a
-  built-in, and package lookup follows argument evaluation. The plan sends a path
-  containing a call to a worker whether the target is known or still to be resolved.
-  This leaves [call resolution](../../src/correxxt/src/run/call.rs) and its caches
-  in the interpreter, with no speculative library or registration lookup.
+  built-in, and package lookup follows argument evaluation. After checking for a label,
+  the plan uses the [builtin table](../../src/correxxt/src/builtin.rs) to recognise a
+  single call in a return. The JIT and scheduler share the list of functions that
+  are quiet on plain values. The scheduler also requires a bounded computation that
+  needs no interpreter state and returns a value that fits in the handle.
+
+  With one literal or bound argument, `LENGTH` reads the byte count, `WORDS` scans at
+  most 256 bytes, and `LOWER`, `UPPER`, `TRANSLATE` and `REVERSE` accept at most seven
+  bytes. The plan stores an answer for a literal. For a binding it stores the operation
+  and argument position, checking the value on each send. An object that needs
+  conversion, a larger scan or result, and any other call go to a worker from entry.
+  This leaves [routine lookup](../../src/correxxt/src/run/call.rs) in the interpreter.
 
   A wait that inverts that nesting is refused loudly until an external native library has loaded or
   an outside host runs the program; after that it goes on, as **Waits nothing can end** says
