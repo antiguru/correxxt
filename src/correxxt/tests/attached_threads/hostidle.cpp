@@ -150,12 +150,19 @@ static bool attached_answers(RexxInstance *instance)
 // returns the baton. Check for it while the program is still running.
 static thread_local bool caller = false;
 
-static size_t REXXENTRY whereami(const char *, size_t, PCONSTRXSTRING, const char *, PRXSTRING result)
+static size_t REXXENTRY whereami(const char *, size_t count, PCONSTRXSTRING args, const char *,
+                                 PRXSTRING result)
 {
     std::set<std::string> workers;
     if (!pool_workers(workers))
         return 1;
     const char *place = !caller ? "other" : workers.empty() ? "caller alone" : "caller";
+    if (count != 0)
+    {
+        if (count != 1 || args[0].strlength != 1 || args[0].strptr[0] != '0')
+            return 1;
+        place = caller ? "caller 0" : "other 0";
+    }
     strcpy(result->strptr, place);
     result->strlength = strlen(place);
     return 0;

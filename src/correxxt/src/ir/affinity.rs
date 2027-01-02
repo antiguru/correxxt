@@ -1,0 +1,258 @@
+//! Paths a started method can finish without a worker. A missing answer
+//! always means ordinary dispatch from the beginning. No prefix of the
+//! method has executed, even if the selected branch calls native code.
+use super::{Chunk, ConditionKeyword, Op, ReturnKeyword, SymbolRead, UseArgOp};
+use crate::run::{NameShape, shape_of};
+use crate::trace::ChunkTrace;
+use correxxt_core::ObjRef;
+use correxxt_parse::{CodeBody, InstructionKind, NodeKind, SymbolTable, Use, UseTarget};
+
+/// A short sequence of tests on arguments, each with a return on its
+/// true edge. Only immediate answers are stored, never heap references.
+#[derive(Debug)]
+pub(crate) struct ReturnPlan {
+    arity: usize,
+    branches: Box<[(usize, Option<ObjRef>)]>,
+    otherwise: Option<ObjRef>,
+}
+
+impl ReturnPlan {
+    /// Check the compiled control flow, including the false landing. Only
+    /// inspect the bindings the IR indexes back into the source body for.
+    pub(crate) fn build(body: &CodeBody, symbols: &SymbolTable, chunk: &Chunk) -> Option<Self> {
+        if chunk.trace() != ChunkTrace::OFF {
+            return None;
+        }
+        let binding = body.instructions.first()?;
+        let InstructionKind::Use(using) = &binding.kind else {
+            return None;
+        };
+        let Use::Arg {
+            targets, strict, ..
+        } = using.as_ref()
+        else {
+            return None;
+        };
+        if !(1..=4).contains(&targets.len()) {
+            return None;
+        }
+        let binds = match (strict, clause(chunk, 0, chunk.op_at(0)?)?) {
+            (true, [Op::UseArg(UseArgOp::CheckCount), rest @ ..]) => rest,
+            (false, rest) => rest,
+            _ => return None,
+        };
+        if targets.len() != binds.len() {
+            return None;
+        }
+        let mut names = Vec::with_capacity(targets.len());
+        for (target, op) in targets.iter().zip(binds) {
+            let Op::UseArg(UseArgOp::Bind { slot, skip: 0 }) = *op else {
+                return None;
+            };
+            let Some(UseTarget {
+                target,
+                alias: false,
+                default: None,
+            }) = target
+            else {
+                return None;
+            };
+            let NodeKind::Variable(id) = *body.exprs.node(*target).kind() else {
+                return None;
+            };
+            let name = symbols.name(id);
+            if usize::from(slot) != names.len()
+                || names.contains(&id)
+                || shape_of(name.as_bytes()) != NameShape::Simple
+                || matches!(name, "SELF" | "SUPER" | "SIGL" | "RC" | "RESULT")
+            {
+                return None;
+            }
+            names.push(id);
+        }
+        // Bound the work between request polls as well as the plan size.
+        let mut branches = Vec::new();
+        let mut at = 1;
+        let mut start = chunk.op_at(at)?;
+        while at + 1 < body.instructions.len() {
+            let [
+                Op::Load {
+                    dst,
+                    symbol,
+                    read: SymbolRead::Simple,
+                    ..
+                },
+                echoes @ ..,
+                Op::ConditionJump {
+                    index,
+                    reg,
+                    keyword: ConditionKeyword::If,
+                    target,
+                },
+            ] = clause(chunk, at, start)?
+            else {
+                return None;
+            };
+            if branches.len() == 4
+                || usize::try_from(*index).ok()? != at
+                || dst != reg
+                || !matches!(echoes, [] | [Op::TraceRead { .. }])
+                || !matches!(body.instructions.get(at + 1)?.kind, InstructionKind::Then)
+                || !clause(chunk, at + 1, chunk.op_at(at + 1)?)?.is_empty()
+                || !matches!(
+                    chunk.ops_in(chunk.op_at(at + 3)?, *target)?,
+                    [Op::EndBranch]
+                )
+            {
+                return None;
+            }
+            let test = names.iter().position(|id| id == symbol)?;
+            let yes = answer(chunk, symbols, at + 2, chunk.op_at(at + 2)?);
+            branches.push((test, yes));
+            at += 3;
+            start = *target;
+        }
+        let otherwise = answer(chunk, symbols, at, start);
+        if otherwise.is_none() && branches.iter().all(|(_, value)| value.is_none()) {
+            return None;
+        }
+        Some(Self {
+            arity: names.len(),
+            branches: branches.into_boxed_slice(),
+            otherwise,
+        })
+    }
+
+    pub(crate) fn select(&self, args: &[Option<ObjRef>]) -> Option<(ObjRef, u32)> {
+        if args.len() != self.arity || args.iter().any(Option::is_none) {
+            return None;
+        }
+        // USE ARG and the selected RETURN, plus each IF and any THEN.
+        let mut clauses = 2;
+        for &(test, yes) in &self.branches {
+            clauses += 1;
+            if crate::eval::truth_without_conversion(args[test]?)? {
+                return Some((yes?, clauses + 1));
+            }
+        }
+        Some((self.otherwise?, clauses))
+    }
+}
+
+/// A switchable chunk keeps trace echoes even when tracing is off. The
+/// scheduler checks for requests and a sufficient clause budget on each
+/// selection, so no boundary can enable those echoes during this return.
+fn clause(chunk: &Chunk, at: usize, start: u32) -> Option<&[Op]> {
+    let stop = chunk.op_at(at + 1)?;
+    let [Op::Clause { index, end }, ops @ ..] = chunk.ops_in(start, stop)? else {
+        return None;
+    };
+    if usize::try_from(*index).ok()? != at || *end != stop {
+        return None;
+    }
+    Some(match ops {
+        [Op::TraceClause { .. }, rest @ ..] => rest,
+        _ => ops,
+    })
+}
+
+fn answer(chunk: &Chunk, symbols: &SymbolTable, at: usize, start: u32) -> Option<ObjRef> {
+    let [
+        load,
+        echoes @ ..,
+        Op::Return {
+            src: Some(src),
+            keyword: ReturnKeyword::Return,
+            ..
+        },
+    ] = clause(chunk, at, start)?
+    else {
+        return None;
+    };
+    let bytes = match *load {
+        Op::Const { dst, konst } if dst == *src => chunk.konst(konst)?,
+        Op::LoadConstant { dst, symbol } if dst == *src => symbols.name(symbol).as_bytes(),
+        _ => return None,
+    };
+    if !matches!(echoes, [] | [Op::TraceLiteral { .. }]) {
+        return None;
+    }
+    crate::value::canonical_small_int(bytes)
+        .and_then(ObjRef::small_int)
+        .or_else(|| ObjRef::inline_text(bytes))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plan::{BodyKind, Plan};
+
+    fn build(source: &str, switchable: bool) -> Option<ReturnPlan> {
+        let program =
+            correxxt_parse::parse_program(format!("::method m unguarded\n{source}\n").into_bytes())
+                .expect("method parses");
+        let body = crate::activation::body_of(&program, Some(0))?;
+        let plan = Plan::build(
+            body,
+            &program.symbols,
+            Some(&program.source),
+            BodyKind::Method,
+        );
+        let compile = if switchable {
+            crate::ir::compile_unsettled
+        } else {
+            crate::ir::compile
+        };
+        let chunk =
+            compile(body, &program.symbols, &plan, ChunkTrace::OFF).expect("method compiles");
+        ReturnPlan::build(body, &program.symbols, &chunk)
+    }
+
+    #[test]
+    fn only_the_taken_path_decides_affinity_and_clause_count() {
+        let yes = ObjRef::small_int(1);
+        let no = ObjRef::small_int(0);
+        for switchable in [false, true] {
+            let plan = build(
+                "use strict arg a,b; if b then return worker(b); if a then return 8; return 9",
+                switchable,
+            )
+            .expect("two tests");
+            assert_eq!(plan.select(&[yes, yes]), None);
+            assert_eq!(
+                plan.select(&[yes, no]),
+                Some((ObjRef::small_int(8).expect("immediate"), 5))
+            );
+            assert_eq!(
+                plan.select(&[Some(crate::eval::logical(false)), no]),
+                Some((ObjRef::small_int(9).expect("immediate"), 4))
+            );
+            assert_eq!(plan.select(&[no, None]), None);
+            assert_eq!(plan.select(&[no]), None);
+            assert_eq!(plan.select(&[no, ObjRef::small_int(2)]), None);
+            let plan = build(
+                "use arg a; if a then return 'yes'; return worker(a)",
+                switchable,
+            )
+            .expect("one test");
+            assert_eq!(
+                plan.select(&[Some(crate::eval::logical(true))]),
+                Some((ObjRef::inline_text(b"yes").expect("immediate"), 4))
+            );
+            assert_eq!(plan.select(&[no]), None);
+        }
+    }
+
+    #[test]
+    fn bindings_and_tests_that_can_run_code_stay_on_workers() {
+        for method in [
+            "use arg >a; if a then return 1; return 0",
+            "use arg a = 1; if a then return 1; return 0",
+            "use arg a,a; if a then return 1; return 0",
+            "use arg a; if worker(a) then return 1; return 0",
+            "use arg a; if a then return worker(1); return worker(0)",
+            "use arg a; if a then do; say a; end; return 0",
+        ] {
+            assert!(build(method, false).is_none(), "{method}");
+        }
+    }
+}

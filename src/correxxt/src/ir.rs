@@ -16,6 +16,7 @@ use crate::run::{
 };
 use crate::trace::ChunkTrace;
 
+pub(crate) mod affinity;
 mod compile;
 #[cfg(test)]
 mod counters;

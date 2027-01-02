@@ -1,5 +1,7 @@
 o = .t~new
 say 'leaf' o~start('leaf')~result whereami()
+say 'local' o~start('decide', 1)~result whereami()
+say 'native' o~start('decide', 0)~result whereami()
 say 'replacement' o~replace~result whereami()
 
 m = .message~new(.t~new, 'leaf')
@@ -10,6 +12,11 @@ m~wait
 ::class t
 ::method leaf unguarded
   return 1
+
+::method decide unguarded
+  use arg flag
+  if flag then return 1
+  return whereami(flag)
 
 ::method replace unguarded
   -- Change the target after START, in the same clause.
