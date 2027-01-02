@@ -24,8 +24,11 @@ export function completions(failed) {
 
   function take() {
     if (!ready.size) return Uint8Array.of(0);
-    const [ticket, result] = ready.entries().next().value;
+    const [ticket, reply] = ready.entries().next().value;
     ready.delete(ticket);
+    let result;
+    try { result = typeof reply === "function" ? reply() : reply; }
+    catch { result = failed; }
     const bytes = new Uint8Array(4 + result.length);
     new DataView(bytes.buffer).setUint32(0, ticket, true);
     bytes.set(result, 4);

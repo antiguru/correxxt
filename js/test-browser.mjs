@@ -171,4 +171,19 @@ try {
 } finally {
   clearTimeout(watchdog);
 }
+const heading = document.createElement("h1");
+heading.id = "sample";
+document.body.append(heading);
+const revoke = session.expose("document", document, {
+  call: [{ name: "getElementById", result: { write: ["textContent"] } }],
+});
+await session.runRexx(`
+  heading = .js~document~getElementById("sample")
+  heading~textContent = "Hello"
+  heading~release
+  ::requires "/JS.CLS"
+`);
+if (heading.textContent !== "Hello") throw new Error("missing DOM write");
+revoke();
+heading.remove();
 await session.destroy();

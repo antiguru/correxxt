@@ -116,7 +116,12 @@ export async function loadCorrexxt({
         const promise = value instanceof Uint8Array ? null : promiseOf(value);
         if (promise) {
           // Observe rejections immediately, even for a synchronous caller.
-          const pending = promise.then(encodeResult).catch(() => failed);
+          const pending = promise.then(result => {
+            // JS object results carry a deferred permission check. Only
+            // our private bridge can supply a function for the queue.
+            if (callback === objects.invoke) return () => encodeResult(result());
+            return encodeResult(result);
+          }).catch(() => failed);
           if (asynchronous) reply = queue.start(pending);
         } else {
           reply = encodeResult(value);
@@ -370,7 +375,8 @@ export async function loadCorrexxt({
   register("jsReference", objects.reference);
   register("jsMembers", objects.describe);
   register("jsInvoke", objects.invoke);
-  const reserved = new Set(["JSBIND", "JSUNBIND", "JSREFERENCE", "JSMEMBERS", "JSINVOKE"]);
+  register("jsRelease", objects.release);
+  const reserved = new Set(["JSBIND", "JSUNBIND", "JSREFERENCE", "JSMEMBERS", "JSINVOKE", "JSRELEASE"]);
   function registerPublic(name, callback) {
     if (typeof name === "string" && reserved.has(name.toUpperCase())) {
       throw new TypeError("reserved JS bridge routine");
