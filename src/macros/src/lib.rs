@@ -41,6 +41,9 @@ use syn::{Error, ItemFn, LitByteStr, Safety, parse_macro_input};
 /// With `#[routine(native)]`, a library depending on `correxxt-api`
 /// gets a `name::Entry` implementing `correxxt_api::routine::Routine`.
 /// The library needs no session or interpreter dependency.
+/// Mark an `Object<'_>` parameter with `#[rexx(object)]` to borrow a
+/// live argument for a message send or a call to a Rexx Routine.
+/// Native methods accept the same attribute after the state parameter.
 ///
 /// ```compile_fail
 /// #[correxxt_macros::routine(unknown)]
@@ -92,9 +95,9 @@ pub fn routine(attr: TokenStream, item: TokenStream) -> TokenStream {
                 .into();
         }
     }
-    let function = parse_macro_input!(item as ItemFn);
+    let mut function = parse_macro_input!(item as ItemFn);
     expand(
-        &function,
+        &mut function,
         if native { Kind::Routine } else { Kind::Session },
     )
     .unwrap_or_else(Error::into_compile_error)
@@ -132,8 +135,8 @@ pub fn method(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
         Kind::Init
     };
-    let function = parse_macro_input!(item as ItemFn);
-    expand(&function, kind)
+    let mut function = parse_macro_input!(item as ItemFn);
+    expand(&mut function, kind)
         .unwrap_or_else(Error::into_compile_error)
         .into()
 }
@@ -145,8 +148,8 @@ enum Kind {
     Method,
 }
 
-fn expand(function: &ItemFn, kind: Kind) -> syn::Result<Tokens> {
-    let sig = &function.sig;
+fn expand(function: &mut ItemFn, kind: Kind) -> syn::Result<Tokens> {
+    let sig = &mut function.sig;
     if sig.asyncness.is_some()
         || !matches!(sig.safety, Safety::Default)
         || sig.abi.is_some()
@@ -160,9 +163,7 @@ fn expand(function: &ItemFn, kind: Kind) -> syn::Result<Tokens> {
             "expected a synchronous, safe, non-generic Rust function without a receiver",
         ));
     }
-    let name = &sig.ident;
     let visible = &function.vis;
-    let external = LitByteStr::new(name.unraw().to_string().as_bytes(), name.span());
     let is_method = matches!(kind, Kind::Method);
     if is_method
         && !matches!(sig.inputs.first(), Some(syn::FnArg::Typed(param))
@@ -173,9 +174,35 @@ fn expand(function: &ItemFn, kind: Kind) -> syn::Result<Tokens> {
             "expected &mut T as the first method parameter",
         ));
     }
-    let args: Vec<_> = (usize::from(is_method)..sig.inputs.len())
-        .map(|n| format_ident!("arg{n}"))
-        .collect();
+    let mut args = Vec::new();
+    let mut reads = Vec::new();
+    for (n, param) in sig
+        .inputs
+        .iter_mut()
+        .enumerate()
+        .skip(usize::from(is_method))
+    {
+        let syn::FnArg::Typed(param) = param else {
+            unreachable!()
+        };
+        let arg = format_ident!("arg{n}");
+        let read = if let Some(index) = param.attrs.iter().position(|a| a.path().is_ident("rexx")) {
+            let attr = param.attrs.remove(index);
+            if attr.parse_args::<syn::Ident>()? != "object" || matches!(kind, Kind::Session) {
+                return Err(Error::new_spanned(
+                    attr,
+                    "expected #[rexx(object)] on a native entry",
+                ));
+            }
+            quote!(arguments.object()?)
+        } else {
+            quote!(arguments.take()?)
+        };
+        reads.push(quote!(let #arg = #read;));
+        args.push(arg);
+    }
+    let name = &function.sig.ident;
+    let external = LitByteStr::new(name.unraw().to_string().as_bytes(), name.span());
     let mutable = (!args.is_empty()).then(|| quote!(mut));
     let api = if matches!(kind, Kind::Session) {
         quote!(::correxxt::session::routine)
@@ -183,7 +210,7 @@ fn expand(function: &ItemFn, kind: Kind) -> syn::Result<Tokens> {
         quote!(::correxxt_api::routine)
     };
     let read = quote! {
-        #(let #args = arguments.take()?;)*
+        #(#reads)*
         arguments.finish()?;
     };
     let call = quote! {

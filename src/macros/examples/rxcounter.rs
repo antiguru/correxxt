@@ -1,4 +1,5 @@
 //! A native package loaded through ::REQUIRES and external methods.
+use correxxt_api::extension::Object;
 use correxxt_api::method::State;
 use correxxt_api::routine::{Array, Directory, RexxNumber, RoutineError, Scalar, Stem};
 use correxxt_macros as rexx;
@@ -69,9 +70,42 @@ fn counter_add(counter: &mut Counter, amount: u64) -> Result<u64, RoutineError> 
     Ok(counter.0)
 }
 
+#[rexx::routine(native)]
+fn rxcall(#[rexx(object)] routine: Object<'_>, input: Scalar) -> Result<Scalar, RoutineError> {
+    routine.call(vec![Some(input)])?.ok_or(RoutineError::Failed)
+}
+
+#[rexx::routine(native)]
+fn rxnotify(#[rexx(object)] receiver: Object<'_>) -> Result<bool, RoutineError> {
+    let answer = receiver.send::<Scalar>(c"NOTIFY", vec![None, Some(Scalar::Nil)])?;
+    Ok(answer.is_none())
+}
+
+#[rexx::method]
+fn counter_visit(
+    counter: &mut Counter,
+    #[rexx(object)] visitor: Object<'_>,
+) -> Result<u64, RoutineError> {
+    counter.0 = counter.0.checked_add(1).ok_or(RoutineError::Failed)?;
+    let number = Scalar::Bytes(counter.0.to_string().into_bytes());
+    visitor
+        .send(c"VISIT", vec![Some(number)])?
+        .ok_or(RoutineError::Failed)
+}
+
 #[rexx::package(
     library,
-    routines(rxchoose, rxvalidate, rxadd, rxequal, rxarray, rxdirectory, rxstem),
-    methods(counter_init, counter_add)
+    routines(
+        rxchoose,
+        rxvalidate,
+        rxadd,
+        rxequal,
+        rxarray,
+        rxdirectory,
+        rxstem,
+        rxcall,
+        rxnotify
+    ),
+    methods(counter_init, counter_add, counter_visit)
 )]
 pub struct CounterPackage;

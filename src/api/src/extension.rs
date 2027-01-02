@@ -7,7 +7,7 @@
 //! lifetime of the library. It never writes through their C pointers.
 //! A call supplies a live context and a descriptor array matching the
 //! returned signature. The interpreter owns all handles and roots them for
-//! the call. Only owned values cross into user code.
+//! the call. User code gets owned values or borrows a scoped Object.
 
 use std::ffi::{CStr, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -23,7 +23,7 @@ use crate::layout::{
 use crate::load::{METHOD_TYPED_STYLE, PACKAGE_API_NO, ROUTINE_TYPED_STYLE, Stub};
 use crate::method::Method;
 use crate::routine::{
-    Answer, Arguments, Array, Directory, Kind, Routine, RoutineError, Scalar, Stem, Value,
+    Answer, Arguments, Array, Directory, FromRexx, Kind, Routine, RoutineError, Scalar, Stem, Value,
 };
 use crate::values::{ARGUMENT_TERMINATOR, code};
 
@@ -228,14 +228,110 @@ unsafe extern "C-unwind" fn method<M: Method>(
     null_mut()
 }
 
+/// A live argument borrowed for one native invocation. The interpreter
+/// roots it until return. It cannot be retained or used on another thread.
+///
+/// ```compile_fail
+/// use correxxt_api::extension::Object;
+/// fn keep(object: Object<'_>) -> Object<'static> { object }
+/// ```
+///
+/// ```compile_fail
+/// use correxxt_api::extension::Object;
+/// fn transfer(object: Object<'_>) {
+///     std::thread::scope(|scope| { scope.spawn(move || drop(object)); });
+/// }
+/// ```
+pub struct Object<'a> {
+    call: &'a Call,
+    object: RexxObjectPtr,
+    position: usize,
+    numeric: Settings,
+}
+
+impl Object<'_> {
+    /// Send a message to the original receiver. None in the argument
+    /// list omits a position. Ok(None) means the method gave no answer.
+    pub fn send<T: FromRexx>(
+        &self,
+        message: &CStr,
+        arguments: Vec<Option<Scalar>>,
+    ) -> Result<Option<T>, RoutineError> {
+        self.invoke(Some(message), arguments)
+    }
+
+    /// Invoke a Rexx Routine object. A pending condition stays with Rexx
+    /// even if the Rust function handles the error and returns a value.
+    pub fn call<T: FromRexx>(
+        &self,
+        arguments: Vec<Option<Scalar>>,
+    ) -> Result<Option<T>, RoutineError> {
+        self.invoke(None, arguments)
+    }
+
+    fn invoke<T: FromRexx>(
+        &self,
+        message: Option<&CStr>,
+        arguments: Vec<Option<Scalar>>,
+    ) -> Result<Option<T>, RoutineError> {
+        let call = self.call;
+        call.checked(())?;
+        // SAFETY: self borrows the live call and its rooted argument.
+        // Only a checked Routine handle reaches CallRoutine. The argument
+        // array and returned handle are local references in this context.
+        let result = unsafe {
+            let t = call.thread;
+            let f = (*t).functions;
+            let args = call.write(Value::Array(Array(arguments)))?.cast();
+            if let Some(name) = message {
+                call.checked(((*f).SendMessage)(t, self.object, name.as_ptr(), args))?
+            } else {
+                if call.checked(((*f).IsRoutine)(t, self.object))? == 0 {
+                    return Err(RoutineError::ExpectedClass(self.position, "Routine"));
+                }
+                call.checked(((*f).CallRoutine)(t, self.object.cast(), args))?
+            }
+        };
+        if result.is_null() {
+            return Ok(None);
+        }
+        let value = call.read(result, self.position, T::KIND)?;
+        T::from_rexx_with(value, self.position, &self.numeric).map(Some)
+    }
+}
+
 // Constructed only in the two callbacks above. Never given to a routine or
 // stored across calls. All handles used below belong to this thread context.
-struct Call {
+pub(crate) struct Call {
     thread: *mut RexxThreadContext_,
     args: RexxArrayObject,
 }
 
 impl Call {
+    pub(crate) fn object(
+        &self,
+        position: usize,
+        numeric: Settings,
+    ) -> Result<Object<'_>, RoutineError> {
+        let object = self.argument(position)?;
+        if object.is_null() {
+            return Err(RoutineError::Missing(position));
+        }
+        Ok(Object {
+            call: self,
+            object,
+            position,
+            numeric,
+        })
+    }
+
+    fn argument(&self, position: usize) -> Result<RexxObjectPtr, RoutineError> {
+        self.checked(())?;
+        // SAFETY: position is a one-based argument of this live call.
+        let t = self.thread;
+        self.checked(unsafe { ((*(*t).functions).ArrayAt)(t, self.args, position) })
+    }
+
     fn pending(&self) -> bool {
         // SAFETY: The thread context and its table live until callback return.
         unsafe { ((*(*self.thread).functions).CheckCondition)(self.thread) != 0 }
@@ -446,18 +542,19 @@ impl Call {
             return null_mut();
         }
         let mut read = |position, kind| {
-            let object = unsafe { ((*f).ArrayAt)(t, self.args, position) };
-            if self.pending() {
-                return Err(RoutineError::Failed);
-            }
+            let object = self.argument(position)?;
             if object.is_null() {
                 Ok(None)
             } else {
                 self.read(object, position, kind).map(Some)
             }
         };
-        let answer = catch_unwind(AssertUnwindSafe(|| run(Arguments::new(len, &mut read))))
-            .unwrap_or(Err(RoutineError::Failed));
+        let answer = catch_unwind(AssertUnwindSafe(|| {
+            let mut args = Arguments::new(len, &mut read);
+            args.native = Some(self);
+            run(args)
+        }))
+        .unwrap_or(Err(RoutineError::Failed));
         if self.pending() {
             return null_mut();
         }
@@ -537,6 +634,74 @@ impl Call {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_callback_stops_before_another_native_entry() {
+        use crate::layout::RexxThreadInterface;
+        use std::cell::Cell;
+        use std::ffi::c_char;
+
+        thread_local! {
+            static PENDING: Cell<bool> = const { Cell::new(false) };
+            static ARRAYS: Cell<usize> = const { Cell::new(0) };
+            static SENDS: Cell<usize> = const { Cell::new(0) };
+        }
+        extern "C" fn pending(_: *mut RexxThreadContext_) -> usize {
+            usize::from(PENDING.get())
+        }
+        extern "C" fn array(thread: *mut RexxThreadContext_, _: usize) -> RexxArrayObject {
+            ARRAYS.set(ARRAYS.get() + 1);
+            thread.cast()
+        }
+        extern "C" fn send(
+            _: *mut RexxThreadContext_,
+            _: RexxObjectPtr,
+            _: *const c_char,
+            _: RexxArrayObject,
+        ) -> RexxObjectPtr {
+            SENDS.set(SENDS.get() + 1);
+            PENDING.set(true);
+            null_mut()
+        }
+        let mut functions = RexxThreadInterface {
+            CheckCondition: pending,
+            NewArray: array,
+            SendMessage: send,
+            ..RexxThreadInterface::REFUSING
+        };
+        let mut thread = RexxThreadContext_ {
+            instance: null_mut(),
+            functions: &raw mut functions,
+        };
+        let address = &raw mut thread;
+        let call = Call {
+            thread: address,
+            args: address.cast(),
+        };
+        // The mock uses the thread address as an opaque, non-null receiver
+        // and argument-array token, just as the other ABI fixtures do.
+        let object = Object {
+            call: &call,
+            object: address.cast(),
+            position: 1,
+            numeric: Settings::default(),
+        };
+        assert_eq!(
+            object.send::<Scalar>(c"FAIL", vec![]),
+            Err(RoutineError::Failed)
+        );
+        assert_eq!(
+            object.send::<Scalar>(c"LATER", vec![]),
+            Err(RoutineError::Failed)
+        );
+        assert!(PENDING.get());
+        assert_eq!(
+            ARRAYS.get(),
+            1,
+            "no argument array constructed while pending"
+        );
+        assert_eq!(SENDS.get(), 1, "no second guest send while pending");
+    }
 
     #[test]
     fn method_holds_guard_and_commits_only_after_success() {
