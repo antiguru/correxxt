@@ -21,6 +21,8 @@ mod compile;
 mod counters;
 pub(crate) mod drive;
 #[cfg(feature = "adaptive")]
+mod effects;
+#[cfg(feature = "adaptive")]
 pub(crate) mod lower;
 pub(crate) mod trace_flow;
 mod valid;

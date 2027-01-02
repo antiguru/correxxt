@@ -10,10 +10,12 @@ use correxxt_parse::{
     VariableRef,
 };
 
+use super::effects::Effect;
 use super::{Chunk, ConditionKeyword, Op, SendForm, UseArgOp};
 use crate::eval::{self, SymbolRead};
 use crate::run::{NameShape, ReturnKeyword, shape_of};
 use crate::trace::ChunkTrace;
+use crate::value::PieceSlot;
 
 pub(crate) const REGISTERS: usize = 8;
 
@@ -217,7 +219,15 @@ impl Bindings {
             values.emit(op, chunk, symbols, self)?;
         }
         let result = values.read(src)?;
-        values.pending.is_empty().then_some((values.ops, result))
+        if !values.pending.is_empty() {
+            return None;
+        }
+        if let Some(value) = folded(ops, &values.ops, result) {
+            values.ops.clear();
+            values.ops.push(Step::Literal { dst: 0, value });
+            return Some((values.ops, 0));
+        }
+        Some((values.ops, result))
     }
 
     fn bind(
@@ -429,6 +439,46 @@ impl Values {
     }
 }
 
+/// Collapse an entire expression only when every original op is accounted
+/// for. In particular, PushArg has no step of its own and a Load can lower
+/// to a literal. A successful fold needs neither heap objects nor NUMERIC
+/// settings (r[expr.comparison.strict], r[expr.logical.value]).
+fn folded(ops: &[Op], steps: &[Step], result: u8) -> Option<ObjRef> {
+    if steps.len() < 2 || steps.len() != ops.len() {
+        return None;
+    }
+    let mut constants = [None; REGISTERS];
+    for (op, step) in ops.iter().zip(steps) {
+        let (dst, value) = match (op.effect(), *step) {
+            (Effect::Literal, Step::Literal { dst, value }) => (dst, value),
+            (Effect::Operator, Step::Not { dst, src }) => {
+                let operand = constants[usize::from(src)]?;
+                (
+                    dst,
+                    eval::logical(!eval::truth_without_conversion(operand)?),
+                )
+            }
+            (Effect::Operator, Step::Binary { dst, op, lhs, rhs }) => {
+                let left = constants[usize::from(lhs)]?;
+                let right = constants[usize::from(rhs)]?;
+                let value = if eval::is_strict_compare(op) {
+                    eval::logical(correxxt_num::compare_strings(
+                        PieceSlot::new().handle_bytes(left)?,
+                        PieceSlot::new().handle_bytes(right)?,
+                        eval::compare_op(op),
+                    ))
+                } else {
+                    eval::quick_logic(op, left, right)?
+                };
+                (dst, value)
+            }
+            _ => return None,
+        };
+        constants[usize::from(dst)] = Some(value);
+    }
+    constants[usize::from(result)]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -455,6 +505,86 @@ mod tests {
         let chunk = crate::ir::compile(body, &program.symbols, &plan, ChunkTrace::OFF)
             .expect("test method compiles");
         lower(body, &program.symbols, Rc::new(chunk))
+    }
+
+    #[test]
+    fn folding_a_condition_keeps_its_clause_and_both_landings() {
+        let recipe = method(r"if \('01' == 1) & 1 then return 'a' == 'a '; return 5")
+            .expect("literal condition and arms");
+        assert_eq!(recipe.clauses, 2);
+        assert_eq!(recipe.result, 0);
+        let [
+            Step::Literal {
+                dst: 0,
+                value: test,
+            },
+            Step::Branch {
+                src: 0,
+                otherwise: 4,
+            },
+            Step::Literal {
+                dst: 0,
+                value: answer,
+            },
+            Step::Answer { src: 0 },
+            Step::Literal { dst: 0, .. },
+        ] = &*recipe.ops
+        else {
+            panic!("unexpected steps: {:?}", recipe.ops)
+        };
+        assert_eq!(*test, eval::LOGICAL_TRUE);
+        assert_eq!(*answer, eval::LOGICAL_FALSE);
+    }
+
+    #[test]
+    fn a_fold_must_preserve_errors_and_numeric_settings() {
+        let invalid = method(r"return \'01'").expect("the logical guard can decline");
+        assert!(matches!(invalid.ops.last(), Some(Step::Not { .. })));
+        let sum = method("return 9 + 1").expect("arithmetic stays guarded");
+        assert!(matches!(sum.ops.last(), Some(Step::Binary { .. })));
+        let variable = method("use arg a; return a == 1").expect("guard the operand");
+        assert!(matches!(variable.ops.last(), Some(Step::Binary { .. })));
+    }
+
+    #[test]
+    fn literal_steps_cannot_hide_observable_operations_in_the_stream() {
+        let steps = [
+            Step::Literal {
+                dst: 0,
+                value: eval::LOGICAL_TRUE,
+            },
+            Step::Not { dst: 1, src: 0 },
+        ];
+        let negate = || Op::Prefix {
+            op: PrefixOp::Not,
+            src: 0,
+            dst: 0,
+        };
+        let blocked = |op| folded(&[op, negate()], &steps, 1);
+        assert!(blocked(Op::TraceLiteral { src: 0 }).is_none());
+        assert!(blocked(Op::Expose { index: 0 }).is_none());
+        assert!(
+            blocked(Op::Store {
+                index: 0,
+                at: super::super::PlanSlot::of(0),
+                src: 0,
+                shared: false,
+            })
+            .is_none()
+        );
+        assert!(blocked(Op::Exec { index: 0 }).is_none());
+        assert!(
+            folded(
+                &[
+                    Op::Const { dst: 0, konst: 0 },
+                    Op::PushArg { src: 0 },
+                    negate(),
+                ],
+                &steps,
+                1
+            )
+            .is_none()
+        );
     }
 
     #[test]
