@@ -6,7 +6,8 @@ use std::thread::{JoinHandle, Scope, ScopedJoinHandle};
 
 use correxxt_forks::thread::Builder;
 
-/// Starts `thread` for `work` with the halting signals blocked from its first instruction on.
+/// Starts `thread` for `work` with the halting signals blocked from its first instruction on, or
+/// on Apple's hosts from its first line of Rust on ([`creator_blocked`]).
 ///
 /// # Errors
 ///
@@ -18,7 +19,7 @@ pub(crate) fn start<T: Send + 'static>(
     // A thread begins with its creator's mask. One that blocked the signals only once it ran could
     // take a signal that `SysKill` sends meanwhile, and `SysKill` would return before the handler
     // has run (`r[conc.halt.signal.call]`).
-    crate::signal::blocked(|| thread.spawn(begin(work)))
+    creator_blocked(|| thread.spawn(begin(work)))
 }
 
 /// [`start`] for a thread with no name and the usual stack.
@@ -35,7 +36,24 @@ pub(crate) fn spawn_scoped<'scope, T: Send + 'scope>(
     scope: &'scope Scope<'scope, '_>,
     work: impl FnOnce() -> T + Send + 'scope,
 ) -> ScopedJoinHandle<'scope, T> {
-    crate::signal::blocked(|| correxxt_forks::thread::spawn_scoped(scope, begin(work)))
+    creator_blocked(|| correxxt_forks::thread::spawn_scoped(scope, begin(work)))
+}
+
+/// Runs `spawn` with the halting signals blocked in this thread, so that the thread it starts
+/// begins with them blocked, except on Apple's hosts, where it runs `spawn` as it is.
+pub(crate) fn creator_blocked<R>(spawn: impl FnOnce() -> R) -> R {
+    // Apple's kernel gives a signal that every thread blocks to a thread that blocks it, where
+    // it stays. In `rexx` that was the main thread, which never takes one, so a SIGINT sent while
+    // the interpreter's thread started another was lost and the program ran on. There a new
+    // thread blocks the signals at its first line instead, and can take one sent before that.
+    #[cfg(target_vendor = "apple")]
+    {
+        spawn()
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        crate::signal::blocked(spawn)
+    }
 }
 
 /// `work` on a thread that is to take no halting signal.
@@ -45,6 +63,69 @@ fn begin<T>(work: impl FnOnce() -> T) -> impl FnOnce() -> T {
         assert!(tests::blocks_the_halting_signals());
         crate::signal::block();
         work()
+    }
+}
+
+#[cfg(all(test, unix))]
+mod halting_tests {
+    use std::io::{Read as _, Write as _};
+
+    /// **A halting signal sent while a thread starts another reaches its handler** in a process
+    /// whose first thread blocks the signals, as `rexx`'s does. A forked child, whose one thread
+    /// is its first, installs the handlers and blocks them there. A second thread takes them, and
+    /// has a SIGINT sent to the child while [`super::creator_blocked`] runs on it. The child
+    /// answers through a pipe whether a handler ran.
+    #[test]
+    fn a_signal_sent_while_a_thread_starts_another_is_taken() {
+        if !crate::test_process::alone(
+            "threads::halting_tests::a_signal_sent_while_a_thread_starts_another_is_taken",
+        ) {
+            return;
+        }
+        let (mut answer, mut report) = std::io::pipe().expect("a pipe");
+        let child = crate::signal::fork();
+        assert!(child >= 0, "the fork");
+        if child == 0 {
+            let taken = std::panic::catch_unwind(taken_while_starting).unwrap_or(false);
+            let _ = report.write_all(if taken { b"taken" } else { b"lost" });
+            std::process::exit(0);
+        }
+        drop(report);
+        let mut answered = String::new();
+        answer
+            .read_to_string(&mut answered)
+            .expect("the child's answer");
+        assert_eq!(answered, "taken", "the SIGINT's handler never ran");
+    }
+
+    /// In the child: whether a handler ran for the SIGINT sent within [`super::creator_blocked`].
+    fn taken_while_starting() -> bool {
+        crate::install_signal_handlers();
+        let before = crate::signal::halts();
+        correxxt_forks::thread::Builder::new()
+            .spawn(move || {
+                crate::signal::receive();
+                super::creator_blocked(|| {
+                    let sent = std::process::Command::new("kill")
+                        .args(["-INT", &std::process::id().to_string()])
+                        .status()
+                        .expect("kill runs");
+                    assert!(sent.success());
+                });
+                // A handler runs as the mask lets the signal through, on this thread or another
+                // that takes it; give another one a moment.
+                for _ in 0..200 {
+                    if crate::signal::halts() != before {
+                        return true;
+                    }
+                    #[expect(clippy::disallowed_methods, reason = "a test waits for a handler")]
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                false
+            })
+            .expect("a thread starts")
+            .join()
+            .unwrap_or(false)
     }
 }
 
