@@ -236,9 +236,16 @@ pub(crate) fn c2x(
 
 /// `C2X`'s answer once its argument is read, shared with `String~c2x`.
 pub(crate) fn c2x_bytes(interp: &Interp, string: &[u8]) -> Result<Vec<u8>, Failure> {
+    c2x_with(string, |len| buffer(interp, len))
+}
+
+pub(super) fn c2x_with(
+    string: &[u8],
+    allocate: impl FnOnce(usize) -> Result<Vec<u8>, Failure>,
+) -> Result<Vec<u8>, Failure> {
     // Saturating rather than checked: a length that doubles past `usize` can
-    // only be refused, and `buffer` is what refuses it.
-    let mut out = buffer(interp, string.len().saturating_mul(2))?;
+    // only be refused by the allocator.
+    let mut out = allocate(string.len().saturating_mul(2))?;
     for byte in string {
         out.push(HEX_DIGITS[usize::from(byte >> 4)]);
         out.push(HEX_DIGITS[usize::from(byte & 0x0f)]);
@@ -293,8 +300,15 @@ pub(crate) fn x2b(
 
 /// `X2B`'s answer for the string `string` (`bif.x2b.*`), shared with `String~x2b`.
 pub(crate) fn x2b_bytes(interp: &Interp, string: &[u8]) -> Result<Vec<u8>, Failure> {
+    x2b_with(string, |len| buffer(interp, len))
+}
+
+pub(super) fn x2b_with(
+    string: &[u8],
+    allocate: impl FnOnce(usize) -> Result<Vec<u8>, Failure>,
+) -> Result<Vec<u8>, Failure> {
     let count = argument_digit_count(string, Notation::Hex)?;
-    let mut out = buffer(interp, count.saturating_mul(4))?;
+    let mut out = allocate(count.saturating_mul(4))?;
     for value in digit_values(string) {
         out.extend_from_slice(&[8, 4, 2, 1].map(|bit| b'0' + u8::from(value & bit != 0)));
     }
@@ -314,8 +328,15 @@ pub(crate) fn b2x(
 }
 /// `B2X`'s answer for the string `string` (`bif.b2x.*`), shared with `String~b2x`.
 pub(crate) fn b2x_bytes(interp: &Interp, string: &[u8]) -> Result<Vec<u8>, Failure> {
+    b2x_with(string, |len| buffer(interp, len))
+}
+
+pub(super) fn b2x_with(
+    string: &[u8],
+    allocate: impl FnOnce(usize) -> Result<Vec<u8>, Failure>,
+) -> Result<Vec<u8>, Failure> {
     let count = argument_digit_count(string, Notation::Binary)?;
-    let mut out = buffer(interp, count.div_ceil(4))?;
+    let mut out = allocate(count.div_ceil(4))?;
     push_groups(&mut out, string, count, 4, 2, |value| {
         HEX_DIGITS[usize::from(value)]
     });

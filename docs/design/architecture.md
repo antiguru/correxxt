@@ -330,7 +330,9 @@ between threads.
   that needs no interpreter state while the selected activity is off the run queue.
 
   With one literal or bound argument, `LENGTH` reads the byte count. `WORDS`, `LOWER`,
-  `UPPER`, `TRANSLATE` and `REVERSE` accept at most 256 bytes.
+  `UPPER`, `TRANSLATE`, `REVERSE`, `SPACE`, `B2X` and `X2C` accept at most 256 bytes.
+  `C2X` accepts up to 128 bytes and `X2B` up to 64 so even the expanded result
+  fits in 256 bytes. Invalid conversions run on the worker for normal error handling.
   The plan stores an answer for a literal. For a binding it stores the operation
   and argument position, checking the value on each send. An object that needs
   conversion, a larger scan or result, and any other call go to a worker from entry.
