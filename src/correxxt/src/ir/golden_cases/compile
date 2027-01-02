@@ -149,7 +149,7 @@ consts:
 # A node's value stays in its register until its parent's op has read it:
 # the inner sum's register is not handed to the `4` that follows it.
 compile
-zz = 1 + (2 + 3) * 4
+zz = 1 + (2 + 9) * 4
 ----
 0: Clause index=0 end=9
 1: LoadConstant dst=0

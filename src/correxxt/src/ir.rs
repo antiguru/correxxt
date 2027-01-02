@@ -21,7 +21,6 @@ mod compile;
 #[cfg(test)]
 mod counters;
 pub(crate) mod drive;
-#[cfg(feature = "adaptive")]
 mod effects;
 #[cfg(feature = "adaptive")]
 pub(crate) mod lower;

@@ -25,6 +25,7 @@ use crate::run::{
 use crate::trace::ChunkTrace;
 
 mod invariants;
+mod propagate;
 use invariants::{
     assert_call_echoes_follow_their_op, assert_exec_regions_hold_nothing_else,
     assert_keyword_echoes_precede_their_value, assert_literal_echoes_follow_their_load,
@@ -97,6 +98,11 @@ struct Constants<'a> {
     values: Vec<Box<[u8]>>,
     /// Which entry a literal's bytes already have.
     index: FxHashMap<&'a [u8], u32>,
+    /// Available for whole bodies with room for derived literals.
+    symbols: Option<&'a SymbolTable>,
+    /// Original widths still determine where SYNTAX 5 is raised.
+    folded: usize,
+    reused: usize,
 }
 
 impl<'a> Constants<'a> {
@@ -104,6 +110,9 @@ impl<'a> Constants<'a> {
         Constants {
             values: Vec::new(),
             index: FxHashMap::default(),
+            symbols: None,
+            folded: 0,
+            reused: 0,
         }
     }
 
@@ -450,6 +459,11 @@ fn compile_attempt(
     let mut op_of = Vec::with_capacity(len + 1);
     let mut registers = Registers::new(widths.registers);
     let mut consts = Constants::new();
+    // At most one literal per source node plus the counter reset (zero).
+    // Allow for all nineteen derived single-digit integers, including zero.
+    if body.exprs.len().saturating_add(19) <= usize::cast_from(widths.constants) {
+        consts.symbols = Some(symbols);
+    }
     let mut hints = HintLayout::new();
     let mut calls = CallLayout::new();
     let mut patches: Vec<Patch> = Vec::new();
@@ -2431,9 +2445,17 @@ fn finish_chunk(
     // Their entries never fail as they are taken, so every clause compiled in
     // full and these lengths are the body's own.
     check_body_widths([
-        (ops.len() + conditions.len(), widths.ops, Width::Ops),
+        (
+            ops.len() + conditions.len() + 2 * consts.folded + consts.reused,
+            widths.ops,
+            Width::Ops,
+        ),
         (consts.values.len(), widths.constants, Width::Constants),
-        (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
+        (
+            hints.len() + consts.folded,
+            widths.arithmetic_sites,
+            Width::ArithmeticSites,
+        ),
         (calls.send_names.len(), widths.send_sites, Width::SendSites),
     ])?;
 
@@ -3418,6 +3440,7 @@ fn compile_slot<'a>(
     dst: u16,
 ) -> Result<(), Emit> {
     let first = exprs.node(root).first();
+    let start = ops.len();
     stack.clear();
     for id in exprs.ids(root) {
         let node = exprs.node(id);
@@ -3554,16 +3577,19 @@ fn compile_slot<'a>(
                 // a slot reserved for an operator that never reads one would
                 // shift every later arithmetic site's index by one and hand it
                 // somebody else's decision.
-                ops.push(if is_arithmetic(op) {
-                    Op::Arith {
-                        op,
-                        hint: hints.reserve(),
-                        lhs: r,
-                        rhs: operand(1),
-                        dst: r,
+                if is_arithmetic(op) {
+                    if echoes_values || !consts.propagate(ops, start, op, r, operand(1), id != root)
+                    {
+                        ops.push(Op::Arith {
+                            op,
+                            hint: hints.reserve(),
+                            lhs: r,
+                            rhs: operand(1),
+                            dst: r,
+                        });
                     }
                 } else {
-                    Op::Binary {
+                    ops.push(Op::Binary {
                         op,
                         lhs: r,
                         rhs: operand(1),
@@ -3576,8 +3602,8 @@ fn compile_slot<'a>(
                                 exprs.node(*left).kind(),
                                 NodeKind::Binary { op: inner, .. } if is_concatenation(*inner)
                             ),
-                    }
-                });
+                    });
+                }
                 // Behind the operation, post-order, as the prefix's line.
                 if echoes_values {
                     ops.push(Op::TraceOperator { op, src: r });
