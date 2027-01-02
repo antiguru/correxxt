@@ -72,20 +72,17 @@ failure of its first name, and one with addresses none of which is of the
 local address's family `EAFNOSUPPORT`.
 
 ```rexx
-/* Reserve the TCP port without listening on it. */
-held = SockSocket("AF_INET", "SOCK_STREAM", 0)
-a.family = "AF_INET"; a.addr = "127.0.0.1"; a.port = 0
-if SockBind(held, "a.") \= 0 then exit 1
-if SockGetSockName(held, "a.") \= 0 | a.port = 0 then exit 1
-port = a.port
+/* Hold a TCP port nobody listens on: the local end of a connection. */
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+held = .TCPSocket~new("127.0.0.1", srv~localPort)
+port = held~localPort
 signal on syntax
 s = .TCPSocket~new("127.0.0.1", port)
 syntax:
 c = condition("o")
 say c~code (c~additional[1] = "connection refused (127.0.0.1, port" port")")
 say c~additional[2]
-call SockClose held
-::requires "rxsock" library
+held~close; srv~close
 ::requires "oosockets.cls"
 ```
 
