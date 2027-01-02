@@ -42,6 +42,17 @@ say a~add(3) b~add(10)
 say check("a~add('bad')", a) check("a~add('18446744073709551615')", a) a~add(1)
 say check("a~add()", a)
 say .Counter~new~add(1)
+say checkRange(a)
+
+::routine checkRange
+  use strict arg a
+  signal on syntax
+  call sink a~add('bad')
+  return 'unexpected success'
+syntax:
+  c = condition('O')
+  details = c~additional
+  return c~code details~items details[1] details[2] details[3] details[4]
 
 ::routine check
   use arg expr, a

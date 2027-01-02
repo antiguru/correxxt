@@ -291,9 +291,13 @@ impl Call {
         self.checked(object)
     }
 
+    fn nil(&self) -> RexxObjectPtr {
+        // SAFETY: the thread table keeps its nil object for this call.
+        unsafe { (*(*self.thread).functions).RexxNil }
+    }
+
     fn scalar(&self, object: RexxObjectPtr, position: usize) -> Result<Scalar, RoutineError> {
-        // SAFETY: object is a present value rooted by this call.
-        if object == unsafe { (*(*self.thread).functions).RexxNil } {
+        if object == self.nil() {
             return Ok(Scalar::Nil);
         }
         self.checked(self.bytes(object))?
@@ -383,9 +387,8 @@ impl Call {
     }
 
     fn leaf(&self, value: Scalar) -> Result<RexxObjectPtr, RoutineError> {
-        // SAFETY: the thread table keeps its nil object for this call.
         match value {
-            Scalar::Nil => self.handle(unsafe { (*(*self.thread).functions).RexxNil }),
+            Scalar::Nil => self.handle(self.nil()),
             Scalar::Bytes(bytes) => self.handle(self.string(&bytes)),
         }
     }
@@ -508,9 +511,8 @@ impl Call {
     }
 
     fn raise(&self, code: usize, details: Vec<Vec<u8>>) {
-        // SAFETY: NewArray and NewString produce handles rooted until
-        // callback return. ArrayPut takes one-based indexes. Preserve any
-        // condition raised while building the substitutions.
+        // SAFETY: the thread context and table are live. Substitution
+        // handles stay rooted until callback return.
         unsafe {
             let t = self.thread;
             let f = (*t).functions;
@@ -521,21 +523,13 @@ impl Call {
                 }
                 return;
             }
-            let array = ((*f).NewArray)(t, details.len());
-            if array.is_null() || self.pending() {
-                return;
+            let slots = details
+                .into_iter()
+                .map(|detail| Some(Scalar::Bytes(detail)))
+                .collect();
+            if let Ok(array) = self.write(Value::Array(Array(slots))) {
+                ((*f).RaiseException)(t, code, array.cast());
             }
-            for (index, detail) in details.iter().enumerate() {
-                let value = self.string(detail);
-                if value.is_null() || self.pending() {
-                    return;
-                }
-                ((*f).ArrayPut)(t, array, value, index + 1);
-                if self.pending() {
-                    return;
-                }
-            }
-            ((*f).RaiseException)(t, code, array);
         }
     }
 }

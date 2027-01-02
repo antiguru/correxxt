@@ -12,7 +12,7 @@ use correxxt_inventory::errors::{E3_903, E3_905};
 use correxxt_parse::{LanguageLevel, ProgramSource, SourceKind};
 use sha2::{Digest, Sha256};
 
-use crate::builtin::convert::{base64_digit, encode_base64_bytes};
+use crate::base64::{decode_image as decode, encode_base64_bytes};
 use crate::error::Raised;
 
 /// The courtesy line every image starts with.
@@ -252,63 +252,6 @@ fn image_source(image: &[u8]) -> Restore {
         source: source.to_vec(),
         name: name.to_vec(),
     }
-}
-
-/// Line ends only between quartets, `=` only in a quartet's last two digits,
-/// and anything after the padding a line end. `None` is its refusal.
-fn decode(text: &[u8]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(text.len() / 4 * 3);
-    let mut digit = 0;
-    let mut held = 0u8;
-    let mut index = 0;
-    let mut padded = false;
-    while index < text.len() {
-        let byte = text[index];
-        index += 1;
-        let Some(value) = base64_digit(byte) else {
-            // The bits a padded group leaves over are zero in the one
-            // spelling `rexxc` writes, so a changed pad digit is refused
-            // rather than decoding as the bytes it stood for.
-            match (byte, digit) {
-                (b'=', 2) => {
-                    if text.get(index) != Some(&b'=') || held != 0 {
-                        return None;
-                    }
-                    index += 1;
-                    padded = true;
-                    break;
-                }
-                (b'=', 3) if held == 0 => {
-                    padded = true;
-                    break;
-                }
-                (b'\n' | b'\r', 0) => continue,
-                _ => return None,
-            }
-        };
-        match digit {
-            0 => held = value << 2,
-            1 => {
-                out.push(held | value >> 4);
-                held = value << 4;
-            }
-            2 => {
-                out.push(held | value >> 2);
-                held = value << 6;
-            }
-            _ => out.push(held | value),
-        }
-        digit = (digit + 1) % 4;
-    }
-    // Text that ends inside a group of four, with no `=` closing it, does not
-    // decode whole.
-    if !padded && digit != 0 {
-        return None;
-    }
-    text[index..]
-        .iter()
-        .all(|byte| matches!(byte, b'\n' | b'\r'))
-        .then_some(out)
 }
 
 #[cfg(test)]
