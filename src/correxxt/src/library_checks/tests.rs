@@ -341,7 +341,7 @@ fn each_native_receiver_flag_is_what_running_it_shows() {
     }
     let mut seen = BTreeSet::new();
     for entry_point in native::entry_points() {
-        let name = entry_point.entry;
+        let name = entry_point.name;
         seen.insert(name);
         let entry = native::entry_point(name.as_bytes()).expect("the table exports it");
         let bindings = bound.get(name).cloned().unwrap_or_default();

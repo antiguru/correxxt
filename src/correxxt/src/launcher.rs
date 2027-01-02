@@ -5,7 +5,8 @@ mod cli;
 mod words;
 
 pub use cli::run_cli;
-pub use words::{Command, Compile, Options, Program, Refused, Run, read, read_rexxc};
+use words::{Command, Program, Run, read};
+pub use words::{Compile, Refused, read_rexxc};
 
 /// Says which build of the library the command belongs to.
 #[doc(hidden)]
@@ -22,14 +23,14 @@ use correxxt_num::Number;
 
 /// The usage text, written to standard error: a blank line, then one line
 /// per form of the command (`r[env.invocation.forms]`).
-pub const USAGE: &[u8] = b"\nUsage: rexx [-u] [-o[d] options] program [arguments]\n\
+const USAGE: &[u8] = b"\nUsage: rexx [-u] [-o[d] options] program [arguments]\n\
 \x20      rexx [-u] -e program-text [arguments]\n\
 \x20      rexx -v | -h\n";
 
 /// The help text, written to standard output: the forms of the command, then
 /// every option word and the environment variables the command reads
 /// (`r[env.invocation.help]`).
-pub const HELP: &[u8] = b"Usage: rexx [options] program [arguments]\n\
+const HELP: &[u8] = b"Usage: rexx [options] program [arguments]\n\
 \x20      rexx [options] -e program-text [arguments]\n\
 \x20      rexx -v\n\
 \x20      rexx -h\n\
@@ -57,7 +58,7 @@ Environment:\n\
 \x20                  belong to the user and give no access to anyone else.\n";
 
 /// The program that `name` names, for one with no caller (`env.search.program`).
-pub fn resolve_program(
+fn resolve_program(
     name: &OsStr,
     cwd: &Path,
     rexx_path: Option<&OsStr>,
@@ -140,12 +141,6 @@ pub(crate) fn find(name: &[u8]) -> Result<(PathBuf, Vec<u8>), NoStart> {
         Ok(text) => Ok((found, text)),
         Err(_) => Err(NoStart::unreadable(found.as_os_str().as_encoded_bytes())),
     }
-}
-
-/// Translates the program at `path` without running it, reporting a refusal
-/// exactly as `rexx` would.
-pub fn translate(path: &Path, text: Vec<u8>) -> Outcome {
-    crate::translate_program(path.as_os_str().as_encoded_bytes(), text)
 }
 
 /// A text that `rexxc` writes to its standard output.
@@ -327,7 +322,7 @@ pub(crate) fn error_status(major: i32) -> i32 {
 /// The value of a program that has no file (`env.invocation.status`): one that `-e` runs, or that a
 /// host program starts through the classic interface. A run that an error, a refusal or a deadline
 /// ended keeps its code, where that is a 16-bit integer.
-pub fn short_code(outcome: &Outcome) -> i16 {
+pub(crate) fn short_code(outcome: &Outcome) -> i16 {
     let number = outcome.number.as_ref();
     // Another code than that of the program's own value is the code of what ended the run.
     if outcome.error.is_some() || outcome.exit_code != file_code(number) {
@@ -448,12 +443,4 @@ mod tests {
             )
         );
     }
-}
-
-/// Identifies the Windows console devices and pipes used as standard streams.
-#[cfg(not(unix))]
-#[doc(hidden)]
-pub fn transient_standard_streams() -> [bool; 3] {
-    [0, 1, 2]
-        .map(|fd| crate::host::standard_file(fd).is_ok_and(|file| crate::host::transient(&file)))
 }

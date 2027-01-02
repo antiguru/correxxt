@@ -323,7 +323,9 @@ fn transient_standard_streams() -> [bool; 3] {
     ]
 }
 
+/// Identifies the console devices and pipes used as standard streams.
 #[cfg(not(unix))]
 fn transient_standard_streams() -> [bool; 3] {
-    super::transient_standard_streams()
+    [0, 1, 2]
+        .map(|fd| crate::host::standard_file(fd).is_ok_and(|file| crate::host::transient(&file)))
 }

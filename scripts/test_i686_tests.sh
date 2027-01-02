@@ -39,7 +39,7 @@ check_plan() {
 scripts/test-i686.sh pull-request
 check_plan
 grep -qx -- '--lib' "$MOCK_CALLS/1"
-expected_filter='kind(lib) | package(=correxxt-api) | package(=correxxt-capi) | package(=correxxt-capi-rxapi) | package(=correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_cases) | binary(=metaclasses) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(=correxxt-parse) & binary(=errors))'
+expected_filter='kind(lib) | package(=correxxt-api) | package(=correxxt-capi) | package(=correxxt-capi-rxapi) | package(=correxxt-rxapi) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_cases) | binary(=metaclasses) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(=correxxt-parse) & binary(=errors))'
 grep -qxF "$expected_filter" "$MOCK_CALLS/1"
 # Independently check the build projection of the previous nextest filter
 # against the actual workspace metadata (Cargo matches names globally).
@@ -48,7 +48,7 @@ jq -r '
     select(.test and (.kind == ["test"] or .kind == ["bin"])) |
     select(($p == "correxxt-api" or $p == "correxxt-capi" or
             $p == "correxxt-capi-rxapi" or $p == "correxxt-rxapi") or
-           (.name | IN("native_entries", "classic_api", "attached_threads", "api_group_tests",
+           (.name | IN("classic_api", "attached_threads", "api_group_tests",
                        "compiled", "numeric_cases", "metaclasses", "buffer_growth_error_exit",
                        "deadline", "instance_identity", "kept_local_reference", "rexxc")) or
            ($p == "correxxt-parse" and .name == "errors")) |

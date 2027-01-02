@@ -508,10 +508,6 @@ pub fn hooks_only(
         .expect("an entry is a package")
 }
 
-/// A typed routine stub this image defines.
-#[doc(hidden)]
-pub type TypedRoutine = NativeRoutine;
-
 /// A library whose routine table is `routines`, typed routines this image
 /// defines, for a test that drives native calls without a shared object.
 #[doc(hidden)]
@@ -520,7 +516,7 @@ pub type TypedRoutine = NativeRoutine;
     clippy::as_conversions,
     reason = "a function pointer has no method that answers its address"
 )]
-pub fn routines_only(routines: &[(&str, TypedRoutine)]) -> Library {
+pub fn routines_only(routines: &[(&str, NativeRoutine)]) -> Library {
     #[cfg(unix)]
     let mapping = Mapping::new(Some(PlatformLibrary::this().into()));
     // These stubs are linked into the running image.

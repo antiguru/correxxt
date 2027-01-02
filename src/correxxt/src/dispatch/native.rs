@@ -19,46 +19,12 @@ use super::{Arity, NativeMethod, ScopedBegin, native_file_path_separator, native
 use crate::accessor_setter_name;
 use crate::internal_routines::Package;
 
-/// Which part of the interpreter an entry point belongs to.
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub(crate) enum Family {
-    /// The timers `.Alarm` and `.Ticker` drive.
-    Timer,
-    /// `.Supplier`'s collected arrays.
-    Supplier,
-    /// `.Stream`'s body.
-    Stream,
-    /// `.RexxQueue`'s body.
-    Queue,
-    /// `.File`'s body.
-    File,
-    /// `.CommandHandler`'s body.
-    Command,
-}
-
-impl Family {
-    /// The family's short name, used to name its corpus program and to report
-    /// it. Lower case, because it names a group of entry points and not a
-    /// class.
-    pub(crate) fn label(self) -> &'static str {
-        match self {
-            Family::Timer => "timer",
-            Family::Supplier => "supplier",
-            Family::Stream => "stream",
-            Family::Queue => "queue",
-            Family::File => "file",
-            Family::Command => "command",
-        }
-    }
-}
-
 /// One entry point the `REXX` package exports to `::METHOD ... EXTERNAL`.
 pub(crate) struct NativeExternal {
     /// The name, spelled as the native-method table spells it. Matched
     /// caselessly, so the spelling is for a reader's sake and never for the
     /// lookup's.
     pub(crate) name: &'static str,
-    pub(crate) family: Family,
     /// Whether the body reads its receiver.
     pub(crate) receiver: Receiver,
     /// **Not `pub(crate)`**: `dispatch::Interp::invoke` is the only reader,
@@ -91,14 +57,12 @@ pub(in crate::dispatch) enum ExternalBody {
 
 const fn implemented(
     name: &'static str,
-    family: Family,
     arity: Arity,
     run: NativeMethod,
     receiver: Receiver,
 ) -> NativeExternal {
     NativeExternal {
         name,
-        family,
         receiver,
         body: ExternalBody::Implemented { arity, run },
     }
@@ -106,14 +70,12 @@ const fn implemented(
 
 const fn scoped(
     name: &'static str,
-    family: Family,
     arity: Arity,
     begin: ScopedBegin,
     receiver: Receiver,
 ) -> NativeExternal {
     NativeExternal {
         name,
-        family,
         receiver,
         body: ExternalBody::Scoped { arity, begin },
     }
@@ -123,642 +85,544 @@ const fn scoped(
 static LIBRARY_REXX_METHODS: &[NativeExternal] = &[
     implemented(
         "correxxt_supplier_collected",
-        Family::Supplier,
         Arity::Counted,
         super::collection::supplier::collected,
         Receiver::Read,
     ),
     implemented(
         "correxxt_stream_mid_line",
-        Family::Stream,
         Arity::Fixed(1),
         super::stream::supplier_mid_line,
         Receiver::Unread,
     ),
     implemented(
         "correxxt_standard_stream",
-        Family::Stream,
         Arity::Fixed(1),
         super::stream::local_standard_stream,
         Receiver::Unread,
     ),
     scoped(
         "alarm_startTimer",
-        Family::Timer,
         Arity::Fixed(2),
         super::time_support::alarm_start_timer,
         Receiver::Read,
     ),
     scoped(
         "alarm_stopTimer",
-        Family::Timer,
         Arity::Fixed(1),
         super::time_support::stop_timer,
         Receiver::Unread,
     ),
     scoped(
         "ticker_createTimer",
-        Family::Timer,
         Arity::Fixed(0),
         super::time_support::ticker_create_timer,
         Receiver::Read,
     ),
     scoped(
         "ticker_waitTimer",
-        Family::Timer,
         Arity::Fixed(3),
         super::time_support::ticker_wait_timer,
         Receiver::Read,
     ),
     scoped(
         "ticker_stopTimer",
-        Family::Timer,
         Arity::Fixed(1),
         super::time_support::stop_timer,
         Receiver::Unread,
     ),
     implemented(
         "stream_init",
-        Family::Stream,
         Arity::Fixed(1),
         super::stream::init,
         Receiver::Read,
     ),
     scoped(
         "stream_open",
-        Family::Stream,
         Arity::Counted,
         super::stream::open,
         Receiver::Read,
     ),
     scoped(
         "stream_chars",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::chars,
         Receiver::Read,
     ),
     scoped(
         "stream_lines",
-        Family::Stream,
         Arity::Counted,
         super::stream::lines,
         Receiver::Read,
     ),
     implemented(
         "stream_position",
-        Family::Stream,
         Arity::Counted,
         super::stream::position,
         Receiver::Read,
     ),
     implemented(
         "stream_state",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::state,
         Receiver::Read,
     ),
     implemented(
         "stream_description",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::description,
         Receiver::Read,
     ),
     implemented(
         "stream_query_position",
-        Family::Stream,
         Arity::Fixed(1),
         super::stream::query_position,
         Receiver::Read,
     ),
     scoped(
         "stream_charout",
-        Family::Stream,
         Arity::Counted,
         super::stream::charout,
         Receiver::Read,
     ),
     scoped(
         "stream_charin",
-        Family::Stream,
         Arity::Counted,
         super::stream::charin,
         Receiver::Read,
     ),
     scoped(
         "stream_linein",
-        Family::Stream,
         Arity::Counted,
         super::stream::linein,
         Receiver::Read,
     ),
     scoped(
         "stream_lineout",
-        Family::Stream,
         Arity::Counted,
         super::stream::lineout,
         Receiver::Read,
     ),
     scoped(
         "stream_arrayin",
-        Family::Stream,
         Arity::Fixed(1),
         super::stream::arrayin,
         Receiver::Read,
     ),
     implemented(
         "qualify",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::qualify,
         Receiver::Read,
     ),
     implemented(
         "query_exists",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::query_exists,
         Receiver::Read,
     ),
     implemented(
         "query_size",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::query_size,
         Receiver::Read,
     ),
     implemented(
         "query_time",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::query_time,
         Receiver::Read,
     ),
     implemented(
         "handle_set",
-        Family::Stream,
         Arity::Fixed(1),
         super::stream::handle_set,
         Receiver::Read,
     ),
     implemented(
         "std_set",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::std_set,
         Receiver::Read,
     ),
     implemented(
         "stream_flush",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::flush,
         Receiver::Read,
     ),
     implemented(
         "query_handle",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::query_handle,
         Receiver::Read,
     ),
     implemented(
         "query_streamtype",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::query_streamtype,
         Receiver::Read,
     ),
     implemented(
         "stream_close",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::close,
         Receiver::Read,
     ),
     implemented(
         "stream_uninit",
-        Family::Stream,
         Arity::Fixed(0),
         super::stream::uninit,
         Receiver::Read,
     ),
     implemented(
         "correxxt_queue_name",
-        Family::Queue,
         Arity::Fixed(1),
         super::queue_methods::upper_name,
         Receiver::Unread,
     ),
     scoped(
         "rexx_create_queue",
-        Family::Queue,
         Arity::Counted,
         super::queue_methods::create,
         Receiver::Unread,
     ),
     scoped(
         "rexx_open_queue",
-        Family::Queue,
         Arity::Counted,
         super::queue_methods::open,
         Receiver::Unread,
     ),
     scoped(
         "rexx_queue_exists",
-        Family::Queue,
         Arity::Counted,
         super::queue_methods::exists,
         Receiver::Unread,
     ),
     scoped(
         "rexx_delete_queue",
-        Family::Queue,
         Arity::Counted,
         super::queue_methods::delete,
         Receiver::Unread,
     ),
     scoped(
         "rexx_query_queue",
-        Family::Queue,
         Arity::Fixed(0),
         super::queue_methods::query,
         Receiver::Read,
     ),
     scoped(
         "rexx_push_queue",
-        Family::Queue,
         Arity::Counted,
         super::queue_methods::push,
         Receiver::Read,
     ),
     scoped(
         "rexx_queue_queue",
-        Family::Queue,
         Arity::Counted,
         super::queue_methods::queue,
         Receiver::Read,
     ),
     scoped(
         "rexx_pull_queue",
-        Family::Queue,
         Arity::Fixed(0),
         super::queue_methods::pull,
         Receiver::Read,
     ),
     scoped(
         "rexx_linein_queue",
-        Family::Queue,
         Arity::Fixed(0),
         super::queue_methods::linein,
         Receiver::Read,
     ),
     scoped(
         "rexx_clear_queue",
-        Family::Queue,
         Arity::Fixed(0),
         super::queue_methods::clear,
         Receiver::Read,
     ),
     implemented(
         "file_separator",
-        Family::File,
         Arity::Fixed(0),
         native_file_separator,
         Receiver::Unread,
     ),
     implemented(
         "file_path_separator",
-        Family::File,
         Arity::Fixed(0),
         native_file_path_separator,
         Receiver::Unread,
     ),
     implemented(
         "correxxt_file_line_end",
-        Family::File,
         Arity::Fixed(0),
         super::files::line_end,
         Receiver::Unread,
     ),
     implemented(
         "file_case_sensitive",
-        Family::File,
         Arity::Fixed(0),
         super::files::case_sensitive,
         Receiver::Unread,
     ),
     implemented(
         "file_list_roots",
-        Family::File,
         Arity::Fixed(0),
         super::files::list_roots,
         Receiver::Unread,
     ),
     implemented(
         "correxxt_file_string",
-        Family::File,
         Arity::Fixed(1),
         super::files::string_or_nil,
         Receiver::Unread,
     ),
     implemented(
         "file_qualify",
-        Family::File,
         Arity::Fixed(1),
         super::files::qualify,
         Receiver::Unread,
     ),
     implemented(
         "file_exists",
-        Family::File,
         Arity::Fixed(1),
         super::files::exists,
         Receiver::Unread,
     ),
     implemented(
         "file_delete_file",
-        Family::File,
         Arity::Fixed(1),
         super::files::delete_file,
         Receiver::Unread,
     ),
     implemented(
         "file_delete_directory",
-        Family::File,
         Arity::Fixed(1),
         super::files::delete_directory,
         Receiver::Unread,
     ),
     implemented(
         "file_isDirectory",
-        Family::File,
         Arity::Fixed(1),
         super::files::is_directory,
         Receiver::Unread,
     ),
     implemented(
         "file_isFile",
-        Family::File,
         Arity::Fixed(1),
         super::files::is_file,
         Receiver::Unread,
     ),
     implemented(
         "file_isHidden",
-        Family::File,
         Arity::Fixed(1),
         super::files::is_hidden,
         Receiver::Unread,
     ),
     implemented(
         "file_get_last_modified",
-        Family::File,
         Arity::Fixed(1),
         super::files::get_last_modified,
         Receiver::Unread,
     ),
     implemented(
         "file_set_last_modified",
-        Family::File,
         Arity::Fixed(2),
         super::files::set_last_modified,
         Receiver::Unread,
     ),
     implemented(
         "file_set_read_only",
-        Family::File,
         Arity::Fixed(1),
         super::files::set_read_only,
         Receiver::Unread,
     ),
     implemented(
         "file_length",
-        Family::File,
         Arity::Fixed(1),
         super::files::length,
         Receiver::Unread,
     ),
     implemented(
         "file_list",
-        Family::File,
         Arity::Fixed(1),
         super::files::list,
         Receiver::Unread,
     ),
     implemented(
         "file_make_dir",
-        Family::File,
         Arity::Fixed(1),
         super::files::make_dir,
         Receiver::Unread,
     ),
     implemented(
         "file_can_read",
-        Family::File,
         Arity::Fixed(1),
         super::files::can_read,
         Receiver::Unread,
     ),
     implemented(
         "file_can_write",
-        Family::File,
         Arity::Fixed(1),
         super::files::can_write,
         Receiver::Unread,
     ),
     implemented(
         "file_rename",
-        Family::File,
         Arity::Fixed(2),
         super::files::rename,
         Receiver::Unread,
     ),
     implemented(
         "this_file_case_sensitive",
-        Family::File,
         Arity::Fixed(1),
         super::files::this_file_case_sensitive,
         Receiver::Unread,
     ),
     implemented(
         "file_get_last_accessed",
-        Family::File,
         Arity::Fixed(1),
         super::files::get_last_accessed,
         Receiver::Unread,
     ),
     implemented(
         "file_set_last_accessed",
-        Family::File,
         Arity::Fixed(2),
         super::files::set_last_accessed,
         Receiver::Unread,
     ),
     implemented(
         "file_set_writable",
-        Family::File,
         Arity::Fixed(1),
         super::files::set_writable,
         Receiver::Unread,
     ),
     implemented(
         "file_temporary_path",
-        Family::File,
         Arity::Fixed(0),
         super::files::temporary_path,
         Receiver::Unread,
     ),
     implemented(
         "file_search_path_impl",
-        Family::File,
         Arity::Fixed(2),
         super::files::search_path_impl,
         Receiver::Unread,
     ),
     implemented(
         "cmdhandler_environments",
-        Family::Command,
         Arity::Fixed(0),
         super::command_handler::environments,
         Receiver::Unread,
     ),
     implemented(
         "cmdhandler_handler",
-        Family::Command,
         Arity::Fixed(1),
         super::command_handler::handler,
         Receiver::Unread,
     ),
     implemented(
         "cmdhandler_handlers",
-        Family::Command,
         Arity::Fixed(1),
         super::command_handler::handlers,
         Receiver::Unread,
     ),
     implemented(
         "cmdhandler_register",
-        Family::Command,
         Arity::Fixed(2),
         super::command_handler::register,
         Receiver::Unread,
     ),
     implemented(
         "cmdhandler_deregister",
-        Family::Command,
         Arity::Fixed(1),
         super::command_handler::deregister,
         Receiver::Unread,
     ),
     implemented(
         "cmdcontext_isRedirected",
-        Family::Command,
         Arity::Counted,
         super::command_handler::is_redirected,
         Receiver::Read,
     ),
     implemented(
         "cmdcontext_isValid",
-        Family::Command,
         Arity::Fixed(0),
         super::command_handler::is_valid,
         Receiver::Read,
     ),
     implemented(
         "cmdcontext_check",
-        Family::Command,
         Arity::Fixed(0),
         super::command_handler::check,
         Receiver::Read,
     ),
     implemented(
         "cmdcontext_getVar",
-        Family::Command,
         Arity::Fixed(1),
         super::command_handler::get_var,
         Receiver::Read,
     ),
     implemented(
         "cmdcontext_hasVar",
-        Family::Command,
         Arity::Fixed(1),
         super::command_handler::has_var,
         Receiver::Read,
     ),
     implemented(
         "cmdcontext_setVar",
-        Family::Command,
         Arity::Fixed(2),
         super::command_handler::set_var,
         Receiver::Read,
     ),
     implemented(
         "cmdcontext_dropVar",
-        Family::Command,
         Arity::Fixed(1),
         super::command_handler::drop_var,
         Receiver::Read,
     ),
     implemented(
         "cmdcontext_variables",
-        Family::Command,
         Arity::Fixed(0),
         super::command_handler::variables,
         Receiver::Read,
     ),
     implemented(
         "cmdcontext_forward",
-        Family::Command,
         Arity::Fixed(2),
         super::command_handler::forward,
         Receiver::Read,
     ),
     implemented(
         "cmdinput_countValue",
-        Family::Command,
         Arity::Fixed(1),
         super::command_handler::count_value,
         Receiver::Unread,
     ),
     implemented(
         "cmdcontext_lineIn",
-        Family::Command,
         Arity::Fixed(0),
         super::command_handler::line_in,
         Receiver::Read,
     ),
     implemented(
         "cmdcontext_write",
-        Family::Command,
         Arity::Fixed(2),
         super::command_handler::write,
         Receiver::Read,
     ),
     implemented(
         "cmdnative_kind",
-        Family::Command,
         Arity::Fixed(0),
         super::command_handler::kind,
         Receiver::Read,
     ),
 ];
 
-/// Every row of the registry, flattened for a caller outside this module --
-/// `crate::native_entry_points` is the one, and its own doc says why the
-/// registry's types stay in here.
-pub(crate) fn entry_points() -> impl Iterator<Item = crate::NativeEntryPoint> {
+/// The actual registry, for the receiver-behavior checks.
+#[cfg(test)]
+pub(crate) fn entry_points() -> &'static [NativeExternal] {
     LIBRARY_REXX_METHODS
-        .iter()
-        .map(|entry| crate::NativeEntryPoint {
-            entry: entry.name,
-            family: entry.family.label(),
-            // Every row has a body this crate runs.
-            owner: None,
-            implemented: true,
-        })
 }
 
 /// The entry point the `REXX` package exports under `name`, or `None` for a
