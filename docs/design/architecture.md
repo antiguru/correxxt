@@ -309,11 +309,24 @@ between threads.
 
   Each such wait costs a thread for as long as it lasts, up to `Pool::strand_bound`. Beyond them, or
   where the pool gives no thread, the loop runs the others on its own stack, and an activity set
-  aside below it waits until its wait has ended. An exception is a host's thread running
-  main under `RexxStart`: other activities must run on a worker to preserve native caller
-  affinity. The wait asks for a worker beyond the optional limit; if no worker can be
-  obtained it raises `SYNTAX 48.1`, leaving the activity ready for retry. After main has
+  aside below it waits until its wait has ended. On a host's thread running main under
+  `RexxStart` or `CallProgram`, native calls from started activities must run on a worker.
+  When a worker is needed the wait asks for one even beyond the optional limit. If none
+  can be obtained it raises `SYNTAX 48.1`, leaving the activity ready for retry. After main has
   returned, inability to finish the activity is reported with program return code 120.
+
+  A fresh started send can finish on the waiting host thread when the scheduler can
+  prove a short, unguarded return path free of calls. It checks the current method and
+  completion observers at selection, since either may change after `START`. The
+  [body plan](../../src/correxxt/src/plan.rs) remembers which paths qualify, including
+  when none does. The arguments still select a path on each send.
+
+  A resolved primitive method or a bound `EXTERNAL` entry identifies native code.
+  A function's spelling alone gives less information. An internal label can shadow a
+  built-in, and package lookup follows argument evaluation. The plan sends a path
+  containing a call to a worker whether the target is known or still to be resolved.
+  This leaves [call resolution](../../src/correxxt/src/run/call.rs) and its caches
+  in the interpreter, with no speculative library or registration lookup.
 
   A wait that inverts that nesting is refused loudly until an external native library has loaded or
   an outside host runs the program; after that it goes on, as **Waits nothing can end** says

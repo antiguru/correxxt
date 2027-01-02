@@ -5,6 +5,7 @@
 //! through one).
 
 use crate::Interp;
+use crate::ir::affinity::ReturnPlan;
 use crate::loaded::LoadedProgram;
 use crate::run::{NameShape, shape_of};
 use crate::trace::{ChunkTrace, TraceEvent};
@@ -515,6 +516,9 @@ pub(crate) struct Plan {
     /// What this body's `USE LOCAL` binds, worked out at its first call and
     /// shared by every later one.
     pub(crate) use_local: std::cell::OnceCell<Rc<UseLocalPlan>>,
+    /// Which paths through a started method can return on the host. A
+    /// method that always needs a worker keeps `None` without a box.
+    local_return: std::cell::OnceCell<Option<Box<ReturnPlan>>>,
     last_chunk: LastChunk,
     #[cfg(feature = "adaptive")]
     pub(crate) adaptive: crate::dispatch::adaptive::Site,
@@ -582,6 +586,23 @@ impl std::fmt::Debug for LastChunk {
 }
 
 impl Plan {
+    /// Analyse the body once, including when every path calls out. Receiver
+    /// lookup, argument checks and completion observers belong to each send.
+    pub(crate) fn local_return(
+        &self,
+        body: &CodeBody,
+        symbols: &SymbolTable,
+        chunk: &crate::ir::Chunk,
+    ) -> Option<&ReturnPlan> {
+        self.local_return
+            .get_or_init(|| {
+                #[cfg(test)]
+                tests::RETURN_PLANS.with(|count| count.set(count.get() + 1));
+                ReturnPlan::build(body, symbols, chunk).map(Box::new)
+            })
+            .as_deref()
+    }
+
     /// The chunk [`Interp::chunk_for`] last answered for this plan, if it
     /// answered it for `key` under `trace`.
     #[inline(always)]
@@ -697,6 +718,7 @@ impl Plan {
             pool_hints,
             exposed_names: BySymbol::for_table(symbols),
             use_local: Default::default(),
+            local_return: Default::default(),
             last_chunk: Default::default(),
             #[cfg(feature = "adaptive")]
             adaptive: Default::default(),
