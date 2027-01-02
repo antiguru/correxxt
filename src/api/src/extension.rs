@@ -190,6 +190,9 @@ unsafe extern "C-unwind" fn method<M: Method>(
         let result = call.invoke(M::NAME, |args| {
             let mut state = None;
             let old = ((*functions).GetObjectVariable)(context, slot);
+            if call.pending() {
+                return Err(RoutineError::Failed);
+            }
             if !old.is_null() {
                 state = Some(call.bytes(old).ok_or(RoutineError::Failed)?);
             }
@@ -205,7 +208,7 @@ unsafe extern "C-unwind" fn method<M: Method>(
                 ((*functions).SetObjectVariable)(context, slot, new);
             }
         }
-        (*values).value.value_RexxObjectPtr = result;
+        (*values).value.value_RexxObjectPtr = if call.pending() { null_mut() } else { result };
     }
     null_mut()
 }
@@ -313,6 +316,127 @@ impl Call {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn method_holds_guard_and_commits_only_after_success() {
+        use crate::layout::{
+            MethodContextInterface, RexxStringObject, RexxThreadInterface, ValueUnion,
+        };
+        use std::cell::{Cell, RefCell};
+        use std::ffi::c_char;
+
+        thread_local! {
+            static TRACE: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+            static FAIL: Cell<&'static str> = const { Cell::new("") };
+            static PENDING: Cell<bool> = const { Cell::new(false) };
+        }
+        fn record(step: &'static str) {
+            TRACE.with_borrow_mut(|trace| trace.push(step));
+            if FAIL.get() == step {
+                PENDING.set(true);
+            }
+        }
+        extern "C" fn guard(_: *mut RexxMethodContext_) {
+            record("guard");
+        }
+        extern "C" fn get(_: *mut RexxMethodContext_, _: *const c_char) -> RexxObjectPtr {
+            record("read");
+            null_mut()
+        }
+        extern "C" fn set(_: *mut RexxMethodContext_, _: *const c_char, _: RexxObjectPtr) {
+            record("write");
+        }
+        extern "C" fn size(_: *mut RexxThreadContext_, _: RexxArrayObject) -> usize {
+            0
+        }
+        extern "C" fn pending(_: *mut RexxThreadContext_) -> usize {
+            usize::from(PENDING.get())
+        }
+        extern "C" fn string(
+            t: *mut RexxThreadContext_,
+            _: *const c_char,
+            n: usize,
+        ) -> RexxStringObject {
+            record(if n == 1 { "result" } else { "state" });
+            t.cast()
+        }
+        extern "C" fn raise(_: *mut RexxThreadContext_, _: usize, _: RexxObjectPtr) {
+            record("raise");
+            PENDING.set(true);
+        }
+        struct Init;
+        impl Method for Init {
+            const NAME: &'static CStr = c"i";
+            fn call(state: &mut Option<Vec<u8>>, _: Arguments<'_>) -> Answer {
+                record("call");
+                *state = Some(vec![1, 2]);
+                if FAIL.get() == "error" {
+                    return Err(RoutineError::Failed);
+                }
+                Ok(Some(Scalar::Bytes(vec![3])))
+            }
+        }
+        let mut functions = RexxThreadInterface {
+            ArraySize: size,
+            CheckCondition: pending,
+            NewString: string,
+            RaiseException1: raise,
+            ..RexxThreadInterface::REFUSING
+        };
+        let mut thread = RexxThreadContext_ {
+            instance: null_mut(),
+            functions: &raw mut functions,
+        };
+        let mut table = MethodContextInterface {
+            SetGuardOn: guard,
+            GetObjectVariable: get,
+            SetObjectVariable: set,
+            ..MethodContextInterface::REFUSING
+        };
+        let mut values = [
+            ValueDescriptor {
+                value: ValueUnion {
+                    value_RexxObjectPtr: null_mut(),
+                },
+                r#type: code::REXX_OBJECT_PTR,
+                flags: 0,
+            },
+            ValueDescriptor {
+                value: ValueUnion {
+                    value_ARGLIST: (&raw mut thread).cast(),
+                },
+                r#type: code::ARGLIST,
+                flags: 0,
+            },
+        ];
+        let mut context = RexxMethodContext_ {
+            threadContext: &raw mut thread,
+            functions: &raw mut table,
+            arguments: values.as_mut_ptr(),
+        };
+        for (fail, expected) in [
+            ("", "guard read call result state write"),
+            ("guard", "guard"),
+            ("read", "guard read"),
+            ("call", "guard read call"),
+            ("error", "guard read call result raise"),
+            ("result", "guard read call result"),
+            ("state", "guard read call result state"),
+            ("write", "guard read call result state write"),
+        ] {
+            FAIL.set(fail);
+            PENDING.set(false);
+            // SAFETY: Both tables and descriptors stay live. The mock
+            // treats the thread address as an opaque, non-null handle.
+            let answer = unsafe {
+                method::<Init>(&raw mut context, values.as_mut_ptr());
+                values[0].value.value_RexxObjectPtr
+            };
+            assert_eq!(TRACE.take().join(" "), expected, "{fail}");
+            assert_eq!(PENDING.get(), !fail.is_empty(), "{fail}");
+            assert_eq!(answer.is_null(), PENDING.get(), "{fail}");
+        }
+    }
 
     struct Probe;
     impl Routine for Probe {
