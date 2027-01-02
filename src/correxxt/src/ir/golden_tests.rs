@@ -19,7 +19,7 @@ use crate::trace::{ChunkTrace, TraceMode};
 /// activation starts at** -- the three steps `Interp::chunk_for` otherwise
 /// runs one at a time, collapsed for tests that only want the resulting
 /// `Chunk`. `#[cfg(test)]` only: this is not a crate entry point.
-fn compile_for_test(source: &[u8]) -> Result<Chunk, Refused> {
+pub(super) fn compile_for_test(source: &[u8]) -> Result<Chunk, Refused> {
     compile_for_test_under(source, ChunkTrace::of(TraceMode::NORMAL))
 }
 

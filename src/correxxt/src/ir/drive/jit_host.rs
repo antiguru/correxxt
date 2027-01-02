@@ -80,13 +80,6 @@ impl Loops {
         self.state.get(index).is_some_and(|count| count.get() == 0)
     }
 
-    /// Keeps every loop of this chunk from being compiled.
-    pub(crate) fn refuse_all(&self) {
-        for state in &self.state {
-            state.set(REFUSED);
-        }
-    }
-
     /// Counts a pass of the loop at instruction `do_index`, answering whether
     /// it is hot: compiled, or due to be. Asked in the `Op::LoopNext` arm
     /// itself, so a loop that is still being counted, or was refused, costs
@@ -264,7 +257,8 @@ impl Interp {
         do_index: u32,
         range: (usize, usize, usize),
     ) -> Option<JitAction> {
-        let state = chunk.jit.state.get(usize::cast_from(do_index))?;
+        let jit = chunk.jit.as_ref()?;
+        let state = jit.state.get(usize::cast_from(do_index))?;
         let compiled = match state.get() {
             REFUSED => return None,
             passes if passes < THRESHOLD - 1 => return None,
@@ -295,7 +289,7 @@ impl Interp {
                     .collect();
                 let loops: Rc<[u32]> = pass.loops.into();
                 let compiled = Rc::new(compiled);
-                let mut all = chunk.jit.compiled.borrow_mut();
+                let mut all = jit.compiled.borrow_mut();
                 state.set(
                     THRESHOLD + u32::try_from(all.len()).expect("fewer than 2^32 compiled loops"),
                 );
@@ -307,8 +301,7 @@ impl Interp {
                 ));
                 (compiled, budget, loops, tests)
             }
-            at => chunk
-                .jit
+            at => jit
                 .compiled
                 .borrow()
                 .get(usize::cast_from(at - THRESHOLD))?
@@ -345,16 +338,12 @@ impl Interp {
         if sink.debugging() || sink != chunk.trace() || self.trace_switchable && chunk.settled() {
             return None;
         }
-        let at = chunk
-            .jit
-            .state
-            .get(usize::cast_from(resume.do_index))?
-            .get();
+        let jit = chunk.jit.as_ref()?;
+        let at = jit.state.get(usize::cast_from(resume.do_index))?.get();
         if at < THRESHOLD || at == REFUSED {
             return None;
         }
-        let compiled = chunk
-            .jit
+        let compiled = jit
             .compiled
             .borrow()
             .get(usize::cast_from(at - THRESHOLD))?
@@ -497,7 +486,7 @@ impl Interp {
                     parked.jit = resume;
                 }
                 if retire {
-                    chunk.jit.state[usize::cast_from(do_index)].set(REFUSED);
+                    chunk.retire_loop(usize::cast_from(do_index));
                 }
                 JitAction::Return(Ok(Exit::Parked))
             }
@@ -1318,15 +1307,29 @@ fn quick_compare(op: Operator) -> Option<Compare> {
     })
 }
 
+impl Chunk {
+    /// An interpreted fragment has no use for pass counts or compiled loops.
+    pub(crate) fn without_jit(mut self) -> Self {
+        self.jit = None;
+        self
+    }
+
+    fn retire_loop(&self, index: usize) {
+        if let Some(jit) = &self.jit
+            && let Some(state) = jit.state.get(index)
+        {
+            state.set(REFUSED);
+        }
+    }
+}
+
 impl Driven<'_, '_> {
     /// Leaves for the driver at `pc`, a clause opening or the pass boundary,
     /// and keeps the loop from being compiled again.
     fn retired(&mut self, pc: u32) -> u32 {
         #[cfg(test)]
         RETIREMENTS.with(|retired| retired.set(retired.get() + 1));
-        if let Some(state) = self.chunk.jit.state.get(self.do_index) {
-            state.set(REFUSED);
-        }
+        self.chunk.retire_loop(self.do_index);
         self.stop(JitExit::At(pc))
     }
 
