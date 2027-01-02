@@ -85,6 +85,9 @@ pub(crate) const JUMP: u32 = 3;
 /// so its close is generated code's again. The helper records it in
 /// `Native::opened` and answers [`CONTINUE`]; generated code never sees it.
 pub(crate) const FAST: u32 = 4;
+/// A single straight-line region completed. Its last clause is closed
+/// and the caller owns the next program counter.
+pub(crate) const REGION_DONE: u32 = 5;
 
 /// What the generated code calls back into. Each step is bracketed by
 /// [`Host::enter`] and [`Host::leave`].
@@ -344,6 +347,9 @@ pub(crate) enum Arith {
 /// One loop's passes: the boundary, then `steps`, then the boundary again.
 #[derive(Debug)]
 pub(crate) struct Pass {
+    /// The driver has already advanced the loop. Execute once and return
+    /// at `end`, without passing through the loop header.
+    pub(crate) region: bool,
     pub(crate) steps: Vec<Step>,
     /// How many registers the frame the code runs against holds.
     pub(crate) registers: u16,
@@ -571,6 +577,8 @@ mod entry {
 
 /// A compiled pass.
 pub(crate) struct Compiled {
+    #[cfg(test)]
+    pub(crate) region: bool,
     /// Owns the code `entry` points into (property 5), and frees it when
     /// dropped.
     module: Option<JITModule>,
@@ -1045,13 +1053,15 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
         }
         let dispatch = e.b.create_block();
         e.b.switch_to_block(head);
-        pass_step(
-            &mut e,
-            0,
-            None,
-            pass.tests.first().unwrap_or(&LoopTest::None),
-            pass.limited & 1 != 0,
-        );
+        if !pass.region {
+            pass_step(
+                &mut e,
+                0,
+                None,
+                pass.tests.first().unwrap_or(&LoopTest::None),
+                pass.limited & 1 != 0,
+            );
+        }
         let mut clause_pc = 0;
         // Whether the block being emitted into can still fall through.
         let mut live = true;
@@ -1265,7 +1275,12 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
             }
         }
         if live {
-            e.b.ins().jump(head, &[]);
+            if pass.region {
+                let done = e.b.ins().iconst(types::I32, i64::from(REGION_DONE));
+                e.b.ins().jump(exit, &[done.into()]);
+            } else {
+                e.b.ins().jump(head, &[]);
+            }
         }
 
         // Where a JUMP answer lands: the label of the op it names, or the
@@ -1304,6 +1319,8 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
     // `Entry`'s: one pointer in, one `u32` out, the platform's C convention.
     let entry = unsafe { std::mem::transmute::<*const u8, Entry>(code) };
     Some(Compiled {
+        #[cfg(test)]
+        region: pass.region,
         module: Some(module),
         entry,
         registers: pass.registers,

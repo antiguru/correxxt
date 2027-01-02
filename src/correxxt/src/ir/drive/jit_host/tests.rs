@@ -801,7 +801,33 @@ fn iterate_warms_the_loop_that_consumes_it() {
              end\n\
              if h \\= {limit} + 8 then bad = 1 / 0"
         );
+        #[cfg(feature = "jit-regions")]
+        let exits = super::REGION_EXITS.get();
         ran(source.as_bytes());
         assert_eq!(compiled_lines(), expected, "{limit} {condition} {early}");
+        #[cfg(feature = "jit-regions")]
+        assert_eq!(super::REGION_EXITS.get(), exits, "{condition} {early}");
+    }
+}
+
+#[cfg(all(feature = "jit-regions", not(jit_eager)))]
+#[test]
+fn a_prefix_exits_before_the_driven_tail_without_an_extra_advance() {
+    let hosted = "parse var s a b\n".repeat(12) + "y = y + 1";
+    for tail in ["iterate", hosted.as_str()] {
+        let updates = "x = x + 1\n".repeat(12);
+        let source = format!(
+            "x = 0; y = 0; s = 'ab cd'\n\
+             do i = 1 to 24000\n\
+               {updates}\
+               {tail}\n\
+             end\n\
+             if x \\= 288000 | i \\= 24001 | y \\= {} then bad = 1 / 0\n\
+             exit\n",
+            if tail == "iterate" { 0 } else { 24000 }
+        );
+        let before = super::REGION_EXITS.get();
+        ran(source.as_bytes());
+        assert!(super::REGION_EXITS.get() > before, "{tail}");
     }
 }

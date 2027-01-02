@@ -68,6 +68,8 @@ const WARM: u32 = THRESHOLD << 16;
 /// Per `DO`/`LOOP` instruction of one chunk: its pass count while it is
 /// driven, then where its compiled code is.
 pub(crate) struct Loops {
+    #[cfg(feature = "jit-regions")]
+    regions: RefCell<rustc_hash::FxHashMap<usize, Option<(u32, Compiling)>>>,
     /// Below [`COMPILED`], the warmup sample; [`COMPILED`] plus `k`, the `k`th
     /// entry of `compiled`; [`REFUSED`], never compiled.
     state: Box<[Cell<u32>]>,
@@ -80,6 +82,146 @@ pub(crate) struct Loops {
 /// test each record's quick pass must carry for generated code to take it
 /// ([`QuickTest`]), or `None` where generated code never takes it.
 type Compiling = (Rc<jit::Compiled>, u64, Rc<[u32]>, Rc<[Option<QuickTest>]>);
+
+#[cfg(test)]
+thread_local! {
+    static REGION_EXITS: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(feature = "jit-regions")]
+impl Interp {
+    /// Enter only at a real body entry, after the driver resolved the
+    /// controlling loop, advanced it, and discharged any ITERATE pause.
+    /// A compiled whole loop always has priority.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the loop, its frame and the driver range"
+    )]
+    pub(super) fn jit_region(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        source: Option<&ProgramSource>,
+        target: u32,
+        iterated: bool,
+        range: (usize, usize, usize),
+    ) -> Option<JitAction> {
+        let jit = chunk.jit.as_ref()?;
+        let flat = self.activity.flat_top.as_deref()?;
+        let index = flat.do_index;
+        let state = jit.state.get(index)?.get();
+        // Give whole passes priority. A loop still taking only ITERATE
+        // after a second warmup may never reach the normal gate.
+        let escapes =
+            iterated && (2 * WARM..COMPILED).contains(&state) && state & HISTORY == HISTORY;
+        if !(state == REFUSED || escapes)
+            || flat.op_body != target
+            || flat.escape_pause.is_some()
+            || flat.end_index >= range.2
+            || flat.body_start < range.1
+            || jit
+                .regions
+                .borrow()
+                .get(&index)
+                .is_some_and(Option::is_none)
+            || chunk.loop_test_at(index).is_some()
+            || !self.steady(chunk, source)
+        {
+            return None;
+        }
+        let owner = u32::try_from(index).ok()?;
+        if pass_start(chunk, owner)? != target {
+            return None;
+        }
+        let (end, compiled) = {
+            let mut regions = jit.regions.borrow_mut();
+            regions
+                .entry(index)
+                .or_insert_with(|| {
+                    prefix(
+                        code,
+                        chunk,
+                        owner,
+                        target,
+                        chunk.op_at(flat.end_index)?,
+                        self.routine_generation,
+                    )
+                })
+                .clone()?
+        };
+        Some(self.run_jit(
+            code,
+            chunk,
+            registers,
+            source,
+            (end, owner, target),
+            range,
+            compiled,
+            None,
+        ))
+    }
+}
+
+/// The longest straight-line prefix up to 32 complete clauses. Stop before
+/// branches, calls, handlers and unsupported operations. Never start or end
+/// with a clause or an argument list open. Cache a refusal too.
+#[cfg(feature = "jit-regions")]
+fn prefix(
+    code: &Code<'_>,
+    chunk: &Chunk,
+    owner: u32,
+    start: u32,
+    limit: u32,
+    generation: u32,
+) -> Option<(u32, Compiling)> {
+    let mut end = start;
+    let mut work = 0;
+    for _ in 0..32 {
+        let Some(&Op::Clause { end: next, .. }) = chunk.ops_in(end, limit)?.first() else {
+            break;
+        };
+        if next <= end || next > limit {
+            return None;
+        }
+        let body = chunk.ops_in(end + 1, next)?;
+        if !body.iter().all(|op| {
+            matches!(
+                op,
+                Op::Const { .. }
+                    | Op::LoadConstant { .. }
+                    | Op::Load { .. }
+                    | Op::Store { .. }
+                    | Op::Arith { .. }
+            )
+        }) {
+            break;
+        }
+        work += body.len();
+        end = next;
+    }
+    if work < 32 || end >= limit {
+        return None;
+    }
+    let (mut pass, budget) = pass_of(code, chunk, end, owner, generation)?;
+    if !pass.steps.iter().all(|step| {
+        matches!(
+            step,
+            Step::Open { tabled: true, .. }
+                | Step::Close { .. }
+                | Step::Const { .. }
+                | Step::Load { .. }
+                | Step::Store { .. }
+                | Step::Arith { .. }
+        )
+    }) {
+        return None;
+    }
+    pass.region = true;
+    pass.tests.clear();
+    let compiled = Rc::new(jit::compile(&pass)?);
+    Some((end, (compiled, budget, Rc::from([owner]), Rc::from([None]))))
+}
 
 impl Loops {
     pub(crate) fn starts_sample(&self, index: usize) -> bool {
@@ -106,6 +248,8 @@ impl Loops {
 
     pub(crate) fn new(instructions: usize) -> Loops {
         Loops {
+            #[cfg(feature = "jit-regions")]
+            regions: RefCell::default(),
             state: (0..instructions).map(|_| Cell::new(0)).collect(),
             compiled: RefCell::new(Vec::new()),
         }
@@ -481,15 +625,24 @@ impl Interp {
             closed: false,
             exit: None,
         };
+        // The whole-loop admission tests track only whole passes. A
+        // rejected loop can still run a prefix and record REGION_EXITS.
         #[cfg(test)]
-        COMPILED_RUNS.with(|runs| runs.set(runs.get() + 1));
-        #[cfg(test)]
-        COMPILED_LINES.with(|lines| {
-            lines
-                .borrow_mut()
-                .insert(chunk.opening_at(usize::cast_from(do_index)).position.line)
-        });
+        if !compiled.region {
+            COMPILED_RUNS.with(|runs| runs.set(runs.get() + 1));
+            COMPILED_LINES.with(|lines| {
+                lines
+                    .borrow_mut()
+                    .insert(chunk.opening_at(usize::cast_from(do_index)).position.line)
+            });
+        }
         let (answer, passes) = compiled.run(registers, &mut driven, resume_at, passes);
+        if answer == jit::REGION_DONE {
+            debug_assert!(driven.open.is_none());
+            #[cfg(test)]
+            REGION_EXITS.set(REGION_EXITS.get() + 1);
+            return JitAction::At(pc);
+        }
         let hosted = driven.hosted;
         let retire = driven.retire;
         debug_assert_eq!(answer, STOP, "compiled passes end only on a STOP");
@@ -1100,6 +1253,7 @@ fn pass_of(
         });
     Some((
         Pass {
+            region: false,
             steps,
             registers: chunk.registers,
             end: loop_pc,
