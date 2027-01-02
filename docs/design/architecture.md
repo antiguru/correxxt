@@ -340,8 +340,9 @@ between threads.
 
   A result too long for a handle travels as owned bytes until the selected activity
   is running with its roots installed. It allocates one Rexx string through the
-  ordinary text allocator and records it on the message. If the allocation would
-  collect, the send goes to a worker from entry. Collection can make `UNINIT` methods
+  ordinary text allocator and records it on the message. If the slot would trigger
+  collection or the body would exceed this cycle's remaining byte allowance, the
+  send goes to a worker from entry. Collection can make `UNINIT` methods
   runnable at the end of the activity, and those methods may call the host.
 
   A wait that inverts that nesting is refused loudly until an external native library has loaded or

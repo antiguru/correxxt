@@ -2531,10 +2531,18 @@ fn host_affinity_defers_a_string_when_allocation_would_collect() {
                 "selection collected the detached activity"
             );
 
-            // The same send is still intact. Even collecting between
-            // preparation and delivery must preserve the answer.
+            // The slot is available but the 160-byte body would overshoot
+            // the current allowance. Recheck the same send at the boundary.
             interp.collect_now();
+            let since = interp.heap.bytes_since();
+            interp.bytes_due = since + 159;
+            assert!(interp.prepare_host_return(ready).is_none());
+            assert_eq!(interp.heap.bytes_since(), since);
+            assert!(!interp.collect_due);
+            interp.bytes_due += 1;
             let local = interp.prepare_host_return(ready).expect("local result");
+            // Even collecting between preparation and delivery must preserve
+            // the answer.
             interp.collect_now();
             let main = interp.activities.running;
             assert_eq!(interp.activities.ready.pop_front(), Some(ready));

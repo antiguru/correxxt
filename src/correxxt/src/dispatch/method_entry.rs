@@ -60,9 +60,11 @@ impl Interp {
         };
         // Collection could queue UNINIT callbacks at the end of this turn.
         // The switch does not allocate on the Rexx heap. Keep the original
-        // send for a worker if the result allocation would collect.
+        // send for a worker if its result would collect or overshoot the
+        // byte allowance. This depends on the heap at selection, even for
+        // a result the plan cached.
         if self.clause_countdown <= clauses
-            || (matches!(value, LocalResult::Text(_)) && self.allocation_would_collect())
+            || matches!(&value, LocalResult::Text(bytes) if !self.local_text_fits(bytes.len()))
         {
             return None;
         }
