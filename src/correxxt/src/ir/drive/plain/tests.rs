@@ -525,14 +525,14 @@ const SERVED: &str = concat!(
     "  return\n",
 );
 
-/// [`SERVED`] with `post` waiting in the inbox and the countdown due at the
+/// `source` with `post` waiting in the inbox and the countdown due at the
 /// `due`th clause: what it printed, and the countdown it ended with.
-fn served(on: bool, due: u32, post: fn(&Interp)) -> (String, u32, usize) {
+fn served(source: &str, on: bool, due: u32, post: fn(&Interp)) -> (String, u32, usize) {
     with_runs(on, || {
         let before = PLAIN_CLAUSES.with(Cell::get);
         let mut interp = Interp::new();
         let program = Rc::new(crate::loaded::LoadedProgram::from(
-            correxxt_parse::parse_program(SERVED.as_bytes().to_vec()).expect("the program parses"),
+            correxxt_parse::parse_program(source.as_bytes().to_vec()).expect("the program parses"),
         ));
         let program_id = interp.programs.insert(Rc::clone(&program));
         let key = crate::plan::BodyKey {
@@ -575,8 +575,8 @@ fn a_request_is_served_at_the_same_clause() {
     for (what, post) in posts {
         let mut answers = std::collections::BTreeSet::new();
         for due in 1..=90 {
-            let (alone, left_alone, none) = served(false, due, post);
-            let (runs, left, plain) = served(true, due, post);
+            let (alone, left_alone, none) = served(SERVED, false, due, post);
+            let (runs, left, plain) = served(SERVED, true, due, post);
             assert_eq!(runs, alone, "{what} at clause {due}");
             assert_eq!(
                 left, left_alone,
@@ -594,4 +594,44 @@ fn a_request_is_served_at_the_same_clause() {
             answers.len()
         );
     }
+}
+
+#[test]
+fn a_dead_store_needs_both_clauses_before_the_next_poll() {
+    use super::OVERWRITES;
+
+    // The first two clauses warm the two literals. Clause four overwrites
+    // clause three. A poll there has to see the state after clause three.
+    let source = "a = 12; b = '03'; x = 12; x = '03'; say x";
+    for (due, skipped) in [(20, 1), (4, 0)] {
+        let before = OVERWRITES.get();
+        let (alone, left_alone, _) = served(source, false, due, |_| ());
+        let (runs, left, _) = served(source, true, due, |_| ());
+        assert_eq!(alone, "03\n");
+        assert_eq!(runs, alone);
+        assert_eq!(left, left_alone);
+        assert_eq!(OVERWRITES.get() - before, skipped, "poll at {due}");
+    }
+}
+
+#[test]
+fn only_adjacent_literal_writes_to_the_same_slot_can_pair() {
+    use super::Plain::Overwritten;
+    use crate::ir::golden_tests::compile_for_test;
+
+    let count = |text: &[u8]| {
+        let chunk = compile_for_test(text).unwrap();
+        chunk
+            .plain_initial
+            .iter()
+            .filter(|&&op| op == Overwritten)
+            .count()
+    };
+    assert_eq!(count(b"x = 'a'; x = 2"), 1);
+    assert_eq!(count(b"x = 1; y = 2"), 0);
+    assert_eq!(count(b"x = 1; x = x+1"), 0);
+    assert_eq!(count(b"x = 1; say value('X'); x = 2"), 0);
+    assert_eq!(count(b"x = 1; x = 1/0"), 0);
+    assert_eq!(count(b"x.1 = 1; x.1 = 2"), 0);
+    assert_eq!(count(b"trace i; x = 1; x = 2"), 0);
 }

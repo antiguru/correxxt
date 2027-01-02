@@ -5427,8 +5427,10 @@ impl Interp {
                                 return Ok(Exit::At(pc));
                             }
                             if !GRANTING
-                                && chunk.plain_at(usize::cast_from(*op_index))
-                                    == plain::Plain::Starts
+                                && matches!(
+                                    chunk.plain_at(usize::cast_from(*op_index)),
+                                    plain::Plain::Starts | plain::Plain::Overwritten
+                                )
                             {
                                 let next =
                                     self.plain_run(code, chunk, registers, source, stream, pc);
