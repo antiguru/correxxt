@@ -2525,7 +2525,7 @@ fn host_affinity_defers_a_string_when_allocation_would_collect() {
             interp.root_exit_value(message);
             let ready = *interp.activities.ready.front().expect("pending send");
             interp.collect_due = true;
-            assert!(!interp.prepare_host_return(ready));
+            assert!(interp.prepare_host_return(ready).is_none());
             assert!(
                 interp.collect_due,
                 "selection collected the detached activity"
@@ -2534,9 +2534,15 @@ fn host_affinity_defers_a_string_when_allocation_would_collect() {
             // The same send is still intact. Even collecting between
             // preparation and delivery must preserve the answer.
             interp.collect_now();
-            assert!(interp.prepare_host_return(ready));
+            let local = interp.prepare_host_return(ready).expect("local result");
             interp.collect_now();
-            interp.run_started_activities().expect("delivery");
+            let main = interp.activities.running;
+            assert_eq!(interp.activities.ready.pop_front(), Some(ready));
+            interp.switch_to(ready, false);
+            let parked = crate::scheduler::Scheduler::run_until_park(&mut *interp, Some(local))
+                .expect("delivery");
+            assert!(!parked);
+            interp.switch_to(main, true);
             interp.collect_now();
             let result = interp.native_entry(message, b"RESULT").expect("recorded");
             assert_eq!(interp.try_text(result), Some(b"AB".repeat(80).as_slice()));

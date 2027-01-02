@@ -535,9 +535,6 @@ impl Idle {
 pub(crate) enum First {
     /// The send `~start` asked for.
     Send(Box<StartedSend>),
-    /// A checked result. Even a string stays outside the Rexx heap until
-    /// the selected activity is running with its own roots installed.
-    Answer(crate::builtin::LocalResult, u32),
     /// The rest of a replied method body, already on the activity's record.
     Reply,
 }
@@ -1447,13 +1444,17 @@ pub(crate) struct Switch {
     clauses: u64,
 }
 
+/// A checked answer and its clause charge. Only the loop that selected
+/// the send needs this, for the duration of one switch.
+type HostReturn = (crate::builtin::LocalResult, u32);
+
 /// What the driver asks of whatever runs the interpreter's activities.
 pub(crate) trait Scheduler {
     /// Files `idle`, a record [`Interp::new_activity`] made, as ready.
     fn spawn(&mut self, idle: Box<Idle>) -> ActivityId;
     /// Runs the running activity, a started one, until it parks, which
     /// answers `true`, or ends.
-    fn run_until_park(&mut self) -> Result<bool, Failure>;
+    fn run_until_park(&mut self, local: Option<HostReturn>) -> Result<bool, Failure>;
     /// Registers the running activity as waiting for `reason`.
     fn park(&mut self, reason: ParkReason);
     /// Moves a parked activity to the back of the ready queue.
@@ -1513,8 +1514,8 @@ impl Scheduler for Interp {
         id
     }
 
-    fn run_until_park(&mut self) -> Result<bool, Failure> {
-        let ended = match self.run_started() {
+    fn run_until_park(&mut self, local: Option<HostReturn>) -> Result<bool, Failure> {
+        let ended = match self.run_started(local) {
             Ok(Stopped::Parked) => {
                 self.exit_if_awaited();
                 return Ok(true);
@@ -4472,7 +4473,7 @@ impl Interp {
             if ready != self.activities.running {
                 self.switch_to(ready, ended);
             }
-            let parked = self.run_until_park();
+            let parked = self.run_until_park(None);
             #[cfg(unix)]
             if self.activities.strand.ends_program {
                 self.end_forked_program(parked);
@@ -5032,10 +5033,10 @@ impl Interp {
     /// Switching and completing it must not run user code. No collection,
     /// trace, request poll or deadline check may intervene. The selected
     /// activity keeps its turn and its ordinary completion and wakeups.
-    fn prepare_host_return(&mut self, ready: ActivityId) -> bool {
+    fn prepare_host_return(&mut self, ready: ActivityId) -> Option<HostReturn> {
         #[cfg(feature = "ir-view")]
         if self.stepping() {
-            return false;
+            return None;
         }
         if self.activities.main_finished
             || self.clause_countdown <= 1
@@ -5054,14 +5055,12 @@ impl Interp {
                 .requests()
                 .pending(crate::timer::INBOX | crate::timer::HALT)
         {
-            return false;
+            return None;
         }
         // Borrow the candidate independently of the dispatch tables. The
         // lookup cannot allocate on the Rexx heap or run the scheduler.
-        let Some(mut idle) = self.activities.take_idle(ready) else {
-            return false;
-        };
-        let a = &mut idle.activity;
+        let idle = self.activities.take_idle(ready)?;
+        let a = &idle.activity;
         let value = match (&a.first, &a.root_then) {
             (Some(First::Send(send)), Some(Then::Started(message)))
                 if !a.delivering
@@ -5074,12 +5073,8 @@ impl Interp {
             }
             _ => None,
         };
-        let local = value.is_some();
-        if let Some((value, clauses)) = value {
-            a.first = Some(First::Answer(value, clauses));
-        }
         self.activities.file_idle(ready, idle);
-        local
+        value
     }
 
     /// [`Interp::run_others`]' loop, the one at `level` of the stack. An
@@ -5116,6 +5111,7 @@ impl Interp {
                     return Err(failure);
                 }
             };
+            let mut local = None;
             match woken {
                 Some(NOBODY) => {
                     match self.start_strand(me, ended, false)? {
@@ -5153,7 +5149,10 @@ impl Interp {
                     // Main's thread stays the host's even after its last
                     // clause, while it waits for outstanding activities.
                     let host = self.main_stays && me == MAIN;
-                    if (buried || host) && !self.prepare_host_return(ready) {
+                    if buried || host {
+                        local = self.prepare_host_return(ready);
+                    }
+                    if (buried || host) && local.is_none() {
                         // The strand runs the one picked here first.
                         self.activities.ready.push_front(ready);
                         self.activities.handoff = Some(ready);
@@ -5199,7 +5198,7 @@ impl Interp {
                     });
                 }
             }
-            let parked = self.run_until_park();
+            let parked = self.run_until_park(local);
             ended = !matches!(parked, Ok(true));
             if let Err(failure) = parked {
                 self.activities.ready.retain(|ready| *ready != me);
@@ -5536,13 +5535,13 @@ impl Interp {
     /// first step, or the rest of the work its wake left. Its outcome is
     /// recorded on its message; a failure that is not a condition is
     /// answered.
-    fn run_started(&mut self) -> Result<Stopped, Failure> {
+    fn run_started(&mut self, local: Option<HostReturn>) -> Result<Stopped, Failure> {
         if self.activities.running == MAIN {
             self.root_step(None);
             return Ok(Stopped::Parked);
         }
-        let sent = match self.activity.first.take() {
-            Some(First::Answer(value, clauses)) => {
+        let sent = match (self.activity.first.take(), local) {
+            (Some(First::Send(_)), Some((value, clauses))) => {
                 // As for a quiet leaf, account for the activation and its
                 // clauses. switch_to already cleared the shared key.
                 self.next_activation_id();
@@ -5550,7 +5549,7 @@ impl Interp {
                 self.clause_countdown -= clauses;
                 Ok(Some(value.finish(self)))
             }
-            Some(First::Send(send)) => {
+            (Some(First::Send(send)), None) => {
                 let frame = self.roots.activity_mut().push_frame();
                 let mut roots = Vec::new();
                 send.object_roots(&mut roots);
@@ -5588,7 +5587,8 @@ impl Interp {
                     },
                 }
             }
-            first => 'resumed: {
+            (_, Some(_)) => unreachable!("only a fresh send has a prepared answer"),
+            (first, None) => 'resumed: {
                 // A resumed activation announces itself again where it had
                 // before the `REPLY`.
                 if matches!(first, Some(First::Reply)) {
