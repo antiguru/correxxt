@@ -23,8 +23,8 @@ comes from.</p>
 ends. Any other <code>stdout</code> is handed its buffer once it passes 64 KiB,
 and <code>stderr</code> is handed each line whatever it writes to.</p>
 </div><span id="structfield.unbuffered" class="structfield section-header"><a href="#structfield.unbuffered" class="anchor field">§</a><code>unbuffered: <a class="primitive" href="https://doc.rust-lang.org/1.100.1/std/primitive.bool.html">bool</a></code></span><div class="docblock"><p>Whether <code>stdout</code> is handed each line as it ends whatever it writes to,
-as a terminal is: what <a href="fn.unbuffered_requested.html" title="fn correxxt::unbuffered_requested"><code>unbuffered_requested</code></a>
-answers, or <code>rexx -u</code> (r[instr.say.deviation.40]).</p>
+as a terminal is: the effect of <code>REXX_UNBUFFERED</code> or <code>rexx -u</code>
+(r[instr.say.deviation.40]).</p>
 </div><span id="structfield.own_descriptors" class="structfield section-header"><a href="#structfield.own_descriptors" class="anchor field">§</a><code>own_descriptors: <a class="primitive" href="https://doc.rust-lang.org/1.100.1/std/primitive.bool.html">bool</a></code></span><div class="docblock"><p>Whether <code>stdout</code> and <code>stderr</code> write this process’s own standard output
 and error. A command whose output or error is not redirected then writes
 that descriptor itself, once the buffers have been handed over;

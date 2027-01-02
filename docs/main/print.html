@@ -1128,10 +1128,28 @@ keep their positions. The libraries keep the names <code>librexx.so.4</code> and
 until ooRexx changes them.</p>
 <h2 id="rust-applications"><a class="header" href="#rust-applications">Rust applications</a></h2>
 <p>Use the <code>correxxt</code> crate to <a href="embedding.html#rust">embed the interpreter</a>.
-The promise covers the items in its <a href="../../api/main/">API documentation</a>
-with default features, except the <code>sim</code> module. Hidden items, <code>sim</code> and additions from
-non-default features can change in any release. The same applies to the other crates that
-make up the interpreter.</p>
+The promise covers the documented host interface with default features:</p>
+<ul>
+<li>Run and translate source with <code>run_program</code>, <code>run_program_named</code>, <code>translate_program</code>
+and <code>translate_program_with_image</code>. Use <code>Invocation</code>, <code>ProgramInput</code>, <code>StartType</code>,
+<code>Sinks</code>, <code>join_command_line</code> and <code>parse_heap_limit</code> to supply inputs, output and
+resource limits. Read an <code>Outcome</code>'s exit code, result, error and output streams,
+or make an outcome for a run a host has ended itself. The documented deadline
+and loud-refusal exit codes, heap-limit and unbuffered environment settings
+keep their meaning.</li>
+<li>Install signal handlers or flush C output explicitly with <code>install_signal_handlers</code>
+and <code>flush_c_streams</code>.</li>
+<li>Use the synchronous <code>session::Session</code> interface, its values, object handles,
+conditions and documented Rust routine and method adapters. The
+<a href="embedding.html#rust">Rust embedding guide</a> describes supported registration
+and native extension interfaces, including the Rust attributes that implement them.</li>
+</ul>
+<p>See the <a href="../../api/main/">Rust API documentation</a> for the types
+and their operations. The separate C API compatibility promise above is unchanged.
+An implementation item made public so a repository crate or binary can call it is not
+by that fact part of the host interface. C and JavaScript implementation bridges,
+raw image helpers, diagnostics, test and simulation interfaces, non-default feature
+additions and interpreter implementation crates can change in any release.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="implementation-limits"><a class="header" href="#implementation-limits">Implementation limits</a></h1>
 <p>The <a href="../../spec/main/introduction.html">specification</a> sometimes defines what happens at a limit
 and leaves its value open. The tables below give the current values, which can change in any

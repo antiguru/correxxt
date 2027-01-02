@@ -1667,9 +1667,9 @@
 <a href=#1667 id=1667 data-nosnippet>1667</a>    {
 <a href=#1668 id=1668 data-nosnippet>1668</a>        <span class="kw">let </span>source = interp.to_text(receiver);
 <a href=#1669 id=1669 data-nosnippet>1669</a>        answer
-<a href=#1670 id=1670 data-nosnippet>1670</a>            .try_reserve_exact(convert::encoded_base64_length(source.len()))
+<a href=#1670 id=1670 data-nosnippet>1670</a>            .try_reserve_exact(<span class="kw">crate</span>::base64::encoded_base64_length(source.len()))
 <a href=#1671 id=1671 data-nosnippet>1671</a>            .map_err(|<span class="kw">_</span>| Failure::from(Raised::system_resources()))<span class="question-mark">?</span>;
-<a href=#1672 id=1672 data-nosnippet>1672</a>        convert::encode_base64_into(<span class="kw-2">&amp;</span>source, <span class="kw-2">&amp;mut </span>answer);
+<a href=#1672 id=1672 data-nosnippet>1672</a>        <span class="kw">crate</span>::base64::encode_base64_into(<span class="kw-2">&amp;</span>source, <span class="kw-2">&amp;mut </span>answer);
 <a href=#1673 id=1673 data-nosnippet>1673</a>    }
 <a href=#1674 id=1674 data-nosnippet>1674</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(answer)))
 <a href=#1675 id=1675 data-nosnippet>1675</a>}
@@ -1686,10 +1686,10 @@
 <a href=#1686 id=1686 data-nosnippet>1686</a>        <span class="kw">let </span>source = interp.to_text(receiver);
 <a href=#1687 id=1687 data-nosnippet>1687</a>        <span class="kw">if </span>source.len().is_multiple_of(<span class="number">4</span>) {
 <a href=#1688 id=1688 data-nosnippet>1688</a>            answer
-<a href=#1689 id=1689 data-nosnippet>1689</a>                .try_reserve_exact(convert::decoded_base64_room(source.len()))
+<a href=#1689 id=1689 data-nosnippet>1689</a>                .try_reserve_exact(<span class="kw">crate</span>::base64::decoded_base64_room(source.len()))
 <a href=#1690 id=1690 data-nosnippet>1690</a>                .map_err(|<span class="kw">_</span>| Failure::from(Raised::system_resources()))<span class="question-mark">?</span>;
 <a href=#1691 id=1691 data-nosnippet>1691</a>        }
-<a href=#1692 id=1692 data-nosnippet>1692</a>        <span class="kw">if </span>convert::decode_base64_into(<span class="kw-2">&amp;</span>source, <span class="kw-2">&amp;mut </span>answer).is_none() {
+<a href=#1692 id=1692 data-nosnippet>1692</a>        <span class="kw">if </span><span class="kw">crate</span>::base64::decode_base64_into(<span class="kw-2">&amp;</span>source, <span class="kw-2">&amp;mut </span>answer).is_none() {
 <a href=#1693 id=1693 data-nosnippet>1693</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::invalid_base64().into());
 <a href=#1694 id=1694 data-nosnippet>1694</a>        }
 <a href=#1695 id=1695 data-nosnippet>1695</a>    }
