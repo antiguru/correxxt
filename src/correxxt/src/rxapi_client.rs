@@ -73,10 +73,22 @@ pub(crate) fn client() -> Result<&'static ApiClient, u64> {
         .map_err(|status| *status)
 }
 
-fn connect_on_host<T>(connect: impl FnOnce() -> T) -> T {
-    #[cfg(unix)]
+fn connect_on_host<T: Send>(connect: impl FnOnce() -> T + Send) -> T {
+    // A thread the connection starts, such as its reader, begins with this thread's mask, and
+    // takes no halting signal.
+    #[cfg(all(unix, not(target_vendor = "apple")))]
     {
         crate::signal::blocked(connect)
+    }
+    // Where blocking them here could lose a signal ([`crate::threads::creator_blocked`]), the
+    // connection is made on a thread of its own, which blocks them, while this one takes them.
+    #[cfg(target_vendor = "apple")]
+    {
+        std::thread::scope(|scope| {
+            crate::threads::spawn_scoped(scope, connect)
+                .join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        })
     }
     #[cfg(not(unix))]
     {
