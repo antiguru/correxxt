@@ -5645,7 +5645,10 @@ impl Interp {
                             // them needs the driver.
                             #[cfg(feature = "jit")]
                             if !GRANTING
-                                && chunk.jit.as_ref().is_some_and(|jit| jit.hot(*index))
+                                && chunk
+                                    .jit
+                                    .as_ref()
+                                    .is_some_and(|jit| jit.hot(usize::cast_from(*index), false))
                                 && stream.len() == full.len()
                                 && let Some(action) = self.jit_passes(
                                     code,
