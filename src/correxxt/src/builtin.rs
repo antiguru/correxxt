@@ -794,33 +794,64 @@ pub(crate) enum Unary {
     Upper,
 }
 
+/// An answer prepared before the activity switch. The plan and the idle
+/// activity hold no Rexx heap reference, even for a long string.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum LocalResult {
+    Immediate(ObjRef),
+    Text(Vec<u8>),
+}
+
+impl LocalResult {
+    /// Called on the selected activity, with its roots installed.
+    pub(crate) fn finish(self, interp: &mut Interp) -> ObjRef {
+        match self {
+            Self::Immediate(value) => value,
+            Self::Text(bytes) => interp.text_owned(bytes),
+        }
+    }
+}
+
 impl Unary {
-    /// Only results that fit in the handle. Bound scans between request
-    /// polls, even when the argument is a large literal.
-    pub(crate) fn answer(self, bytes: &[u8]) -> Option<ObjRef> {
+    /// Bound scans and prepared buffers between request polls, even when
+    /// the argument is a large literal. LENGTH only reads the byte count.
+    pub(crate) fn answer(self, bytes: &[u8]) -> Option<LocalResult> {
         use correxxt_core::INLINE_TEXT;
+        if self != Self::Length && bytes.len() > 256 {
+            return None;
+        }
         let count = match self {
             Self::Length => bytes.len(),
-            Self::Words if bytes.len() <= 256 => word::word_count(bytes),
-            Self::Words => return None,
+            Self::Words => word::word_count(bytes),
             Self::Reverse | Self::Lower | Self::Upper => {
-                let mut buf = [0; INLINE_TEXT];
-                let out = buf.get_mut(..bytes.len())?;
-                out.copy_from_slice(bytes);
-                if self == Self::Reverse {
-                    out.reverse();
+                let mut inline = [0; INLINE_TEXT];
+                let out = if let Some(short) = inline.get_mut(..bytes.len()) {
+                    short
                 } else {
-                    let shift = if self == Self::Lower {
-                        u8::to_ascii_lowercase
-                    } else {
-                        u8::to_ascii_uppercase
-                    };
-                    string::case_shift_bytes(out, 0, None, shift);
-                }
-                return ObjRef::inline_text(out);
+                    let mut owned = fresh_buffer(bytes.len()).ok()?;
+                    owned.extend_from_slice(bytes);
+                    self.transform(&mut owned);
+                    return Some(LocalResult::Text(owned));
+                };
+                out.copy_from_slice(bytes);
+                self.transform(out);
+                return ObjRef::inline_text(out).map(LocalResult::Immediate);
             }
         };
-        ObjRef::small_int(i64::try_from(count).ok()?)
+        ObjRef::small_int(i64::try_from(count).ok()?).map(LocalResult::Immediate)
+    }
+
+    fn transform(self, out: &mut [u8]) {
+        if self == Self::Reverse {
+            out.reverse();
+        } else {
+            let shift = if self == Self::Lower {
+                u8::to_ascii_lowercase
+            } else {
+                u8::to_ascii_uppercase
+            };
+            string::case_shift_bytes(out, 0, None, shift);
+        }
     }
 }
 

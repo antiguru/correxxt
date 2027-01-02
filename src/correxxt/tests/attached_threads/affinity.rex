@@ -1,6 +1,9 @@
 o = .t~new
 say 'leaf' o~start('leaf')~result whereami()
 say 'local' o~start('decide', 1)~result whereami()
+s = .strings~new
+say 'wide' s~start('longer', 'abcdefghi')~result whereami()
+say 'literal' s~start('literal')~result whereami()
 say 'native' o~start('decide', 0)~result whereami()
 say 'replacement' o~replace~result whereami()
 
@@ -25,3 +28,10 @@ m~wait
 ::class observer inherit MessageNotification
 ::method messageComplete unguarded
   say 'notification' whereami()
+
+::class strings
+::method longer unguarded
+  use arg x
+  return upper(x)
+::method literal unguarded
+  return reverse('0123456789')

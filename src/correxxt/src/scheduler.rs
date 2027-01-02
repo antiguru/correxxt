@@ -535,8 +535,9 @@ impl Idle {
 pub(crate) enum First {
     /// The send `~start` asked for.
     Send(Box<StartedSend>),
-    /// A checked immediate result. Like a leaf return, it holds no heap root.
-    Answer(ObjRef, u32),
+    /// A checked result. Even a string stays outside the Rexx heap until
+    /// the selected activity is running with its own roots installed.
+    Answer(crate::builtin::LocalResult, u32),
     /// The rest of a replied method body, already on the activity's record.
     Reply,
 }
@@ -5073,11 +5074,12 @@ impl Interp {
             }
             _ => None,
         };
+        let local = value.is_some();
         if let Some((value, clauses)) = value {
             a.first = Some(First::Answer(value, clauses));
         }
         self.activities.file_idle(ready, idle);
-        value.is_some()
+        local
     }
 
     /// [`Interp::run_others`]' loop, the one at `level` of the stack. An
@@ -5546,7 +5548,7 @@ impl Interp {
                 self.next_activation_id();
                 debug_assert!(self.clause_countdown > clauses);
                 self.clause_countdown -= clauses;
-                Ok(Some(value))
+                Ok(Some(value.finish(self)))
             }
             Some(First::Send(send)) => {
                 let frame = self.roots.activity_mut().push_frame();

@@ -4200,12 +4200,16 @@ impl Interp {
         self.heap.alloc_with_uncollected(behaviour, body)
     }
 
+    /// The next allocation enters the collector unless simulation declines it.
+    #[inline]
+    fn allocation_would_collect(&self) -> bool {
+        self.collect_due || (self.heap.will_grow() && self.heap.slot_capacity() >= self.collect_at)
+    }
+
     /// The collection decision every allocation site makes, without the
     /// allocation.
     pub(crate) fn collect_if_due(&mut self) {
-        if self.collect_due
-            || (self.heap.will_grow() && self.heap.slot_capacity() >= self.collect_at)
-        {
+        if self.allocation_would_collect() {
             if self.sim_declines_collection() {
                 return;
             }

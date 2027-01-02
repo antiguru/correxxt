@@ -1,4 +1,5 @@
 use super::*;
+use crate::builtin::LocalResult;
 use correxxt_parse::NodeKind;
 
 impl Interp {
@@ -10,7 +11,7 @@ impl Interp {
         &mut self,
         send: &crate::scheduler::StartedSend,
         message: ObjRef,
-    ) -> Option<(ObjRef, u32)> {
+    ) -> Option<(LocalResult, u32)> {
         if self.security_armed
             || send.scope.is_some()
             || !matches!(self.heap.get(message)?.body, Body::Native(_))
@@ -53,11 +54,16 @@ impl Interp {
             return None;
         }
         let (value, clauses) = match self.leaf_return(installed) {
-            Some(LeafReturn::Constant(value)) => (value, 1),
+            Some(LeafReturn::Constant(value)) => (LocalResult::Immediate(value), 1),
             Some(LeafReturn::Empty) => return None,
             None => self.started_branch(installed, &send.args)?,
         };
-        if self.clause_countdown <= clauses {
+        // Collection could queue UNINIT callbacks at the end of this turn.
+        // The switch does not allocate on the Rexx heap. Keep the original
+        // send for a worker if the result allocation would collect.
+        if self.clause_countdown <= clauses
+            || (matches!(value, LocalResult::Text(_)) && self.allocation_would_collect())
+        {
             return None;
         }
         // With no manager armed this cannot run user code. Keep the same
@@ -82,7 +88,7 @@ impl Interp {
         &mut self,
         installed: crate::InstalledMethodBody,
         args: &[Option<ObjRef>],
-    ) -> Option<(ObjRef, u32)> {
+    ) -> Option<(LocalResult, u32)> {
         use crate::trace::ChunkTrace;
         let key = BodyKey {
             program: installed.program,
