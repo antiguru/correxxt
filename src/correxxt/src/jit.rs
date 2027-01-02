@@ -150,6 +150,8 @@ pub(crate) enum Step {
     Open {
         pc: u32,
         tabled: bool,
+        /// The shared stream proves the next assignment kills this one.
+        overwritten: bool,
         register_top: u16,
     },
     /// Closes the open clause, whose region ends at `next`.
@@ -616,6 +618,8 @@ impl Compiled {
             panic: None,
         };
         let answer = (self.entry)(&mut ctx);
+        #[cfg(test)]
+        SKIPPED_STORES.set(SKIPPED_STORES.get() + ctx.native.skipped_stores);
         if let Some(panic) = ctx.panic.take() {
             resume_unwind(panic);
         }
@@ -1051,7 +1055,7 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
         let mut clause_pc = 0;
         // Whether the block being emitted into can still fall through.
         let mut live = true;
-        for step in &pass.steps {
+        for (pos, step) in pass.steps.iter().enumerate() {
             let label = match *step {
                 Step::Open { pc, .. }
                 | Step::EndBranch { pc }
@@ -1077,10 +1081,16 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
                 Step::Open {
                     pc,
                     tabled,
+                    overwritten,
                     register_top,
                 } => {
                     clause_pc = pc;
-                    open(&mut e, pc, tabled, register_top, pass.registers);
+                    let skip = if overwritten {
+                        overwrite(&pass.steps[pos..]).map(|(slot, next)| (slot, labels[&next]))
+                    } else {
+                        None
+                    };
+                    open(&mut e, pc, tabled, register_top, pass.registers, skip);
                 }
                 Step::Close { next } => {
                     let opened = e.opened();
@@ -1301,10 +1311,49 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
     })
 }
 
+/// Both operations must have native implementations. A still cold
+/// constant is a host call and could observe the first write. Require
+/// identical register clearing on both paths as well.
+fn overwrite(steps: &[Step]) -> Option<(u32, u32)> {
+    let [
+        Step::Open {
+            register_top: top, ..
+        },
+        Step::Const { .. },
+        Step::Store { slot, .. },
+        Step::Close { .. },
+        Step::Open {
+            pc,
+            register_top,
+            tabled: true,
+            ..
+        },
+        Step::Const { .. },
+        Step::Store { slot: other, .. },
+        ..,
+    ] = steps
+    else {
+        return None;
+    };
+    (top == register_top && slot == other).then_some((*slot, *pc))
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static SKIPPED_STORES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// A clause's opening: by generated code when the block is steady, the
 /// clause is tabled and the countdown has more than this clause left in it;
 /// otherwise by the host.
-fn open(e: &mut Emit<'_, '_>, pc: u32, tabled: bool, register_top: u16, registers: u16) {
+fn open(
+    e: &mut Emit<'_, '_>,
+    pc: u32,
+    tabled: bool,
+    register_top: u16,
+    registers: u16,
+    skip: Option<(u32, Block)>,
+) {
     let slow = e.b.create_block();
     let opened = e.b.create_block();
     if tabled {
@@ -1321,6 +1370,30 @@ fn open(e: &mut Emit<'_, '_>, pc: u32, tabled: bool, register_top: u16, register
         e.b.switch_to_block(fast);
         let countdown = e.b.ins().iadd_imm_s(countdown, -1);
         e.store_native(countdown, layout::COUNTDOWN);
+        if let Some((slot, next)) = skip {
+            // Pay this clause. Only jump over the write when the next
+            // opening cannot poll and both stores use the slot window.
+            // No host call can change the window or steady state between
+            // here and the second assignment.
+            let count = e.load_native(types::I64, layout::SLOT_COUNT);
+            let held =
+                e.b.ins()
+                    .icmp_imm_u(IntCC::UnsignedGreaterThan, count, i64::from(slot));
+            let room =
+                e.b.ins()
+                    .icmp_imm_u(IntCC::UnsignedGreaterThan, countdown, 1);
+            let safe = e.b.ins().band(held, room);
+            #[cfg(test)]
+            {
+                let count = e.load_native(types::I64, layout::SKIPPED_STORES);
+                let skipped = e.b.ins().uextend(types::I64, safe);
+                let count = e.b.ins().iadd(count, skipped);
+                e.store_native(count, layout::SKIPPED_STORES);
+            }
+            let keep = e.b.create_block();
+            e.b.ins().brif(safe, next, &[], keep, &[]);
+            e.b.switch_to_block(keep);
+        }
         let at = e.b.ins().iconst(types::I64, i64::from(pc));
         e.store_native(at, layout::CLAUSE_AT);
         clear_registers(e, register_top, registers);
