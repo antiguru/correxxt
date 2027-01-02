@@ -536,7 +536,7 @@ pub(crate) enum First {
     /// The send `~start` asked for.
     Send(Box<StartedSend>),
     /// A checked immediate result. Like a leaf return, it holds no heap root.
-    Answer(ObjRef),
+    Answer(ObjRef, u32),
     /// The rest of a replied method body, already on the activity's record.
     Reply,
 }
@@ -5073,8 +5073,8 @@ impl Interp {
             }
             _ => None,
         };
-        if let Some(value) = value {
-            a.first = Some(First::Answer(value));
+        if let Some((value, clauses)) = value {
+            a.first = Some(First::Answer(value, clauses));
         }
         self.activities.file_idle(ready, idle);
         value.is_some()
@@ -5540,11 +5540,12 @@ impl Interp {
             return Ok(Stopped::Parked);
         }
         let sent = match self.activity.first.take() {
-            Some(First::Answer(value)) => {
+            Some(First::Answer(value, clauses)) => {
                 // As for a quiet leaf, account for the activation and its
-                // clause. switch_to already cleared the shared key.
+                // clauses. switch_to already cleared the shared key.
                 self.next_activation_id();
-                self.count_clause_against_deadline(false)?;
+                debug_assert!(self.clause_countdown > clauses);
+                self.clause_countdown -= clauses;
                 Ok(Some(value))
             }
             Some(First::Send(send)) => {

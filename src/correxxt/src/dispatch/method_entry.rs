@@ -10,10 +10,9 @@ impl Interp {
         &mut self,
         send: &crate::scheduler::StartedSend,
         message: ObjRef,
-    ) -> Option<ObjRef> {
+    ) -> Option<(ObjRef, u32)> {
         if self.security_armed
             || send.scope.is_some()
-            || !send.args.is_empty()
             || !matches!(self.heap.get(message)?.body, Body::Native(_))
             || self.native_entry(message, MESSAGE_PARTIES).is_some()
         {
@@ -53,9 +52,14 @@ impl Interp {
         {
             return None;
         }
-        let LeafReturn::Constant(value) = self.leaf_return(installed)? else {
-            return None;
+        let (value, clauses) = match self.leaf_return(installed) {
+            Some(LeafReturn::Constant(value)) => (value, 1),
+            Some(LeafReturn::Empty) => return None,
+            None => self.started_branch(installed, &send.args)?,
         };
+        if self.clause_countdown <= clauses {
+            return None;
+        }
         // With no manager armed this cannot run user code. Keep the same
         // clearance requirement as every other method entry.
         let (_cleared, _) = self
@@ -68,7 +72,29 @@ impl Interp {
             )
             .ok()?
             .ok()?;
-        Some(value)
+        Some((value, clauses))
+    }
+
+    /// Validate the whole chunk before eliding an activation. Even an
+    /// untaken arm may prevent the method from compiling. On any refusal
+    /// the worker enters the original method and reports its own error.
+    fn started_branch(
+        &mut self,
+        installed: crate::InstalledMethodBody,
+        args: &[Option<ObjRef>],
+    ) -> Option<(ObjRef, u32)> {
+        use crate::trace::ChunkTrace;
+        let key = BodyKey {
+            program: installed.program,
+            directive: Some(installed.directive),
+        };
+        let program = Rc::clone(self.programs.get(key.program)?);
+        let body = body_of(&program, key.directive)?;
+        let plan = self.plan_for(key, body, &program.symbols, &program.source);
+        let chunk = self
+            .chunk_for(key, ChunkTrace::OFF, body, &program.symbols, &plan)
+            .ok()?;
+        crate::ir::affinity::ReturnPlan::build(body, &program.symbols, &chunk)?.select(args)
     }
 
     /// Classifies only fall-through and a constant that the IR would answer

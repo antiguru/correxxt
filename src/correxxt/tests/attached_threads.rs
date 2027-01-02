@@ -2466,21 +2466,25 @@ fn an_idle_embedding_instance_has_no_pool_worker() {
     );
 }
 
-/// A constant method needs no pool thread. Its replacement and an observer
-/// of its completion both call a registered function, off the host thread.
+/// Constant and conditional local returns need no pool thread. A call on
+/// the other branch, a replacement and a completion observer all run the
+/// registered function off the host thread.
 // spec: native.threads.start
 #[test]
 fn a_started_leaf_needs_no_worker_until_it_can_call_the_host() {
+    let expected = "\
+leaf 1 caller alone
+local 1 caller alone
+native other 0 caller
+replacement other caller
+notification other
+";
     let program = fixture("affinity.rex");
     let program = program.to_str().expect("the fixture's path is UTF-8");
     for entry in ["RexxStart", "CallProgram"] {
         assert_eq!(
             run_driver("hostidle", &[entry, program]),
-            (
-                "leaf 1 caller alone\nreplacement other caller\nnotification other\n".to_owned(),
-                String::new(),
-                0,
-            ),
+            (expected.to_owned(), String::new(), 0),
             "{entry}"
         );
     }
