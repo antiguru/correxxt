@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["C_TYPEDEFS"],"enum":["CSpelling"],"struct":["CField","CLayout","CONSTRXSTRING","REXXDATETIME","RXSTRING","RexxQueueTime"],"type":["CSTRING","POINTER","REXXPFN","RexxLegacyQueueTime","RexxReturnCode","logical_t","stringsize_t","wholenumber_t"]};

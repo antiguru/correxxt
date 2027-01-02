@@ -794,7 +794,8 @@ only, with the reason beside its <code>cfg</code>.</p>
 <tr><td><code>correxxt-macros</code></td><td>optional Rust attributes for session routines, method adapters and package tables</td></tr>
 <tr><td><code>correxxt-inventory</code></td><td>tables derived mechanically from the ooRexx tree (builtins, error messages)</td></tr>
 <tr><td><code>correxxt</code></td><td>the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the <code>rexx</code>, <code>rexxc</code> and <code>rexx-ir</code> binaries</td></tr>
-<tr><td><code>correxxt-api</code></td><td>the C ABI boundary: context interface tables, value conversion, library loading</td></tr>
+<tr><td><code>correxxt-abi</code></td><td>classic C layouts and exported function signatures shared by both native libraries</td></tr>
+<tr><td><code>correxxt-api</code></td><td>context interface tables, native API runtime, value conversion and Rust extension adapters</td></tr>
 <tr><td><code>correxxt-rxapi</code></td><td>the API service: queues, registries, macrospace; the <code>rxapi</code>, <code>rxqueue</code> and <code>rxsubcom</code> binaries</td></tr>
 <tr><td><code>correxxt-capi</code></td><td><code>librexx.so.4</code> (<code>librexx.4.dylib</code> on macOS): the C entry points, and owner of the API's client state</td></tr>
 <tr><td><code>correxxt-capi-rxapi</code></td><td><code>librexxapi.so.4</code> (<code>librexxapi.4.dylib</code> on macOS): the classic API names, forwarding to <code>librexx</code></td></tr>

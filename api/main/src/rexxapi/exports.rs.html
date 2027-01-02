@@ -12,7 +12,7 @@
 <a href=#12 id=12 data-nosnippet>12</a><span class="attr">#[cfg(unix)]
 <a href=#13 id=13 data-nosnippet>13</a></span><span class="kw">use </span>std::sync::atomic::{AtomicUsize, Ordering};
 <a href=#14 id=14 data-nosnippet>14</a>
-<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span>correxxt_api::layout::{
+<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span>correxxt_abi::layout::{
 <a href=#16 id=16 data-nosnippet>16</a>    CONSTRXSTRING, REXXPFN, RXSTRING, RexxLegacyQueueTime, RexxQueueTime, RexxReturnCode,
 <a href=#17 id=17 data-nosnippet>17</a>};
 <a href=#18 id=18 data-nosnippet>18</a>
@@ -847,10 +847,10 @@
 <a href=#847 id=847 data-nosnippet>847</a>    </span><span class="kw">unsafe </span>{ forward(block) }
 <a href=#848 id=848 data-nosnippet>848</a>}
 <a href=#849 id=849 data-nosnippet>849</a>
-<a href=#850 id=850 data-nosnippet>850</a><span class="comment">// Each export has the type `correxxt_api::exports` declares it with, which is what the
+<a href=#850 id=850 data-nosnippet>850</a><span class="comment">// Each export has the type `correxxt_abi::exports` declares it with, which is what the
 <a href=#851 id=851 data-nosnippet>851</a>// headers in `include/` declare.
 <a href=#852 id=852 data-nosnippet>852</a></span><span class="kw">const _</span>: () = {
-<a href=#853 id=853 data-nosnippet>853</a>    <span class="kw">use </span>correxxt_api::exports::signatures <span class="kw">as </span>declared;
+<a href=#853 id=853 data-nosnippet>853</a>    <span class="kw">use </span>correxxt_abi::exports::signatures <span class="kw">as </span>declared;
 <a href=#854 id=854 data-nosnippet>854</a>    <span class="kw">let _</span>: declared::RexxRegisterSubcomDll = RexxRegisterSubcomDll;
 <a href=#855 id=855 data-nosnippet>855</a>    <span class="kw">let _</span>: declared::RexxRegisterSubcomExe = RexxRegisterSubcomExe;
 <a href=#856 id=856 data-nosnippet>856</a>    <span class="kw">let _</span>: declared::RexxQuerySubcom = RexxQuerySubcom;

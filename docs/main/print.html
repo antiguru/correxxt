@@ -2989,7 +2989,8 @@ only, with the reason beside its <code>cfg</code>.</p>
 <tr><td><code>correxxt-macros</code></td><td>optional Rust attributes for session routines, method adapters and package tables</td></tr>
 <tr><td><code>correxxt-inventory</code></td><td>tables derived mechanically from the ooRexx tree (builtins, error messages)</td></tr>
 <tr><td><code>correxxt</code></td><td>the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the <code>rexx</code>, <code>rexxc</code> and <code>rexx-ir</code> binaries</td></tr>
-<tr><td><code>correxxt-api</code></td><td>the C ABI boundary: context interface tables, value conversion, library loading</td></tr>
+<tr><td><code>correxxt-abi</code></td><td>classic C layouts and exported function signatures shared by both native libraries</td></tr>
+<tr><td><code>correxxt-api</code></td><td>context interface tables, native API runtime, value conversion and Rust extension adapters</td></tr>
 <tr><td><code>correxxt-rxapi</code></td><td>the API service: queues, registries, macrospace; the <code>rxapi</code>, <code>rxqueue</code> and <code>rxsubcom</code> binaries</td></tr>
 <tr><td><code>correxxt-capi</code></td><td><code>librexx.so.4</code> (<code>librexx.4.dylib</code> on macOS): the C entry points, and owner of the API's client state</td></tr>
 <tr><td><code>correxxt-capi-rxapi</code></td><td><code>librexxapi.so.4</code> (<code>librexxapi.4.dylib</code> on macOS): the classic API names, forwarding to <code>librexx</code></td></tr>
@@ -3612,8 +3613,8 @@ native API contract.</p>
 <p><code>include/</code> holds the header set an extension or embedder compiles against (<code>spec/src/native/header.md</code>
 states what it declares). Each file is hand-written text around sections between <code>BEGIN GENERATED</code>
 and <code>END GENERATED</code> lines, which <code>src/api/src/header.rs</code> renders from the <code>#[repr(C)]</code>
-definitions of <code>src/api/src/layout.rs</code>, the constants and the exports, so a change to a Rust
-definition changes the header. The headers of the platform sit under <code>include/platform/&lt;platform&gt;/</code>,
+definitions in <code>src/api/src/layout.rs</code> and <code>src/abi/src/layout.rs</code>, the export declarations in
+<code>src/abi/src/exports.rs</code>, and the constants, so a Rust definition changes the header. The headers of the platform sit under <code>include/platform/&lt;platform&gt;/</code>,
 <code>unix</code> and <code>windows</code>. The <code>headers_are_current</code> test of <code>correxxt-api</code> checks every file, and
 <code>REXX_HEADERS_REFRESH=1</code> writes the generated sections. The ABI dump (<code>tests/abi_dump.rs</code>) compiles
 a program against the headers and measures each offset and size against the Rust layout. The tests
@@ -5269,7 +5270,9 @@ per-executable approval path if Gatekeeper refuses an unsigned or unnotarized ex
 <h3 id="publishing-to-cratesio"><a class="header" href="#publishing-to-cratesio">Publishing to crates.io</a></h3>
 <p>Publishing uses crates.io trusted publishing: the workflow holds no registry token. Trusted
 publishing cannot create a crate. So a new publishable crate needs its name published by hand first,
-and a trusted publisher entry on crates.io naming this repository and <code>release-plz.yml</code>.</p>
+and a trusted publisher entry on crates.io naming this repository and <code>release-plz.yml</code>.
+The new <code>correxxt-abi</code> crate needs this setup before the first release that includes it;
+its version must be available before <code>correxxt-api</code> and <code>correxxt-capi-rxapi</code>.</p>
 <h3 id="what-each-crate-must-hold"><a class="header" href="#what-each-crate-must-hold">What each crate must hold</a></h3>
 <p>crates.io publishes each crate on its own, without the files of the root. Every crate without
 <code>publish = false</code> must therefore build from its packaged tarball:</p>

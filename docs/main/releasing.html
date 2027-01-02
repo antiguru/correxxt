@@ -279,7 +279,9 @@ per-executable approval path if Gatekeeper refuses an unsigned or unnotarized ex
 <h3 id="publishing-to-cratesio"><a class="header" href="#publishing-to-cratesio">Publishing to crates.io</a></h3>
 <p>Publishing uses crates.io trusted publishing: the workflow holds no registry token. Trusted
 publishing cannot create a crate. So a new publishable crate needs its name published by hand first,
-and a trusted publisher entry on crates.io naming this repository and <code>release-plz.yml</code>.</p>
+and a trusted publisher entry on crates.io naming this repository and <code>release-plz.yml</code>.
+The new <code>correxxt-abi</code> crate needs this setup before the first release that includes it;
+its version must be available before <code>correxxt-api</code> and <code>correxxt-capi-rxapi</code>.</p>
 <h3 id="what-each-crate-must-hold"><a class="header" href="#what-each-crate-must-hold">What each crate must hold</a></h3>
 <p>crates.io publishes each crate on its own, without the files of the root. Every crate without
 <code>publish = false</code> must therefore build from its packaged tarball:</p>

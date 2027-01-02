@@ -1889,28 +1889,33 @@
 <a href=#1889 id=1889 data-nosnippet>1889</a>            c_type(<span class="string">"*mut *mut RexxThreadContext_"</span>),
 <a href=#1890 id=1890 data-nosnippet>1890</a>            <span class="string">"RexxThreadContext **"
 <a href=#1891 id=1891 data-nosnippet>1891</a>        </span>);
-<a href=#1892 id=1892 data-nosnippet>1892</a>        <span class="macro">assert_eq!</span>(c_type(<span class="string">"Option&lt;RexxPackageLoader&gt;"</span>), <span class="string">"RexxPackageLoader"</span>);
-<a href=#1893 id=1893 data-nosnippet>1893</a>        <span class="macro">assert_eq!</span>(c_type(<span class="string">"Option &lt; RexxPackageLoader &gt;"</span>), <span class="string">"RexxPackageLoader"</span>);
-<a href=#1894 id=1894 data-nosnippet>1894</a>    }
-<a href=#1895 id=1895 data-nosnippet>1895</a>
-<a href=#1896 id=1896 data-nosnippet>1896</a>    <span class="doccomment">/// A table member's declaration comes from the tokens of its Rust type.
-<a href=#1897 id=1897 data-nosnippet>1897</a>    </span><span class="attr">#[test]
-<a href=#1898 id=1898 data-nosnippet>1898</a>    </span><span class="kw">fn </span>a_table_member_is_declared_from_its_rust_type() {
-<a href=#1899 id=1899 data-nosnippet>1899</a>        <span class="kw">let </span>text = tables();
-<a href=#1900 id=1900 data-nosnippet>1900</a>        <span class="macro">assert!</span>(
-<a href=#1901 id=1901 data-nosnippet>1901</a>            text.contains(<span class="string">"    stringsize_t (RexxEntry *GetContextDigits)(RexxCallContext *);\n"</span>),
-<a href=#1902 id=1902 data-nosnippet>1902</a>            <span class="string">"{text}"
-<a href=#1903 id=1903 data-nosnippet>1903</a>        </span>);
-<a href=#1904 id=1904 data-nosnippet>1904</a>        <span class="macro">assert!</span>(
-<a href=#1905 id=1905 data-nosnippet>1905</a>            text.contains(
-<a href=#1906 id=1906 data-nosnippet>1906</a>                <span class="string">"    logical_t (RexxEntry *AttachThread)(RexxInstance *, RexxThreadContext **);\n"
-<a href=#1907 id=1907 data-nosnippet>1907</a>            </span>),
-<a href=#1908 id=1908 data-nosnippet>1908</a>            <span class="string">"{text}"
-<a href=#1909 id=1909 data-nosnippet>1909</a>        </span>);
-<a href=#1910 id=1910 data-nosnippet>1910</a>        <span class="macro">assert!</span>(
-<a href=#1911 id=1911 data-nosnippet>1911</a>            text.contains(<span class="string">"    wholenumber_t interfaceVersion;\n"</span>),
-<a href=#1912 id=1912 data-nosnippet>1912</a>            <span class="string">"{text}"
-<a href=#1913 id=1913 data-nosnippet>1913</a>        </span>);
-<a href=#1914 id=1914 data-nosnippet>1914</a>    }
-<a href=#1915 id=1915 data-nosnippet>1915</a>}
+<a href=#1892 id=1892 data-nosnippet>1892</a>        <span class="macro">assert_eq!</span>(c_type(<span class="string">"* const c_char"</span>), <span class="string">"const char *"</span>);
+<a href=#1893 id=1893 data-nosnippet>1893</a>        <span class="macro">assert_eq!</span>(
+<a href=#1894 id=1894 data-nosnippet>1894</a>            c_type(<span class="string">"* mut * mut RexxThreadContext_"</span>),
+<a href=#1895 id=1895 data-nosnippet>1895</a>            <span class="string">"RexxThreadContext **"
+<a href=#1896 id=1896 data-nosnippet>1896</a>        </span>);
+<a href=#1897 id=1897 data-nosnippet>1897</a>        <span class="macro">assert_eq!</span>(c_type(<span class="string">"Option&lt;RexxPackageLoader&gt;"</span>), <span class="string">"RexxPackageLoader"</span>);
+<a href=#1898 id=1898 data-nosnippet>1898</a>        <span class="macro">assert_eq!</span>(c_type(<span class="string">"Option &lt; RexxPackageLoader &gt;"</span>), <span class="string">"RexxPackageLoader"</span>);
+<a href=#1899 id=1899 data-nosnippet>1899</a>    }
+<a href=#1900 id=1900 data-nosnippet>1900</a>
+<a href=#1901 id=1901 data-nosnippet>1901</a>    <span class="doccomment">/// A table member's declaration comes from the tokens of its Rust type.
+<a href=#1902 id=1902 data-nosnippet>1902</a>    </span><span class="attr">#[test]
+<a href=#1903 id=1903 data-nosnippet>1903</a>    </span><span class="kw">fn </span>a_table_member_is_declared_from_its_rust_type() {
+<a href=#1904 id=1904 data-nosnippet>1904</a>        <span class="kw">let </span>text = tables();
+<a href=#1905 id=1905 data-nosnippet>1905</a>        <span class="macro">assert!</span>(
+<a href=#1906 id=1906 data-nosnippet>1906</a>            text.contains(<span class="string">"    stringsize_t (RexxEntry *GetContextDigits)(RexxCallContext *);\n"</span>),
+<a href=#1907 id=1907 data-nosnippet>1907</a>            <span class="string">"{text}"
+<a href=#1908 id=1908 data-nosnippet>1908</a>        </span>);
+<a href=#1909 id=1909 data-nosnippet>1909</a>        <span class="macro">assert!</span>(
+<a href=#1910 id=1910 data-nosnippet>1910</a>            text.contains(
+<a href=#1911 id=1911 data-nosnippet>1911</a>                <span class="string">"    logical_t (RexxEntry *AttachThread)(RexxInstance *, RexxThreadContext **);\n"
+<a href=#1912 id=1912 data-nosnippet>1912</a>            </span>),
+<a href=#1913 id=1913 data-nosnippet>1913</a>            <span class="string">"{text}"
+<a href=#1914 id=1914 data-nosnippet>1914</a>        </span>);
+<a href=#1915 id=1915 data-nosnippet>1915</a>        <span class="macro">assert!</span>(
+<a href=#1916 id=1916 data-nosnippet>1916</a>            text.contains(<span class="string">"    wholenumber_t interfaceVersion;\n"</span>),
+<a href=#1917 id=1917 data-nosnippet>1917</a>            <span class="string">"{text}"
+<a href=#1918 id=1918 data-nosnippet>1918</a>        </span>);
+<a href=#1919 id=1919 data-nosnippet>1919</a>    }
+<a href=#1920 id=1920 data-nosnippet>1920</a>}
 </code></pre></div></section></main></body></html>
