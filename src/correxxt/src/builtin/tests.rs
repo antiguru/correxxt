@@ -76,10 +76,17 @@ fn only_audited_plain_calls_have_a_local_answer() {
         ] {
             let arg = interp.text(bytes);
             let expected = run(&mut interp, name, target, &[Some(arg)]).expect("valid call");
-            if bytes.len() <= correxxt_core::INLINE_TEXT || matches!(name, b"LENGTH" | b"WORDS") {
-                assert_eq!(op.answer(bytes), Some(expected), "{name:?} {bytes:?}");
+            let prepared = op.answer(bytes).expect("bounded input");
+            let actual = prepared.finish(&mut interp);
+            if matches!(expected.decode(), Decoded::Heap { .. }) {
+                let expected = interp.render(expected);
+                assert_eq!(
+                    interp.render(actual).text(&interp),
+                    expected.text(&interp),
+                    "{name:?} {bytes:?}"
+                );
             } else {
-                assert_eq!(op.answer(bytes), None);
+                assert_eq!(actual, expected, "{name:?} {bytes:?}");
             }
         }
     }
@@ -95,7 +102,10 @@ fn only_audited_plain_calls_have_a_local_answer() {
             b"WORDS"
         ]
     );
-    assert_eq!(Unary::Words.answer(&[b'x'; 256]), ObjRef::small_int(1));
+    assert_eq!(
+        Unary::Words.answer(&[b'x'; 256]),
+        ObjRef::small_int(1).map(LocalResult::Immediate)
+    );
     assert_eq!(Unary::Words.answer(&[b'x'; 257]), None);
 }
 

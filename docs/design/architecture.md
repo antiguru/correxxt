@@ -326,15 +326,21 @@ between threads.
   built-in, and package lookup follows argument evaluation. After checking for a label,
   the plan uses the [builtin table](../../src/correxxt/src/builtin.rs) to recognise a
   single call in a return. The JIT and scheduler share the list of functions that
-  are quiet on plain values. The scheduler also requires a bounded computation that
-  needs no interpreter state and returns a value that fits in the handle.
+  are quiet on plain values. The scheduler also requires a bounded computation
+  that needs no interpreter state while the selected activity is off the run queue.
 
-  With one literal or bound argument, `LENGTH` reads the byte count, `WORDS` scans at
-  most 256 bytes, and `LOWER`, `UPPER`, `TRANSLATE` and `REVERSE` accept at most seven
-  bytes. The plan stores an answer for a literal. For a binding it stores the operation
+  With one literal or bound argument, `LENGTH` reads the byte count. `WORDS`, `LOWER`,
+  `UPPER`, `TRANSLATE` and `REVERSE` accept at most 256 bytes.
+  The plan stores an answer for a literal. For a binding it stores the operation
   and argument position, checking the value on each send. An object that needs
   conversion, a larger scan or result, and any other call go to a worker from entry.
   This leaves [routine lookup](../../src/correxxt/src/run/call.rs) in the interpreter.
+
+  A result too long for a handle travels as owned bytes until the selected activity
+  is running with its roots installed. It allocates one Rexx string through the
+  ordinary text allocator and records it on the message. If the allocation would
+  collect, the send goes to a worker from entry. Collection can make `UNINIT` methods
+  runnable at the end of the activity, and those methods may call the host.
 
   A wait that inverts that nesting is refused loudly until an external native library has loaded or
   an outside host runs the program; after that it goes on, as **Waits nothing can end** says

@@ -2502,6 +2502,8 @@ fn a_started_leaf_needs_no_worker_until_it_can_call_the_host() {
     let expected = "\
 leaf 1 caller alone
 local 1 caller alone
+wide ABCDEFGHI caller alone
+literal 9876543210 caller alone
 native other 0 caller
 replacement other caller
 notification other

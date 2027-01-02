@@ -2503,3 +2503,45 @@ fn host_affinity_after_a_local_return_without_a_worker() {
     assert_eq!(outcome.exit_code, 0, "{}", super::stderr(&outcome));
     assert_eq!(outcome.stdout, b"48 1 1 2\n");
 }
+
+/// Selection can inspect the send, but only its own activity may allocate
+/// the result. A collection could make UNINIT runnable on the host.
+// spec: native.threads.start
+#[test]
+fn host_affinity_defers_a_string_when_allocation_would_collect() {
+    std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(|| {
+            let mut interp = crate::Interp::new();
+            let source = b"return .t~new~start('work', copies('ab', 80))\n\
+                           ::class t\n::method work unguarded\nuse arg x\nreturn upper(x)\n";
+            let program =
+                correxxt_parse::parse_program(source.to_vec()).expect("the program parses");
+            let message = interp
+                .bootstrap_library()
+                .and_then(|()| interp.run(program))
+                .expect("the send starts")
+                .expect("message");
+            interp.root_exit_value(message);
+            let ready = *interp.activities.ready.front().expect("pending send");
+            interp.collect_due = true;
+            assert!(!interp.prepare_host_return(ready));
+            assert!(
+                interp.collect_due,
+                "selection collected the detached activity"
+            );
+
+            // The same send is still intact. Even collecting between
+            // preparation and delivery must preserve the answer.
+            interp.collect_now();
+            assert!(interp.prepare_host_return(ready));
+            interp.collect_now();
+            interp.run_started_activities().expect("delivery");
+            interp.collect_now();
+            let result = interp.native_entry(message, b"RESULT").expect("recorded");
+            assert_eq!(interp.try_text(result), Some(b"AB".repeat(80).as_slice()));
+        })
+        .expect("host thread")
+        .join()
+        .expect("host run");
+}

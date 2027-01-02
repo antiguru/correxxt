@@ -2,7 +2,7 @@
 //! always means ordinary dispatch from the beginning. No prefix of the
 //! method has executed, even if the selected branch calls native code.
 use super::{Chunk, ConditionKeyword, Op, ReturnKeyword, SymbolRead, UseArgOp};
-use crate::builtin::{self, Affinity, Unary};
+use crate::builtin::{self, Affinity, LocalResult, Unary};
 use crate::run::{NameShape, shape_of};
 use crate::trace::ChunkTrace;
 use correxxt_core::{Decoded, ObjRef};
@@ -10,9 +10,9 @@ use correxxt_parse::{CodeBody, InstructionKind, NodeKind, SymbolId, SymbolTable,
 
 /// Store the argument position in the plan. The argument itself may be a
 /// different kind of object on the next send.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Answer {
-    Fixed(ObjRef),
+    Fixed(LocalResult),
     Apply(Unary, usize),
 }
 
@@ -21,7 +21,7 @@ impl Answer {
         self,
         interp: &mut crate::Interp,
         args: &[Option<ObjRef>],
-    ) -> Option<ObjRef> {
+    ) -> Option<LocalResult> {
         match self {
             Self::Fixed(value) => Some(value),
             Self::Apply(op, slot) => {
@@ -41,7 +41,7 @@ impl Answer {
 }
 
 /// A short sequence of tests on arguments, each with a return on its
-/// true edge. Only immediate answers are stored, never heap references.
+/// true edge. Literal results are cached as immediates or owned bytes.
 #[derive(Debug)]
 pub(crate) struct ReturnPlan {
     arity: usize,
@@ -169,13 +169,13 @@ impl ReturnPlan {
         }
         // USE ARG and the selected RETURN, plus each IF and any THEN.
         let mut clauses = if self.arity == 0 { 1 } else { 2 };
-        for &(test, yes) in &self.branches {
+        for (test, yes) in &self.branches {
             clauses += 1;
-            if crate::eval::truth_without_conversion(args[test]?)? {
-                return Some((yes?, clauses + 1));
+            if crate::eval::truth_without_conversion(args[*test]?)? {
+                return Some((yes.clone()?, clauses + 1));
             }
         }
-        Some((self.otherwise?, clauses))
+        Some((self.otherwise.clone()?, clauses))
     }
 }
 
@@ -317,6 +317,7 @@ fn answer(
     crate::value::canonical_small_int(bytes)
         .and_then(ObjRef::small_int)
         .or_else(|| ObjRef::inline_text(bytes))
+        .map(LocalResult::Immediate)
         .map(Answer::Fixed)
 }
 #[cfg(test)]
@@ -352,7 +353,10 @@ mod tests {
                 let plan = build(source, switchable).expect("fixed builtin");
                 assert_eq!(
                     plan.select(&[]),
-                    Some((Answer::Fixed(ObjRef::small_int(3).expect("small")), 1))
+                    Some((
+                        Answer::Fixed(LocalResult::Immediate(ObjRef::small_int(3).expect("small"))),
+                        1
+                    ))
                 );
             }
             for source in [
@@ -362,7 +366,7 @@ mod tests {
                 "return upper('a', 2)",
                 "return abs(1)",
                 "return length('abc') + 1",
-                "return reverse('too long')",
+                "return reverse(copies('x', 10))",
             ] {
                 assert!(build(source, switchable).is_none(), "{source}");
             }
@@ -374,7 +378,7 @@ mod tests {
         let mut interp = crate::Interp::new();
         let yes = ObjRef::small_int(1);
         let no = ObjRef::small_int(0);
-        let long = interp.text(b"too long");
+        let long = interp.text(&[b'a'; 257]);
         for switchable in [false, true] {
             let plan = build(
                 "use strict arg a,b; if a then return upper(b); return length(b)",
@@ -383,12 +387,12 @@ mod tests {
             .expect("two builtin arms");
             let check = |interp: &mut crate::Interp, args: &[Option<ObjRef>]| {
                 let (answer, clauses) = plan.select(args)?;
-                Some((answer.value(interp, args)?, clauses))
+                Some((answer.value(interp, args)?.finish(interp), clauses))
             };
             assert_eq!(check(&mut interp, &[yes, Some(long)]), None);
             assert_eq!(
                 check(&mut interp, &[no, Some(long)]),
-                Some((ObjRef::small_int(8).expect("small"), 3))
+                Some((ObjRef::small_int(257).expect("small"), 3))
             );
             assert_eq!(
                 check(&mut interp, &[yes, ObjRef::inline_text(b"xY")]),
@@ -421,11 +425,21 @@ mod tests {
             assert_eq!(plan.select(&[yes, yes]), None);
             assert_eq!(
                 plan.select(&[yes, no]),
-                Some((Answer::Fixed(ObjRef::small_int(8).expect("immediate")), 5))
+                Some((
+                    Answer::Fixed(LocalResult::Immediate(
+                        ObjRef::small_int(8).expect("immediate")
+                    )),
+                    5
+                ))
             );
             assert_eq!(
                 plan.select(&[Some(crate::eval::logical(false)), no]),
-                Some((Answer::Fixed(ObjRef::small_int(9).expect("immediate")), 4))
+                Some((
+                    Answer::Fixed(LocalResult::Immediate(
+                        ObjRef::small_int(9).expect("immediate")
+                    )),
+                    4
+                ))
             );
             assert_eq!(plan.select(&[no, None]), None);
             assert_eq!(plan.select(&[no]), None);
@@ -438,7 +452,9 @@ mod tests {
             assert_eq!(
                 plan.select(&[Some(crate::eval::logical(true))]),
                 Some((
-                    Answer::Fixed(ObjRef::inline_text(b"yes").expect("immediate")),
+                    Answer::Fixed(LocalResult::Immediate(
+                        ObjRef::inline_text(b"yes").expect("immediate")
+                    )),
                     4
                 ))
             );
