@@ -722,7 +722,6 @@ pub(crate) enum BuiltinTarget {
 /// `LOSTDIGITS` it raises is its failure, never a pending trap. Pinned by
 /// `quiet_builtins_leave_the_interpreter_as_they_found_it`, and in debug
 /// builds by compiled code checking the state after each such call.
-#[cfg(feature = "jit")]
 const QUIET: &[&[u8]] = &[
     b"ABBREV",
     b"ABS",
@@ -774,19 +773,82 @@ const QUIET: &[&[u8]] = &[
     b"X2D",
 ];
 
-/// Whether `target` is one of [`QUIET`].
-#[cfg(feature = "jit")]
-pub(crate) fn quiet(target: BuiltinTarget) -> bool {
-    static BY_ROW: OnceLock<Vec<bool>> = OnceLock::new();
+/// What a resolved builtin permits when its arguments are plain strings or
+/// numbers. With other objects even a string operation may call back into Rexx.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Affinity {
+    /// Ordinary entry, including any new or unaudited builtin.
+    Worker,
+    /// Quiet enough for compiled code, but may allocate, read NUMERIC or fail.
+    Plain,
+    /// A one-argument form also has a bounded, interpreter-free answer.
+    Unary(Unary),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Unary {
+    Length,
+    Words,
+    Reverse,
+    Lower,
+    Upper,
+}
+
+impl Unary {
+    /// Only results that fit in the handle. Bound scans between request
+    /// polls, even when the argument is a large literal.
+    pub(crate) fn answer(self, bytes: &[u8]) -> Option<ObjRef> {
+        use correxxt_core::INLINE_TEXT;
+        let count = match self {
+            Self::Length => bytes.len(),
+            Self::Words if bytes.len() <= 256 => word::word_count(bytes),
+            Self::Words => return None,
+            Self::Reverse | Self::Lower | Self::Upper => {
+                let mut buf = [0; INLINE_TEXT];
+                let out = buf.get_mut(..bytes.len())?;
+                out.copy_from_slice(bytes);
+                if self == Self::Reverse {
+                    out.reverse();
+                } else {
+                    let shift = if self == Self::Lower {
+                        u8::to_ascii_lowercase
+                    } else {
+                        u8::to_ascii_uppercase
+                    };
+                    string::case_shift_bytes(out, 0, None, shift);
+                }
+                return ObjRef::inline_text(out);
+            }
+        };
+        ObjRef::small_int(i64::try_from(count).ok()?)
+    }
+}
+
+pub(crate) fn affinity(target: BuiltinTarget) -> Affinity {
+    static BY_ROW: OnceLock<Vec<Affinity>> = OnceLock::new();
     let BuiltinTarget::Row(row) = target else {
-        return false;
+        return Affinity::Worker;
     };
     BY_ROW.get_or_init(|| {
         IMPLEMENTED
             .iter()
-            .map(|builtin| QUIET.contains(&builtin.name))
+            .map(|builtin| match builtin.name {
+                name if !QUIET.contains(&name) => Affinity::Worker,
+                b"LENGTH" => Affinity::Unary(Unary::Length),
+                b"WORDS" => Affinity::Unary(Unary::Words),
+                b"REVERSE" => Affinity::Unary(Unary::Reverse),
+                b"LOWER" => Affinity::Unary(Unary::Lower),
+                b"UPPER" | b"TRANSLATE" => Affinity::Unary(Unary::Upper),
+                _ => Affinity::Plain,
+            })
             .collect()
     })[usize::from(row)]
+}
+
+/// Whether `target` is one of [`QUIET`].
+#[cfg(feature = "jit")]
+pub(crate) fn quiet(target: BuiltinTarget) -> bool {
+    affinity(target) != Affinity::Worker
 }
 
 /// Every implemented builtin's row, keyed by the bytes a call site spells.

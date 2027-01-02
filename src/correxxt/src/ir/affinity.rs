@@ -2,6 +2,7 @@
 //! always means ordinary dispatch from the beginning. No prefix of the
 //! method has executed, even if the selected branch calls native code.
 use super::{Chunk, ConditionKeyword, Op, ReturnKeyword, SymbolRead, UseArgOp};
+use crate::builtin::{self, Affinity, Unary};
 use crate::run::{NameShape, shape_of};
 use crate::trace::ChunkTrace;
 use correxxt_core::ObjRef;
@@ -22,6 +23,15 @@ impl ReturnPlan {
     pub(crate) fn build(body: &CodeBody, symbols: &SymbolTable, chunk: &Chunk) -> Option<Self> {
         if chunk.trace() != ChunkTrace::OFF {
             return None;
+        }
+        if body.instructions.len() == 1 {
+            let (op, load) = unary_call(body, symbols, chunk, 0, chunk.op_at(0)?)?;
+            let bytes = literal(load, chunk, symbols)?;
+            return Some(Self {
+                arity: 0,
+                branches: Box::default(),
+                otherwise: Some(op.answer(bytes)?),
+            });
         }
         let binding = body.instructions.first()?;
         let InstructionKind::Use(using) = &binding.kind else {
@@ -128,7 +138,7 @@ impl ReturnPlan {
             return None;
         }
         // USE ARG and the selected RETURN, plus each IF and any THEN.
-        let mut clauses = 2;
+        let mut clauses = if self.arity == 0 { 1 } else { 2 };
         for &(test, yes) in &self.branches {
             clauses += 1;
             if crate::eval::truth_without_conversion(args[test]?)? {
@@ -144,7 +154,11 @@ impl ReturnPlan {
 /// selection, so no boundary can enable those echoes during this return.
 fn clause(chunk: &Chunk, at: usize, start: u32) -> Option<&[Op]> {
     let stop = chunk.op_at(at + 1)?;
-    let [Op::Clause { index, end }, ops @ ..] = chunk.ops_in(start, stop)? else {
+    let [
+        Op::Clause { index, end } | Op::CallingClause { index, end },
+        ops @ ..,
+    ] = chunk.ops_in(start, stop)?
+    else {
         return None;
     };
     if usize::try_from(*index).ok()? != at || *end != stop {
@@ -154,6 +168,74 @@ fn clause(chunk: &Chunk, at: usize, start: u32) -> Option<&[Op]> {
         [Op::TraceClause { .. }, rest @ ..] => rest,
         _ => ops,
     })
+}
+
+/// One unqualified call, with a single load feeding its argument and the
+/// result feeding RETURN directly. No lookup outside the fixed builtin set.
+fn unary_call<'a>(
+    body: &CodeBody,
+    symbols: &SymbolTable,
+    chunk: &'a Chunk,
+    at: usize,
+    start: u32,
+) -> Option<(Unary, &'a Op)> {
+    let (load, src, call, ret) = match clause(chunk, at, start)? {
+        [load, Op::PushArg { src }, call, ret]
+        | [
+            load,
+            Op::TraceLiteral { .. },
+            Op::PushArg { src },
+            Op::TraceArgument { .. },
+            call,
+            Op::TraceFunction { .. },
+            ret,
+        ] => (load, src, call, ret),
+        _ => return None,
+    };
+    if !matches!(load, Op::Const { dst, .. } | Op::LoadConstant { dst, .. } if dst == src) {
+        return None;
+    }
+    let Op::CallArgs {
+        node, argc: 1, dst, ..
+    } = call
+    else {
+        return None;
+    };
+    let Op::Return {
+        src: Some(result),
+        keyword: ReturnKeyword::Return,
+        ..
+    } = ret
+    else {
+        return None;
+    };
+    if dst != result {
+        return None;
+    }
+    let NodeKind::Call { target, .. } = *body.exprs.node(*node).kind() else {
+        return None;
+    };
+    let code = crate::Code {
+        body,
+        symbols,
+        plan: None,
+    };
+    let (name, search_labels) = crate::eval::call_target_name(&code, target);
+    if search_labels && body.labels.contains_key(name) {
+        return None;
+    }
+    let Affinity::Unary(op) = builtin::affinity(builtin::resolve(name)?) else {
+        return None;
+    };
+    Some((op, load))
+}
+
+fn literal<'a>(load: &Op, chunk: &'a Chunk, symbols: &'a SymbolTable) -> Option<&'a [u8]> {
+    match *load {
+        Op::Const { konst, .. } => chunk.konst(konst),
+        Op::LoadConstant { symbol, .. } => Some(symbols.name(symbol).as_bytes()),
+        _ => None,
+    }
 }
 
 fn answer(chunk: &Chunk, symbols: &SymbolTable, at: usize, start: u32) -> Option<ObjRef> {
@@ -169,11 +251,10 @@ fn answer(chunk: &Chunk, symbols: &SymbolTable, at: usize, start: u32) -> Option
     else {
         return None;
     };
-    let bytes = match *load {
-        Op::Const { dst, konst } if dst == *src => chunk.konst(konst)?,
-        Op::LoadConstant { dst, symbol } if dst == *src => symbols.name(symbol).as_bytes(),
-        _ => return None,
-    };
+    if !matches!(load, Op::Const { dst, .. } | Op::LoadConstant { dst, .. } if dst == src) {
+        return None;
+    }
+    let bytes = literal(load, chunk, symbols)?;
     if !matches!(echoes, [] | [Op::TraceLiteral { .. }]) {
         return None;
     }
@@ -205,6 +286,30 @@ mod tests {
         let chunk =
             compile(body, &program.symbols, &plan, ChunkTrace::OFF).expect("method compiles");
         ReturnPlan::build(body, &program.symbols, &chunk)
+    }
+
+    #[test]
+    fn fixed_unary_calls_respect_the_target_and_argument_shape() {
+        for switchable in [false, true] {
+            for source in ["return length('a b')", "return 'LENGTH'(123)"] {
+                let plan = build(source, switchable).expect("fixed builtin");
+                assert_eq!(
+                    plan.select(&[]),
+                    Some((ObjRef::small_int(3).expect("small"), 1))
+                );
+            }
+            for source in [
+                "return time()",
+                "return 'length'('abc')",
+                "return length(worker())",
+                "return upper('a', 2)",
+                "return abs(1)",
+                "return length('abc') + 1",
+                "return reverse('too long')",
+            ] {
+                assert!(build(source, switchable).is_none(), "{source}");
+            }
+        }
     }
 
     #[test]
