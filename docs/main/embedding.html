@@ -267,11 +267,39 @@ before the function runs.</p>
 <p>Use <code>Option&lt;Scalar&gt;</code> to distinguish omission, <code>.nil</code> and the empty string. Other Rexx
 objects are refused without calling their methods. A missing required argument raises
 88.901, an incompatible string argument raises 88.909, and extra arguments raise 88.922.</p>
-<p>Return a string, bytes, a <code>Scalar</code>, a number or a boolean. Returning <code>()</code> drops <code>RESULT</code> on <code>CALL</code> and raises
+<p>Return a string, bytes, a <code>Scalar</code>, a collection, a number or a boolean. Returning <code>()</code> drops <code>RESULT</code> on <code>CALL</code> and raises
 44.1 in an expression. A fallible function can return <code>Result&lt;T, RoutineError&gt;</code>.
 The traits <code>FromRexx</code> and <code>IntoRexx</code> and the error type live in
 <code>correxxt::session::routine</code>. For a handwritten adapter, use <code>Session::register_routine</code>.
 Use <code>Session::register</code> for a callback that takes a slice of scalar arguments.</p>
+<h3 id="copy-a-rexx-collection"><a class="header" href="#copy-a-rexx-collection">Copy a Rexx collection</a></h3>
+<p>Use <code>Array</code>, <code>Directory</code> and <code>Stem</code> from <code>correxxt::session::routine</code> or
+<code>correxxt_api::routine</code> for parameters and results. The adapter reads only
+the requested positions. A collection contains strings and <code>.nil</code>. A nested
+object raises 88.909, so a cycle cannot trigger a recursive copy. The wrong
+collection class or a multidimensional array raises 88.914.</p>
+<pre><pre class="playground"><code class="language-rust">use correxxt::session::routine::Array;
+
+#[correxxt_macros::routine]
+fn reverse_slots(mut input: Array) -&gt; Array {
+    input.0.reverse();
+    input
+}
+<span class="boring">fn main() -&gt; Result&lt;(), correxxt::session::Error&gt; {
+</span><span class="boring">    let mut rx = correxxt::session::Session::new()?;
+</span><span class="boring">    reverse_slots::register(&amp;mut rx);
+</span><span class="boring">    rx.run(b"if reverse_slots(.array~of(1,2))[1] &lt;&gt; 2 then raise syntax 93.900", &amp;[])?;
+</span><span class="boring">    Ok(())
+</span><span class="boring">}</span></code></pre></pre>
+<p><code>Array</code> holds a vector starting at Rexx index 1. A hole is <code>None</code>, even at
+the end. A stored <code>.nil</code> is <code>Some(Scalar::Nil)</code>. <code>Directory</code> holds pairs of
+byte keys and scalars. Use ordinary data entries. The session reads stored
+entries directly and the native adapter uses <code>ALLINDEXES</code> and <code>AT</code>, which
+can run directory methods. Indexes are case-sensitive. For repeated keys
+on return, the last value wins.</p>
+<p>A <code>Stem</code> has a <code>default</code> and a directory of assigned <code>tails</code>. An unassigned
+default is copied as the stem's name. Returning any collection builds a new
+object. The caller's object and any aliases remain unchanged.</p>
 <h3 id="use-the-callers-numeric-settings"><a class="header" href="#use-the-callers-numeric-settings">Use the caller's numeric settings</a></h3>
 <p>A <code>RexxNumber</code> keeps all the digits supplied by the caller. Returning one applies
 Rexx unary plus and writes the result under its <code>NUMERIC DIGITS</code> and <code>FORM</code>.

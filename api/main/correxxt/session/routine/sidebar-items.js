@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Form","RoutineError"],"struct":["Arguments","Number","RexxNumber","Settings"],"trait":["FromRexx","IntoRexx"],"type":["Answer"]};
+window.SIDEBAR_ITEMS = {"enum":["Form","Kind","RoutineError","Value"],"struct":["Arguments","Array","Directory","Number","RexxNumber","Settings","Stem"],"trait":["FromRexx","IntoRexx"],"type":["Answer"]};
