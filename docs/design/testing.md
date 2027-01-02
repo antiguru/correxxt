@@ -288,6 +288,16 @@ Older, narrower instruments still run: extracted ooTest assertions run standalon
 (`assertions.rs`, `bif_assertions.rs`, `keyword_assertions.rs`), and gate tables of directive,
 concept and class rows (`gate_tables/`).
 
+## The Sparrac examples
+
+The `Sparrac corpus nightly` workflow runs the pinned external-program suite in
+[`scripts/run-corpus.sh --sparrac`](../../scripts/run-corpus.sh) on Linux. It runs examples
+from eight projects on the nightly interpreter and the oracle, including headless Gnuplot
+sessions, a loopback MPD fixture, math-sequence unit tests and two C++ programs built against
+the respective interpreters. It checks outputs and generated files, rather than exit
+status alone. See the [external corpus instructions](../../corpus/README.md#real-external-programs)
+for local runs, dependencies and the scope of the comparisons.
+
 ## Simulation
 
 The simulation mode (see `architecture.md`) has its own gate in `tests/group_runs/whole_groups.rs`:

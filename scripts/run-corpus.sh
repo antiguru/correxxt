@@ -7,6 +7,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 root=$PWD
+case ${1:-all} in
+    --sparrac) exec bash scripts/run-sparrac-corpus.sh ;;
+    all | --legacy) selection=${1:-all} ;;
+    *) echo "usage: $0 [--legacy | --sparrac]" >&2; exit 2 ;;
+esac
 [ -d third_party/corpus/ppwizard ] && [ -d third_party/corpus/rexx-parser ] || {
     echo "run scripts/fetch-corpus.sh first" >&2
     exit 1
@@ -87,3 +92,6 @@ for which in oracle crate; do
 done
 join -t "$(printf '\t')" "$work/rp.oracle.tsv" "$work/rp.crate.tsv" | sed 's/^/rexx-parser /'
 echo "outputs in $work" >&2
+if [ "$selection" = all ]; then
+    bash scripts/run-sparrac-corpus.sh
+fi

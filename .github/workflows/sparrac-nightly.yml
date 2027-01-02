@@ -1,0 +1,66 @@
+name: "Sparrac corpus nightly"
+on:
+  schedule:
+    - cron: "13 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/sparrac-nightly.yml
+      - scripts/fetch-corpus.sh
+      - scripts/run-corpus.sh
+      - scripts/run-sparrac-corpus.sh
+      - scripts/sparrac-corpus.tsv
+      - scripts/sparrac/**
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  sparrac:
+    name: Sparrac examples and native hosts
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: sparrac-debug
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - id: key
+        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}-$(printf %s "$GITHUB_WORKSPACE" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: oracle
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ steps.key.outputs.key }}
+      - name: Install dependencies
+        run: scripts/apt-install.sh subversion cmake libxml2-dev libncurses-dev gnuplot-nox
+      - name: Build the oracle
+        if: steps.oracle.outputs.cache-hit != 'true'
+        run: scripts/setup-third-party.sh
+      - name: Build the nightly interpreter and test deadline helper
+        run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --features correxxt/nightly --lib --bin rexx --bin rxapi --bin bounded-run
+      - name: Fetch pinned sources
+        run: scripts/fetch-corpus.sh --sparrac
+      - name: Run the corpus
+        run: scripts/run-corpus.sh --sparrac
+      - uses: actions/upload-artifact@v7
+        if: failure() || cancelled()
+        with:
+          name: sparrac-outputs
+          path: |
+            /tmp/sparrac.*/*-oracle/
+            /tmp/sparrac.*/*-crate/
+          retention-days: 7
+          if-no-files-found: ignore

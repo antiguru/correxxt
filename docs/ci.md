@@ -18,6 +18,7 @@ included.
 | `coverage.yml` | never | weekly, by hand |
 | `parser-nightly.yml` | when it changes the parser, its programs or this workflow | nightly, by hand |
 | `oosqlite-nightly.yml` | when it changes this workflow, its script or its lists | nightly, by hand |
+| `sparrac-nightly.yml` | when it changes this workflow, the external-program runner, fixtures or pins | nightly, by hand |
 | `fuzz-nightly.yml` | when it changes the fuzz targets, their script or this workflow | nightly, by hand |
 | `release.yml` | as a dry run, when it changes what shapes a release | see [Releasing](releasing.md#how-the-release-workflow-starts) |
 | `release-plz.yml` | never | on every push to `main` |
