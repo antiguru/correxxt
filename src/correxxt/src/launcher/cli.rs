@@ -113,7 +113,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     let status = write_rest(&outcome, status);
     if let Some(sim) = outcome
         .sim
-        .filter(|_| std::env::var_os(crate::SIM_CHILD_ENV).is_none())
+        .filter(|_| std::env::var_os(crate::sim::SIM_CHILD_ENV).is_none())
     {
         let trace = sim
             .trace_hash

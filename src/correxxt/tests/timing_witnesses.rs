@@ -2,7 +2,8 @@
 
 mod support;
 
-use correxxt::{SimConfig, SwitchMode, run_program, run_program_collect_every_alloc};
+use correxxt::sim::{SimConfig, SwitchMode};
+use correxxt::{run_program, run_program_collect_every_alloc};
 use std::path::Path;
 
 const EXPECTED: &[u8] = b"O:a slept 1\nO:b slept 0\nO:c slept 0\nsleep 0 3\nO:a waited 1\nO:b waited 0\nO:c waited 0\nsemaphore 0 3\nholding\nreleased\nO:a released 1\nO:b released 1\nO:c released 1\nguard 0 3 released 1\n";

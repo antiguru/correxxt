@@ -8,9 +8,9 @@
 # needed). Lines starting with # are comments; blank lines are ignored. A tab
 # is the separator, so no program may contain one.
 #
-# WHICH NAMES GET A ROW. Every name `correxxt_inventory::builtins::in_scope()`
-# yields. The harness asserts this file matches it in both directions, so a
-# missing row and a spurious one are both red.
+# WHICH NAMES GET A ROW. Every name in `correxxt_inventory::builtins::NAMES`.
+# The harness asserts this file matches the catalogue, without duplicate,
+# missing or spurious rows.
 #
 # ADDRESS sets the environment with an ADDRESS instruction first, because a
 # probe that reads only the platform default would say nothing about the half

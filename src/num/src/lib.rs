@@ -246,61 +246,13 @@ pub(crate) fn round_digits(digits: &[u8], keep: usize) -> (Digits, usize) {
     (kept, dropped)
 }
 
-/// Fills `&1`, `&2`, … placeholders in a message with `subs`.
-pub(crate) fn substitute(text: &str, subs: &[&str]) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.char_indices().peekable();
-    while let Some((i, c)) = chars.next() {
-        if c != '&' {
-            out.push(c);
-            continue;
-        }
-        let digits_start = i + c.len_utf8();
-        let mut digits_end = digits_start;
-        while let Some(&(j, d)) = chars.peek() {
-            if !d.is_ascii_digit() {
-                break;
-            }
-            digits_end = j + d.len_utf8();
-            chars.next();
-        }
-        match text[digits_start..digits_end].parse::<usize>() {
-            Ok(n) if n >= 1 && n <= subs.len() => out.push_str(subs[n - 1]),
-            _ => {
-                out.push('&');
-                out.push_str(&text[digits_start..digits_end]);
-            }
-        }
-    }
-    out
-}
-
-#[cfg(test)]
-mod substitute_tests {
-    use super::substitute;
-
-    #[test]
-    fn fills_placeholders_in_order() {
-        assert_eq!(substitute("&1 and &2", &["a", "b"]), "a and b");
-    }
-
-    #[test]
-    fn a_substitution_value_shaped_like_a_placeholder_does_not_get_rewritten_again() {
-        assert_eq!(substitute("… &1 … &2", &["&2", "X"]), "… &2 … X");
-    }
-
-    #[test]
-    fn an_unsupplied_or_malformed_placeholder_passes_through_unchanged() {
-        assert_eq!(substitute("&1 &9 &", &["a"]), "a &9 &");
-    }
-}
-
 /// Looks up `major.sub` in the generated message table and fills its
 /// placeholders from `subs`.
 pub(crate) fn error_text(major: u16, sub: u16, subs: &[&str]) -> String {
     let m = correxxt_inventory::errors::lookup(major, sub)
         .unwrap_or_else(|| panic!("no interpreter message for {major}.{sub:03}"));
-    substitute(m.text, subs)
+    String::from_utf8(correxxt_inventory::errors::substitute(m.text, subs))
+        .expect("inserts and texts are UTF-8")
 }
 
 /// A decimal number: `digits * 10^exponent`, with a sign.
