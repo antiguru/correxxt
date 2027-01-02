@@ -58,11 +58,17 @@ const TEST_RESUME_STEPS: usize = 48;
 const RETIRE_AFTER: u64 = 16;
 /// A loop whose body has an op the compiled code does not take.
 const REFUSED: u32 = u32::MAX;
+/// Keep the existing four bytes per instruction. While warming, the
+/// high half counts passes and the low half records the last 16 edges
+/// (ITERATE is one). Compiled entries have the top bit set.
+const COMPILED: u32 = 1 << 31;
+const HISTORY: u32 = 0xffff;
+const WARM: u32 = THRESHOLD << 16;
 
 /// Per `DO`/`LOOP` instruction of one chunk: its pass count while it is
 /// driven, then where its compiled code is.
 pub(crate) struct Loops {
-    /// Below [`THRESHOLD`], passes so far; [`THRESHOLD`] plus `k`, the `k`th
+    /// Below [`COMPILED`], the warmup sample; [`COMPILED`] plus `k`, the `k`th
     /// entry of `compiled`; [`REFUSED`], never compiled.
     state: Box<[Cell<u32>]>,
     /// Each compiled loop with its budget: how many ops per pass the host
@@ -80,23 +86,22 @@ impl Loops {
         self.state.get(index).is_some_and(|count| count.get() == 0)
     }
 
-    /// Counts a pass of the loop at instruction `do_index`, answering whether
-    /// it is hot: compiled, or due to be. Asked in the `Op::LoopNext` arm
-    /// itself, so a loop that is still being counted, or was refused, costs
-    /// no call into [`Interp::jit_passes`].
+    /// Both edges warm the loop. Only END can enter a whole pass, and a
+    /// taken ITERATE hands back to the driver. Require a recent majority
+    /// of ENDs so a change of phase can still earn compilation.
     #[inline(always)]
-    pub(super) fn hot(&self, do_index: u32) -> bool {
-        let Some(state) = self.state.get(usize::cast_from(do_index)) else {
+    pub(crate) fn hot(&self, do_index: usize, iterated: bool) -> bool {
+        let Some(state) = self.state.get(do_index) else {
             return false;
         };
-        match state.get() {
-            REFUSED => false,
-            passes if passes < THRESHOLD - 1 => {
-                state.set(passes + 1);
-                false
-            }
-            _ => true,
+        let old = state.get();
+        if old >= COMPILED {
+            return !iterated && old != REFUSED;
         }
+        let count = ((old >> 16) + 1).min(0x7fff);
+        let history = ((old << 1) & HISTORY) | u32::from(iterated);
+        state.set((count << 16) | history);
+        !iterated && count >= THRESHOLD && (cfg!(jit_eager) || history.count_ones() < 8)
     }
 
     pub(crate) fn new(instructions: usize) -> Loops {
@@ -259,16 +264,19 @@ impl Interp {
     /// A body with room for just one host op per pass can spend it on
     /// the call alone. At half a park per pass or more, wait for a
     /// cheaper sample before committing to the cost of re-entry.
-    fn defer_compile(&mut self, budget: u64) -> bool {
+    fn defer_compile(&mut self, budget: u64, delayed: bool) -> bool {
         let Some(flat) = self.activity.flat_top.as_deref_mut() else {
             return false;
         };
         let Some(parks) = flat.jit_parks.take() else {
             return false;
         };
+        // When the sample ended in repeated escapes, the newly
+        // straight tail must repay compilation on its own.
+        let minimum = if delayed { THRESHOLD } else { MIN_REMAINING };
         if flat
             .estimated_passes_left()
-            .is_some_and(|n| n < u64::from(MIN_REMAINING))
+            .is_some_and(|n| n < u64::from(minimum))
             || (budget == 1 && u32::from(parks) >= THRESHOLD / 2)
         {
             flat.jit_parks = Some(0);
@@ -302,14 +310,17 @@ impl Interp {
         let state = jit.state.get(usize::cast_from(do_index))?;
         let compiled = match state.get() {
             REFUSED => return None,
-            passes if passes < THRESHOLD - 1 => return None,
-            passes if passes == THRESHOLD - 1 => {
+            sample if sample < WARM => return None,
+            sample if sample < COMPILED => {
                 let generation = self.routine_generation;
                 let Some((pass, budget)) = pass_of(code, chunk, pc, do_index, generation) else {
                     state.set(REFUSED);
                     return None;
                 };
-                if !cfg!(jit_eager) && self.defer_compile(budget) {
+                // A single escape on the threshold delays entry to the
+                // next END. Only a full extra sample suggests a new phase.
+                let delayed = sample >> 16 >= THRESHOLD + u16::BITS;
+                if !cfg!(jit_eager) && self.defer_compile(budget, delayed) {
                     // A changed receiver or a later call can make this pay.
                     state.set(0);
                     return None;
@@ -331,9 +342,12 @@ impl Interp {
                 let loops: Rc<[u32]> = pass.loops.into();
                 let compiled = Rc::new(compiled);
                 let mut all = jit.compiled.borrow_mut();
-                state.set(
-                    THRESHOLD + u32::try_from(all.len()).expect("fewer than 2^32 compiled loops"),
-                );
+                let slot = u32::try_from(all.len()).ok()?;
+                if slot >= REFUSED - COMPILED {
+                    state.set(REFUSED);
+                    return None;
+                }
+                state.set(COMPILED + slot);
                 all.push((
                     Rc::clone(&compiled),
                     budget,
@@ -345,7 +359,7 @@ impl Interp {
             at => jit
                 .compiled
                 .borrow()
-                .get(usize::cast_from(at - THRESHOLD))?
+                .get(usize::cast_from(at - COMPILED))?
                 .clone(),
         };
         let first = pass_start(chunk, do_index)?;
@@ -381,13 +395,13 @@ impl Interp {
         }
         let jit = chunk.jit.as_ref()?;
         let at = jit.state.get(usize::cast_from(resume.do_index))?.get();
-        if at < THRESHOLD || at == REFUSED {
+        if at < COMPILED || at == REFUSED {
             return None;
         }
         let compiled = jit
             .compiled
             .borrow()
-            .get(usize::cast_from(at - THRESHOLD))?
+            .get(usize::cast_from(at - COMPILED))?
             .clone();
         let first = pass_start(chunk, resume.do_index)?;
         let width = registers.len();

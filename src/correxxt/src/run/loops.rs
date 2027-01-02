@@ -1797,6 +1797,13 @@ impl Interp {
         match outcome {
             DoOutcome::Escaped(escape) => return Ok(FlatStep::Done(escape)),
             DoOutcome::Iterated { index } => {
+                // Count the backedge only after unwinding to the loop
+                // that took it. Only a normal boundary can enter compiled
+                // code without repeating this advance or pause.
+                #[cfg(feature = "jit")]
+                if let Some(jit) = &chunk.jit {
+                    jit.hot(flat.do_index, true);
+                }
                 let line = self
                     .clause_line_at(code, index, &code.body.instructions[index], source)
                     .unwrap_or_else(|| self.activity.clause_state.line());

@@ -777,3 +777,31 @@ fn a_short_loop_compiles_under_jit_eager() {
     ran(b"t = 0\ndo i = 1 to 3\n  t = t + i\nend\nsay t");
     assert_eq!(compiled_runs(), 1, "the loop did not compile");
 }
+
+/// Counting just ENDs would reach the gate with only 832 passes left,
+/// too late to compile. A named escape must warm the loop it reaches.
+#[cfg(not(jit_eager))]
+#[test]
+fn iterate_warms_the_loop_that_consumes_it() {
+    for (limit, condition, early, expected) in [
+        (16000, "i <= 8000", "iterate", vec![2]),
+        (16000, "i <= 8000", "do 1; iterate i; end", vec![2]),
+        (12000, "i <= 8000", "iterate", vec![]),
+        (24000, "i // 2 = 0", "iterate", vec![]),
+        (24000, "i // 10 \\= 0", "iterate", vec![]),
+        (24000, "i // 100 = 0", "iterate", vec![2]),
+    ] {
+        reset_compiled_runs();
+        let source = format!(
+            "x = 0\n\
+             do i = 1 to {limit}\n\
+               x = x + 1; a = x + 1; b = a + 1; c = b + 1; d = c + 1\n\
+               e = d + 1; f = e + 1; g = f + 1; h = g + 1\n\
+               if {condition} then do; {early}; end\n\
+             end\n\
+             if h \\= {limit} + 8 then bad = 1 / 0"
+        );
+        ran(source.as_bytes());
+        assert_eq!(compiled_lines(), expected, "{limit} {condition} {early}");
+    }
+}

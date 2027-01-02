@@ -57,7 +57,7 @@ t = 0; s = 0
 do i = 1 to 20000
   x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
   x = x + 1; y = y + 2; z = z + 3; w = w + 4
-  if i // 2 = 0 then iterate
+  if i // 3 = 0 then iterate
   t = t + i
   if i > 15000 then leave
 catch syntax
@@ -67,8 +67,8 @@ finally
 end
 say t i
 ----
-finally 15001 56265001
-56265001 15001
+finally 15001 75015001
+75015001 15001
 compiled: line 2
 
 # SIGNAL out of a loop with a FINALLY
@@ -195,7 +195,7 @@ do i = 1 to 20000
   x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
   x = x + 1; y = y + 2; z = z + 3; w = w + 4
   do
-    if i // 2 = 0 then iterate
+    if i // 3 = 0 then iterate
     t = t + i
     if i > 15000 then leave
   finally
@@ -214,7 +214,7 @@ do j = 1 to 10000
 end
 out: say 'out' sigl j f
 ----
-56265001 15001 15001
+75015001 15001 15001
 out 18 9000 24001
 compiled: lines 2, 14
 
