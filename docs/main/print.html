@@ -638,17 +638,43 @@ before the function runs.</p>
 <tr><td><code>Vec&lt;u8&gt;</code></td><td>A string, including arbitrary bytes</td></tr>
 <tr><td><code>String</code></td><td>A UTF-8 string</td></tr>
 <tr><td><code>Scalar</code></td><td>A string or <code>.nil</code></td></tr>
+<tr><td><code>RexxNumber</code></td><td>A Rexx decimal, including exponent notation. A nonnumeric string raises 88.902.</td></tr>
+<tr><td><code>i8</code> through <code>i64</code>, <code>u8</code> through <code>u64</code></td><td>A whole number in range under the <a href="../../spec/main/native/calls.html#arguments">native conversion rules</a>. A bad value raises 88.907.</td></tr>
+<tr><td><code>bool</code></td><td>Exactly <code>0</code> or <code>1</code>. Any other string raises 34.901.</td></tr>
 <tr><td><code>Option&lt;T&gt;</code></td><td>An omitted argument gives <code>None</code>. A supplied argument must convert to <code>T</code>.</td></tr>
 </tbody></table>
 </div>
 <p>Use <code>Option&lt;Scalar&gt;</code> to distinguish omission, <code>.nil</code> and the empty string. Other Rexx
 objects are refused without calling their methods. A missing required argument raises
 88.901, an incompatible string argument raises 88.909, and extra arguments raise 88.922.</p>
-<p>Return a string, bytes or a <code>Scalar</code>. Returning <code>()</code> drops <code>RESULT</code> on <code>CALL</code> and raises
+<p>Return a string, bytes, a <code>Scalar</code>, a number or a boolean. Returning <code>()</code> drops <code>RESULT</code> on <code>CALL</code> and raises
 44.1 in an expression. A fallible function can return <code>Result&lt;T, RoutineError&gt;</code>.
 The traits <code>FromRexx</code> and <code>IntoRexx</code> and the error type live in
 <code>correxxt::session::routine</code>. For a handwritten adapter, use <code>Session::register_routine</code>.
 Use <code>Session::register</code> for a callback that takes a slice of scalar arguments.</p>
+<h3 id="use-the-callers-numeric-settings"><a class="header" href="#use-the-callers-numeric-settings">Use the caller's numeric settings</a></h3>
+<p>A <code>RexxNumber</code> keeps all the digits supplied by the caller. Returning one applies
+Rexx unary plus and writes the result under its <code>NUMERIC DIGITS</code> and <code>FORM</code>.
+Its <code>equal</code> method compares numbers under <code>DIGITS</code> and <code>FUZZ</code>. Its <code>checked_add</code>
+method uses the same decimal addition as Rexx's <code>+</code> operator. For example,
+a call of <code>total('0.1', '0.2')</code> returns <code>0.3</code>.</p>
+<pre><pre class="playground"><code class="language-rust">use correxxt::session::routine::{RexxNumber, RoutineError};
+
+#[correxxt_macros::routine]
+fn total(a: RexxNumber, b: RexxNumber) -&gt; Result&lt;RexxNumber, RoutineError&gt; {
+    a.checked_add(&amp;b)
+}
+<span class="boring">fn main() -&gt; Result&lt;(), correxxt::session::Error&gt; {
+</span><span class="boring">    let mut rx = correxxt::session::Session::new()?;
+</span><span class="boring">    total::register(&amp;mut rx);
+</span><span class="boring">    rx.run(b"if total(0.1,0.2) &lt;&gt; 0.3 then raise syntax 93.900", &amp;[])?;
+</span><span class="boring">    Ok(())
+</span><span class="boring">}</span></code></pre></pre>
+<p>Session routines and native library routines see the caller's settings.
+A native method context has no access to them, so a method uses the defaults
+of 9 digits, zero fuzz and scientific form. A fixed-width integer follows
+native integer conversion even at low <code>DIGITS</code>. For example, a quoted
+<code>'12345'</code> still reaches an <code>i32</code> parameter as 12345 under <code>NUMERIC DIGITS 3</code>.</p>
 <h3 id="group-rust-routines-and-methods"><a class="header" href="#group-rust-routines-and-methods">Group Rust routines and methods</a></h3>
 <p>A host can keep a table of routines and install them together in a session.
 Use <code>correxxt-api</code> and <code>correxxt-macros</code> for the table. Only the host needs
