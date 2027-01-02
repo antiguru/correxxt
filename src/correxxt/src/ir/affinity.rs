@@ -424,6 +424,51 @@ mod tests {
         }
     }
 
+    /// Exercise both sides of every local operation. The inner result is
+    /// also valid as a binary or hexadecimal argument for the outer call.
+    #[test]
+    fn all_local_pairs_agree_with_ordinary_dispatch() {
+        let mut interp = crate::Interp::new();
+        let unary: Vec<_> = correxxt_inventory::builtins::NAMES
+            .iter()
+            .filter_map(|&name| {
+                let target = builtin::resolve(name.as_bytes())?;
+                let Affinity::Unary(op) = builtin::affinity(target) else {
+                    return None;
+                };
+                Some((name, target, op))
+            })
+            .collect();
+        for &(inner, first, op) in &unary {
+            let input = match op {
+                Unary::C2x => b"\x11".as_slice(),
+                Unary::X2c => b"31",
+                _ => b"1",
+            };
+            let arg = ObjRef::inline_text(input);
+            let intermediate = builtin::run(&mut interp, inner.as_bytes(), first, &[arg])
+                .expect("valid inner call");
+            for &(outer, second, _) in &unary {
+                let source = format!("use arg x; return {outer}({inner}(x))");
+                let expected =
+                    builtin::run(&mut interp, outer.as_bytes(), second, &[Some(intermediate)])
+                        .expect("valid outer call");
+                for switchable in [false, true] {
+                    let plan = build(&source, switchable).unwrap_or_else(|| panic!("{source}"));
+                    let (answer, _) = plan.select(&[arg]).expect("selected");
+                    let result = answer.value(&mut interp, &[arg]).expect("local");
+                    let actual = result.finish(&mut interp);
+                    let expected = interp.render(expected);
+                    assert_eq!(
+                        interp.render(actual).text(&interp),
+                        expected.text(&interp),
+                        "{source}"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn the_same_plan_rechecks_each_argument_before_answering() {
         let mut interp = crate::Interp::new();
