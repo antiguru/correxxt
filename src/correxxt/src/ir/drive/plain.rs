@@ -35,6 +35,9 @@ use crate::ir::ClauseOpening;
 pub(crate) enum Plain {
     /// It can't, or a run has met a value there that it leaves to the driver.
     No,
+    /// Starts a run. The next plain clause overwrites both the literal
+    /// and the slot, so a run that finishes both can skip the first write.
+    Overwritten,
     /// It can, once a run has reached it.
     Joins,
     /// A run starts there. Entering one costs about what it saves on a
@@ -49,8 +52,8 @@ pub(crate) fn plain_clauses(
     body: Option<&[Instruction]>,
 ) -> Box<[Plain]> {
     let mut plain = vec![Plain::No; openings.len()].into_boxed_slice();
-    // The last clause that joins, and the op after it.
-    let mut before: Option<(usize, usize)> = None;
+    // The last clause that joins, where it starts and the op after it.
+    let mut before: Option<(usize, usize, usize)> = None;
     let mut at = 0;
     while let Some(op) = ops.get(at) {
         let (Op::Clause { index, end } | Op::CallingClause { index, end }) = op else {
@@ -70,12 +73,17 @@ pub(crate) fn plain_clauses(
             })
         {
             plain[index] = Plain::Joins;
-            if let Some((clause, after)) = before
+            if let Some((clause, start, after)) = before
                 && after == at
             {
-                plain[clause] = Plain::Starts;
+                plain[clause] =
+                    if crate::ir::overwrite::pair(&ops[start + 1..at], &ops[at + 1..end]) {
+                        Plain::Overwritten
+                    } else {
+                        Plain::Starts
+                    };
             }
-            before = Some((index, end));
+            before = Some((index, at, end));
         }
         at = end.max(at + 1);
     }
@@ -222,8 +230,29 @@ impl Interp {
                     if countdown <= 1 {
                         break RunEnd::Between;
                     }
-                    if chunk.plain_at(usize::cast_from(*index)) == Plain::No {
-                        break RunEnd::TurnedAway;
+                    match chunk.plain_at(usize::cast_from(*index)) {
+                        Plain::No => break RunEnd::TurnedAway,
+                        Plain::Joins | Plain::Starts => {}
+                        Plain::Overwritten => {
+                            // A poll between the two clauses could observe the
+                            // first write. In that case run it normally.
+                            if countdown > 2
+                                && let Some(tail) = overwrite(chunk, registers, slots, rest)
+                            {
+                                #[cfg(test)]
+                                {
+                                    ran += 2;
+                                    if counting() {
+                                        OVERWRITES.set(OVERWRITES.get() + 1);
+                                    }
+                                }
+                                countdown -= 2;
+                                // The second opening, literal and store.
+                                last = tail.len() + 3;
+                                rest = tail;
+                                continue;
+                            }
+                        }
                     }
                     #[cfg(test)]
                     {
@@ -421,6 +450,38 @@ impl Interp {
     }
 }
 
+/// Both plain clauses have the shape proved by `overwrite::pair`. The
+/// caller has a steady, unaliased slot window and budget for both clauses.
+/// Decline if this driver range ends before the second store, either literal
+/// still needs materialization, or the frame lacks the slot.
+fn overwrite<'a>(
+    chunk: &Chunk,
+    registers: RegFrame<'_>,
+    slots: &mut [VarSlot],
+    rest: &'a [Op],
+) -> Option<&'a [Op]> {
+    let [
+        _,
+        first,
+        _,
+        Op::Clause { index, .. },
+        second,
+        Op::Store { at, src, .. },
+        tail @ ..,
+    ] = rest
+    else {
+        return None;
+    };
+    if chunk.plain_at(usize::cast_from(*index)) == Plain::No {
+        return None;
+    }
+    let value = crate::ir::overwrite::warmed(chunk, first, second)?;
+    let slot = slots.get_mut(at.resolved()?)?;
+    registers.set(*src, value);
+    *slot = VarSlot::of(Some(value));
+    Some(tail)
+}
+
 /// Does `op`, a prefix or a logical operator, and answers `false`, with nothing
 /// written, for operands that a run leaves to the driver.
 // Out of line, as a run's loop with these in it takes 3% more instructions for
@@ -473,6 +534,7 @@ thread_local! {
     static PLAIN_RUNS_ON: Cell<bool> = const { Cell::new(true) };
     static PLAIN_CLAUSES: Cell<usize> = const { Cell::new(0) };
     static PLAIN_REFUSALS: Cell<usize> = const { Cell::new(0) };
+    static OVERWRITES: Cell<usize> = const { Cell::new(0) };
 }
 
 #[cfg(test)]

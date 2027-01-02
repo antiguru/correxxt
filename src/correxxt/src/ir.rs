@@ -23,6 +23,7 @@ pub(crate) mod drive;
 mod effects;
 #[cfg(feature = "adaptive")]
 pub(crate) mod lower;
+mod overwrite;
 pub(crate) mod trace_flow;
 mod valid;
 mod widths;
