@@ -206,7 +206,8 @@ export function objectTable(decode, dispatch, events, eventFields) {
   }
 
   function pack(value, parent, allowed, settled = false) {
-    entry(parent); // The host can revoke during a call or while Rexx is suspended.
+    // Only a new derived grant needs a still-live parent. Copyable
+    // values and independently exposed objects do not grant new access.
     if (value == null) return null;
     if (byObject.has(value)) {
       return "O" + (allowed ? derived(parent, allowed, value) : byObject.get(value));
