@@ -816,6 +816,31 @@ and saves the new bytes. A failed conversion, a returned error or an
 unwinding panic leaves the old bytes in place. An unwinding panic raises
 40.1. The default Rust panic hook still writes to standard error. With
 <code>panic = "abort"</code> the process exits instead.</p>
+<h3 id="call-rexx-from-a-rust-library"><a class="header" href="#call-rexx-from-a-rust-library">Call Rexx from a Rust library</a></h3>
+<p>Mark a parameter of a native routine or method with <code>#[rexx(object)]</code>
+to borrow that Rexx argument. For example, a library can accept a Rexx
+visitor with a <code>visit</code> method and pass it a byte string.</p>
+<pre><pre class="playground"><code class="language-rust">use correxxt_api::extension::Object;
+use correxxt_api::routine::{RoutineError, Scalar};
+
+#[correxxt_macros::routine(native)]
+fn apply(#[rexx(object)] visitor: Object&lt;'_&gt;, input: Scalar) -&gt; Result&lt;Scalar, RoutineError&gt; {
+    visitor.send(c"VISIT", vec![Some(input)])?.ok_or(RoutineError::Failed)
+}
+<span class="boring">fn main() {
+</span><span class="boring">    let _ = &lt;apply::Entry as correxxt_api::routine::Routine&gt;::NAME;
+</span><span class="boring">}</span></code></pre></pre>
+<p>Use <code>object.call(arguments)</code> for a Rexx <code>Routine</code> object. Both operations
+accept a vector of scalar arguments. A <code>None</code> omits one argument and
+<code>Some(Scalar::Nil)</code> passes <code>.nil</code>. Choose any <code>FromRexx</code> result type.
+An absent result gives <code>Ok(None)</code>. A Rexx condition stays pending for
+the caller and prevents a method's new state from being saved.</p>
+<p>The object belongs to the current invocation. It cannot be sent to another
+thread or stored for a later call. A callback runs synchronously and can
+re-enter Rexx. Avoid recursive updates of the same receiver. A Rust method
+works on a private copy and commits it only after the callback returns.
+Standalone calls through a package table have no interpreter and return
+<code>RoutineError::Failed</code> if asked to borrow an object.</p>
 <h2 id="javascript"><a class="header" href="#javascript">JavaScript</a></h2>
 <p>The <a href="https://github.com/antiguru/correxxt/blob/main/js/README.md">JavaScript package</a> lets Node or a browser call a Rexx routine
 and send messages to its result. It loads <code>correxxt_session.wasm</code> and creates an
