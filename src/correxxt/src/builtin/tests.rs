@@ -73,9 +73,16 @@ fn only_audited_plain_calls_have_a_local_answer() {
             b"\xffa\tb\0",
             b"1234567",
             b"a longer string",
+            b"  a  longer\t string  ",
+            b"6463626164636261",
+            b"00110110001101110011011000110111",
         ] {
             let arg = interp.text(bytes);
-            let expected = run(&mut interp, name, target, &[Some(arg)]).expect("valid call");
+            let Ok(expected) = run(&mut interp, name, target, &[Some(arg)]) else {
+                assert!(matches!(name, b"X2C" | b"X2B" | b"B2X"));
+                assert!(op.answer(bytes).is_none(), "{name:?} {bytes:?}");
+                continue;
+            };
             let prepared = op.answer(bytes).expect("bounded input");
             let actual = prepared.finish(&mut interp);
             if matches!(expected.decode(), Decoded::Heap { .. }) {
@@ -94,12 +101,17 @@ fn only_audited_plain_calls_have_a_local_answer() {
     assert_eq!(
         unary,
         [
-            b"LENGTH".as_slice(),
+            b"B2X".as_slice(),
+            b"C2X",
+            b"LENGTH",
             b"LOWER",
             b"REVERSE",
+            b"SPACE",
             b"TRANSLATE",
             b"UPPER",
-            b"WORDS"
+            b"WORDS",
+            b"X2B",
+            b"X2C"
         ]
     );
     assert_eq!(
@@ -107,6 +119,20 @@ fn only_audited_plain_calls_have_a_local_answer() {
         ObjRef::small_int(1).map(LocalResult::Immediate)
     );
     assert_eq!(Unary::Words.answer(&[b'x'; 257]), None);
+}
+
+#[test]
+fn started_conversions_bound_the_output_and_defer_errors() {
+    for (op, limit) in [(Unary::C2x, 128), (Unary::X2b, 64)] {
+        let bytes = [b'1'; 129];
+        assert!(
+            matches!(op.answer(&bytes[..limit]), Some(LocalResult::Text(out)) if out.len() == 256)
+        );
+        assert_eq!(op.answer(&bytes[..=limit]), None);
+    }
+    assert_eq!(Unary::B2x.answer(b"120"), None);
+    assert_eq!(Unary::X2c.answer(b"XX"), None);
+    assert_eq!(Unary::X2b.answer(b"ff z"), None);
 }
 
 /// Every implemented row names a real catalogued builtin.

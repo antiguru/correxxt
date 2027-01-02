@@ -792,6 +792,11 @@ pub(crate) enum Unary {
     Reverse,
     Lower,
     Upper,
+    Space,
+    C2x,
+    X2c,
+    X2b,
+    B2x,
 }
 
 /// An answer prepared before the activity switch. The plan and the idle
@@ -812,33 +817,58 @@ impl LocalResult {
     }
 }
 
+const LOCAL_BYTES: usize = 256;
+
 impl Unary {
     /// Bound scans and prepared buffers between request polls, even when
     /// the argument is a large literal. LENGTH only reads the byte count.
     pub(crate) fn answer(self, bytes: &[u8]) -> Option<LocalResult> {
         use correxxt_core::INLINE_TEXT;
-        if self != Self::Length && bytes.len() > 256 {
+        if self != Self::Length && bytes.len() > LOCAL_BYTES {
             return None;
         }
-        let count = match self {
-            Self::Length => bytes.len(),
-            Self::Words => word::word_count(bytes),
+        let out = match self {
+            Self::Length | Self::Words => {
+                let n = if self == Self::Length {
+                    bytes.len()
+                } else {
+                    word::word_count(bytes)
+                };
+                return ObjRef::small_int(i64::try_from(n).ok()?).map(LocalResult::Immediate);
+            }
             Self::Reverse | Self::Lower | Self::Upper => {
                 let mut inline = [0; INLINE_TEXT];
-                let out = if let Some(short) = inline.get_mut(..bytes.len()) {
-                    short
-                } else {
-                    let mut owned = fresh_buffer(bytes.len()).ok()?;
-                    owned.extend_from_slice(bytes);
-                    self.transform(&mut owned);
-                    return Some(LocalResult::Text(owned));
-                };
-                out.copy_from_slice(bytes);
-                self.transform(out);
-                return ObjRef::inline_text(out).map(LocalResult::Immediate);
+                if let Some(short) = inline.get_mut(..bytes.len()) {
+                    short.copy_from_slice(bytes);
+                    self.transform(short);
+                    return ObjRef::inline_text(short).map(LocalResult::Immediate);
+                }
+                let mut owned = fresh_buffer(bytes.len()).ok()?;
+                owned.extend_from_slice(bytes);
+                self.transform(&mut owned);
+                return Some(LocalResult::Text(owned));
             }
+            Self::Space => {
+                let mut out = Vec::new();
+                string::space_bytes(None, &mut out, bytes, 1, b' ').ok()?;
+                out
+            }
+            // Bound expansion as well as input. A conversion failure goes
+            // back through ordinary dispatch for the full condition.
+            Self::C2x if bytes.len() <= LOCAL_BYTES / 2 => {
+                convert::c2x_with(bytes, fresh_buffer).ok()?
+            }
+            Self::X2c => convert::x2c_bytes(bytes).ok()?,
+            Self::X2b if bytes.len() <= LOCAL_BYTES / 4 => {
+                convert::x2b_with(bytes, fresh_buffer).ok()?
+            }
+            Self::B2x => convert::b2x_with(bytes, fresh_buffer).ok()?,
+            Self::C2x | Self::X2b => return None,
         };
-        ObjRef::small_int(i64::try_from(count).ok()?).map(LocalResult::Immediate)
+        Some(match ObjRef::inline_text(&out) {
+            Some(value) => LocalResult::Immediate(value),
+            None => LocalResult::Text(out),
+        })
     }
 
     fn transform(self, out: &mut [u8]) {
@@ -867,6 +897,11 @@ pub(crate) fn affinity(target: BuiltinTarget) -> Affinity {
                 name if !QUIET.contains(&name) => Affinity::Worker,
                 b"LENGTH" => Affinity::Unary(Unary::Length),
                 b"WORDS" => Affinity::Unary(Unary::Words),
+                b"SPACE" => Affinity::Unary(Unary::Space),
+                b"C2X" => Affinity::Unary(Unary::C2x),
+                b"X2C" => Affinity::Unary(Unary::X2c),
+                b"X2B" => Affinity::Unary(Unary::X2b),
+                b"B2X" => Affinity::Unary(Unary::B2x),
                 b"REVERSE" => Affinity::Unary(Unary::Reverse),
                 b"LOWER" => Affinity::Unary(Unary::Lower),
                 b"UPPER" | b"TRANSLATE" => Affinity::Unary(Unary::Upper),

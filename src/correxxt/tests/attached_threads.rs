@@ -2477,6 +2477,11 @@ heap 40 caller alone
 number 4 caller alone
 inline ABC caller alone
 count 2 caller alone
+spaced one two three caller alone
+hex 000102FEFF caller alone
+decoded 12345678 caller alone
+bits 10100111 caller alone
+packed CCCCCCCC caller alone
 makeString other
 converted 10 caller
 shadow other caller
