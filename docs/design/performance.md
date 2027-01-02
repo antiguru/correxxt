@@ -79,6 +79,42 @@ It reserves no activation and commits the selected path's clause and activation 
 only on success. On a miss, the ordinary method starts at its first clause. Repeated
 misses space out further attempts, so a site can recover when its receiver changes.
 
+## Where to specialize and where to resume
+
+Keep the original Rexx operations, clause boundaries and source positions as the reference
+for both execution and recovery. A rewrite can be shared if it is valid for every execution
+of that code, including the state visible at each exit. Keep a mapping to the original
+operations if the rewrite changes their positions.
+
+Fork at the first assumption that needs a runtime check. For example, a resolved target
+observed at a send belongs to a version owned by the interpreter, even if every observation
+agrees. Guard the receiver and the current lookup before using the target. One such version
+is enough to try monomorphic dispatch. A miss can use the generic path. Keep the version
+and its counters out of shared code so another interpreter can make a different choice.
+
+Choose the recovery point **before** moving or dropping an operation.
+
+* Before a visible effect, the guarded method above can discard its private values and
+  restart at entry. This requires that no condition, trace event or charge has escaped.
+* After a call, resume the caller at the first unexecuted operation. For example, in
+  `x = i + o~next(i) + 3`, keep the left operand, deliver the answer once, and finish
+  the addition even if the send changed the receiver's methods. Restarting the assignment
+  could run `next` twice.
+
+For a parked compiled loop, the parked level retains the caller's chunk and rooted registers.
+The activation retains its variables, settings and control state. `ParkedCall` records the
+opening operation and instruction index for source attribution, the already charged clause,
+its end, the next operation and the pending delivery. The driver handles a failed call at
+that clause. On success it delivers the answer before considering native re-entry.
+`JitResume` checks the loop, region, register frame and delivery against the chunk. The
+compiled loop must also have an entry for that exact operation. If the checks fail the
+driver still has the open clause and registers. No native stack or slot pointer survives
+the call.
+
+A future version that removes a frame or keeps a value only in a native register must
+provide the missing state at each exit, including roots across collection and any pending
+argument or header values. Until it can do that, end the version before the effect.
+
 ## The bench suite
 
 `bench/programs/` holds one program per dimension: `dispatch`, `dispatchclass`, `sendloop`,

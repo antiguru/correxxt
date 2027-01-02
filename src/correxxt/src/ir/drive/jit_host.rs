@@ -157,6 +157,47 @@ pub(super) struct JitResume {
     hosted: u64,
 }
 
+impl JitResume {
+    /// Validate the proposed native continuation against the caller's IR.
+    /// The parked level still owns the entire rooted register frame. The
+    /// driver has delivered the result and still owns the charged clause.
+    /// Rejecting native re-entry leaves both intact for the driver.
+    fn accepts(&self, chunk: &Chunk, first: u32, call: &ParkedCall, registers: u16) -> bool {
+        if registers < chunk.registers
+            || call.header.is_some()
+            || !(first..self.loop_pc).contains(&call.clause_pc)
+            || call.end > self.loop_pc
+            || call.at > call.end
+        {
+            return false;
+        }
+        let op = |pc| chunk.ops.get(usize::cast_from(pc));
+        if !matches!(op(self.loop_pc), Some(Op::LoopNext { index }) if *index == self.do_index) {
+            return false;
+        }
+        let Some(
+            Op::Clause { index, end }
+            | Op::CallingClause { index, end }
+            | Op::LoopTest { index, end },
+        ) = op(call.clause_pc)
+        else {
+            return false;
+        };
+        if usize::cast_from(*index) != call.index || *end != call.end || call.at <= call.clause_pc {
+            return false;
+        }
+        match (op(call.at - 1), call.deliver) {
+            (Some(Op::CallArgs { dst, .. }), Deliver::Register(reg)) => {
+                *dst == reg && chunk.holds_register(reg)
+            }
+            (Some(Op::Send { dst, .. } | Op::SendWith { dst, .. }), Deliver::Send) => {
+                chunk.holds_register(*dst)
+            }
+            _ => false,
+        }
+    }
+}
+
 struct Driven<'a, 'c> {
     interp: &'a mut Interp,
     code: &'a Code<'c>,
@@ -349,7 +390,16 @@ impl Interp {
             .get(usize::cast_from(at - THRESHOLD))?
             .clone();
         let first = pass_start(chunk, resume.do_index)?;
-        debug_assert!(compiled.0.can_resume(call.at));
+        let width = registers.len();
+        #[cfg(test)]
+        let width = if REJECT_NEXT_FRAME.replace(false) {
+            0
+        } else {
+            width
+        };
+        if !resume.accepts(chunk, first, call, width) || !compiled.0.can_resume(call.at) {
+            return None;
+        }
         let call = parked.take().expect("the parked call just read");
         let resume = call.jit.expect("the resume record just read");
         let (pc, do_index) = (resume.loop_pc, resume.do_index);
@@ -473,8 +523,7 @@ impl Interp {
                 index,
             } => {
                 let resume = (!retire
-                    && matches!(park.deliver, Deliver::Register(_) | Deliver::Send)
-                    && compiled.can_resume(park.at))
+                    && matches!(park.deliver, Deliver::Register(_) | Deliver::Send))
                 .then_some(JitResume {
                     loop_pc: pc,
                     do_index,
@@ -2340,6 +2389,8 @@ impl Driven<'_, '_> {
 thread_local! {
     static COMPILED_RUNS: Cell<usize> = const { Cell::new(0) };
     static COMPILED_RESUMES: Cell<usize> = const { Cell::new(0) };
+    // Report a missing register frame once, without disturbing the driver's roots.
+    static REJECT_NEXT_FRAME: Cell<bool> = const { Cell::new(false) };
     static QUIET_CALLS: Cell<usize> = const { Cell::new(0) };
     static QUIET_COMPOUNDS: Cell<usize> = const { Cell::new(0) };
     static HANDED_BACK: Cell<usize> = const { Cell::new(0) };
