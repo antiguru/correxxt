@@ -9,6 +9,8 @@ use correxxt_parse::DirectiveKind;
 use std::cell::OnceCell;
 
 mod primitive;
+#[cfg(test)]
+mod stress;
 
 /// Count resolved entries across callers. Preparing a method only builds a
 /// small operation list, so it can pay for itself earlier than native code.
